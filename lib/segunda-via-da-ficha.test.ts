@@ -23,7 +23,14 @@ test("segunda via: a recepção acha a encerrada pelo nome e só imprime", () =>
 test("segunda via: a impressão aceita a recepção e registra na auditoria", () => {
   const pagina = ler("app/evolucao/[id]/imprimir/page.tsx");
   assert.match(pagina, /const \{ supabase, perfil, clinico \} = await exigirAcessoAImpressao\(\);/);
-  assert.match(pagina, /if \(!clinico\) await supabase\.rpc\("registrar_segunda_via", \{ p_evolucao_id: id \}\);/);
+  // Desde 29/11/2026 toda impressão é registrada, a do médico também; o banco
+  // decide se é "ficha_impressa" ou "segunda_via_impressa".
+  assert.match(pagina, /await supabase\.rpc\("registrar_impressao_da_ficha", \{ p_evolucao_id: id \}\);/);
+  assert.equal(rotuloDaAcao({ entidade: "evolucao_anestesica", acao: "ficha_impressa" }), "Ficha anestésica impressa");
+  const sql = ler("supabase/migrations/202611290001_registrar_impressao_da_ficha.sql");
+  assert.match(sql, /if public\.pode_evolucao\(v_ficha\.institution_id\) then\n\s+v_acao := 'ficha_impressa';/);
+  assert.match(sql, /elsif v_ficha\.status = 'encerrada' and public\.pode_segunda_via\(v_ficha\.institution_id\) then/);
+  assert.match(sql, /revoke all on function public\.registrar_impressao_da_ficha\(uuid\) from public, anon;/);
   assert.match(pagina, /href="\/dashboard" className="evoBotao fantasma">← Voltar à recepção/);
   const acesso = ler("lib/evolucao/acesso.ts");
   assert.match(acesso, /if \(clinico !== true && segundaVia !== true\) redirect\("\/dashboard"\);/);

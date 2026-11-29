@@ -43,9 +43,11 @@ export default async function ImprimirFolhaPage({ params, searchParams }: {
     localDaSessao(supabase),
   ]);
   if (!paciente) notFound();
-  // A segunda via pela recepção fica na auditoria (27/11/2026). Só chega
-  // aqui a ficha encerrada: a aberta a regra do banco não devolve a ela.
-  if (!clinico) await supabase.rpc("registrar_segunda_via", { p_evolucao_id: id });
+  // Toda impressão fica na auditoria (29/11/2026): quem, qual ficha e quando,
+  // sem o conteúdo. O médico registra "ficha_impressa"; a recepção, a
+  // segunda via da encerrada (a aberta a regra do banco nem devolve a ela).
+  // Falha no registro não impede a impressão.
+  await supabase.rpc("registrar_impressao_da_ficha", { p_evolucao_id: id });
   // O cabeçalho: o hospital em que a ficha foi feita; sem ele, o local desta
   // sessão; sem local, o nome do grupo.
   const localDaFicha = String((folha.dados as Record<string, unknown> | null)?.local_atendimento ?? "").trim();
