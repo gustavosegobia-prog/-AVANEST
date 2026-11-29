@@ -149,7 +149,7 @@ async function avisarPorEmail(
   const acessoAte = evento.acessoAte;
   try {
     const { data: instituicao } = await supabase
-      .from("instituicoes").select("nome, tipo, email, valor_por_profissional")
+      .from("instituicoes").select("nome, tipo, email, preco_contratado")
       .eq("id", institutionId).maybeSingle();
     if (!instituicao?.email) return;
 
@@ -167,7 +167,10 @@ async function avisarPorEmail(
       // tabela; quem assinou com cupom vai pagar menos, e escrever o valor
       // cheio num e-mail de boas-vindas é a receita da contestação que este
       // e-mail existe para evitar.
-      valorMensal: evento.valorMensal ?? Number(instituicao.valor_por_profissional ?? 0),
+      // Sem o valor da sessão, o preço CONTRATADO (29/11/2026). Antes caía em
+      // valor_por_profissional, resto do preço por cabeça que toda conta
+      // recebe como R$ 49,99 — o Solo custa R$ 129.
+      valorMensal: evento.valorMensal ?? Number(instituicao.preco_contratado ?? 0),
       cupom: evento.cupom ?? null,
       primeiraCobranca: acessoAte
         ? new Date(acessoAte * 1000).toISOString().slice(0, 10) : null,
