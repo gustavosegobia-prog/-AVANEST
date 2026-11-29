@@ -50,6 +50,7 @@ const ROTULOS: Record<string, string> = {
   "evolucao_anestesica:encerrar": "Ficha anestésica encerrada",
   "evolucao_anestesica:excluir": "Ficha anestésica excluída",
   "evolucao_anestesica:reabrir": "Ficha anestésica reaberta",
+  "evolucao_anestesica:ficha_impressa": "Ficha anestésica impressa",
   presenca_confirmada: "Presença confirmada",
   status_alterado: "Situação do agendamento alterada",
   periodo_conferido: "Período conferido",
