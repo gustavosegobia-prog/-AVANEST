@@ -70,6 +70,20 @@ export const atravessaMeiaNoite = (p: Pick<PlantaoDoPainel, "hora_inicio" | "hor
   emMinutos(p.hora_fim) <= emMinutos(p.hora_inicio);
 
 /**
+ * As horas de um início e um fim, como o banco calcula (calcula_horas_do_plantao):
+ * fim antes do início, ou igual, vira a noite — 19:00–07:00 dá 12, 07:00–07:00 dá 24.
+ */
+export function horasDoHorario(inicio: string, fim: string): number {
+  let minutos = emMinutos(fim) - emMinutos(inicio);
+  if (minutos <= 0) minutos += 24 * 60;
+  return Math.round(minutos / 6) / 10;
+}
+
+/** "13h–19h · 6h", para o horário que ainda vai ser gravado. */
+export const horarioNovoEscrito = (inicio: string, fim: string) =>
+  `${horaBr(inicio)}–${horaBr(fim)} · ${numeroBr(horasDoHorario(inicio, fim))}h`;
+
+/**
  * "07h–19h · 12h", e também "19h–07h · 12h" e "07h–07h · 24h": o
  * "do dia seguinte" saiu (26/11/2026: "não precisa aparecer escrito dia
  * seguinte") — no plantão, quem lê sabe que 19h–07h vira a noite.

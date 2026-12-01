@@ -2708,6 +2708,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* Dois botões na linha do dia: a ação de quem trabalhou e, para quem
    administra, o Remover ao lado. Em coluna eles dobrariam a altura da linha
    num mês em que só um dos dois é usado. */
+/* Mudar horário (01/12/2026): embaixo da linha do plantão, a largura toda. */
 /* O valor e a execução do SEU plantão no painel do dia (03/11/2026). Rótulo
    pequeno em cima de cada campo: o painel não tem cabeçalho de colunas como a
    lista tinha, e um campo de número sem nome não diz o que guarda. */
