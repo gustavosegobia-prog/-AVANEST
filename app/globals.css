@@ -6098,6 +6098,7 @@ div.fcLinha:hover{background:none}
   .recLinha{grid-template-columns:64px minmax(0,1fr);gap:8px 12px}
   .recSituacao,.recAcoes{grid-column:2/-1}
   .recAcoes{justify-content:flex-start;flex-wrap:wrap}
+  .recAcoes>.locaisMenu:only-child .locaisMenuLista{left:0;right:auto}
 }
 .recResumoCurto{display:none}
 @media(max-width:560px){
@@ -6123,6 +6124,7 @@ div.fcLinha:hover{background:none}
   .recAcoes>button{width:100%;justify-content:center}
   .recAcoes>button,.recAcoes .locaisMenu>button{padding:0 12px;font-size:15px}
   .recAcoes>.locaisMenu:only-child{grid-column:1/-1;justify-self:start}
+  .recAcoes .locaisMenuLista{max-width:calc(100vw - 32px)}
   .recTopoAcoes{width:100%;display:grid;grid-template-columns:1fr}
   .recTopoAcoes .recAgendar{order:-1;justify-content:center}
   .recIndicadores,.recTotais{grid-template-columns:repeat(2,minmax(0,1fr))}
