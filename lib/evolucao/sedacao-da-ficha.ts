@@ -13,9 +13,10 @@
 // lugar vazio. As mesmas contas servem à tela e à impressão.
 
 import {
-  CHECKLIST, type ChaveDoMomento, type Checklist, type MedicacaoDaRpa, type MedidaDaRpa, type Pontos, type RespostaDoItem, type Rpa,
+  CHECKLIST, pendenciasDaAlta, pendentesDoMomento,
+  type ChaveDoMomento, type Checklist, type MedicacaoDaRpa, type MedidaDaRpa, type Pontos, type RespostaDoItem, type Rpa,
 } from "./sedacao-ambulatorial.ts";
-import { fimDaAnestesia, horarioDaSaida, horarioDoMarco } from "./folha.ts";
+import { carimboDe, equipeParaImpressao, fimDaAnestesia, horarioDaSaida, horarioDoMarco, type Profissional } from "./folha.ts";
 import { sinaisDaSaida } from "./sinais.ts";
 import { administrados, itemDoCatalogo } from "./medicamentos.ts";
 import { hora, numero } from "./impressao.ts";
@@ -152,12 +153,78 @@ export function rpaEfetiva(r: Rpa | undefined, s: Sugestoes): Rpa {
   };
 }
 
-/** A ficha usa os documentos da sedação ambulatorial? (alguém mexeu em algum deles) */
-export function usaSedacao(dados: Dados): boolean {
-  return CHAVES_DA_SEDACAO.some((k) => {
-    const v = dados[k];
-    return Boolean(v && typeof v === "object" && Object.keys(v).length);
-  });
+/** O anestesista responsável da ficha, com o carimbo. */
+export function responsavelDaFicha(dados: Dados): { nome: string; carimbo: string } | null {
+  const r = equipeParaImpressao((dados.equipe as Profissional[] | undefined) ?? []).find((e) => e.funcao === "responsavel");
+  return r?.nome?.trim() ? { nome: r.nome, carimbo: carimboDe(r) } : null;
+}
+
+// ---------------------------------------------------------------------------
+// O que sai no papel: SÓ O QUE FOI PREENCHIDO (01/12/2026: "se ele não fazer
+// as fichas, não vai sair as fichas em branco"). O puxado sozinho não conta:
+// conta o que alguém tocou.
+// ---------------------------------------------------------------------------
+
+const temTexto = (v: unknown) => typeof v === "string" && v.trim() !== "";
+
+export function checklistPreenchido(dados: Dados): boolean {
+  const c = dados.checklist as Checklist | undefined;
+  if (!c || typeof c !== "object") return false;
+  if (temTexto(c.executante) || temTexto(c.enfermagem) || temTexto(c.retaguarda)) return true;
+  return CHECKLIST.some((m) => temTexto(c[m.chave]?.hora) || Object.keys(c[m.chave]?.respostas ?? {}).length > 0);
+}
+
+/** O momento do checklist já foi tocado (hora ou alguma resposta)? */
+export function momentoTocado(dados: Dados, chave: ChaveDoMomento): boolean {
+  const m = (dados.checklist as Checklist | undefined)?.[chave];
+  return temTexto(m?.hora) || Object.keys(m?.respostas ?? {}).length > 0;
+}
+
+/**
+ * A Cirurgia segura no tempo dela: quem fez a Entrada recebe a Pausa ao tocar
+ * "Início da cirurgia" e a Saída ao tocar "Fim da cirurgia". Quem pulou não é
+ * incomodado; momento já feito não abre de novo.
+ */
+export function momentoPeloMarco(dados: Dados, codigo: string): ChaveDoMomento | null {
+  const etapa: ChaveDoMomento | null = codigo === "inicio_cirurgia" ? "pausa" : codigo === "fim_cirurgia" ? "saida" : null;
+  if (!etapa || !checklistPreenchido(dados) || momentoTocado(dados, etapa)) return null;
+  return etapa;
+}
+
+/** O acompanhante anotado no checklist mora na RPA, mas sozinho não é RPA feita. */
+export function rpaPreenchida(dados: Dados): boolean {
+  const r = dados.rpa as Record<string, unknown> | undefined;
+  if (!r || typeof r !== "object") return false;
+  return Object.entries(r).some(([k, v]) => k !== "acompanhante" && k !== "vinculo"
+    && v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
+}
+
+/** As orientações são da alta para casa: saem quando foram entregues, quando o destino é casa, ou quando há texto do médico. */
+export function orientacoesParaImprimir(dados: Dados): boolean {
+  const r = (dados.rpa ?? {}) as Rpa;
+  const o = (dados.orientacoes_alta ?? {}) as OrientacoesDaAlta;
+  return r.orientacoes_entregues === true || r.destino === "domicilio" || temTexto(o.outras);
+}
+
+/** O que os botões do topo da ficha mostram ao lado do nome. */
+export function resumoDaSedacao(dados: Dados, vigentes: readonly Registro[]): { checklist: string; rpa: string } {
+  const sug = sugestoesDaFicha(dados, vigentes, responsavelDaFicha(dados));
+  const c = checklistEfetivo(dados.checklist as Checklist | undefined, sug);
+  const prontos = CHECKLIST.filter((m) => c[m.chave]?.hora && !pendentesDoMomento(m, c[m.chave]).length).length;
+  const rpa = rpaEfetiva(dados.rpa as Rpa | undefined, sug);
+  return {
+    checklist: checklistPreenchido(dados) ? `${prontos}/3` : "",
+    rpa: !rpaPreenchida(dados) ? "" : rpa.alta && !pendenciasDaAlta(rpa).length ? `alta ${rpa.alta}` : "em curso",
+  };
+}
+
+/** Encerrar trava a RPA: se ela começou e a alta não fechou, a conferência avisa. */
+export function avisoDaRpaAoEncerrar(dados: Dados, vigentes: readonly Registro[]): string | null {
+  if (!rpaPreenchida(dados)) return null;
+  const rpa = rpaEfetiva(dados.rpa as Rpa | undefined, sugestoesDaFicha(dados, vigentes, responsavelDaFicha(dados)));
+  return pendenciasDaAlta(rpa).length
+    ? "A recuperação (RPA) foi começada e a alta ainda não está completa. Encerrada a ficha, a RPA fica só para leitura."
+    : null;
 }
 
 /** Quantos itens do checklist já estão respondidos (contando o puxado). */

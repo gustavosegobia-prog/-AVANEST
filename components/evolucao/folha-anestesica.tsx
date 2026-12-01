@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { dataLocal, horaLocal } from "@/lib/data-local";
 import { Janela } from "@/components/janela";
@@ -38,7 +38,9 @@ import { IntercorrenciasNaFicha } from "@/components/intercorrencias/na-ficha";
 import { numero } from "./campos";
 import { JanelaEncerrar, JanelaEvento, JanelaGas, JanelaInfusao, JanelaLiquido, JanelaReabrir } from "./janelas-folha";
 import { PreAnestesicaDaFolha } from "./pre-da-folha";
-import { SedacaoDaFolha } from "./sedacao-da-folha";
+import { JanelaCirurgiaSegura, JanelaRpa, cirurgiaSeguraJaVista, marcarCirurgiaSeguraVista, semAssinatura } from "./sedacao-da-folha";
+import { avisoDaRpaAoEncerrar, checklistPreenchido, momentoPeloMarco, resumoDaSedacao, rpaPreenchida } from "@/lib/evolucao/sedacao-da-ficha";
+import type { ChaveDoMomento } from "@/lib/evolucao/sedacao-ambulatorial";
 import { RodapeDaFolha } from "./rodape-da-folha";
 import { ImprimirFicha } from "./imprimir-ficha";
 import { SugestoesDeDose } from "./sugestoes-de-dose";
@@ -109,6 +111,16 @@ export function FolhaAnestesica({
   const [zoom, setZoom] = useState(120);
   const [desloc, setDesloc] = useState<number | null>(null);
   const [abrir, setAbrir] = useState<Abrir | null>(null);
+  // Cirurgia segura e RPA (Res. CFM 2.471/2026), em janelas: sedacao-da-folha.tsx.
+  const [janelaSed, setJanelaSed] = useState<{ tipo: "checklist"; momento?: ChaveDoMomento; automatica?: boolean } | { tipo: "rpa" } | null>(null);
+  // Na chegada a uma ficha nova — aberta, sem checklist e sem início da
+  // anestesia —, a Cirurgia segura abre sozinha, uma vez por ficha neste
+  // aparelho. "Pular" fecha; o botão do topo traz de volta.
+  const [novaNaChegada] = useState(() => folhaInicial.status === "aberta" && !checklistPreenchido(folhaInicial.dados)
+    && !registrosIniciais.some((r) => r.tipo === "evento" && r.dados.codigo === "inicio_anestesia" && !r.anulado));
+  const vistaNoAparelho = useSyncExternalStore(semAssinatura, () => cirurgiaSeguraJaVista(folhaInicial.id), () => true);
+  const [fechouNaChegada, setFechouNaChegada] = useState(false);
+  const cirurgiaSeguraNaChegada = novaNaChegada && !vistaNoAparelho && !fechouNaChegada;
   const router = useRouter();
   // A janela de corrigir a idade: o que se digitou, e o estado do envio.
   const [editandoIdade, setEditandoIdade] = useState<{ nascimento: string; anos: string; erro: string; salvando: boolean } | null>(null);
@@ -357,6 +369,9 @@ export function FolhaAnestesica({
       // alterar o início da anestesia, como faço?"). Depois, o botão com ✎.
       mudarHora: ([...EVENTOS_DA_TELA.antes, ...EVENTOS_DA_TELA.depois] as string[]).includes(codigo) ? id : undefined,
     });
+    // A Cirurgia segura no tempo dela: a Pausa no início da cirurgia, a Saída no fim (só para quem fez a Entrada).
+    const etapa = momentoPeloMarco(dados, codigo);
+    if (etapa) setJanelaSed({ tipo: "checklist", momento: etapa, automatica: true });
   }
 
   // Um toque, uma bolsa. A trava de 2 s é contra o toque duplo sem querer —
@@ -481,7 +496,11 @@ export function FolhaAnestesica({
     router.refresh();
   }
 
-  const pendenciasEncerrar = abrir?.tipo === "encerrar" ? conferirEncerramento(dados, atuais, folha.intervalo_minutos) : [];
+  const avisoRpa = abrir?.tipo === "encerrar" ? avisoDaRpaAoEncerrar(dados, atuais) : null;
+  const pendenciasEncerrar = abrir?.tipo === "encerrar"
+    ? [...conferirEncerramento(dados, atuais, folha.intervalo_minutos), ...(avisoRpa ? [{ tipo: "aviso" as const, texto: avisoRpa }] : [])]
+    : [];
+  const sedacao = resumoDaSedacao(dados, atuais);
   const idade = paciente.idade_anos ?? (idadeDias !== null ? Math.floor(idadeDias / 365.25) : null);
   const responsavel = ((dados.equipe as Profissional[] | undefined) ?? []).find((x) => x.funcao === "responsavel");
   const responsavelNome = responsavel?.nome ?? "";
@@ -512,12 +531,25 @@ export function FolhaAnestesica({
             <button type="button" className="evoBotao icone" onClick={f.desfazerUltimo} disabled={!f.podeDesfazer} title="Desfazer">↶</button>
             <button type="button" className="evoBotao icone" onClick={f.refazerUltimo} disabled={!f.podeRefazer} title="Refazer">↷</button>
           </>}
+          {(aberta || checklistPreenchido(dados)) && (
+            <button type="button" className="evoBotao secundario" onClick={() => setJanelaSed({ tipo: "checklist" })}>
+              Cirurgia segura{sedacao.checklist && <small className="sedContaBotao">{sedacao.checklist}</small>}
+            </button>
+          )}
           <button type="button" className="evoBotao secundario" onClick={() => setAbrir({ tipo: "intercorrencias" })}>Intercorrências</button>
           <ImprimirFicha id={folha.id} className="evoBotao secundario"
             aguardar={f.pendentes.some((p) => !p.recusado)}>Imprimir</ImprimirFicha>
-          {aberta
-            ? <button type="button" className="evoBotao" onClick={() => { setErroAcao(null); setAbrir({ tipo: "encerrar" }); }}>Encerrar</button>
-            : <button type="button" className="evoBotao secundario" onClick={() => { setErroAcao(null); setAbrir({ tipo: "reabrir" }); }}>Reabrir</button>}
+          {/* RPA e Encerrar juntos: no celular quebram de linha como um par. */}
+          <span className="evoTopoFim">
+            {(aberta || rpaPreenchida(dados)) && (
+              <button type="button" className="evoBotao secundario" onClick={() => setJanelaSed({ tipo: "rpa" })} title="Recuperação pós-anestésica">
+                RPA{sedacao.rpa && <small className="sedContaBotao">{sedacao.rpa}</small>}
+              </button>
+            )}
+            {aberta
+              ? <button type="button" className="evoBotao" onClick={() => { setErroAcao(null); setAbrir({ tipo: "encerrar" }); }}>Encerrar</button>
+              : <button type="button" className="evoBotao secundario" onClick={() => { setErroAcao(null); setAbrir({ tipo: "reabrir" }); }}>Reabrir</button>}
+          </span>
         </div>
       </header>
 
@@ -834,10 +866,6 @@ export function FolhaAnestesica({
         inicioAnestesia: horarioDoMarco(atuais, "inicio_anestesia"), fimAnestesia: fimAnestesia,
       }} />
 
-      {/* Sedação ambulatorial (Res. CFM 2.471/2026): checklist, recuperação e alta, por toque e puxando da ficha. */}
-      <SedacaoDaFolha dados={dados} vigentes={atuais} onMudar={f.mudarCabecalho} leitura={!aberta}
-        telefoneDoLocal={telefoneDoLocal} localId={String(dados.local_atendimento_id ?? "") || localDaSessao?.id || null} />
-
 
       {aviso && (
         <div className="evoAviso" role="status">
@@ -933,7 +961,35 @@ export function FolhaAnestesica({
       )}
       {abrir?.tipo === "encerrar" && (
         <JanelaEncerrar pendencias={pendenciasEncerrar} encerrando={encerrando} erro={erroAcao} producao={producaoAoEncerrar}
+          rpa={(
+            // A RPA encerra junto com a ficha (01/12/2026: "quando você vai encerrar a ficha anestésica, você encerra com a RPA").
+            <section className="sedEncerrarRpa">
+              <span>
+                <b>Recuperação pós-anestésica (RPA)</b>
+                <small>{!sedacao.rpa ? "Não feita · opcional" : sedacao.rpa === "em curso" ? "Começada, sem alta" : `Feita · ${sedacao.rpa}`}</small>
+              </span>
+              <button type="button" className="evoBotao secundario" onClick={() => { setAbrir(null); setJanelaSed({ tipo: "rpa" }); }}>
+                {!sedacao.rpa ? "Fazer a RPA" : sedacao.rpa === "em curso" ? "Continuar a RPA" : "Ver a RPA"}
+              </button>
+            </section>
+          )}
           onEncerrar={() => void encerrar()} onFechar={() => setAbrir(null)} />
+      )}
+      {janelaSed?.tipo === "checklist" ? (
+        <JanelaCirurgiaSegura dados={dados} vigentes={atuais} onMudar={f.mudarCabecalho} leitura={!aberta}
+          localId={String(dados.local_atendimento_id ?? "") || localDaSessao?.id || null}
+          momento={janelaSed.momento} automatica={Boolean(janelaSed.automatica)} naChegada={false}
+          onFechar={() => { marcarCirurgiaSeguraVista(folha.id); setFechouNaChegada(true); setJanelaSed(null); }} />
+      ) : cirurgiaSeguraNaChegada && !abrir && !janelaSed && (
+        <JanelaCirurgiaSegura dados={dados} vigentes={atuais} onMudar={f.mudarCabecalho} leitura={!aberta}
+          localId={String(dados.local_atendimento_id ?? "") || localDaSessao?.id || null}
+          momento="entrada" automatica naChegada
+          onFechar={(naoAbrirMais) => { marcarCirurgiaSeguraVista(folha.id, naoAbrirMais); setFechouNaChegada(true); }} />
+      )}
+      {janelaSed?.tipo === "rpa" && (
+        <JanelaRpa dados={dados} vigentes={atuais} onMudar={f.mudarCabecalho} leitura={!aberta}
+          telefoneDoLocal={telefoneDoLocal} onFechar={() => setJanelaSed(null)}
+          onEncerrar={() => { setJanelaSed(null); setErroAcao(null); setAbrir({ tipo: "encerrar" }); }} />
       )}
       {abrir?.tipo === "reabrir" && (
         <JanelaReabrir versao={folha.versao} reabrindo={encerrando} erro={erroAcao}

@@ -8,9 +8,11 @@ import { FolhaImpressa } from "@/components/evolucao/folha-impressa";
 import { BotaoImprimirFolha } from "@/components/evolucao/botao-imprimir-folha";
 import { ImprimirAoAbrir } from "@/components/evolucao/imprimir-ao-abrir";
 import { ChecklistImpresso, OrientacoesImpressas, RpaImpressa } from "@/components/evolucao/documentos-da-sedacao";
-import { carimboDe, equipeParaImpressao, type Profissional } from "@/lib/evolucao/folha";
 import { dataDoDia, idadeParaImpressao } from "@/lib/evolucao/impressao";
-import { checklistEfetivo, rpaEfetiva, sugestoesDaFicha, usaSedacao, type OrientacoesDaAlta } from "@/lib/evolucao/sedacao-da-ficha";
+import {
+  checklistEfetivo, checklistPreenchido, orientacoesParaImprimir, responsavelDaFicha, rpaEfetiva, rpaPreenchida, sugestoesDaFicha,
+  type OrientacoesDaAlta,
+} from "@/lib/evolucao/sedacao-da-ficha";
 import type { Checklist, Rpa } from "@/lib/evolucao/sedacao-ambulatorial";
 
 export const metadata: Metadata = {
@@ -64,14 +66,15 @@ export default async function ImprimirFolhaPage({ params, searchParams }: {
   const servico = localDaFicha || local?.nome || instituicao?.nome || "";
   const atuais = vigentes((registros ?? []) as Registro[]);
 
-  // Sedação ambulatorial (Res. CFM 2.471/2026): checklist, recuperação e
-  // orientações de alta saem depois da ficha, quando a ficha os usou.
+  // Cirurgia segura e RPA (Res. CFM 2.471/2026) saem depois da ficha — SÓ O
+  // QUE FOI PREENCHIDO (01/12/2026: "se ele não fazer as fichas, não vai sair
+  // as fichas em branco"). As orientações de alta vão com a alta para casa.
   const d = (folha.dados ?? {}) as Record<string, unknown>;
   let sedacao: ReactNode = null;
-  if (usaSedacao(d)) {
-    const equipe = equipeParaImpressao((d.equipe as Profissional[] | undefined) ?? []);
-    const resp = equipe.find((e) => e.funcao === "responsavel") ?? null;
-    const sug = sugestoesDaFicha(d, atuais, resp ? { nome: resp.nome, carimbo: carimboDe(resp) } : null);
+  const [comChecklist, comRpa, comOrientacoes] = [checklistPreenchido(d), rpaPreenchida(d), orientacoesParaImprimir(d)];
+  if (comChecklist || comRpa || comOrientacoes) {
+    const resp = responsavelDaFicha(d);
+    const sug = sugestoesDaFicha(d, atuais, resp);
     const checklist = checklistEfetivo(d.checklist as Checklist | undefined, sug);
     const rpa = rpaEfetiva(d.rpa as Rpa | undefined, sug);
     const orientacoes = (d.orientacoes_alta ?? {}) as OrientacoesDaAlta;
@@ -84,16 +87,18 @@ export default async function ImprimirFolhaPage({ params, searchParams }: {
         data: dataDoDia(dataDoProcedimento),
       },
       procedimento: typeof d.procedimento === "string" ? d.procedimento : "",
-      anestesista: resp ? { nome: resp.nome, carimbo: carimboDe(resp) } : undefined,
+      anestesista: resp ?? undefined,
       executante: checklist.executante,
     };
     const rodape = `Gerado pelo AVANEST a partir da ficha · Resolução CFM 2.471/2026${folha.status === "aberta" ? " · ficha aberta" : ""}`;
     sedacao = (
       <div className="imprFolhas sedDocumentos">
-        <ChecklistImpresso cab={cab} checklist={checklist} rodape={rodape} />
-        <RpaImpressa cab={cab} rpa={rpa} rodape={rodape} />
-        <OrientacoesImpressas cab={cab} rodape={rodape} outras={orientacoes.outras} acompanhante={rpa.acompanhante} vinculo={rpa.vinculo}
-          contatos={{ telefone: orientacoes.telefone || localCadastro?.telefone || instituicao?.telefone || "", retaguarda: checklist.retaguarda }} />
+        {comChecklist && <ChecklistImpresso cab={cab} checklist={checklist} rodape={rodape} />}
+        {comRpa && <RpaImpressa cab={cab} rpa={rpa} rodape={rodape} />}
+        {comOrientacoes && (
+          <OrientacoesImpressas cab={cab} rodape={rodape} outras={orientacoes.outras} acompanhante={rpa.acompanhante} vinculo={rpa.vinculo}
+            contatos={{ telefone: orientacoes.telefone || localCadastro?.telefone || instituicao?.telefone || "", retaguarda: checklist.retaguarda }} />
+        )}
       </div>
     );
   }

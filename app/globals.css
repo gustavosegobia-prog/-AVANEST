@@ -7170,6 +7170,7 @@ html.rolagemTravada,html.rolagemTravada body{overflow:hidden}
 .evoPaciente h1{margin:0;font-size:18px;line-height:1.2;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .evoPaciente p{margin:2px 0 0;font-size:13px;color:var(--cor-tinta-fraca);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .evoTopoAcoes{display:flex;gap:8px;flex:none}
+.evoTopoFim{display:flex;gap:8px}
 .evoSituacao{flex:none;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:700;
   background:var(--cor-sucesso-suave);color:var(--cor-sucesso)}
 .evoSituacao.encerrada{background:var(--cor-superficie-suave);color:var(--cor-tinta-fraca)}
@@ -7650,19 +7651,8 @@ html.rolagemTravada,html.rolagemTravada body{overflow:hidden}
 .fcModelos a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--cor-tinta-fraca);text-decoration:underline;text-underline-offset:3px}
 .fcModelos a:hover{color:var(--cor-tinta)}
 
-/* ── Sedação ambulatorial na ficha, por toque (components/evolucao/sedacao-da-folha.tsx).
-   Fechada não atrapalha; aberta, cada conferência é um toque de 44 px. */
-.sedTela{margin:16px 0 0;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:12px}
-.sedTela>details>summary{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;
-  min-height:60px;padding:12px 44px 12px 16px;cursor:pointer;list-style:none;position:relative}
-.sedTela>details>summary::-webkit-details-marker{display:none}
-.sedTela>details>summary::after{content:"";position:absolute;right:18px;top:50%;width:9px;height:9px;margin-top:-7px;
-  border-right:2px solid var(--cor-tinta-fraca);border-bottom:2px solid var(--cor-tinta-fraca);transform:rotate(45deg);transition:transform .15s}
-.sedTela>details[open]>summary::after{transform:rotate(225deg);margin-top:-2px}
-.sedTelaCabeca{display:grid;gap:2px}
-.sedTelaCabeca b{font-size:16px}
-.sedTelaCabeca small{font-size:13px;color:var(--cor-tinta-fraca)}
-.sedTelaResumo{font-size:13.5px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+/* ── Cirurgia segura e RPA na ficha, por toque, em janelas (components/evolucao/sedacao-da-folha.tsx).
+   Cada conferência é um toque de 44 px. */
 .sedAbas{display:flex;gap:4px;padding:0 12px;border-top:1px solid var(--cor-borda);border-bottom:1px solid var(--cor-borda);overflow-x:auto;scrollbar-width:none}
 .sedAbas button{min-height:46px;padding:0 14px;border:0;border-bottom:3px solid transparent;background:none;font:inherit;font-weight:650;
   color:var(--cor-tinta-fraca);cursor:pointer;white-space:nowrap}
@@ -7728,7 +7718,18 @@ html.rolagemTravada,html.rolagemTravada body{overflow:hidden}
 .sedPendencias{padding:12px 14px;border:1px solid var(--cor-atencao);border-radius:10px;background:var(--cor-atencao-suave);font-size:14px}
 .sedPendencias ul{margin:6px 0 0;padding-left:18px;display:grid;gap:3px;list-style:disc}
 .sedPronto{margin:0;padding:12px 14px;border-radius:10px;background:var(--cor-sucesso-suave);font-weight:700}
-.sedTelaRodape{margin:0;padding:0 16px 14px;font-size:13px;color:var(--cor-tinta-fraca)}
+.sedContaBotao{margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--cor-marca-suave);color:var(--cor-marca-forte);
+  font-size:11.5px;font-weight:750;white-space:nowrap}
+.sedNaoAbrir{display:inline-flex;align-items:center;gap:8px;margin-right:auto;min-height:44px;font-size:13.5px;color:var(--cor-tinta-fraca);cursor:pointer}
+.sedNaoAbrir input{width:18px;height:18px}
+.sedRodapeInfo{margin-right:auto;align-self:center;padding:4px 10px;border-radius:999px;background:var(--cor-atencao-suave);font-size:13px;font-weight:700}
+.sedRodapeInfo.ok{background:var(--cor-sucesso-suave)}
+.sedEncerrarRpa{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:12px 14px;
+  border:1px solid var(--cor-borda);border-radius:10px;background:var(--cor-superficie-suave)}
+.sedEncerrarRpa>span{display:grid;gap:2px}
+.sedEncerrarRpa small{font-size:13px;color:var(--cor-tinta-fraca)}
+.janela .sedAbas{margin:0 0 12px;padding:0;border-top:0}
+.janela .sedPainel{padding:0}
 @media(max-width:640px){
   .sedPainel{padding:10px 8px}
   .sedCriterio{grid-template-columns:1fr;gap:4px}

@@ -340,10 +340,12 @@ export function JanelaEvento({ onConfirmar, onFechar }: {
 // ---------------------------------------------------------------------------
 // Encerrar e reabrir
 // ---------------------------------------------------------------------------
-export function JanelaEncerrar({ pendencias, encerrando, erro, producao, onEncerrar, onFechar }: {
+export function JanelaEncerrar({ pendencias, encerrando, erro, producao, rpa, onEncerrar, onFechar }: {
   pendencias: Pendencia[]; encerrando: boolean; erro: string | null;
   /** Para onde a ficha vai na Produção ao encerrar — ou por que não vai. */
   producao?: string;
+  /** A RPA encerra junto com a ficha (01/12/2026): a linha dela, com o botão de fazer ou continuar. */
+  rpa?: React.ReactNode;
   onEncerrar: () => void; onFechar: () => void;
 }) {
   const bloqueiam = pendencias.filter((p) => p.tipo !== "aviso");
@@ -357,6 +359,7 @@ export function JanelaEncerrar({ pendencias, encerrando, erro, producao, onEncer
         </button>
       </>}>
       <div className="evoForm">
+        {rpa}
         {bloqueiam.length > 0 && (
           <section className="evoConferencia vermelho">
             <header><b>Antes de encerrar, falta</b></header>
