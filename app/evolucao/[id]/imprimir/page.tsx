@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcessoAImpressao, localDaSessao } from "@/lib/evolucao/acesso";
@@ -6,6 +7,11 @@ import { vigentes, type Registro } from "@/lib/evolucao/registros";
 import { FolhaImpressa } from "@/components/evolucao/folha-impressa";
 import { BotaoImprimirFolha } from "@/components/evolucao/botao-imprimir-folha";
 import { ImprimirAoAbrir } from "@/components/evolucao/imprimir-ao-abrir";
+import { ChecklistImpresso, OrientacoesImpressas, RpaImpressa } from "@/components/evolucao/documentos-da-sedacao";
+import { carimboDe, equipeParaImpressao, type Profissional } from "@/lib/evolucao/folha";
+import { dataDoDia, idadeParaImpressao } from "@/lib/evolucao/impressao";
+import { checklistEfetivo, rpaEfetiva, sugestoesDaFicha, usaSedacao, type OrientacoesDaAlta } from "@/lib/evolucao/sedacao-da-ficha";
+import type { Checklist, Rpa } from "@/lib/evolucao/sedacao-ambulatorial";
 
 export const metadata: Metadata = {
   title: "Imprimir ficha anestésica | AVANEST",
@@ -33,14 +39,18 @@ export default async function ImprimirFolhaPage({ params, searchParams }: {
     .maybeSingle();
   if (!folha) notFound();
 
-  const [{ data: paciente }, { data: registros }, { data: instituicao }, { data: quemEncerrou }, local] = await Promise.all([
+  const localDaFichaId = String((folha.dados as Record<string, unknown> | null)?.local_atendimento_id ?? "");
+  const [{ data: paciente }, { data: registros }, { data: instituicao }, { data: quemEncerrou }, local, { data: localCadastro }] = await Promise.all([
     supabase.from("pacientes").select("nome, data_nascimento, idade_anos, sexo").eq("id", folha.patient_id).maybeSingle(),
     supabase.from("evolucao_registros").select("*").eq("evolucao_id", id).order("momento").limit(5000),
-    supabase.from("instituicoes").select("nome").eq("id", folha.institution_id).maybeSingle(),
+    supabase.from("instituicoes").select("nome, telefone").eq("id", folha.institution_id).maybeSingle(),
     folha.encerrada_por
       ? supabase.from("perfis").select("nome").eq("id", folha.encerrada_por).maybeSingle()
       : Promise.resolve({ data: null }),
     localDaSessao(supabase),
+    localDaFichaId
+      ? supabase.from("locais_atendimento").select("telefone").eq("id", localDaFichaId).maybeSingle()
+      : Promise.resolve({ data: null as { telefone: string | null } | null }),
   ]);
   if (!paciente) notFound();
   // Toda impressão fica na auditoria (29/11/2026): quem, qual ficha e quando,
@@ -51,6 +61,42 @@ export default async function ImprimirFolhaPage({ params, searchParams }: {
   // O cabeçalho: o hospital em que a ficha foi feita; sem ele, o local desta
   // sessão; sem local, o nome do grupo.
   const localDaFicha = String((folha.dados as Record<string, unknown> | null)?.local_atendimento ?? "").trim();
+  const servico = localDaFicha || local?.nome || instituicao?.nome || "";
+  const atuais = vigentes((registros ?? []) as Registro[]);
+
+  // Sedação ambulatorial (Res. CFM 2.471/2026): checklist, recuperação e
+  // orientações de alta saem depois da ficha, quando a ficha os usou.
+  const d = (folha.dados ?? {}) as Record<string, unknown>;
+  let sedacao: ReactNode = null;
+  if (usaSedacao(d)) {
+    const equipe = equipeParaImpressao((d.equipe as Profissional[] | undefined) ?? []);
+    const resp = equipe.find((e) => e.funcao === "responsavel") ?? null;
+    const sug = sugestoesDaFicha(d, atuais, resp ? { nome: resp.nome, carimbo: carimboDe(resp) } : null);
+    const checklist = checklistEfetivo(d.checklist as Checklist | undefined, sug);
+    const rpa = rpaEfetiva(d.rpa as Rpa | undefined, sug);
+    const orientacoes = (d.orientacoes_alta ?? {}) as OrientacoesDaAlta;
+    const dataDoProcedimento = typeof d.data_procedimento === "string" ? d.data_procedimento : "";
+    const cab = {
+      servico,
+      paciente: {
+        nome: paciente.nome,
+        idade: idadeParaImpressao(paciente.data_nascimento, new Date(`${dataDoProcedimento || new Date().toISOString().slice(0, 10)}T12:00:00-03:00`), paciente.idade_anos),
+        data: dataDoDia(dataDoProcedimento),
+      },
+      procedimento: typeof d.procedimento === "string" ? d.procedimento : "",
+      anestesista: resp ? { nome: resp.nome, carimbo: carimboDe(resp) } : undefined,
+      executante: checklist.executante,
+    };
+    const rodape = `Gerado pelo AVANEST a partir da ficha · Resolução CFM 2.471/2026${folha.status === "aberta" ? " · ficha aberta" : ""}`;
+    sedacao = (
+      <div className="imprFolhas sedDocumentos">
+        <ChecklistImpresso cab={cab} checklist={checklist} rodape={rodape} />
+        <RpaImpressa cab={cab} rpa={rpa} rodape={rodape} />
+        <OrientacoesImpressas cab={cab} rodape={rodape} outras={orientacoes.outras} acompanhante={rpa.acompanhante} vinculo={rpa.vinculo}
+          contatos={{ telefone: orientacoes.telefone || localCadastro?.telefone || instituicao?.telefone || "", retaguarda: checklist.retaguarda }} />
+      </div>
+    );
+  }
 
   return (
     <main className="imprPagina">
@@ -68,13 +114,14 @@ export default async function ImprimirFolhaPage({ params, searchParams }: {
       <FolhaImpressa
         folha={folha}
         paciente={paciente}
-        vigentes={vigentes((registros ?? []) as Registro[])}
-        instituicao={localDaFicha || local?.nome || instituicao?.nome || ""}
+        vigentes={atuais}
+        instituicao={servico}
         impressoPor={perfil.nome ?? ""}
         encerradaPor={(quemEncerrou as { nome?: string } | null)?.nome ?? null}
         encerradaSozinha={folha.status === "encerrada" && !folha.encerrada_por}
         agora={new Date().toISOString()}
       />
+      {sedacao}
     </main>
   );
 }

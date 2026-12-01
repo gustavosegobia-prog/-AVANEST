@@ -7643,10 +7643,100 @@ html.rolagemTravada,html.rolagemTravada body{overflow:hidden}
 .sedEmergencia{font-size:11pt;font-weight:700}
 .sedCiencia{margin-top:2mm!important;font-weight:700}
 .sedTabela.fixa{table-layout:fixed}
+.sedTabela.fixa .largo{width:auto}
+@media print{.sedDocumentos{break-before:page}}
 .sedVazioTopo{font-weight:400!important;font-size:6pt!important;opacity:.85;text-transform:uppercase;letter-spacing:.04em}
 .fcModelos{margin:24px 0 0;font-size:14px}
 .fcModelos a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--cor-tinta-fraca);text-decoration:underline;text-underline-offset:3px}
 .fcModelos a:hover{color:var(--cor-tinta)}
+
+/* ── Sedação ambulatorial na ficha, por toque (components/evolucao/sedacao-da-folha.tsx).
+   Fechada não atrapalha; aberta, cada conferência é um toque de 44 px. */
+.sedTela{margin:16px 0 0;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:12px}
+.sedTela>details>summary{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;
+  min-height:60px;padding:12px 44px 12px 16px;cursor:pointer;list-style:none;position:relative}
+.sedTela>details>summary::-webkit-details-marker{display:none}
+.sedTela>details>summary::after{content:"";position:absolute;right:18px;top:50%;width:9px;height:9px;margin-top:-7px;
+  border-right:2px solid var(--cor-tinta-fraca);border-bottom:2px solid var(--cor-tinta-fraca);transform:rotate(45deg);transition:transform .15s}
+.sedTela>details[open]>summary::after{transform:rotate(225deg);margin-top:-2px}
+.sedTelaCabeca{display:grid;gap:2px}
+.sedTelaCabeca b{font-size:16px}
+.sedTelaCabeca small{font-size:13px;color:var(--cor-tinta-fraca)}
+.sedTelaResumo{font-size:13.5px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.sedAbas{display:flex;gap:4px;padding:0 12px;border-top:1px solid var(--cor-borda);border-bottom:1px solid var(--cor-borda);overflow-x:auto;scrollbar-width:none}
+.sedAbas button{min-height:46px;padding:0 14px;border:0;border-bottom:3px solid transparent;background:none;font:inherit;font-weight:650;
+  color:var(--cor-tinta-fraca);cursor:pointer;white-space:nowrap}
+.sedAbas button.ativa{color:var(--cor-marca-forte);border-bottom-color:var(--cor-marca)}
+.sedPainel{padding:12px}
+.sedPainel>div{display:grid;gap:12px}
+.sedMomentoTela{margin:0;padding:10px 12px 12px;border:1px solid var(--cor-borda);border-radius:10px;display:grid;gap:10px;min-width:0}
+.sedMomentoTela legend{padding:0 6px;font-weight:750;font-size:15px}
+.sedMomentoTela legend small{margin-left:4px;font-weight:500;font-size:13px;color:var(--cor-tinta-fraca)}
+.sedMomentoTela>ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.sedMomentoTopo{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.sedHoraTela{display:inline-flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.sedHoraTela label,.sedMini,.sedMiniGrupo{display:grid;gap:4px;font-size:12.5px;color:var(--cor-tinta-fraca)}
+.sedHoraTela input,.sedMini input{min-height:44px;padding:0 10px;border:1px solid var(--cor-borda-forte);border-radius:8px;
+  font:inherit;font-size:16px;background:var(--cor-superficie);color:var(--cor-tinta);font-variant-numeric:tabular-nums}
+.sedAgora{min-height:44px;padding:0 12px;border:1px solid var(--cor-borda-forte);border-radius:8px;background:var(--cor-superficie);
+  font:inherit;font-weight:650;color:var(--cor-tinta);cursor:pointer}
+.sedFalta{margin-left:auto;align-self:center;padding:4px 10px;border-radius:999px;background:var(--cor-atencao-suave);
+  color:var(--cor-tinta);font-size:13px;font-weight:700}
+.sedFalta.ok{background:var(--cor-sucesso-suave)}
+.sedItemTela{display:grid;gap:6px;padding:10px 8px 10px 12px;border-left:3px solid var(--cor-borda);border-radius:0 8px 8px 0}
+.sedItemTela.ok{border-left-color:var(--cor-sucesso)}
+.sedItemTela>p{margin:0;font-size:15px;line-height:1.4}
+.sedItemTela>p em{font-style:normal;font-size:12px;color:var(--cor-tinta-fraca)}
+.sedDica{margin:0;font-size:13px;line-height:1.4;color:var(--cor-tinta-fraca)}
+.sedToques{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sedToque{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--cor-borda-forte);
+  border-radius:999px;background:var(--cor-superficie);color:var(--cor-tinta);font:inherit;font-size:14.5px;font-weight:600;cursor:pointer}
+.sedToque:hover:not(:disabled){border-color:var(--cor-marca)}
+.sedToque.ativo{background:var(--cor-marca);border-color:var(--cor-marca);color:var(--cor-marca-contraste)}
+.sedToque.perigo.ativo{background:var(--cor-perigo-forte);border-color:var(--cor-perigo-forte);color:#fff}
+.sedToque:disabled{cursor:default}
+.sedToque b{font-variant-numeric:tabular-nums}
+.sedDaFicha{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:var(--cor-marca-suave);
+  color:var(--cor-marca-forte);font-size:11.5px;font-weight:700;white-space:nowrap}
+.sedDetalhe{display:grid;gap:8px}
+.sedSugestao{justify-self:start;min-height:40px;padding:0 12px;border:1px dashed var(--cor-borda-forte);border-radius:8px;
+  background:none;font:inherit;color:var(--cor-tinta);cursor:pointer}
+.sedAcompanhante{display:grid;gap:8px}
+.sedEscalaTela{display:grid;gap:8px}
+.sedCriterio{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px;align-items:center}
+.sedCriterioNome{font-size:14px;font-weight:650}
+.sedEscalaTela .sedToques{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.sedEscalaTela .sedToque{justify-content:flex-start;padding:4px 10px;border-radius:10px;font-size:13px;line-height:1.2;text-align:left}
+.sedSoma{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;font-size:14px}
+.sedSubtitulo{margin:4px 0 0;font-size:14px;font-weight:750}
+.sedLinhaTela{display:grid;gap:6px}
+.sedRotulo{font-size:13px;font-weight:650;color:var(--cor-tinta-fraca)}
+.sedMedidas{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.sedMedida{position:relative;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:10px 44px 10px 10px;
+  border:1px solid var(--cor-borda);border-radius:10px;background:var(--cor-superficie-suave)}
+.sedMini input{width:78px}
+.sedMini.hora input{width:124px}
+.sedMini.obs{flex:1 1 220px}
+.sedMini.obs input{width:100%}
+.sedDor{display:flex;flex-wrap:wrap;gap:4px}
+.sedDor .sedToque{min-width:42px;padding:0;justify-content:center}
+.sedRemover{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;border-radius:8px;background:none;
+  font-size:22px;line-height:1;color:var(--cor-tinta-fraca);cursor:pointer}
+.sedRemover:hover{background:var(--cor-perigo-suave);color:var(--cor-perigo-forte)}
+.sedMeds{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14.5px}
+.sedEquipe{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:end}
+.sedPendencias{padding:12px 14px;border:1px solid var(--cor-atencao);border-radius:10px;background:var(--cor-atencao-suave);font-size:14px}
+.sedPendencias ul{margin:6px 0 0;padding-left:18px;display:grid;gap:3px;list-style:disc}
+.sedPronto{margin:0;padding:12px 14px;border-radius:10px;background:var(--cor-sucesso-suave);font-weight:700}
+.sedTelaRodape{margin:0;padding:0 16px 14px;font-size:13px;color:var(--cor-tinta-fraca)}
+@media(max-width:640px){
+  .sedPainel{padding:10px 8px}
+  .sedCriterio{grid-template-columns:1fr;gap:4px}
+  .sedFalta{margin-left:0}
+  .sedAbas button{flex:1;padding:0 8px}
+  .sedDor{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  .sedDor .sedToque{min-width:0}
+}
 
 /* ── Alergia × medicamento (lib/evolucao/alergias.ts) ───────────────────────
    Vermelho só onde há conflito de verdade. A situação da alergia aparece em

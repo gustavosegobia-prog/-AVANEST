@@ -38,6 +38,7 @@ import { IntercorrenciasNaFicha } from "@/components/intercorrencias/na-ficha";
 import { numero } from "./campos";
 import { JanelaEncerrar, JanelaEvento, JanelaGas, JanelaInfusao, JanelaLiquido, JanelaReabrir } from "./janelas-folha";
 import { PreAnestesicaDaFolha } from "./pre-da-folha";
+import { SedacaoDaFolha } from "./sedacao-da-folha";
 import { RodapeDaFolha } from "./rodape-da-folha";
 import { ImprimirFicha } from "./imprimir-ficha";
 import { SugestoesDeDose } from "./sugestoes-de-dose";
@@ -78,13 +79,15 @@ const agoraMs = () => Date.now();
 const fmt = (v: number, casas = 2) => v.toLocaleString("pt-BR", { maximumFractionDigits: casas });
 
 export function FolhaAnestesica({
-  folhaInicial, paciente, registrosIniciais, regras, medicos, eu, instituicao = "", localDaSessao = null,
+  folhaInicial, paciente, registrosIniciais, regras, medicos, eu, instituicao = "", localDaSessao = null, telefoneDoLocal = null,
 }: {
   folhaInicial: Folha;
   /** O nome do serviço, como sai no alto da folha impressa. */
   instituicao?: string;
   /** O hospital do alfinete no topo do painel (lib/evolucao/acesso.ts). */
   localDaSessao?: { id: string; nome: string } | null;
+  /** Para as orientações de alta da sedação ambulatorial. */
+  telefoneDoLocal?: string | null;
   paciente: PacienteDaFolha & { id: string };
   registrosIniciais: Registro[];
   regras: RegraDeDose[];
@@ -830,6 +833,10 @@ export function FolhaAnestesica({
         sinais={sinaisDaSaida(atuais)} marcos={{
         inicioAnestesia: horarioDoMarco(atuais, "inicio_anestesia"), fimAnestesia: fimAnestesia,
       }} />
+
+      {/* Sedação ambulatorial (Res. CFM 2.471/2026): checklist, recuperação e alta, por toque e puxando da ficha. */}
+      <SedacaoDaFolha dados={dados} vigentes={atuais} onMudar={f.mudarCabecalho} leitura={!aberta}
+        telefoneDoLocal={telefoneDoLocal} localId={String(dados.local_atendimento_id ?? "") || localDaSessao?.id || null} />
 
 
       {aviso && (
