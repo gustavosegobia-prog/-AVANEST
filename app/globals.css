@@ -4495,6 +4495,12 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
    administra, o Remover ao lado. Em coluna eles dobrariam a altura da linha
    num mês em que só um dos dois é usado. */
 .plantaoDetalheAcoes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* Mudar horário (01/12/2026): embaixo da linha do plantão, a largura toda. */
+.plantaoHorarioEditor{flex-basis:100%;display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:12px;
+  border-radius:12px;background:var(--cor-superficie-suave)}
+.plantaoHorarioEditor input[type="time"]{height:40px;border:1px solid var(--cor-borda-forte);border-radius:9px;
+  padding:0 10px;font:inherit;background:var(--cor-superficie);color:var(--cor-tinta)}
+.plantaoHorarioConta{flex-basis:100%;color:var(--cor-tinta-fraca);font-size:13px}
 /* O valor e a execução do SEU plantão no painel do dia (03/11/2026). Rótulo
    pequeno em cima de cada campo: o painel não tem cabeçalho de colunas como a
    lista tinha, e um campo de número sem nome não diz o que guarda. */

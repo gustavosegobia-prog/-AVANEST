@@ -34,7 +34,7 @@ import {
 import { hoje, dataLocal, mesAtual, somarMeses, ultimoDiaDoMes } from "@/lib/data-local";
 import {
   contagem, contagemEscrita, dataCurta, diaDaSemanaCurto, diasDaSemana, emOrdemDoDia, faltamConfirmar, filtrarEscala, filtrosAtivos,
-  horarioEscrito, inicioDaSemana, OPCOES_DE_SITUACAO, pendenciasDaEscala, semanaEscrita, situacaoDaConfirmacao,
+  horarioEscrito, horarioNovoEscrito, inicioDaSemana, OPCOES_DE_SITUACAO, pendenciasDaEscala, semanaEscrita, situacaoDaConfirmacao,
   situacaoDaExecucao, situacaoDoPagamento, somarDias, valorAusente, FILTROS_DA_ESCALA,
   type FiltroDeSituacao, type FiltrosDaEscala, type Situacao,
 } from "@/lib/escala-painel";
@@ -1449,7 +1449,7 @@ export function Plantoes({
     return null;
   }
 
-  async function atualizar(id: string, campos: Partial<Plantao>) {
+  async function atualizar(id: string, campos: Partial<Plantao>): Promise<boolean> {
     setErro("");
     const supabase = createClient();
     const { error } = await supabase.from("plantoes")
@@ -1473,8 +1473,35 @@ export function Plantoes({
     // A mensagem do banco vem inteira. As recusas daqui são regras de escala —
     // "este plantão é do grupo, passe para um colega" —, e traduzir isso para
     // "não foi possível salvar" esconde justamente a parte que diz o que fazer.
-    if (error) { setErro(error.message || "Não foi possível salvar a alteração."); return; }
+    if (error) { setErro(error.message || "Não foi possível salvar a alteração."); return false; }
     void carregar();
+    return true;
+  }
+
+  /**
+   * MUDAR SÓ O HORÁRIO (01/12/2026: "se eu só quiser alterar o horário, como
+   * que eu faço?"). Antes era remover e lançar de novo, perdendo a
+   * confirmação. Quem pode, decide o banco (plantao_do_grupo_protegido): quem
+   * monta a escala, em qualquer plantão do grupo; o médico, nos privados.
+   *
+   * Mudar o horário zera a confirmação no banco — o colega confirmou OUTRO
+   * horário, e recebe o aviso (plantao_alterado, em `atualizar`). No SEU
+   * plantão quem mudou foi quem faz: a confirmação volta na mesma hora.
+   */
+  async function mudarHorario(p: Plantao, inicio: string, fim: string): Promise<boolean> {
+    setAviso("");
+    const ok = await atualizar(p.id, { hora_inicio: inicio, hora_fim: fim });
+    if (!ok) return false;
+    const meu = p.perfil_id === perfilId;
+    if (meu && p.confirmado_em) {
+      await createClient().from("plantoes").update({ confirmado_em: new Date().toISOString() }).eq("id", p.id);
+      void carregar();
+      onAvisosMudaram?.();
+    }
+    setAviso(meu
+      ? `Horário alterado para ${inicio}–${fim}.`
+      : `Horário alterado para ${inicio}–${fim}. ${nomePorId.get(p.perfil_id) ?? "O colega"} recebe um aviso${p.confirmado_em ? " e confirma de novo" : ""}.`);
+    return true;
   }
 
   /**
@@ -3187,6 +3214,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
               nomePorId={nomePorId} localPorId={localPorId}
               onLancar={lancar} onLancarAvulso={(d, p) => setLancando({ dia: d, para: p })}
               onRemover={remover} onPassar={(p) => setPedindoTroca(p)}
+              onHorario={mudarHorario}
               onConfirmar={(p) => void confirmar(p)}
               onValor={gravarValor} onExecucao={mudarExecucao}
               repetir={ofertaNoDiaAberto ? ofertaDeRepetir : null}
@@ -3550,7 +3578,7 @@ function SeloDeSituacao({ s, dimensao }: { s: Situacao; dimensao: "Confirmação
 function DiaDetalhe({
   dia, plantoes, modelos, colegas, apelidos, corPorMedico,
   perfilId, ehAdmin, pessoal, institutionId, conveniosConhecidos,
-  nomePorId, localPorId, onLancar, onLancarAvulso, onRemover, onPassar, onConfirmar, onValor, onExecucao,
+  nomePorId, localPorId, onLancar, onLancarAvulso, onRemover, onPassar, onHorario, onConfirmar, onValor, onExecucao,
   repetir, onFechar,
 }: {
   dia: string; plantoes: Plantao[]; modelos: Modelo[]; perfilId: string;
@@ -3562,6 +3590,8 @@ function DiaDetalhe({
   onLancarAvulso: (dia: string, para: string) => void;
   onRemover: (id: string) => void;
   onPassar: (p: Plantao) => void;
+  /** Grava o novo início e fim; devolve se deu certo. */
+  onHorario: (p: Plantao, inicio: string, fim: string) => Promise<boolean>;
   onConfirmar: (p: Plantao) => void;
   /** O texto digitado no campo do valor; quem chama decide se grava. */
   onValor: (p: Plantao, digitado: string) => void;
@@ -3571,6 +3601,25 @@ function DiaDetalhe({
   onFechar: () => void;
 }) {
   const [d, mm, aa] = [dia.slice(8, 10), dia.slice(5, 7), dia.slice(0, 4)];
+  // Mudar horário: um plantão por vez, aberto embaixo da linha dele.
+  const [horario, setHorario] = useState<{ id: string; inicio: string; fim: string } | null>(null);
+  const [gravandoHorario, setGravandoHorario] = useState(false);
+  // A mesma regra do banco (plantao_do_grupo_protegido): quem monta a escala
+  // muda o do grupo; o médico, o privado dele. Cancelado não se mexe.
+  const podeMudarHorario = (p: Plantao) => p.situacao !== "cancelado"
+    && (p.perfil_id === perfilId ? (ehAdmin || p.privado) : (ehAdmin && !p.privado));
+  const abrirHorario = (p: Plantao) =>
+    setHorario({ id: p.id, inicio: p.hora_inicio.slice(0, 5), fim: p.hora_fim.slice(0, 5) });
+  async function salvarHorario(p: Plantao) {
+    if (!horario || !horario.inicio || !horario.fim) return;
+    setGravandoHorario(true);
+    const ok = await onHorario(p, horario.inicio, horario.fim);
+    setGravandoHorario(false);
+    if (ok) setHorario(null);
+  }
+  const botaoHorario = (p: Plantao) => podeMudarHorario(p) && horario?.id !== p.id ? (
+    <button className="outlineClinical" onClick={() => abrirHorario(p)}>Mudar horário</button>
+  ) : null;
   // A anotação se liga ao plantão quando não há dúvida de qual é. Com dois
   // turnos seus no mesmo dia, escolher um por conta própria seria chute.
   const meusDoDia = plantoes.filter((p) => p.perfil_id === perfilId && p.situacao !== "cancelado");
@@ -3725,13 +3774,39 @@ function DiaDetalhe({
                   {p.aberto_para_troca ? "Trocar de novo" : "Passar plantão"}
                 </button>
               )}
+              {botaoHorario(p)}
               {(ehAdmin || p.privado) && (
                 <button className="outlineClinical red" onClick={() => onRemover(p.id)}>Remover</button>
               )}
             </span>
           ) : ehAdmin
-            ? <button className="outlineClinical red" onClick={() => onRemover(p.id)}>Remover</button>
+            ? (
+              <span className="plantaoDetalheAcoes">
+                {botaoHorario(p)}
+                <button className="outlineClinical red" onClick={() => onRemover(p.id)}>Remover</button>
+              </span>
+            )
             : <span className="statusChip paused">de colega</span>}
+          {horario?.id === p.id && (() => {
+            const completo = Boolean(horario.inicio && horario.fim);
+            return (
+              <div className="plantaoHorarioEditor" role="group" aria-label="Mudar o horário do plantão">
+                <label className="plantaoDiaCampo"><small>Início</small>
+                  <input type="time" value={horario.inicio} onChange={(e) => setHorario({ ...horario, inicio: e.target.value })} /></label>
+                <label className="plantaoDiaCampo"><small>Fim</small>
+                  <input type="time" value={horario.fim} onChange={(e) => setHorario({ ...horario, fim: e.target.value })} /></label>
+                <small className="plantaoHorarioConta">
+                  {completo ? `Fica ${horarioNovoEscrito(horario.inicio, horario.fim)}` : "Preencha início e fim."}
+                  {p.perfil_id !== perfilId && p.confirmado_em ? " · o colega recebe aviso e confirma de novo" : ""}
+                </small>
+                <span className="plantaoDetalheAcoes">
+                  <button className="primaryClinical" disabled={gravandoHorario || !completo}
+                    onClick={() => void salvarHorario(p)}>{gravandoHorario ? "Salvando…" : "Salvar horário"}</button>
+                  <button className="outlineClinical" disabled={gravandoHorario} onClick={() => setHorario(null)}>Cancelar</button>
+                </span>
+              </div>
+            );
+          })()}
         </div>
       ))}
 
