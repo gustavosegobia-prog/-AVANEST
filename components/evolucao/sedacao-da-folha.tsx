@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Janela } from "@/components/janela";
 import {
   ALDRETE_MODIFICADO, CHECKLIST, DESTINOS, NOTA_PARA_ALTA, PADSS,
   duracaoEscrita, minutosNaRpa, pendenciasDaAlta, pendentesDoMomento, respostaValida, somaDaEscala,
@@ -8,33 +9,44 @@ import {
   type Pontos, type RespostaDoItem, type Rpa,
 } from "@/lib/evolucao/sedacao-ambulatorial";
 import {
-  checklistEfetivo, progressoDoChecklist, rpaEfetiva, sugestoesDaFicha, usaSedacao, type OrientacoesDaAlta,
+  checklistEfetivo, responsavelDaFicha, rpaEfetiva, sugestoesDaFicha, type OrientacoesDaAlta,
 } from "@/lib/evolucao/sedacao-da-ficha";
-import { carimboDe, equipeParaImpressao, type Profissional } from "@/lib/evolucao/folha";
 import type { Registro } from "@/lib/evolucao/registros";
 
-// CHECKLIST, RECUPERAÇÃO E ALTA NA FICHA, POR TOQUE (01/12/2026: "tem como
-// colocar tudo ao toque para ficar mais rápido").
+// CIRURGIA SEGURA E RPA NA FICHA, POR TOQUE (01/12/2026).
 //
-// A Resolução CFM 2.471/2026 pede os três documentos na sedação ambulatorial;
-// aqui eles se preenchem com toques, e o que a pré-anestésica e a ficha já
-// sabem vem puxado (lib/evolucao/sedacao-da-ficha.ts) — com a etiqueta "da
-// ficha" para o médico ver de onde veio. Opcional: fechado, não atrapalha
-// quem não faz sedação ambulatorial; usado, sai junto na impressão.
+// O caminho do médico, nas palavras de quem pediu: "abrir a ficha ... aparecer
+// [a] cirurgia segura. Se ele quiser ele faz, senão ele pode pular. Daí fazer
+// ficha anestésica. Daí lá do lado de encerrar ... colocar recuperação
+// pós-anestésica. Daí ele abre e faz. Se não quiser também não faz."
 //
-// Grava pelo mesmo caminho do cabeçalho (dados.checklist, dados.rpa,
-// dados.orientacoes_alta). Ficha encerrada fica só para leitura.
+// Por isso são duas JANELAS, e não uma seção no pé da ficha:
+// - Cirurgia segura: abre sozinha na chegada a uma ficha nova (uma vez por
+//   ficha neste aparelho), com "Pular"; depois fica no botão do topo;
+// - RPA: o botão ao lado de "Encerrar" (recuperação, alta e orientações).
+//
+// Tudo por toque; o que a pré e a ficha já sabem vem puxado
+// (lib/evolucao/sedacao-da-ficha.ts), com a etiqueta "da ficha". Grava pelo
+// caminho do cabeçalho (dados.checklist, dados.rpa, dados.orientacoes_alta).
+// Na impressão sai só o que foi preenchido.
 
 type Dados = Record<string, unknown>;
-type Aba = "checklist" | "rpa" | "alta";
+type AbaDaRpa = "rpa" | "alta";
 
-const CHAVE_ABERTA = "avanest:sedacao-aberta";
 const chaveDoLocal = (o: string, local?: string | null) => `avanest:${o}:${local ?? "sem-local"}`;
 const ler = (k: string) => { try { return localStorage.getItem(k) ?? ""; } catch { return ""; } };
 const gravar = (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* sem armazenamento */ } };
 
-// Lido na hora de desenhar (e vazio no servidor), sem efeito que muda estado.
-const semAssinatura = () => () => {};
+/** Para ler o armazenamento do aparelho com useSyncExternalStore (vazio no servidor). */
+export const semAssinatura = () => () => {};
+const CHAVE_SEM_CHEGADA = "avanest:cirurgia-segura-na-chegada";
+const chaveVista = (fichaId: string) => `avanest:cirurgia-segura-vista:${fichaId}`;
+/** A Cirurgia segura já abriu nesta ficha (ou o médico pediu para não abrir mais sozinha). */
+export const cirurgiaSeguraJaVista = (fichaId: string) => ler(CHAVE_SEM_CHEGADA) === "nao" || ler(chaveVista(fichaId)) === "1";
+export function marcarCirurgiaSeguraVista(fichaId: string, naoAbrirMais = false) {
+  gravar(chaveVista(fichaId), "1");
+  if (naoAbrirMais) gravar(CHAVE_SEM_CHEGADA, "nao");
+}
 
 const HORA = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const agora = () => HORA.format(new Date());
@@ -45,73 +57,89 @@ const INTERCORRENCIAS = ["Náusea", "Vômito", "Dor", "Hipotensão", "Dessatura�
 const NOTIFICACAO = ["Notivisa", "Núcleo de Segurança do Paciente"];
 const NVPO: Array<[NonNullable<MedidaDaRpa["nvpo"]>, string]> = [["nao", "Não"], ["nausea", "Náusea"], ["vomito", "Vômito"]];
 
-export function SedacaoDaFolha({ dados, vigentes, onMudar, leitura, telefoneDoLocal, localId }: {
-  dados: Dados; vigentes: readonly Registro[]; onMudar: (m: Record<string, unknown>) => void; leitura: boolean;
-  telefoneDoLocal?: string | null; localId?: string | null;
-}) {
-  const equipe = equipeParaImpressao((dados.equipe as Profissional[] | undefined) ?? []);
-  const resp = equipe.find((e) => e.funcao === "responsavel") ?? null;
-  const responsavel = resp ? { nome: resp.nome, carimbo: carimboDe(resp) } : null;
-  const sug = useMemo(() => sugestoesDaFicha(dados, vigentes, responsavel), [dados, vigentes, responsavel?.nome, responsavel?.carimbo]); // eslint-disable-line react-hooks/exhaustive-deps
+type Props = { dados: Dados; vigentes: readonly Registro[]; onMudar: (m: Record<string, unknown>) => void; leitura: boolean };
 
+/** O salvo, o puxado e o que vale, para as duas janelas. */
+function useSedacao({ dados, vigentes, onMudar }: Props) {
+  const responsavel = responsavelDaFicha(dados);
+  const sug = useMemo(() => sugestoesDaFicha(dados, vigentes, responsavel), [dados, vigentes, responsavel?.nome, responsavel?.carimbo]); // eslint-disable-line react-hooks/exhaustive-deps
   const checklistSalvo = (dados.checklist ?? {}) as Checklist;
   const rpaSalva = (dados.rpa ?? {}) as Rpa;
-  const orientacoes = (dados.orientacoes_alta ?? {}) as OrientacoesDaAlta;
-  const checklist = checklistEfetivo(checklistSalvo, sug);
-  const rpa = rpaEfetiva(rpaSalva, sug);
+  return {
+    sug, checklistSalvo, rpaSalva,
+    checklist: checklistEfetivo(checklistSalvo, sug),
+    rpa: rpaEfetiva(rpaSalva, sug),
+    orientacoes: (dados.orientacoes_alta ?? {}) as OrientacoesDaAlta,
+    mudarChecklist: (novo: Checklist) => onMudar({ checklist: novo }),
+    mudarRpa: (novo: Rpa, extra: Record<string, unknown> = {}) => onMudar({ rpa: novo, ...extra }),
+    mudarOrientacoes: (novo: OrientacoesDaAlta) => onMudar({ orientacoes_alta: novo }),
+  };
+}
 
-  const [aba, setAba] = useState<Aba>("checklist");
-  // Abre sozinha quando a ficha já usa, ou quando o médico deixou aberta da
-  // última vez. Função de ref estável, como em painel-recolhivel.tsx: aplica
-  // uma vez, antes de pintar; depois o <details> é de quem toca.
-  const usaNaChegada = useRef(usaSedacao(dados));
-  const aplicarAbertura = useCallback((el: HTMLDetailsElement | null) => {
-    if (el) el.open = usaNaChegada.current || ler(CHAVE_ABERTA) === "1";
-  }, []);
-
-  const mudarChecklist = (novo: Checklist) => onMudar({ checklist: novo });
-  const mudarRpa = (novo: Rpa, extra: Record<string, unknown> = {}) => onMudar({ rpa: novo, ...extra });
-  const mudarOrientacoes = (novo: OrientacoesDaAlta) => onMudar({ orientacoes_alta: novo });
-
-  const { feitos, total } = progressoDoChecklist(checklist);
-  const pendAlta = pendenciasDaAlta(rpa);
-  const resumoRpa = rpa.alta && !pendAlta.length ? `alta às ${rpa.alta}` : rpa.entrada ? `na recuperação desde ${rpa.entrada}` : "sem entrada";
-
+export function JanelaCirurgiaSegura({ momento, automatica, naChegada, localId, onFechar, ...props }: Props & {
+  /** Só um momento (o do marco que acabou de ser tocado); sem ele, os três. */
+  momento?: ChaveDoMomento;
+  /** Abriu sozinha (na chegada, ou por um marco): oferece "Pular". */
+  automatica: boolean;
+  /** Abriu sozinha na chegada a uma ficha nova: oferece "não abrir mais". */
+  naChegada: boolean;
+  localId?: string | null; onFechar: (naoAbrirMais?: boolean) => void;
+}) {
+  const s = useSedacao(props);
+  const [naoAbrir, setNaoAbrir] = useState(false);
+  const m = momento ? CHECKLIST.find((x) => x.chave === momento) : undefined;
   return (
-    <section className="sedTela" aria-labelledby="sed-titulo">
-      <details ref={aplicarAbertura} onToggle={(e) => gravar(CHAVE_ABERTA, (e.currentTarget as HTMLDetailsElement).open ? "1" : "")}>
-        <summary>
-          <span className="sedTelaCabeca">
-            <b id="sed-titulo">Sedação ambulatorial</b>
-            <small>Checklist, recuperação e alta · Res. CFM 2.471/2026 · opcional</small>
-          </span>
-          <span className="sedTelaResumo">Checklist {feitos}/{total} · {resumoRpa}</span>
-        </summary>
+    <Janela titulo={m ? `Cirurgia segura · ${m.titulo}` : "Cirurgia segura"} largura="larga" onFechar={() => onFechar(naoAbrir)}
+      subtitulo={m
+        ? `${m.quando}. Opcional: faça agora, ou pule e volte pelo botão do topo da ficha.`
+        : "Lista de verificação de segurança cirúrgica · Res. CFM 2.471/2026"}
+      rodape={automatica ? <>
+        {naChegada && (
+          <label className="sedNaoAbrir"><input type="checkbox" checked={naoAbrir} onChange={(e) => setNaoAbrir(e.target.checked)} /> Não abrir sozinha nas próximas fichas</label>
+        )}
+        <button type="button" className="evoBotao secundario" onClick={() => onFechar(naoAbrir)}>Pular</button>
+        <button type="button" className="evoBotao" onClick={() => onFechar(naoAbrir)}>Pronto</button>
+      </> : <button type="button" className="evoBotao" onClick={() => onFechar()}>Voltar para a ficha</button>}>
+      <PainelChecklist so={momento} checklist={s.checklist} salvo={s.checklistSalvo} sug={s.sug} leitura={props.leitura} localId={localId}
+        rpa={s.rpa} rpaSalva={s.rpaSalva} onChecklist={s.mudarChecklist} onRpa={s.mudarRpa} />
+    </Janela>
+  );
+}
 
-        <div className="sedAbas" role="tablist" aria-label="Documentos da sedação ambulatorial">
-          {([["checklist", "Checklist"], ["rpa", "Recuperação"], ["alta", "Alta"]] as Array<[Aba, string]>).map(([a, rot]) => (
-            <button key={a} type="button" role="tab" id={`sed-aba-${a}`} aria-selected={aba === a} aria-controls={`sed-painel-${a}`}
-              className={aba === a ? "ativa" : ""} onClick={() => setAba(a)}>{rot}</button>
-          ))}
-        </div>
-
-        <div role="tabpanel" id={`sed-painel-${aba}`} aria-labelledby={`sed-aba-${aba}`} className="sedPainel">
-          {aba === "checklist" && (
-            <PainelChecklist checklist={checklist} salvo={checklistSalvo} sug={sug} leitura={leitura} localId={localId}
-              rpa={rpa} rpaSalva={rpaSalva} onChecklist={mudarChecklist} onRpa={mudarRpa} />
-          )}
-          {aba === "rpa" && (
-            <PainelRpa rpa={rpa} salva={rpaSalva} sug={sug} leitura={leitura} onRpa={mudarRpa} />
-          )}
-          {aba === "alta" && (
-            <PainelAlta rpa={rpa} salva={rpaSalva} sug={sug} leitura={leitura} orientacoes={orientacoes}
-              telefoneDoLocal={telefoneDoLocal} pendencias={pendAlta} saida={(dados.saida ?? {}) as Dados}
-              onRpa={mudarRpa} onOrientacoes={mudarOrientacoes} />
-          )}
-        </div>
-        <p className="sedTelaRodape">Os três documentos saem junto quando você imprime a ficha. A recuperação se preenche antes de encerrar.</p>
-      </details>
-    </section>
+export function JanelaRpa({ telefoneDoLocal, onFechar, onEncerrar, ...props }: Props & {
+  telefoneDoLocal?: string | null; onFechar: () => void;
+  /** A RPA fecha junto com a ficha: leva à conferência de encerrar. */
+  onEncerrar?: () => void;
+}) {
+  const s = useSedacao(props);
+  const [aba, setAba] = useState<AbaDaRpa>(s.rpaSalva.alta || s.rpaSalva.aldrete_alta ? "alta" : "rpa");
+  const pendencias = pendenciasDaAlta(s.rpa);
+  return (
+    <Janela titulo="Recuperação pós-anestésica (RPA)" largura="larga" onFechar={onFechar}
+      subtitulo={props.leitura ? "Ficha encerrada: só leitura." : "Opcional. Ao dar a alta, encerre a ficha por aqui: a RPA fecha junto com ela."}
+      rodape={<>
+        <span className={`sedRodapeInfo${pendencias.length ? "" : " ok"}`}>
+          {pendencias.length ? `${pendencias.length} ${pendencias.length === 1 ? "pendência" : "pendências"} para a alta` : "Pronto para a alta"}
+        </span>
+        <button type="button" className="evoBotao secundario" onClick={onFechar}>Voltar para a ficha</button>
+        {!props.leitura && onEncerrar && (
+          <button type="button" className="evoBotao" onClick={onEncerrar}>{pendencias.length ? "Encerrar a ficha" : "Dar alta e encerrar a ficha"}</button>
+        )}
+      </>}>
+      <div className="sedAbas" role="tablist" aria-label="Recuperação e alta">
+        {([["rpa", "Recuperação"], ["alta", "Alta e orientações"]] as Array<[AbaDaRpa, string]>).map(([a, rot]) => (
+          <button key={a} type="button" role="tab" id={`sed-aba-${a}`} aria-selected={aba === a} aria-controls={`sed-painel-${a}`}
+            className={aba === a ? "ativa" : ""} onClick={() => setAba(a)}>{rot}</button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`sed-painel-${aba}`} aria-labelledby={`sed-aba-${aba}`} className="sedPainel">
+        {aba === "rpa"
+          ? <PainelRpa rpa={s.rpa} salva={s.rpaSalva} sug={s.sug} leitura={props.leitura} onRpa={s.mudarRpa} />
+          : <PainelAlta rpa={s.rpa} salva={s.rpaSalva} sug={s.sug} leitura={props.leitura} orientacoes={s.orientacoes}
+              telefoneDoLocal={telefoneDoLocal} pendencias={pendencias} saida={(props.dados.saida ?? {}) as Dados}
+              onRpa={s.mudarRpa} onOrientacoes={s.mudarOrientacoes} />}
+      </div>
+    </Janela>
   );
 }
 
@@ -195,7 +223,8 @@ function Acompanhante({ rpa, onRpa, leitura }: { rpa: Rpa; onRpa: (r: Rpa) => vo
 // Checklist
 // ---------------------------------------------------------------------------
 
-function PainelChecklist({ checklist, salvo, sug, leitura, localId, rpa, rpaSalva, onChecklist, onRpa }: {
+function PainelChecklist({ so, checklist, salvo, sug, leitura, localId, rpa, rpaSalva, onChecklist, onRpa }: {
+  so?: ChaveDoMomento;
   checklist: Checklist; salvo: Checklist; sug: ReturnType<typeof sugestoesDaFicha>; leitura: boolean; localId?: string | null;
   rpa: Rpa; rpaSalva: Rpa; onChecklist: (c: Checklist) => void; onRpa: (r: Rpa) => void;
 }) {
@@ -223,7 +252,7 @@ function PainelChecklist({ checklist, salvo, sug, leitura, localId, rpa, rpaSalv
 
   return (
     <div className="sedChecklistTela">
-      {CHECKLIST.map((m) => {
+      {CHECKLIST.filter((m) => !so || m.chave === so).map((m) => {
         const resp = checklist[m.chave];
         const faltam = pendentesDoMomento(m, resp).length;
         return (
@@ -283,7 +312,7 @@ function PainelChecklist({ checklist, salvo, sug, leitura, localId, rpa, rpaSalv
           </fieldset>
         );
       })}
-      <fieldset className="sedMomentoTela sedEquipe" disabled={leitura}>
+      {(!so || so === "entrada") && <fieldset className="sedMomentoTela sedEquipe" disabled={leitura}>
         <legend>Equipe</legend>
         <label className="evoCampo"><span>Médico executante {!salvo.executante && checklist.executante && <DaFicha />}</span>
           <input value={checklist.executante ?? ""} autoComplete="off" onChange={(e) => onChecklist({ ...salvo, executante: e.target.value })} />
@@ -297,7 +326,7 @@ function PainelChecklist({ checklist, salvo, sug, leitura, localId, rpa, rpaSalv
         {!checklist.enfermagem && ultimaEnfermagem && !leitura && (
           <button type="button" className="sedSugestao" onClick={() => onChecklist({ ...salvo, enfermagem: ultimaEnfermagem })}>Usar: {ultimaEnfermagem}</button>
         )}
-      </fieldset>
+      </fieldset>}
     </div>
   );
 }

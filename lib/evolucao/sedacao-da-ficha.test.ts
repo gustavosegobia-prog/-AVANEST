@@ -1,7 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checklistEfetivo, progressoDoChecklist, rpaEfetiva, sugestoesDaFicha, usaSedacao } from "./sedacao-da-ficha.ts";
+import {
+  avisoDaRpaAoEncerrar, checklistEfetivo, checklistPreenchido, momentoPeloMarco, orientacoesParaImprimir, progressoDoChecklist,
+  resumoDaSedacao, rpaEfetiva, rpaPreenchida, sugestoesDaFicha,
+} from "./sedacao-da-ficha.ts";
 import { pendenciasDaAlta } from "./sedacao-ambulatorial.ts";
 import type { Registro } from "./registros.ts";
 
@@ -103,31 +106,89 @@ describe("recuperação puxa da saída da sala", () => {
   });
 });
 
-describe("quando a ficha usa os documentos", () => {
-  it("só depois de alguém mexer", () => {
-    assert.equal(usaSedacao(dados), false);
-    assert.equal(usaSedacao({ ...dados, checklist: {} }), false);
-    assert.equal(usaSedacao({ ...dados, rpa: { entrada: "08:33" } }), true);
+describe("na impressão, só o que foi preenchido", () => {
+  it("o puxado sozinho não imprime nada", () => {
+    assert.equal(checklistPreenchido(dados), false);
+    assert.equal(rpaPreenchida(dados), false);
+    assert.equal(orientacoesParaImprimir(dados), false);
+    assert.equal(checklistPreenchido({ ...dados, checklist: {} }), false);
+  });
+  it("checklist conta com uma resposta, uma hora ou um nome", () => {
+    assert.equal(checklistPreenchido({ checklist: { entrada: { respostas: { jejum: { r: "sim" } } } } }), true);
+    assert.equal(checklistPreenchido({ checklist: { pausa: { hora: "08:10" } } }), true);
+    assert.equal(checklistPreenchido({ checklist: { retaguarda: "Hospital Modelo" } }), true);
+  });
+  it("o acompanhante anotado no checklist não faz a RPA sair", () => {
+    assert.equal(rpaPreenchida({ rpa: { acompanhante: "Acompanhante Fictício", vinculo: "Cônjuge" } }), false);
+    assert.equal(rpaPreenchida({ rpa: { entrada: "08:33" } }), true);
+    assert.equal(rpaPreenchida({ rpa: { medidas: [] } }), false);
+  });
+  it("orientações de alta: entregues, alta para casa ou texto do médico", () => {
+    assert.equal(orientacoesParaImprimir({ rpa: { destino: "domicilio" } }), true);
+    assert.equal(orientacoesParaImprimir({ rpa: { orientacoes_entregues: true } }), true);
+    assert.equal(orientacoesParaImprimir({ orientacoes_alta: { outras: "Retorno em 7 dias" } }), true);
+    assert.equal(orientacoesParaImprimir({ rpa: { destino: "internacao" } }), false);
+  });
+});
+
+describe("a Cirurgia segura no tempo dela", () => {
+  const fezEntrada = { ...dados, checklist: { entrada: { hora: "08:00", respostas: { jejum: { r: "sim" } } } } };
+  it("início da cirurgia abre a Pausa; fim da cirurgia, a Saída", () => {
+    assert.equal(momentoPeloMarco(fezEntrada, "inicio_cirurgia"), "pausa");
+    assert.equal(momentoPeloMarco(fezEntrada, "fim_cirurgia"), "saida");
+    assert.equal(momentoPeloMarco(fezEntrada, "inicio_anestesia"), null);
+  });
+  it("quem pulou a Entrada não é incomodado; momento feito não abre de novo", () => {
+    assert.equal(momentoPeloMarco(dados, "inicio_cirurgia"), null);
+    assert.equal(momentoPeloMarco({ ...dados, checklist: { ...fezEntrada.checklist, pausa: { hora: "08:10" } } }, "inicio_cirurgia"), null);
+  });
+});
+
+describe("os botões e o encerrar", () => {
+  it("o resumo dos botões: momentos prontos e a situação da RPA", () => {
+    assert.deepEqual(resumoDaSedacao(dados, ficha), { checklist: "", rpa: "" });
+    const r = resumoDaSedacao({ ...dados, checklist: { entrada: { hora: "08:00" } }, rpa: { entrada: "08:33" } }, ficha);
+    assert.equal(r.checklist, "0/3");
+    assert.equal(r.rpa, "em curso");
+  });
+  it("encerrar avisa quando a RPA começou e a alta não fechou", () => {
+    assert.equal(avisoDaRpaAoEncerrar(dados, ficha), null);
+    assert.match(avisoDaRpaAoEncerrar({ ...dados, rpa: { entrada: "08:33" } }, ficha) ?? "", /alta ainda não está completa/);
   });
 });
 
 describe("tela e impressão", () => {
   const tela = readFileSync(new URL("../../components/evolucao/sedacao-da-folha.tsx", import.meta.url), "utf8");
-  const ficha = readFileSync(new URL("../../components/evolucao/folha-anestesica.tsx", import.meta.url), "utf8");
+  const folha = readFileSync(new URL("../../components/evolucao/folha-anestesica.tsx", import.meta.url), "utf8");
+  const janelas = readFileSync(new URL("../../components/evolucao/janelas-folha.tsx", import.meta.url), "utf8");
   const imprimir = readFileSync(new URL("../../app/evolucao/[id]/imprimir/page.tsx", import.meta.url), "utf8");
-  it("a seção fica na ficha, grava pelo cabeçalho e fecha com a ficha encerrada", () => {
-    assert.match(ficha, /<SedacaoDaFolha dados=\{dados\} vigentes=\{atuais\} onMudar=\{f\.mudarCabecalho\} leitura=\{!aberta\}/);
-    assert.match(tela, /onMudar\(\{ checklist: novo \}\)/);
-    assert.match(tela, /onMudar\(\{ rpa: novo, \.\.\.extra \}\)/);
+  it("ficha nova: a Cirurgia segura abre sozinha na Entrada, com Pular, uma vez por ficha", () => {
+    assert.match(folha, /folhaInicial\.status === "aberta" && !checklistPreenchido\(folhaInicial\.dados\)/);
+    assert.match(folha, /r\.dados\.codigo === "inicio_anestesia"/);
+    assert.match(folha, /momento="entrada" automatica naChegada/);
+    assert.match(tela, />Pular</);
+    assert.match(tela, /Não abrir sozinha nas próximas fichas/);
   });
-  it("tudo conferido não marca as perguntas de risco", () => {
+  it("os marcos chamam a Pausa e a Saída", () => {
+    assert.match(folha, /const etapa = momentoPeloMarco\(dados, codigo\);\s*if \(etapa\) setJanelaSed\(\{ tipo: "checklist", momento: etapa, automatica: true \}\);/);
+  });
+  it("RPA: botão ao lado de Encerrar, e Encerrar mostra a RPA", () => {
+    assert.match(folha, />\s*RPA\{sedacao\.rpa[\s\S]{0,260}\{aberta\s*\? <button type="button" className="evoBotao" onClick=\{\(\) => \{ setErroAcao\(null\); setAbrir\(\{ tipo: "encerrar" \}\)/);
+    assert.match(folha, /rpa=\{\(/);
+    assert.match(folha, /"Fazer a RPA"/);
+    assert.match(janelas, /\{rpa\}/);
+  });
+  it("a RPA encerra junto: \"Dar alta e encerrar a ficha\"", () => {
+    assert.match(tela, /Dar alta e encerrar a ficha/);
+    assert.match(folha, /onEncerrar=\{\(\) => \{ setJanelaSed\(null\); setErroAcao\(null\); setAbrir\(\{ tipo: "encerrar" \}\); \}\}/);
+  });
+  it("tudo conferido não marca as perguntas de risco; o Aldrete da alta é o do rodapé", () => {
     assert.match(tela, /if \(it\.tipo !== "nao_ou_sim" && !respostas\[it\.chave\]/);
-  });
-  it("o Aldrete da alta e o do rodapé são o mesmo", () => {
     assert.match(tela, /saida: \{ \.\.\.saida, aldrete_pontos: p, aldrete: soma !== null \? String\(soma\) : "" \}/);
   });
-  it("a impressão traz os três quando a ficha usou", () => {
-    assert.match(imprimir, /if \(usaSedacao\(d\)\)/);
-    assert.match(imprimir, /<ChecklistImpresso[\s\S]*<RpaImpressa[\s\S]*<OrientacoesImpressas/);
+  it("a impressão traz cada documento só se foi preenchido", () => {
+    assert.match(imprimir, /\{comChecklist && <ChecklistImpresso/);
+    assert.match(imprimir, /\{comRpa && <RpaImpressa/);
+    assert.match(imprimir, /\{comOrientacoes && \(/);
   });
 });
