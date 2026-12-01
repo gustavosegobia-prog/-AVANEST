@@ -7581,6 +7581,73 @@ html.rolagemTravada,html.rolagemTravada body{overflow:hidden}
   .imprFolha:last-child{break-after:auto}
 }
 
+/* ── Sedação ambulatorial (Res. CFM 2.471/2026): checklist, recuperação e
+   orientações de alta, no mesmo papel da ficha (components/evolucao/
+   documentos-da-sedacao.tsx). Campo vazio sai com linha; caixa, para a caneta. */
+.sedTopo.pequeno h1{font-size:10.5pt;letter-spacing:.03em;display:flex;align-items:center;justify-content:center;line-height:1.15}
+.sedFolha h2{margin:0;font-size:8.4pt}
+.sedCaixa{display:inline-block;flex:none;width:2.7mm;height:2.7mm;margin:0 .8mm 0 0;border:.25mm solid #111;vertical-align:-.5mm;
+  position:relative;background:#fff}
+.sedCaixa.x::after{content:"X";position:absolute;inset:0;display:grid;place-items:center;font-size:6.6pt;font-weight:700;line-height:1}
+.sedLinha{display:inline-block;min-width:18mm;height:3.4mm;border-bottom:.2mm solid #111;vertical-align:-.6mm}
+.sedLinha.cheia{display:block;width:100%;height:7mm}
+.sedValor{font-weight:700}
+.sedOpcoes{display:inline-flex;align-items:center;flex-wrap:wrap;gap:.6mm 1.6mm;font-size:7.4pt}
+.sedOpcoes>span{display:inline-flex;align-items:center}
+.sedMomentos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:.3mm solid #111}
+.sedMomento{padding:1.4mm 1.8mm;border-left:.2mm solid #9aa1ab}
+.sedMomento:first-child{border-left:0}
+.sedMomento h2{display:flex;flex-direction:column;margin:-1.4mm -1.8mm 1mm;padding:1.2mm 1.8mm;background:#5f6670;color:#fff;font-size:9.5pt;letter-spacing:.06em}
+.sedMomento h2 small{color:#fff;font-size:6.4pt;letter-spacing:.02em}
+.sedHora{margin:0 0 1.2mm!important;font-size:7.4pt}
+.sedMomento ol{margin:0;padding:0 0 0 4mm;display:grid;gap:1.7mm;list-style:decimal}
+.sedMomento li{break-inside:avoid}
+.sedMomento li p{font-size:7.9pt;line-height:1.25}
+.sedMomento li::marker{font-size:7.4pt;font-weight:700}
+.sedMomento li em{font-style:normal;color:#555;font-size:6.2pt}
+.sedQuadro{display:grid;gap:1.2mm;padding:1.2mm 1.8mm;border:.3mm solid #111}
+.sedQuadro small{display:block}
+.sedEspaco{display:block;height:9mm}
+.sedAssinaturas{display:grid;gap:6mm;margin-top:4mm}
+.sedAssinaturas.uma{grid-template-columns:90mm;justify-content:end}
+.sedAssinaturas.duas{grid-template-columns:repeat(2,1fr)}
+.sedAssinaturas.tres{grid-template-columns:repeat(3,1fr)}
+.sedAssinatura{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.3mm}
+.sedAssinatura .imprLinhaAssinar{margin:0 0 .6mm;height:8mm}
+.sedAssinatura b{font-size:7.6pt}
+.sedAssinatura span{font-size:6.8pt}
+.sedFonte{font-size:6.2pt;color:#555;margin-top:1mm!important}
+.sedSecao{margin:1mm 0 .6mm!important;font-size:8pt!important;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.sedTabela th.hora,.sedTabela td.hora{width:14mm}
+.sedTabela th.curta,.sedTabela td.curta{width:22mm}
+.sedLinhaDeCampos{display:flex;border:.3mm solid #111}
+.sedLinhaDeCampos p{flex:0 0 36mm;padding:.8mm 1.5mm;border-left:.15mm solid #9aa1ab;font-size:8pt}
+.sedLinhaDeCampos p:first-child{border-left:0}
+.sedLinhaDeCampos p.largo{flex:1}
+.sedLinhaDeCampos small{display:block}
+.sedTabela,.sedEscala{width:100%;border-collapse:collapse;font-size:7pt}
+.sedTabela th,.sedTabela td,.sedEscala th,.sedEscala td{border:.2mm solid #111;padding:.5mm 1mm;text-align:center}
+.sedTabela th,.sedEscala thead th{background:#eceef1;font-weight:700}
+.sedTabela td{height:4.6mm}
+.sedTabela .largo{width:40%;text-align:left}
+.sedEscala tbody th{text-align:left;white-space:nowrap}
+.sedEscala td{font-size:6.4pt;line-height:1.15}
+.sedEscala .nota{width:9mm;font-size:8pt;font-weight:700}
+.sedEscala .total th{text-align:right}
+.sedDuas{display:grid;grid-template-columns:1fr 1fr;gap:2.4mm}
+.sedOrientacoes{font-size:10pt;line-height:1.4;gap:2.4mm}
+.sedOrientacoes section h2{margin:1mm 0 .6mm;font-size:11pt;font-weight:700}
+.sedOrientacoes ul{margin:0;padding-left:5mm;display:grid;gap:.6mm;list-style:disc}
+.sedAbertura{font-size:10.5pt;font-weight:700}
+.sedContatos{display:grid;gap:1mm;padding:2mm 2.4mm;border:.35mm solid #111;border-radius:1.5mm}
+.sedEmergencia{font-size:11pt;font-weight:700}
+.sedCiencia{margin-top:2mm!important;font-weight:700}
+.sedTabela.fixa{table-layout:fixed}
+.sedVazioTopo{font-weight:400!important;font-size:6pt!important;opacity:.85;text-transform:uppercase;letter-spacing:.04em}
+.fcModelos{margin:24px 0 0;font-size:14px}
+.fcModelos a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--cor-tinta-fraca);text-decoration:underline;text-underline-offset:3px}
+.fcModelos a:hover{color:var(--cor-tinta)}
+
 /* ── Alergia × medicamento (lib/evolucao/alergias.ts) ───────────────────────
    Vermelho só onde há conflito de verdade. A situação da alergia aparece em
    toda janela de medicamento, discreta; o conflito ocupa espaço e pede

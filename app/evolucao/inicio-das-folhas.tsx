@@ -138,6 +138,14 @@ export function InicioDasFolhas({
             )}
           </div>
         )}
+
+        {/* Resolução CFM 2.471/2026 (sedação ambulatorial): os três documentos
+            que a ficha ainda não preenche, em branco, para quem quiser usar. */}
+        <p className="fcModelos">
+          <Link href="/evolucao/modelos">
+            <Icone nome="imprimir" tamanho={16} /> Modelos da sedação ambulatorial: checklist, recuperação e orientações de alta
+          </Link>
+        </p>
       </main>
     </div>
   );
