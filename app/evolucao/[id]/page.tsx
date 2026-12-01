@@ -24,7 +24,9 @@ export default async function FolhaPage({ params }: { params: Promise<{ id: stri
     .maybeSingle();
   if (!folha) notFound();
 
-  const [{ data: paciente }, { data: registros }, { data: regras }, { data: equipe }, { data: instituicao }, local] = await Promise.all([
+  // O telefone do local da ficha vai nas orientações de alta da sedação ambulatorial.
+  const localDaFichaId = String((folha.dados as Record<string, unknown> | null)?.local_atendimento_id ?? "");
+  const [{ data: paciente }, { data: registros }, { data: regras }, { data: equipe }, { data: instituicao }, local, { data: localDaFicha }] = await Promise.all([
     supabase.from("pacientes")
       .select("id, nome, data_nascimento, idade_anos, sexo, convenio, hospital, cirurgia, procedimento")
       .eq("id", folha.patient_id).maybeSingle(),
@@ -33,8 +35,11 @@ export default async function FolhaPage({ params }: { params: Promise<{ id: stri
     supabase.from("regras_de_dose").select("*").eq("aprovada", true),
     supabase.from("perfis").select("id, nome, crm, role, permissoes, status")
       .eq("institution_id", folha.institution_id).eq("status", "ativo").order("nome"),
-    supabase.from("instituicoes").select("nome").eq("id", folha.institution_id).maybeSingle(),
+    supabase.from("instituicoes").select("nome, telefone").eq("id", folha.institution_id).maybeSingle(),
     localDaSessao(supabase),
+    localDaFichaId
+      ? supabase.from("locais_atendimento").select("telefone").eq("id", localDaFichaId).maybeSingle()
+      : Promise.resolve({ data: null as { telefone: string | null } | null }),
   ]);
   if (!paciente) notFound();
 
@@ -52,6 +57,7 @@ export default async function FolhaPage({ params }: { params: Promise<{ id: stri
       eu={{ id: perfil.id, nome: perfil.nome, crm: perfil.crm ?? "" }}
       instituicao={instituicao?.nome ?? ""}
       localDaSessao={local}
+      telefoneDoLocal={localDaFicha?.telefone || instituicao?.telefone || null}
     />
   );
 }
