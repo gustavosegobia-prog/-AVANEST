@@ -4,6 +4,8 @@ import { Decorrido } from "./decorrido";
 import { ExcluirFolha } from "./excluir-folha";
 import { ImprimirFicha } from "@/components/evolucao/imprimir-ficha";
 import { NovaFolha } from "./nova-folha";
+import { EscolherDia } from "./escolher-dia";
+import { tituloDoDia } from "@/lib/evolucao/encerradas-do-dia";
 import type { CasoComCadastro } from "@/lib/evolucao/mapa-do-dia";
 import { nomeDaSala, type PacienteAchado } from "@/lib/evolucao/entrada";
 
@@ -36,8 +38,11 @@ const dia = (iso: string) => DIA.format(new Date(iso));
 // No computador, a caixa de abrir fica à esquerda e as listas à direita.
 export function InicioDasFolhas({
   institutionId, abertas, encerradas, semBanco, agora, local = null, mapa = [], avaliadosHoje = [],
-  podeImportarMapa = false, podeVerMapa = false,
+  podeImportarMapa = false, podeVerMapa = false, diaDasEncerradas, hoje,
 }: {
+  /** O dia das encerradas mostradas (AAAA-MM-DD) e o de hoje. */
+  diaDasEncerradas: string;
+  hoje: string;
   /** Quem monta o mapa importa de dentro da ficha; quem vê tem o atalho para ele. */
   podeImportarMapa?: boolean;
   podeVerMapa?: boolean;
@@ -111,10 +116,20 @@ export function InicioDasFolhas({
                 podeImportarMapa={podeImportarMapa} podeVerMapa={podeVerMapa} />
             </div>
 
-            {encerradas.length > 0 && (
-              <section className="fcSecao fcEncerradas" aria-labelledby="fc-encerradas">
-                <h2 id="fc-encerradas">Encerradas recentes</h2>
-                <ul className="fcLista">
+            <section className="fcSecao fcEncerradas" aria-labelledby="fc-encerradas">
+                <div className="fcEncerradasTopo">
+                  <h2 id="fc-encerradas">
+                    {tituloDoDia(diaDasEncerradas, hoje)}
+                    {encerradas.length > 0 && <span className="fcConta">{encerradas.length}</span>}
+                  </h2>
+                  <EscolherDia dia={diaDasEncerradas} hoje={hoje} />
+                </div>
+                {encerradas.length === 0 && (
+                  <p className="fcVazio">
+                    {diaDasEncerradas === hoje ? "Nenhuma ficha encerrada hoje ainda." : "Nenhuma ficha encerrada neste dia."}
+                  </p>
+                )}
+                {encerradas.length > 0 && <ul className="fcLista">
                   {encerradas.map((f) => (
                     <li key={f.id} className="fcEncerrada">
                       <Link href={`/evolucao/${f.id}`} className="fcLinha">
@@ -125,7 +140,8 @@ export function InicioDasFolhas({
                             .filter(Boolean).join(" · ")}</span>
                         </span>
                         <span className="fcQuando">
-                          {dia(f.inicio_em)} · {hora(f.inicio_em)}{f.encerrada_em && `–${hora(f.encerrada_em)}`}
+                          {hora(f.inicio_em)}{f.encerrada_em && `–${hora(f.encerrada_em)}`}
+                          {f.encerrada_em && dia(f.encerrada_em) !== dia(f.inicio_em) && ` (${dia(f.encerrada_em)})`}
                         </span>
                       </Link>
                       <ImprimirFicha id={f.id} className="fcImprimir" rotulo={`Imprimir a ficha de ${f.paciente}`}>
@@ -133,9 +149,8 @@ export function InicioDasFolhas({
                       </ImprimirFicha>
                     </li>
                   ))}
-                </ul>
+                </ul>}
               </section>
-            )}
           </div>
         )}
 

@@ -8,6 +8,7 @@ import { avaliadosHojeNaFicha } from "./avaliados-hoje-servidor";
 import { MAPA_POR_HOSPITAL } from "@/lib/centro-cirurgico";
 import { hoje } from "@/lib/data-local";
 import { VirarODia } from "@/components/virar-o-dia";
+import { diaDaLista, intervaloDoDia } from "@/lib/evolucao/encerradas-do-dia";
 
 export const metadata: Metadata = {
   title: "Ficha anestésica | AVANEST",
@@ -36,8 +37,12 @@ const resumo = (l: Linha, fim: string | null = null): FolhaResumo => {
 
 const agoraMs = () => Date.now();
 
-export default async function FichasPage() {
+export default async function FichasPage({ searchParams }: { searchParams: Promise<{ dia?: string }> }) {
   const { supabase, perfil } = await exigirAcessoAEvolucao();
+  // As encerradas, um dia por vez: hoje, ou o dia escolhido no calendário.
+  const hojeIso = hoje();
+  const diaEscolhido = diaDaLista((await searchParams).dia, hojeIso);
+  const doDia = intervaloDoDia(diaEscolhido);
   const agora = agoraMs();
   // O hospital escolhido em "Onde você vai atender hoje?": as fichas de um
   // hospital não aparecem no outro.
@@ -48,7 +53,8 @@ export default async function FichasPage() {
   };
   const [abertas, encerradas, mapa, podeMontarMapa, podeVerMapa] = await Promise.all([
     tabela().eq("status", "aberta").order("inicio_em", { ascending: false }).limit(30),
-    tabela().eq("status", "encerrada").order("encerrada_em", { ascending: false, nullsFirst: false }).limit(20),
+    tabela().eq("status", "encerrada").gte("inicio_em", doDia.de).lt("inicio_em", doDia.ate)
+      .order("inicio_em", { ascending: false }).limit(300),
     // O mapa cirúrgico de hoje deste hospital, com o cadastro e a avaliação de cada paciente (06/11/2026).
     mapaDoDiaNaFicha(supabase, { institutionId: perfil.institution_id as string, local, perfilId: perfil.id as string }),
     // O mapa de dentro da ficha (07/11/2026): quem monta importa daqui; quem vê
@@ -79,12 +85,14 @@ export default async function FichasPage() {
   return (
     <>
       {/* À meia-noite a entrada vira o dia: o mapa e os avaliados de hoje são outros. */}
-      <VirarODia dia={hoje()} />
+      <VirarODia dia={hojeIso} />
       <InicioDasFolhas
         institutionId={perfil.institution_id as string}
         abertas={linhasAbertas.map((l) => resumo(l, fimDaAnestesia(vigentes(eventosDa.get(l.id) ?? []))))}
         encerradas={((encerradas.data ?? []) as unknown as Linha[]).map((l) => resumo(l))}
         semBanco={Boolean(abertas.error)}
+        diaDasEncerradas={diaEscolhido}
+        hoje={hojeIso}
         agora={agora}
         local={local}
         mapa={mapa}

@@ -347,7 +347,9 @@ test("mapa: à meia-noite o mapa de hoje vira o dia sozinho; o de outro dia fica
   assert.match(virar, /window\.setInterval\(conferir, 30_000\)/);
   assert.match(virar, /visibilitychange/, "ao voltar para a aba, confere na hora");
   // A entrada da ficha também vira o dia (o mapa e os avaliados de hoje).
-  assert.match(ler("app/evolucao/page.tsx"), /<VirarODia dia=\{hoje\(\)\} \/>/);
+  const entrada = ler("app/evolucao/page.tsx");
+  assert.match(entrada, /const hojeIso = hoje\(\);/);
+  assert.match(entrada, /<VirarODia dia=\{hojeIso\} \/>/);
 });
 
 test("tipo de anestesia: a local fica no mapa e sai dos atos; pedida a sedação, volta a contar (07/11/2026)", () => {
