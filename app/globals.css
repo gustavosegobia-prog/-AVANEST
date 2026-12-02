@@ -8260,6 +8260,19 @@ a.fcAtalho{text-decoration:none}
 
 /* Em andamento e encerradas */
 .fcSecao{margin-top:28px}
+.fcEncerradasTopo{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin:0 0 12px}
+.fcEncerradasTopo h2{margin:0}
+.fcDia{display:flex;align-items:center;gap:6px}
+.fcDia[aria-busy="true"]{opacity:.6}
+.fcDiaSeta{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--cor-borda);border-radius:10px;
+  background:var(--cor-superficie);color:var(--cor-tinta);cursor:pointer}
+.fcDiaSeta:disabled{opacity:.4;cursor:default}
+.fcDiaAntes{transform:rotate(180deg)}
+.fcDiaCampo{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border:1px solid var(--cor-borda);border-radius:10px;
+  background:var(--cor-superficie);color:var(--cor-tinta-fraca)}
+.fcDiaCampo input{min-height:42px;border:0;background:none;font:inherit;font-size:15px;color:var(--cor-tinta);font-variant-numeric:tabular-nums}
+.fcDiaHoje{min-height:44px;padding:0 14px;border:1px solid var(--cor-marca);border-radius:10px;background:var(--cor-marca-suave);
+  color:var(--cor-marca-forte);font:inherit;font-weight:700;cursor:pointer}
 .fcSecao.fcAndamento{margin-top:0}
 .fcAndamento+.fcPrincipal{margin-top:24px}
 .fcSecao h2{margin-left:2px}
