@@ -172,8 +172,11 @@ describe("tela e impressão", () => {
   it("os marcos chamam a Pausa e a Saída", () => {
     assert.match(folha, /const etapa = momentoPeloMarco\(dados, codigo\);\s*if \(etapa\) setJanelaSed\(\{ tipo: "checklist", momento: etapa, automatica: true \}\);/);
   });
-  it("RPA: botão ao lado de Encerrar, e Encerrar mostra a RPA", () => {
-    assert.match(folha, />\s*RPA\{sedacao\.rpa[\s\S]{0,260}\{aberta\s*\? <button type="button" className="evoBotao" onClick=\{\(\) => \{ setErroAcao\(null\); setAbrir\(\{ tipo: "encerrar" \}\)/);
+  it("topo na ordem do trabalho: Intercorrências, Cirurgia segura, RPA, Imprimir, Encerrar; e Encerrar mostra a RPA", () => {
+    const topo = folha.slice(folha.indexOf('<div className="evoTopoAcoes">'), folha.indexOf("</header>"));
+    const ordem = [">Intercorrências<", "Cirurgia segura{", "RPA{sedacao.rpa", ">Imprimir<", ">Encerrar<"].map((x) => topo.indexOf(x));
+    assert.ok(ordem.every((i) => i > 0), `faltou algum botão: ${ordem}`);
+    assert.deepEqual([...ordem].sort((a, b) => a - b), ordem);
     assert.match(folha, /rpa=\{\(/);
     assert.match(folha, /"Fazer a RPA"/);
     assert.match(janelas, /\{rpa\}/);

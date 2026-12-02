@@ -531,21 +531,22 @@ export function FolhaAnestesica({
             <button type="button" className="evoBotao icone" onClick={f.desfazerUltimo} disabled={!f.podeDesfazer} title="Desfazer">↶</button>
             <button type="button" className="evoBotao icone" onClick={f.refazerUltimo} disabled={!f.podeRefazer} title="Refazer">↷</button>
           </>}
+          {/* A ordem do trabalho (02/12/2026): Intercorrências, Cirurgia segura, RPA, Imprimir, Encerrar. */}
+          <button type="button" className="evoBotao secundario" onClick={() => setAbrir({ tipo: "intercorrencias" })}>Intercorrências</button>
           {(aberta || checklistPreenchido(dados)) && (
             <button type="button" className="evoBotao secundario" onClick={() => setJanelaSed({ tipo: "checklist" })}>
               Cirurgia segura{sedacao.checklist && <small className="sedContaBotao">{sedacao.checklist}</small>}
             </button>
           )}
-          <button type="button" className="evoBotao secundario" onClick={() => setAbrir({ tipo: "intercorrencias" })}>Intercorrências</button>
-          <ImprimirFicha id={folha.id} className="evoBotao secundario"
-            aguardar={f.pendentes.some((p) => !p.recusado)}>Imprimir</ImprimirFicha>
-          {/* RPA e Encerrar juntos: no celular quebram de linha como um par. */}
+          {(aberta || rpaPreenchida(dados)) && (
+            <button type="button" className="evoBotao secundario" onClick={() => setJanelaSed({ tipo: "rpa" })} title="Recuperação pós-anestésica">
+              RPA{sedacao.rpa && <small className="sedContaBotao">{sedacao.rpa}</small>}
+            </button>
+          )}
+          {/* Imprimir e Encerrar juntos: no celular quebram de linha como um par. */}
           <span className="evoTopoFim">
-            {(aberta || rpaPreenchida(dados)) && (
-              <button type="button" className="evoBotao secundario" onClick={() => setJanelaSed({ tipo: "rpa" })} title="Recuperação pós-anestésica">
-                RPA{sedacao.rpa && <small className="sedContaBotao">{sedacao.rpa}</small>}
-              </button>
-            )}
+            <ImprimirFicha id={folha.id} className="evoBotao secundario"
+              aguardar={f.pendentes.some((p) => !p.recusado)}>Imprimir</ImprimirFicha>
             {aberta
               ? <button type="button" className="evoBotao" onClick={() => { setErroAcao(null); setAbrir({ tipo: "encerrar" }); }}>Encerrar</button>
               : <button type="button" className="evoBotao secundario" onClick={() => { setErroAcao(null); setAbrir({ tipo: "reabrir" }); }}>Reabrir</button>}
