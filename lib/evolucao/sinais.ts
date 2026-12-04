@@ -273,7 +273,15 @@ export function colunasProntas(vigentes: readonly Registro[], pre: { pa?: string
       // A PAM pronta: com PAS e PAD lançadas na coluna, a estimada delas
       // (o médico arrasta até a do monitor); senão a última PAM; senão a
       // estimada da PAS e da PAD prontas.
-      if (p === "pam" && estimada !== null && pas!.lancado && pad!.lancado) item = { parametro: p, valor: estimada, origem: "anterior", estimada: true };
+      if (p === "pam" && !soPam && estimada !== null) {
+        // Travada (pamTravada), a PAM pronta é SEMPRE a calculada da PAS e da
+        // PAD desta coluna — lançadas ou prontas —, e não a última PAM: é o
+        // que o gráfico desenha e o que o "✓ Igual" grava.
+        const origens = [pas!.origem, pad!.origem];
+        const origem: Rascunho["origem"] = origens.includes("padrao") ? "padrao" : origens.includes("pre") ? "pre"
+          : origens.includes("seguinte") ? "seguinte" : "anterior";
+        item = { parametro: p, valor: estimada, origem, estimada: true };
+      } else if (p === "pam" && estimada !== null && pas!.lancado && pad!.lancado) item = { parametro: p, valor: estimada, origem: "anterior", estimada: true };
       else if (antes) item = { parametro: p, valor: antes.v, origem: "anterior" };
       else if (p === "pam" && estimada !== null && pas!.origem !== "padrao" && pad!.origem !== "padrao") {
         item = { parametro: p, valor: estimada, origem: pas!.origem === "pre" || pad!.origem === "pre" ? "pre" : pas!.origem ?? "anterior", estimada: true };

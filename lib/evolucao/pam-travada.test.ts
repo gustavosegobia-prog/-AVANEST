@@ -22,10 +22,11 @@ describe("quando a PAM trava", () => {
   it("quem registra só a PAM (monitor invasivo, sem PAS) continua mexendo nela", () => {
     assert.equal(pamTravada([sinal("10:00", "pam", 80), sinal("10:00", "fc", 70)]), false);
   });
-  it("a linha pronta continua sabendo a PAM (o \"✓ Igual\" a grava junto)", () => {
-    const vig = [sinal("10:00", "pas", 120), sinal("10:00", "pad", 70), sinal("10:00", "pam", 87, "estimado"), sinal("10:00", "fc", 72)];
+  it("a PAM pronta é sempre a calculada da PAS e da PAD da coluna (o \"✓ Igual\" grava essa)", () => {
+    // A última PAM foi a do monitor (95); a pronta segue a PA: (120 + 2 × 70) / 3 = 87.
+    const vig = [sinal("10:00", "pas", 120), sinal("10:00", "pad", 70), sinal("10:00", "pam", 95), sinal("10:00", "fc", 72)];
     const cols = colunasProntas(vig, {}, { inicioMs: Date.parse("2026-12-04T10:00:00-03:00"), ateMs: Date.parse("2026-12-04T10:05:00-03:00"), intervaloMin: 5 });
-    assert.ok(cols.at(-1)!.itens.some((r) => r.parametro === "pam"));
+    assert.deepEqual(cols.at(-1)!.itens.find((r) => r.parametro === "pam"), { parametro: "pam", valor: 87, origem: "anterior", estimada: true });
   });
 });
 
@@ -35,7 +36,13 @@ describe("o gráfico", () => {
     assert.match(g, /const travaPam = useMemo\(\(\) => pamTravada\(atuais\), \[atuais\]\);/);
     assert.match(g, /if \(travaPam && s\.p === "pam"\) continue;/);
   });
-  it("o ponto pronto da PAM sai da linha pronta", () => {
-    assert.match(g, /travaPam \? \{ \.\.\.c, itens: c\.itens\.filter\(\(r\) => r\.parametro !== "pam"\) \} : c/);
+  it("o ponto pronto da PAM continua à vista, mas sem alvo e sem pegar o dedo", () => {
+    assert.doesNotMatch(g, /itens: c\.itens\.filter\(\(r\) => r\.parametro !== "pam"\)/);
+    assert.match(g, /if \(travaPam && r\.parametro === "pam"\) continue;/);
+    assert.match(g, /\{!travado && <circle className="evoProntoAlvo"/);
+  });
+  it("e anda junto enquanto a PAS ou a PAD é arrastada", () => {
+    assert.match(g, /return pas !== null && pad !== null \? pamEstimada\(pas, pad\) : null;/);
+    assert.match(g, /const cyDe = \(ms: number, r: Rascunho\) => \(puxado\(ms, r\.parametro\) \? puxando!\.y : y\(valorPronto\(ms, r\)\)\);/);
   });
 });
