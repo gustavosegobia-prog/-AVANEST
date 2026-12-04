@@ -6,7 +6,7 @@ import {
 } from "@/lib/evolucao/grafico";
 import {
   EM_LINHA, NO_GRAFICO, PARAMETROS, PONTO_NEUTRO_DA_LINHA, ajustarNaLinha, lacunaPadrao, marcaForte,
-  periodosSemMonitorizacao, pontosDe, trechos,
+  pamTravada, periodosSemMonitorizacao, pontosDe, trechos,
   type ColunaPronta, type Parametro, type ProntoDaLinha, type Rascunho,
 } from "@/lib/evolucao/sinais";
 import { linhasDeGas, linhasDeLiquido, marcasDeEvento, pistasDeEventos } from "@/lib/evolucao/impressao";
@@ -251,6 +251,9 @@ export function GraficoSinais({
   const marcasFinas = useMemo(() => marcasDeTempo(janelaInicio, fimJanela, intervalo), [janelaInicio, fimJanela, intervalo]);
   const marcasFortes = useMemo(() => marcasDeTempo(janelaInicio, fimJanela, marcaForte(intervalo)), [janelaInicio, fimJanela, intervalo]);
   const series = useMemo(() => NO_GRAFICO.map((p) => ({ p, pontos: pontosDe(atuais, p) })), [atuais]);
+  // A PAM calculada não pega o dedo (lib/evolucao/sinais.ts, pamTravada): o
+  // toque perto da FC era da FC, e caía na PAM.
+  const travaPam = useMemo(() => pamTravada(atuais), [atuais]);
 
   const lacunas = useMemo(() => {
     const primeiro = atuais.find((r) => r.tipo === "sinal" && NO_GRAFICO.includes(r.dados.parametro as Parametro));
@@ -284,6 +287,7 @@ export function GraficoSinais({
   function pontoMaisPerto(lx: number, ly: number): { r: Registro; d: number } | null {
     let melhor: { r: Registro; d: number } | null = null;
     for (const s of series) {
+      if (travaPam && s.p === "pam") continue;
       for (const pt of s.pontos) {
         const t = Date.parse(pt.momento);
         if (t < janelaInicio || t > fimJanela) continue;
@@ -449,7 +453,13 @@ export function GraficoSinais({
   // A linha pronta: em cada coluna do intervalo à vista, um ponto por
   // parâmetro. A última coluna é a de agora — só ela leva os números ao lado.
   const xColuna = (ms: number) => Math.min(Math.max(x(ms), CALHA + 8), largura - 8);
-  const prontas = !somenteLeitura && aberta ? colunas.filter((c) => visivel(c.ms)) : [];
+  // Travada, a PAM sai da linha pronta: ela entra sozinha quando a PAS e a
+  // PAD da coluna caem (e no "✓ Igual", que continua a levá-la).
+  const prontas = !somenteLeitura && aberta
+    ? colunas.filter((c) => visivel(c.ms))
+      .map((c) => (travaPam ? { ...c, itens: c.itens.filter((r) => r.parametro !== "pam") } : c))
+      .filter((c) => c.itens.length > 0)
+    : [];
   const ultimaPronta = prontas.length && prontas[prontas.length - 1].ms === colunas[colunas.length - 1]?.ms
     ? prontas[prontas.length - 1] : null;
   // O alvo de cada ponto não invade a coluna vizinha (zoom de 4 h, folha de 3 min).

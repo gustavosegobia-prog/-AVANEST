@@ -223,6 +223,22 @@ export type ColunaPronta = { ms: number; itens: Rascunho[] };
  */
 export const PONTO_NEUTRO: Partial<Record<Parametro, number>> = { pas: 120, pad: 70, pam: 85, fc: 100 };
 
+/**
+ * A PAM TRAVADA NO GRÁFICO (04/12/2026: "a PAM tem que vir automático e ela
+ * tem que ser bloqueada já ... toda vez que vai mexer na frequência cardíaca,
+ * quando está perto, fica clicando nela").
+ *
+ * Com PAS e PAD na ficha, a PAM é a calculada delas (pamAutomatica,
+ * ajustesDaPam) — nada a arrastar. No gráfico ela aparece, mas não pega o
+ * dedo: nem o ponto pronto, nem o lançado. Para mudar a PAM, muda-se a PAS ou
+ * a PAD, e ela acompanha; a medida do monitor entra pela janela de sinais ou
+ * pela foto. A exceção é quem registra só a PAM (monitor invasivo, sem PAS):
+ * aí ela é o próprio sinal, e continua livre.
+ */
+export function pamTravada(vigentes: readonly Registro[]): boolean {
+  return pontosDe(vigentes, "pas").length > 0 || !pontosDe(vigentes, "pam").length;
+}
+
 export function colunasProntas(vigentes: readonly Registro[], pre: { pa?: string; pulso?: string },
   o: { inicioMs: number; ateMs: number; intervaloMin: number }): ColunaPronta[] {
   const passo = o.intervaloMin * 60000;
@@ -233,7 +249,7 @@ export function colunasProntas(vigentes: readonly Registro[], pre: { pa?: string
   };
   // Quem só registra a PAM (monitor invasivo, por exemplo) recebe só a PAM;
   // os outros, PAS, PAD, PAM e FC.
-  const soPam = !pontosDe(vigentes, "pas").length && pontosDe(vigentes, "pam").length > 0;
+  const soPam = !pamTravada(vigentes);
   const parametros: Parametro[] = soPam ? ["pam", "fc"] : ["pas", "pad", "pam", "fc"];
   const series = new Map(parametros.map((p) => [p, pontosDe(vigentes, p).map((pt) => ({ t: Date.parse(pt.momento), v: pt.valor }))]));
   // A primeira coluna é a do começo; a última, a que já chegou (nunca no futuro).
