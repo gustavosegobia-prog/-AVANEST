@@ -6,7 +6,7 @@ import {
 } from "@/lib/evolucao/grafico";
 import {
   EM_LINHA, NO_GRAFICO, PARAMETROS, PONTO_NEUTRO_DA_LINHA, ajustarNaLinha, lacunaPadrao, marcaForte,
-  pamTravada, periodosSemMonitorizacao, pontosDe, trechos,
+  pamEstimada, pamTravada, periodosSemMonitorizacao, pontosDe, trechos,
   type ColunaPronta, type Parametro, type ProntoDaLinha, type Rascunho,
 } from "@/lib/evolucao/sinais";
 import { linhasDeGas, linhasDeLiquido, marcasDeEvento, pistasDeEventos } from "@/lib/evolucao/impressao";
@@ -453,13 +453,7 @@ export function GraficoSinais({
   // A linha pronta: em cada coluna do intervalo à vista, um ponto por
   // parâmetro. A última coluna é a de agora — só ela leva os números ao lado.
   const xColuna = (ms: number) => Math.min(Math.max(x(ms), CALHA + 8), largura - 8);
-  // Travada, a PAM sai da linha pronta: ela entra sozinha quando a PAS e a
-  // PAD da coluna caem (e no "✓ Igual", que continua a levá-la).
-  const prontas = !somenteLeitura && aberta
-    ? colunas.filter((c) => visivel(c.ms))
-      .map((c) => (travaPam ? { ...c, itens: c.itens.filter((r) => r.parametro !== "pam") } : c))
-      .filter((c) => c.itens.length > 0)
-    : [];
+  const prontas = !somenteLeitura && aberta ? colunas.filter((c) => visivel(c.ms)) : [];
   const ultimaPronta = prontas.length && prontas[prontas.length - 1].ms === colunas[colunas.length - 1]?.ms
     ? prontas[prontas.length - 1] : null;
   // O alvo de cada ponto não invade a coluna vizinha (zoom de 4 h, folha de 3 min).
@@ -486,6 +480,8 @@ export function GraficoSinais({
       const cx = xColuna(c.ms);
       if (Math.abs(cx - lx) > TOQUE + 6) continue;
       for (const r of c.itens) {
+        // Travada, a PAM pronta fica à vista mas não pega o dedo (04/12/2026: "deixa ela não clicável").
+        if (travaPam && r.parametro === "pam") continue;
         const d = Math.hypot(cx - lx, y(r.valor) - ly);
         if (d <= TOQUE + 4 && (!melhor || d < melhor.d)) melhor = { r, ms: c.ms, d };
       }
@@ -860,7 +856,21 @@ export function GraficoSinais({
           )}
           {prontas.length > 0 && (() => {
             const puxado = (ms: number, p: Parametro) => puxando?.ms === ms && puxando.p === p;
-            const cyDe = (ms: number, r: Rascunho) => (puxado(ms, r.parametro) ? puxando!.y : y(r.valor));
+            // A PAM travada é a calculada da PAS e da PAD da coluna — e anda
+            // junto enquanto uma delas é arrastada (04/12/2026: "colocou
+            // sistólica, diastólica, e já soma automático").
+            const pamDaColuna = (ms: number): number | null => {
+              const c = prontas.find((x) => x.ms === ms);
+              const v = (p: Parametro) => {
+                const it = c?.itens.find((i) => i.parametro === p);
+                if (!it) return null;
+                return puxado(ms, p) && puxando!.ativo ? valorDoY(p, puxando!.y) : it.valor;
+              };
+              const pas = v("pas"), pad = v("pad");
+              return pas !== null && pad !== null ? pamEstimada(pas, pad) : null;
+            };
+            const valorPronto = (ms: number, r: Rascunho) => (travaPam && r.parametro === "pam" ? pamDaColuna(ms) ?? r.valor : r.valor);
+            const cyDe = (ms: number, r: Rascunho) => (puxado(ms, r.parametro) ? puxando!.y : y(valorPronto(ms, r)));
             // Os números ao lado não se encostam: PAD e FC costumam ficar a
             // poucos pixels um do outro, e os rótulos se empurram para longe.
             const yRotulo = new Map<string, number>();
@@ -886,16 +896,18 @@ export function GraficoSinais({
                 return c.itens.map((r) => {
                   const cy = cyDe(c.ms, r);
                   const arrastando = puxado(c.ms, r.parametro) && puxando!.ativo;
+                  const travado = travaPam && r.parametro === "pam";
                   // Perto da borda direita o número vai para o lado de dentro
                   // (arrastando, ele leva o nome e fica mais largo).
                   const aEsquerda = cx > largura - (arrastando ? 72 : 44);
-                  const valor = arrastando ? valorDoY(r.parametro, cy) : r.valor;
+                  const valor = arrastando ? valorDoY(r.parametro, cy) : valorPronto(c.ms, r);
                   const de = antes(r.parametro, c.ms);
                   return (
                     <g key={`${c.ms}${r.parametro}`}
-                      className={`evoSerie ${r.parametro} pronto${r.origem === "padrao" ? " neutro" : ""}${ultima ? "" : " antiga"}${arrastando ? " puxando" : ""}`}>
+                      className={`evoSerie ${r.parametro} pronto${r.origem === "padrao" ? " neutro" : ""}${ultima ? "" : " antiga"}${arrastando ? " puxando" : ""}${travado ? " travado" : ""}`}>
                       {de && <line className="evoProntoLigacao" x1={de.x} y1={de.y} x2={cx} y2={cy} />}
-                      <circle className="evoProntoAlvo" cx={cx} cy={cy} r={ultima || arrastando ? TOQUE - 4 : raioAlvo} />
+                      {/* A PAM travada não tem alvo: não se toca. */}
+                      {!travado && <circle className="evoProntoAlvo" cx={cx} cy={cy} r={ultima || arrastando ? TOQUE - 4 : raioAlvo} />}
                       <Simbolo p={r.parametro} cx={cx} cy={cy} pendente={false} estimado={false} />
                       {(ultima || arrastando) && (
                         <text className="evoProntoValor" x={aEsquerda ? cx - 16 : cx + 16} y={yRotulo.get(`${c.ms}${r.parametro}`) ?? cy + 4}
