@@ -45,14 +45,34 @@ export type LocalDisponivel = {
 
 export const TIPOS_DE_LOCAL = [
   ["hospital", "Hospital"],
-  ["clinica", "Clínica"],
-  ["consultorio", "Consultório"],
+  ["clinica", "Clínica (sedação ambulatorial)"],
+  ["consultorio", "Consultório (sedação ambulatorial)"],
   ["centro_cirurgico", "Centro cirúrgico"],
   ["outro", "Outro"],
 ] as const;
 
 export function rotuloDoTipo(tipo: string | null | undefined): string {
   return TIPOS_DE_LOCAL.find(([valor]) => valor === tipo)?.[1] ?? "Outro";
+}
+
+/**
+ * O MODO DA FICHA ANESTÉSICA PELO LOCAL (04/12/2026: "deixar um local ...
+ * anestesia ambulatorial ... para deixar meio separado de como fosse
+ * hospitalar").
+ *
+ * - ambulatorial (clínica, consultório): a Resolução CFM 2.471/2026 pede
+ *   Cirurgia segura, RPA e orientações de alta ao anestesista — a ficha abre
+ *   a Cirurgia segura sozinha e traz a RPA ao lado de Encerrar;
+ * - hospitalar (hospital, centro cirúrgico): o hospital tem a própria
+ *   enfermagem no checklist e a própria RPA — a ficha fica limpa;
+ * - neutro (outro, ou sem local escolhido): os botões ficam à mão, sem abrir
+ *   nada sozinho.
+ */
+export type ModoDaFicha = "ambulatorial" | "hospitalar" | "neutro";
+export function modoDaFicha(tipo: string | null | undefined): ModoDaFicha {
+  if (tipo === "clinica" || tipo === "consultorio") return "ambulatorial";
+  if (tipo === "hospital" || tipo === "centro_cirurgico") return "hospitalar";
+  return "neutro";
 }
 
 /**

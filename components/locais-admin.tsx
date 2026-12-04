@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { Icone } from "@/components/icone";
 import { Dialogo } from "@/components/admin-ui";
-import { TIPOS_DE_LOCAL, nomeDoLocal, rotuloDoTipo } from "@/lib/local-ativo";
+import { TIPOS_DE_LOCAL, modoDaFicha, nomeDoLocal, rotuloDoTipo } from "@/lib/local-ativo";
 
 // Cadastro e gerenciamento dos locais de atendimento.
 //
@@ -27,13 +27,15 @@ type Local = {
   email_prontuario?: string | null;
   logo_url: string | null; grupo_anestesia: string | null; logo_grupo_url: string | null;
   observacoes: string | null; ativo: boolean; oculto?: boolean; oculto_por?: string | null;
+  /** Clínica e consultório: o hospital de retaguarda (Res. CFM 2.471/2026, art. 3º). */
+  hospital_retaguarda?: string | null;
 };
 
 const VAZIO = {
   nome: "", nome_fantasia: "", cnpj: "", tipo: "hospital",
   endereco: "", numero: "", bairro: "", cidade: "", estado: "", cep: "",
   telefone: "", email: "", email_prontuario: "", grupo_anestesia: "", observacoes: "",
-  logo_url: "", logo_grupo_url: "",
+  logo_url: "", logo_grupo_url: "", hospital_retaguarda: "",
 };
 
 type Confirmacao =
@@ -189,6 +191,7 @@ export function LocaisAdmin({
                 </span>
                 <dl className="localCampos">
                   <div><dt>Tipo</dt><dd>{rotuloDoTipo(local.tipo)}</dd></div>
+                  {local.hospital_retaguarda && <div><dt>Retaguarda</dt><dd>{local.hospital_retaguarda}</dd></div>}
                   <div><dt>Organização vinculada</dt><dd>{local.grupo_anestesia || "—"}</dd></div>
                   <div><dt>Visibilidade</dt><dd title={vis.explicacao}>{vis.rotulo}</dd></div>
                   <div><dt>Situação</dt><dd><span className={`statusChip ${local.ativo ? "present" : "waiting"}`}>{local.ativo ? "Ativo" : "Arquivado"}</span></dd></div>
@@ -328,6 +331,8 @@ function FormularioCompleto({
         : {}),
       grupo_anestesia: form.grupo_anestesia.trim() || null,
       observacoes: form.observacoes.trim() || null,
+      // Só clínica e consultório têm retaguarda; no hospital ela é o próprio hospital.
+      hospital_retaguarda: modoDaFicha(form.tipo) === "ambulatorial" ? form.hospital_retaguarda.trim() || null : null,
       logo_url: form.logo_url || null,
       logo_grupo_url: form.logo_grupo_url || null,
       updated_at: new Date().toISOString(),
@@ -376,6 +381,14 @@ function FormularioCompleto({
                 {TIPOS_DE_LOCAL.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
               </select>
             </label>
+            {modoDaFicha(form.tipo) === "ambulatorial" && <>
+              <label className="clinicalField wide"><span>Hospital de retaguarda</span>
+                <input {...campo("hospital_retaguarda")} placeholder="Para onde vai o paciente se houver complicação" /></label>
+              <p className="localFormDica">
+                Clínica e consultório abrem a ficha no modo de sedação ambulatorial (Resolução CFM 2.471/2026): Cirurgia segura,
+                RPA e orientações de alta. O hospital de retaguarda daqui entra sozinho no checklist e nas orientações do paciente.
+              </p>
+            </>}
           </div>
 
           <h3 className="localFormTitulo">Endereço</h3>

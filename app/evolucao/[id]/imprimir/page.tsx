@@ -51,8 +51,8 @@ export default async function ImprimirFolhaPage({ params, searchParams }: {
       : Promise.resolve({ data: null }),
     localDaSessao(supabase),
     localDaFichaId
-      ? supabase.from("locais_atendimento").select("telefone").eq("id", localDaFichaId).maybeSingle()
-      : Promise.resolve({ data: null as { telefone: string | null } | null }),
+      ? supabase.from("locais_atendimento").select("telefone, hospital_retaguarda").eq("id", localDaFichaId).maybeSingle()
+      : Promise.resolve({ data: null as { telefone: string | null; hospital_retaguarda: string | null } | null }),
   ]);
   if (!paciente) notFound();
   // Toda impressão fica na auditoria (29/11/2026): quem, qual ficha e quando,
@@ -74,7 +74,7 @@ export default async function ImprimirFolhaPage({ params, searchParams }: {
   const [comChecklist, comRpa, comOrientacoes] = [checklistPreenchido(d), rpaPreenchida(d), orientacoesParaImprimir(d)];
   if (comChecklist || comRpa || comOrientacoes) {
     const resp = responsavelDaFicha(d);
-    const sug = sugestoesDaFicha(d, atuais, resp);
+    const sug = sugestoesDaFicha(d, atuais, resp, { retaguarda: localCadastro?.hospital_retaguarda });
     const checklist = checklistEfetivo(d.checklist as Checklist | undefined, sug);
     const rpa = rpaEfetiva(d.rpa as Rpa | undefined, sug);
     const orientacoes = (d.orientacoes_alta ?? {}) as OrientacoesDaAlta;

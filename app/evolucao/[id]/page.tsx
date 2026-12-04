@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { exigirAcessoAEvolucao, localDaSessao } from "@/lib/evolucao/acesso";
+import { modoDaFicha } from "@/lib/local-ativo";
 import { FolhaAnestesica } from "@/components/evolucao/folha-anestesica";
 import type { Registro } from "@/lib/evolucao/registros";
 import type { RegraDeDose } from "@/lib/evolucao/doses";
@@ -38,8 +39,8 @@ export default async function FolhaPage({ params }: { params: Promise<{ id: stri
     supabase.from("instituicoes").select("nome, telefone").eq("id", folha.institution_id).maybeSingle(),
     localDaSessao(supabase),
     localDaFichaId
-      ? supabase.from("locais_atendimento").select("telefone").eq("id", localDaFichaId).maybeSingle()
-      : Promise.resolve({ data: null as { telefone: string | null } | null }),
+      ? supabase.from("locais_atendimento").select("telefone, tipo, hospital_retaguarda").eq("id", localDaFichaId).maybeSingle()
+      : Promise.resolve({ data: null as { telefone: string | null; tipo: string | null; hospital_retaguarda: string | null } | null }),
   ]);
   if (!paciente) notFound();
 
@@ -58,6 +59,9 @@ export default async function FolhaPage({ params }: { params: Promise<{ id: stri
       instituicao={instituicao?.nome ?? ""}
       localDaSessao={local}
       telefoneDoLocal={localDaFicha?.telefone || instituicao?.telefone || null}
+      // O modo da ficha vem do local em que ela foi aberta (lib/local-ativo.ts, modoDaFicha).
+      modoSedacao={modoDaFicha(localDaFicha?.tipo)}
+      retaguardaDoLocal={localDaFicha?.hospital_retaguarda ?? null}
     />
   );
 }
