@@ -31,7 +31,7 @@ const nomeDoDia = (d: string) => DATA_CURTA.format(new Date(`${d}T12:00:00Z`));
  */
 export function JanelaDeImportar({ institutionId, localId = null, diaAberto, salas, anestesistas, dePlantao, arquivoInicial, onFechar, onImportado }: {
   institutionId: string;
-  /** A foto tirada no botão "Foto do mapa": a janela já abre lendo. */
+  /** O arquivo escolhido no "Importar mapa · PDF ou foto" da tela: a janela já abre lendo. */
   arquivoInicial?: File;
   /** O hospital do mapa: os pacientes e as salas novas nascem nele. */
   localId?: string | null;
@@ -171,9 +171,8 @@ export function JanelaDeImportar({ institutionId, localId = null, diaAberto, sal
       <div className={estilos.importarArquivo}>
         <input ref={entrada} type="file" accept={TIPOS_ACEITOS} hidden
           onChange={(e) => { void escolher(e.target.files?.[0]); e.target.value = ""; }} />
-        {/* Um botão só (26/11/2026). A câmera fica no "Foto do mapa" da tela,
-            que já abre esta janela lendo; ter "Tirar foto" aqui também era a
-            mesma coisa em dois lugares. */}
+        {/* Um botão só (26/11/2026). A janela já abre lendo o arquivo escolhido
+            no "Importar mapa · PDF ou foto" da tela; aqui fica só a troca. */}
         <div className={estilos.importarBotoes}>
           <button type="button" className={mapa ? "outlineClinical compact" : "primaryClinical compact"}
             onClick={() => entrada.current?.click()} disabled={lendo != null || ocupado} data-foco-inicial>
@@ -188,8 +187,8 @@ export function JanelaDeImportar({ institutionId, localId = null, diaAberto, sal
         {!mapa && lendo == null && (
           <p className={estilos.dica}>
             A planilha do Excel entra sem erro. Foto, print e PDF também funcionam, mas confira os nomes: a leitura de imagem
-            pode trocar uma letra. A imagem é lida neste aparelho e não fica guardada. Para fotografar a folha agora, use o
-            botão &ldquo;Foto do mapa&rdquo; da tela.
+            pode trocar uma letra. A imagem é lida neste aparelho e não fica guardada. No celular, &ldquo;Escolher
+            arquivo&rdquo; também oferece tirar a foto da folha.
           </p>
         )}
       </div>

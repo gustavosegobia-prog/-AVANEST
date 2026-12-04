@@ -14,6 +14,7 @@ import {
 } from "@/lib/centro-cirurgico";
 import { JanelaDoCaso, JanelaDoPasso, JanelaDeCancelar, JanelaDasSalas, mensagemDoBanco } from "./janelas";
 import { JanelaDeImportar } from "./importar";
+import { TIPOS_ACEITOS } from "./ler-arquivo";
 import { MarcaDagua } from "./marca-dagua";
 import estilos from "./mapa.module.css";
 
@@ -173,16 +174,14 @@ export function MapaCirurgico({
               <Icone nome="ajustes" tamanho={16} /> Salas
             </button>
           )}
-          {podeMontar && (
-            <button type="button" className="outlineClinical compact" onClick={() => setAberta({ tipo: "importar" })}>
-              <Icone nome="nota" tamanho={16} /> Importar mapa
-            </button>
-          )}
-          {/* A folha impressa (14/11/2026): a câmera abre no toque e a janela já abre lendo. */}
+          {/* Um botão só para o mapa (04/12/2026: "podia aparecer os dois aí
+              escrito. Deixa só um"): no celular o próprio aparelho oferece
+              tirar a foto, a galeria ou o arquivo (PDF, planilha); a janela
+              de importar já abre lendo o que veio. */}
           {podeMontar && (
             <label className="outlineClinical compact evoFHEscolher">
-              <Icone nome="camera" tamanho={16} /> Foto do mapa
-              <input type="file" accept="image/*" capture="environment" className="evoFHArquivo"
+              <Icone nome="nota" tamanho={16} /> Importar mapa · PDF ou foto
+              <input type="file" accept={TIPOS_ACEITOS} className="evoFHArquivo"
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setAberta({ tipo: "importar", arquivo: f }); }} />
             </label>
           )}

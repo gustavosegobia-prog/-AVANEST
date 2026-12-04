@@ -103,17 +103,20 @@ test("a sala colada no número ou com a letra no lugar do dígito", () => {
   assert.equal(nomeDaSala("Sala Híbrida"), "Sala Híbrida");
 });
 
-test("foto do mapa: o botão abre a câmera e a janela já abre lendo", () => {
+test("importar o mapa: um botão só, PDF ou foto, e a janela já abre lendo", () => {
   const importar = ler("components/centro/importar.tsx");
-  // A câmera fica só no botão "Foto do mapa" da tela (26/11/2026): dentro
-  // da janela era a mesma coisa repetida.
+  // Dentro da janela, só a troca de arquivo (26/11/2026).
   assert.doesNotMatch(importar, /capture="environment"|Tirar foto do mapa|Tirar outra foto/);
   assert.match(importar, /\{mapa \? "Escolher outro arquivo" : "Escolher arquivo"\}/);
   assert.match(importar, /if \(!arquivoInicial \|\| comecou\.current\) return;/);
+  // Na tela, "Importar mapa" e "Foto do mapa" viraram um botão só (04/12/2026:
+  // "deixa só um escrito"). Sem `capture`: no celular o aparelho oferece a
+  // câmera, a galeria e os arquivos — com `capture`, só a câmera.
   for (const tela of ["components/centro/mapa-cirurgico.tsx", "app/evolucao/importar-mapa.tsx"]) {
     const c = ler(tela);
-    assert.match(c, /<Icone nome="camera" tamanho=\{16\} \/> Foto do mapa/, tela);
-    assert.match(c, /accept="image\/\*" capture="environment"/, tela);
+    assert.match(c, /Importar mapa · PDF ou foto/, tela);
+    assert.match(c, /<input type="file" accept=\{TIPOS_ACEITOS\} className="evoFHArquivo"/, tela);
+    assert.doesNotMatch(c, /Foto do mapa<|capture="environment"/, tela);
     assert.match(c, /arquivoInicial=\{/, tela);
   }
   const leitura = ler("components/centro/ler-arquivo.ts");

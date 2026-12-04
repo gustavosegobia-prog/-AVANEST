@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { Icone } from "@/components/icone";
 import { JanelaDeImportar } from "@/components/centro/importar";
+import { TIPOS_ACEITOS } from "@/components/centro/ler-arquivo";
 import { anestesistasDaEquipe, anestesistasDePlantao, noHospital, type PlantaoDaEscala, type Sala } from "@/lib/centro-cirurgico";
 import { hoje, somarDias } from "@/lib/data-local";
 
@@ -12,7 +13,7 @@ type Pronto = {
   salas: Sala[];
   anestesistas: Array<{ id: string; nome: string; apelido: string }>;
   plantoes: PlantaoDaEscala[];
-  /** A foto tirada no botão "Foto do mapa": a janela já abre lendo. */
+  /** O arquivo escolhido no "Importar mapa · PDF ou foto": a janela já abre lendo. */
   arquivo?: File;
 };
 
@@ -58,14 +59,12 @@ export function ImportarMapaNaFicha({ institutionId, localId, aoImportar }: {
 
   return (
     <>
-      <button type="button" className="fcAtalho" onClick={() => void abrir()} disabled={carregando} aria-busy={carregando}>
-        <Icone nome="nota" tamanho={16} /> {carregando ? "Abrindo…" : "Importar mapa"}
-      </button>
-      {/* A folha impressa (14/11/2026: "só tirar a foto"): a câmera abre no
-          toque, e a janela de importar já abre lendo. */}
-      <label className="fcAtalho evoFHEscolher" aria-disabled={carregando}>
-        <Icone nome="camera" tamanho={16} /> Foto do mapa
-        <input type="file" accept="image/*" capture="environment" className="evoFHArquivo" disabled={carregando}
+      {/* Um botão só (04/12/2026: "deixa só um escrito"): no celular o
+          aparelho oferece tirar a foto, a galeria ou o arquivo (PDF,
+          planilha), e a janela de importar já abre lendo. */}
+      <label className="fcAtalho evoFHEscolher" aria-disabled={carregando} aria-busy={carregando}>
+        <Icone nome="nota" tamanho={16} /> {carregando ? "Abrindo…" : "Importar mapa · PDF ou foto"}
+        <input type="file" accept={TIPOS_ACEITOS} className="evoFHArquivo" disabled={carregando}
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void abrir(f); }} />
       </label>
       {erro && <p className="fcErro fcAtalhoErro" role="alert">{erro}</p>}
