@@ -57,12 +57,17 @@ const INTERCORRENCIAS = ["Náusea", "Vômito", "Dor", "Hipotensão", "Dessatura�
 const NOTIFICACAO = ["Notivisa", "Núcleo de Segurança do Paciente"];
 const NVPO: Array<[NonNullable<MedidaDaRpa["nvpo"]>, string]> = [["nao", "Não"], ["nausea", "Náusea"], ["vomito", "Vômito"]];
 
-type Props = { dados: Dados; vigentes: readonly Registro[]; onMudar: (m: Record<string, unknown>) => void; leitura: boolean };
+type Props = {
+  dados: Dados; vigentes: readonly Registro[]; onMudar: (m: Record<string, unknown>) => void; leitura: boolean;
+  /** O hospital de retaguarda do cadastro do local (clínica, consultório). */
+  retaguardaDoLocal?: string | null;
+};
 
 /** O salvo, o puxado e o que vale, para as duas janelas. */
-function useSedacao({ dados, vigentes, onMudar }: Props) {
+function useSedacao({ dados, vigentes, onMudar, retaguardaDoLocal }: Props) {
   const responsavel = responsavelDaFicha(dados);
-  const sug = useMemo(() => sugestoesDaFicha(dados, vigentes, responsavel), [dados, vigentes, responsavel?.nome, responsavel?.carimbo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sug = useMemo(() => sugestoesDaFicha(dados, vigentes, responsavel, { retaguarda: retaguardaDoLocal }),
+    [dados, vigentes, responsavel?.nome, responsavel?.carimbo, retaguardaDoLocal]); // eslint-disable-line react-hooks/exhaustive-deps
   const checklistSalvo = (dados.checklist ?? {}) as Checklist;
   const rpaSalva = (dados.rpa ?? {}) as Rpa;
   return {

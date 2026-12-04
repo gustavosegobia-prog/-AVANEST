@@ -38,6 +38,7 @@ import { IntercorrenciasNaFicha } from "@/components/intercorrencias/na-ficha";
 import { numero } from "./campos";
 import { JanelaEncerrar, JanelaEvento, JanelaGas, JanelaInfusao, JanelaLiquido, JanelaReabrir } from "./janelas-folha";
 import { PreAnestesicaDaFolha } from "./pre-da-folha";
+import type { ModoDaFicha } from "@/lib/local-ativo";
 import { JanelaCirurgiaSegura, JanelaRpa, cirurgiaSeguraJaVista, marcarCirurgiaSeguraVista, semAssinatura } from "./sedacao-da-folha";
 import { avisoDaRpaAoEncerrar, checklistPreenchido, momentoPeloMarco, resumoDaSedacao, rpaPreenchida } from "@/lib/evolucao/sedacao-da-ficha";
 import type { ChaveDoMomento } from "@/lib/evolucao/sedacao-ambulatorial";
@@ -82,7 +83,15 @@ const fmt = (v: number, casas = 2) => v.toLocaleString("pt-BR", { maximumFractio
 
 export function FolhaAnestesica({
   folhaInicial, paciente, registrosIniciais, regras, medicos, eu, instituicao = "", localDaSessao = null, telefoneDoLocal = null,
+  modoSedacao = "neutro", retaguardaDoLocal = null,
 }: {
+  /**
+   * O modo pelo tipo do local da ficha (lib/local-ativo.ts, modoDaFicha):
+   * na clínica/consultório a Cirurgia segura abre sozinha e a RPA fica à mão;
+   * no hospital, a ficha fica limpa; sem local, os botões ficam, sem abrir nada.
+   */
+  modoSedacao?: ModoDaFicha;
+  retaguardaDoLocal?: string | null;
   folhaInicial: Folha;
   /** O nome do serviço, como sai no alto da folha impressa. */
   instituicao?: string;
@@ -116,7 +125,7 @@ export function FolhaAnestesica({
   // Na chegada a uma ficha nova — aberta, sem checklist e sem início da
   // anestesia —, a Cirurgia segura abre sozinha, uma vez por ficha neste
   // aparelho. "Pular" fecha; o botão do topo traz de volta.
-  const [novaNaChegada] = useState(() => folhaInicial.status === "aberta" && !checklistPreenchido(folhaInicial.dados)
+  const [novaNaChegada] = useState(() => modoSedacao === "ambulatorial" && folhaInicial.status === "aberta" && !checklistPreenchido(folhaInicial.dados)
     && !registrosIniciais.some((r) => r.tipo === "evento" && r.dados.codigo === "inicio_anestesia" && !r.anulado));
   const vistaNoAparelho = useSyncExternalStore(semAssinatura, () => cirurgiaSeguraJaVista(folhaInicial.id), () => true);
   const [fechouNaChegada, setFechouNaChegada] = useState(false);
@@ -500,7 +509,9 @@ export function FolhaAnestesica({
   const pendenciasEncerrar = abrir?.tipo === "encerrar"
     ? [...conferirEncerramento(dados, atuais, folha.intervalo_minutos), ...(avisoRpa ? [{ tipo: "aviso" as const, texto: avisoRpa }] : [])]
     : [];
-  const sedacao = resumoDaSedacao(dados, atuais);
+  const sedacao = resumoDaSedacao(dados, atuais, { retaguarda: retaguardaDoLocal });
+  // No hospital a ficha fica limpa: Cirurgia segura e RPA só aparecem se já foram usadas nela.
+  const comSedacao = modoSedacao !== "hospitalar";
   const idade = paciente.idade_anos ?? (idadeDias !== null ? Math.floor(idadeDias / 365.25) : null);
   const responsavel = ((dados.equipe as Profissional[] | undefined) ?? []).find((x) => x.funcao === "responsavel");
   const responsavelNome = responsavel?.nome ?? "";
@@ -533,12 +544,12 @@ export function FolhaAnestesica({
           </>}
           {/* A ordem do trabalho (02/12/2026): Intercorrências, Cirurgia segura, RPA, Imprimir, Encerrar. */}
           <button type="button" className="evoBotao secundario" onClick={() => setAbrir({ tipo: "intercorrencias" })}>Intercorrências</button>
-          {(aberta || checklistPreenchido(dados)) && (
+          {((aberta && comSedacao) || checklistPreenchido(dados)) && (
             <button type="button" className="evoBotao secundario" onClick={() => setJanelaSed({ tipo: "checklist" })}>
               Cirurgia segura{sedacao.checklist && <small className="sedContaBotao">{sedacao.checklist}</small>}
             </button>
           )}
-          {(aberta || rpaPreenchida(dados)) && (
+          {((aberta && comSedacao) || rpaPreenchida(dados)) && (
             <button type="button" className="evoBotao secundario" onClick={() => setJanelaSed({ tipo: "rpa" })} title="Recuperação pós-anestésica">
               RPA{sedacao.rpa && <small className="sedContaBotao">{sedacao.rpa}</small>}
             </button>
@@ -962,7 +973,7 @@ export function FolhaAnestesica({
       )}
       {abrir?.tipo === "encerrar" && (
         <JanelaEncerrar pendencias={pendenciasEncerrar} encerrando={encerrando} erro={erroAcao} producao={producaoAoEncerrar}
-          rpa={(
+          rpa={(comSedacao || rpaPreenchida(dados)) && (
             // A RPA encerra junto com a ficha (01/12/2026: "quando você vai encerrar a ficha anestésica, você encerra com a RPA").
             <section className="sedEncerrarRpa">
               <span>
@@ -977,18 +988,18 @@ export function FolhaAnestesica({
           onEncerrar={() => void encerrar()} onFechar={() => setAbrir(null)} />
       )}
       {janelaSed?.tipo === "checklist" ? (
-        <JanelaCirurgiaSegura dados={dados} vigentes={atuais} onMudar={f.mudarCabecalho} leitura={!aberta}
+        <JanelaCirurgiaSegura dados={dados} vigentes={atuais} onMudar={f.mudarCabecalho} leitura={!aberta} retaguardaDoLocal={retaguardaDoLocal}
           localId={String(dados.local_atendimento_id ?? "") || localDaSessao?.id || null}
           momento={janelaSed.momento} automatica={Boolean(janelaSed.automatica)} naChegada={false}
           onFechar={() => { marcarCirurgiaSeguraVista(folha.id); setFechouNaChegada(true); setJanelaSed(null); }} />
       ) : cirurgiaSeguraNaChegada && !abrir && !janelaSed && (
-        <JanelaCirurgiaSegura dados={dados} vigentes={atuais} onMudar={f.mudarCabecalho} leitura={!aberta}
+        <JanelaCirurgiaSegura dados={dados} vigentes={atuais} onMudar={f.mudarCabecalho} leitura={!aberta} retaguardaDoLocal={retaguardaDoLocal}
           localId={String(dados.local_atendimento_id ?? "") || localDaSessao?.id || null}
           momento="entrada" automatica naChegada
           onFechar={(naoAbrirMais) => { marcarCirurgiaSeguraVista(folha.id, naoAbrirMais); setFechouNaChegada(true); }} />
       )}
       {janelaSed?.tipo === "rpa" && (
-        <JanelaRpa dados={dados} vigentes={atuais} onMudar={f.mudarCabecalho} leitura={!aberta}
+        <JanelaRpa dados={dados} vigentes={atuais} onMudar={f.mudarCabecalho} leitura={!aberta} retaguardaDoLocal={retaguardaDoLocal}
           telefoneDoLocal={telefoneDoLocal} onFechar={() => setJanelaSed(null)}
           onEncerrar={() => { setJanelaSed(null); setErroAcao(null); setAbrir({ tipo: "encerrar" }); }} />
       )}

@@ -45,15 +45,25 @@ export type Sugestoes = {
     aldreteAlta: Pontos | null;
   };
   medico: { nome: string; carimbo: string };
+  /** O hospital de retaguarda do cadastro do local (clínica, consultório). */
+  retaguarda?: string;
 };
 
 const minutos = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 60_000;
 
 export function sugestoesDaFicha(
   dados: Dados, vigentes: readonly Registro[], responsavel?: { nome: string; carimbo: string } | null,
+  doLocal?: { retaguarda?: string | null },
 ): Sugestoes {
   const respostas: Record<string, RespostaDoItem> = {};
   const dicas: Record<string, string> = {};
+
+  // O hospital de retaguarda cadastrado na clínica (art. 3º): definido.
+  const retaguarda = doLocal?.retaguarda?.trim() || undefined;
+  if (retaguarda) {
+    respostas.retaguarda = { r: "sim" };
+    dicas.retaguarda = `No cadastro do local: ${retaguarda}`;
+  }
 
   // Alergia: a pré diz que nega, ou diz qual.
   if (dados.nega_alergia === true) respostas.alergia = { r: "nao" };
@@ -121,12 +131,13 @@ export function sugestoesDaFicha(
       aldreteAlta: pontos && typeof pontos === "object" ? (pontos as Pontos) : null,
     },
     medico: { nome: anestesista, carimbo: responsavel?.carimbo ?? "" },
+    retaguarda,
   };
 }
 
 /** O checklist como vale: o tocado; no vazio, o puxado. */
 export function checklistEfetivo(c: Checklist | undefined, s: Sugestoes): Checklist {
-  const saida: Checklist = { ...c, executante: c?.executante ?? (s.executante || undefined) };
+  const saida: Checklist = { ...c, executante: c?.executante ?? (s.executante || undefined), retaguarda: c?.retaguarda || s.retaguarda };
   for (const m of CHECKLIST) {
     const atual = c?.[m.chave];
     const respostas: Record<string, RespostaDoItem> = {};
@@ -207,8 +218,10 @@ export function orientacoesParaImprimir(dados: Dados): boolean {
 }
 
 /** O que os botões do topo da ficha mostram ao lado do nome. */
-export function resumoDaSedacao(dados: Dados, vigentes: readonly Registro[]): { checklist: string; rpa: string } {
-  const sug = sugestoesDaFicha(dados, vigentes, responsavelDaFicha(dados));
+export function resumoDaSedacao(
+  dados: Dados, vigentes: readonly Registro[], doLocal?: { retaguarda?: string | null },
+): { checklist: string; rpa: string } {
+  const sug = sugestoesDaFicha(dados, vigentes, responsavelDaFicha(dados), doLocal);
   const c = checklistEfetivo(dados.checklist as Checklist | undefined, sug);
   const prontos = CHECKLIST.filter((m) => c[m.chave]?.hora && !pendentesDoMomento(m, c[m.chave]).length).length;
   const rpa = rpaEfetiva(dados.rpa as Rpa | undefined, sug);
