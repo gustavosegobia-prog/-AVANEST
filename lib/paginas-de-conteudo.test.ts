@@ -15,6 +15,9 @@ const PAGINAS = [
   { caminho: "/avaliacao-pre-anestesica", arquivo: "app/avaliacao-pre-anestesica/page.tsx" },
   { caminho: "/ficha-anestesica", arquivo: "app/ficha-anestesica/page.tsx" },
   { caminho: "/escala-medica", arquivo: "app/escala-medica/page.tsx" },
+  // A Resolução CFM 2.471/2026 (sedação ambulatorial): a capa leva pela
+  // novidade do topo, o /recursos pelo bloco da sedação.
+  { caminho: "/sedacao-ambulatorial", arquivo: "app/sedacao-ambulatorial/page.tsx" },
   // A página de produto da avaliação é o destino dos anúncios: o rodapé e o
   // guia apontam para ela; a capa e o /recursos continuam levando ao guia.
   { caminho: "/avaliacao-pre-anestesica-digital", arquivo: "app/avaliacao-pre-anestesica-digital/page.tsx", produto: true },
@@ -74,10 +77,32 @@ test("título e descrição cabem no resultado do Google", () => {
 test("o texto clínico cita a resolução e leva a assinatura médica", () => {
   // Conteúdo que orienta conduta é avaliado por quem o assina e de onde tira
   // o que afirma. Sem a fonte e sem a revisão, a página não compete.
-  for (const arquivo of ["app/avaliacao-pre-anestesica/page.tsx", "app/ficha-anestesica/page.tsx"]) {
+  const RESOLUCAO_DE: [string, RegExp][] = [
+    ["app/avaliacao-pre-anestesica/page.tsx", /2174_2017\.pdf/],
+    ["app/ficha-anestesica/page.tsx", /2174_2017\.pdf/],
+    ["app/sedacao-ambulatorial/page.tsx", /2471_2026\.pdf/],
+  ];
+  for (const [arquivo, pdf] of RESOLUCAO_DE) {
     const texto = ler(arquivo);
     assert.match(texto, /revisadoEm=\{REVISADO_EM\}/, `${arquivo} sem assinatura`);
     assert.match(texto, /medica: true/, `${arquivo} sem marcação de página médica`);
-    assert.match(texto, /2174_2017\.pdf/, `${arquivo} sem a referência oficial`);
+    assert.match(texto, pdf, `${arquivo} sem a referência oficial`);
+  }
+});
+
+test("a sedação ambulatorial diz o que é do estabelecimento e não promete o que o sistema não faz", () => {
+  // Quem lê a página vai ser fiscalizado pelo CRM: equipamento, retaguarda,
+  // médico exclusivo e registro do SAA não se cumprem com um sistema.
+  const texto = ler("app/sedacao-ambulatorial/page.tsx");
+  for (const termo of ["O que é do estabelecimento", "registro do SAA no CRM", "hospital de retaguarda",
+    "16 de março de 2027", "em si é feita nesses canais"])
+    assert.ok(texto.includes(termo), `falta: ${termo}`);
+  // A ficha anestésica não diz mais que a RPA fica de fora do sistema.
+  assert.doesNotMatch(ler("app/ficha-anestesica/page.tsx"),
+    /A ficha da recuperação pós-anestésica continua no prontuário do hospital/);
+  // As imagens da página existem.
+  for (const img of ["cirurgia-segura", "rpa-alta", "checklist-impresso", "rpa-impressa"]) {
+    assert.ok(texto.includes(`/capa/${img}.webp`), `${img} fora da página`);
+    assert.ok(fs.existsSync(new URL(`../public/capa/${img}.webp`, import.meta.url)), `${img}.webp não existe`);
   }
 });

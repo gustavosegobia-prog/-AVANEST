@@ -16,7 +16,7 @@ test("a tag do Google Ads nunca entra no sistema", () => {
 
 test("as páginas públicas e o caminho do cadastro aceitam a tag", () => {
   for (const c of ["/", "/planos", "/15dias", "/criar-conta", "/escores/stop-bang",
-    "/avaliacao-pre-anestesica-digital", "/escala-medica", "/ficha-anestesica", "/privacidade", "/cookies"])
+    "/avaliacao-pre-anestesica-digital", "/escala-medica", "/ficha-anestesica", "/sedacao-ambulatorial", "/privacidade", "/cookies"])
     assert.equal(rotaAceitaAnuncios(c), true, c);
 });
 

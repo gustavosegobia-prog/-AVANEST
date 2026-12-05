@@ -22,6 +22,9 @@ const PAGINAS: Array<{ caminho: string; prioridade: number; frequencia: "weekly"
   // Mesma prioridade da capa de produto: são portas de entrada, não anexos.
   { caminho: "/avaliacao-pre-anestesica", prioridade: 0.9, frequencia: "monthly" },
   { caminho: "/ficha-anestesica", prioridade: 0.9, frequencia: "monthly" },
+  // A Resolução CFM 2.471/2026 (sedação ambulatorial), pesquisada pelo número
+  // por quem seda em clínica: vigora em 16/03/2027.
+  { caminho: "/sedacao-ambulatorial", prioridade: 0.9, frequencia: "monthly" },
   { caminho: "/escala-medica", prioridade: 0.9, frequencia: "monthly" },
   // A avaliação como produto: "avaliação pré-anestésica digital", "software de
   // avaliação pré-anestésica". O guia acima responde o que ela é; esta, onde fazer.

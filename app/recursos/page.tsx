@@ -106,6 +106,26 @@ const BLOCOS: Bloco[] = [
         + "quem lançou e quando, e a folha sai impressa em A4."],
     ],
   },
+  // A sedação em clínica e consultório (Resolução CFM 2.471/2026, 05/12/2026).
+  {
+    titulo: "A sedação ambulatorial",
+    leia: ["/sedacao-ambulatorial", "A Resolução CFM 2.471/2026 na ficha"],
+    itens: [
+      ["Cirurgia segura na chegada do paciente",
+        "Em clínica e consultório, a lista de verificação abre na Entrada ao começar a ficha, com "
+        + "alergia, jejum e via aérea vindos da avaliação. A Pausa e a Saída abrem nos marcos do "
+        + "procedimento. Quem não quiser, pula."],
+      ["A recuperação ao lado do Encerrar",
+        "Sinais vitais, Aldrete modificado na entrada e na alta, PADSS para ir para casa, "
+        + "medicação, intercorrências e evento adverso. A alta encerra a recuperação e a ficha juntas."],
+      ["Orientações de alta por escrito",
+        "Para o paciente e o acompanhante: as primeiras 24 horas, os sinais para procurar "
+        + "atendimento, o telefone do serviço e o 192, como pede o art. 6º."],
+      ["Só sai impresso o que foi preenchido",
+        "A ficha, a lista de verificação, a recuperação e as orientações saem em A4 com o nome do "
+        + "local. O que não foi usado não sai em branco."],
+    ],
+  },
   {
     titulo: "O manejo de crises",
     itens: [

@@ -16,9 +16,10 @@ import { BotaoImprimir } from "@/components/botao-imprimir";
 //
 // O QUE O SISTEMA FAZ ESTÁ DITO COM TODAS AS LETRAS: a avaliação
 // pré-anestésica e a ficha de anestesia do intraoperatório, no tablet, com a
-// saída da sala. A ficha da recuperação pós-anestésica continua no prontuário
-// do hospital. Página que promete o que o sistema não faz vira cancelamento na
-// primeira semana.
+// saída da sala. A recuperação pós-anestésica entra na ficha na sedação em
+// clínica e consultório (Resolução CFM 2.471/2026, desde 05/12/2026); no
+// hospital ela continua no prontuário da SRPA. Página que promete o que o
+// sistema não faz vira cancelamento na primeira semana.
 //
 // O MODELO PARA IMPRIMIR é o que faz esta página merecer o primeiro resultado:
 // quem pesquisa "ficha anestésica" muitas vezes quer a folha, e as folhas estão
@@ -26,7 +27,7 @@ import { BotaoImprimir } from "@/components/botao-imprimir";
 // (Anexo II), cada uma com o seu botão de imprimir.
 
 const CAMINHO = "/ficha-anestesica";
-const REVISADO_EM = "2026-11-15";
+const REVISADO_EM = "2026-12-05";
 const RESOLUCAO = "https://sistemas.cfm.org.br/normas/arquivos/resolucoes/BR/2017/2174_2017.pdf";
 
 // O TÍTULO E A DESCRIÇÃO falam a língua da busca, não a do índice da página.
@@ -432,6 +433,12 @@ export default function FichaAnestesicaPage() {
           <ul className="recLista">
             {RECUPERACAO.map((item) => <li key={item}>{item}</li>)}
           </ul>
+          <p className="conteudoDepoisDaLista">
+            Na sedação em regime ambulatorial, a Resolução CFM nº 2.471/2026 põe o registro da
+            recuperação entre os seis documentos do prontuário e pede orientações de alta por
+            escrito. O que muda está na página da{" "}
+            <Link href="/sedacao-ambulatorial">sedação ambulatorial</Link>.
+          </p>
         </section>
 
         <section className="recBloco" id="pre-anestesica">
@@ -475,7 +482,13 @@ export default function FichaAnestesicaPage() {
             A ficha de anestesia do intraoperatório é preenchida no tablet durante o caso e já
             começa com os dados da avaliação. As doses aparecem sugeridas pelo peso e pela idade
             para você conferir antes de registrar, e a saída da sala fica registrada com o destino
-            e o Aldrete. A ficha da recuperação pós-anestésica continua no prontuário do hospital.
+            e o Aldrete.
+          </p>
+          <p>
+            Na clínica e no consultório, a mesma ficha traz a cirurgia segura, a recuperação
+            pós-anestésica com Aldrete e PADSS e as orientações de alta por escrito, como pede a{" "}
+            <Link href="/sedacao-ambulatorial">Resolução CFM 2.471/2026</Link>. No hospital, a
+            recuperação continua no prontuário da SRPA.
           </p>
         </section>
 
