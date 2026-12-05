@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { boasVindas, primeiraCobranca } from "./email-boas-vindas.ts";
+import { boasVindas, primeiraCobranca, tituloDeBoasVindas } from "./email-boas-vindas.ts";
 
 const base = {
   nome: "Dr. GUSTAVO SEGOBIA DA SILVA",
@@ -13,7 +13,7 @@ const base = {
 describe("o que o cliente lê depois de pagar", () => {
   it("diz o que foi contratado e para quem", () => {
     const m = boasVindas(base);
-    assert.match(m.texto, /plano Solo/);
+    assert.match(m.texto, /Plano: Solo/);
     assert.match(m.texto, /INOVANEST/);
     assert.match(m.assunto, /INOVANEST/);
   });
@@ -32,7 +32,7 @@ describe("o que o cliente lê depois de pagar", () => {
 
   it("sem período grátis, cobra a partir de agora e não inventa data", () => {
     const m = boasVindas({ ...base, primeiraCobranca: null });
-    assert.match(m.texto, /a partir de agora/);
+    assert.match(m.texto, /cobrados a partir de agora/);
     assert.equal(/\d{2}\/\d{2}\/\d{4}/.test(m.texto), false, "não pode aparecer data nenhuma");
   });
 
@@ -85,21 +85,21 @@ describe("o cumprimento", () => {
   it("usa o tratamento e o primeiro nome, sem gritar", () => {
     // O cadastro guarda "Dr. GUSTAVO SEGOBIA DA SILVA". "Olá, DR." seria pior
     // que não cumprimentar, e o nome inteiro em maiúsculas parece cobrança.
-    assert.match(boasVindas(base).texto, /^Olá, Dr\. Gustavo\./);
+    assert.match(boasVindas(base).texto, /^Olá, Dr\. Gustavo!/);
   });
 
   it("sem tratamento, só o primeiro nome", () => {
-    assert.match(boasVindas({ ...base, nome: "leticia graminha" }).texto, /^Olá, Leticia\./);
+    assert.match(boasVindas({ ...base, nome: "leticia graminha" }).texto, /^Olá, Leticia!/);
   });
 
   it("sem nome, cumprimenta assim mesmo", () => {
     for (const nome of ["", "   ", null, undefined]) {
-      assert.match(boasVindas({ ...base, nome }).texto, /^Olá\./);
+      assert.match(boasVindas({ ...base, nome }).texto, /^Olá!/);
     }
   });
 
   it("só o tratamento não vira 'Olá, Dr. undefined'", () => {
-    assert.match(boasVindas({ ...base, nome: "Dra." }).texto, /^Olá, Dra\.\./);
+    assert.match(boasVindas({ ...base, nome: "Dra." }).texto, /^Olá, Dra\.!/);
   });
 });
 
@@ -112,9 +112,10 @@ describe("no desenho da marca (05/12/2026)", () => {
     assert.match(m.html, /email\/marca-email-clara\.png/);
     assert.match(m.html, /background:#43C8B8/);
     assert.match(m.html, /Avenida Jorge Walter, 89/);
-    // Cumprimento neutro: a assinante pode ser médica ou médico.
-    assert.match(m.html, /Boas-vindas ao AVANEST/);
-    assert.doesNotMatch(m.html, /Bem-vindo/);
+    assert.match(m.html, /ACESSAR MINHA CONTA/);
+    assert.match(m.html, /DETALHES DA ASSINATURA/);
+    assert.match(m.html, /PERÍODO GRATUITO E COBRANÇA/);
+    assert.match(m.html, /Equipe AVANEST/);
   });
 
   it("o nome do cadastro vai escapado para o HTML", () => {
@@ -152,5 +153,29 @@ describe("o dia da primeira cobrança no e-mail do checkout", () => {
     const daqui10 = new Date(Date.now() + 10 * 86400_000).toISOString();
     assert.equal(primeiraCobranca({ valor: 129 }, daqui10), null);
     assert.equal(primeiraCobranca({ valor: 0 }, "2020-01-01T00:00:00Z"), null);
+  });
+});
+
+describe("o título pelo tratamento que a pessoa escreveu", () => {
+  it("Dra. é Bem-vinda, Dr. é Bem-vindo, sem tratamento é Boas-vindas", () => {
+    assert.equal(tituloDeBoasVindas("Dra. Ana Exemplo"), "Bem-vinda ao AVANEST!");
+    assert.equal(tituloDeBoasVindas("DRA ANA"), "Bem-vinda ao AVANEST!");
+    assert.equal(tituloDeBoasVindas("Dr. GUSTAVO SEGOBIA DA SILVA"), "Bem-vindo ao AVANEST!");
+    // Sem tratamento não se adivinha pelo nome.
+    for (const nome of ["Júlia Cristina Soares", "Artur", "", null, undefined])
+      assert.equal(tituloDeBoasVindas(nome), "Boas-vindas ao AVANEST!", String(nome));
+  });
+
+  it("o título vai no HTML e no texto", () => {
+    const m = boasVindas({ ...base, nome: "Dra. Ana Exemplo" });
+    assert.match(m.html, /Bem-vinda ao AVANEST!/);
+    assert.match(m.texto, /Bem-vinda ao AVANEST!/);
+  });
+
+  it("com período grátis, a cobrança NÃO diz 'a partir de agora'", () => {
+    const m = boasVindas(base);
+    assert.doesNotMatch(m.texto, /cobrados a partir de agora/);
+    assert.match(m.texto, /gratuitamente até 29\/10\/2026/);
+    assert.match(m.texto, /R\$\s?129,00 mensais/);
   });
 });
