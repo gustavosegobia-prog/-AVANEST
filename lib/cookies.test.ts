@@ -47,6 +47,11 @@ test("a política de cookies lista o que o sistema grava, com os nomes do códig
   assert.ok(prefixo && tem(prefixo[1]), "a ficha criada sem internet");
   const juntada = criar.match(/`(avanest:ficha-juntada:)\$\{/);
   assert.ok(juntada && tem(juntada[1]), "o aviso da ficha juntada");
+  const pend = ler("lib/evolucao/pendencias.ts");
+  for (const nome of ["ENCERRAR", "IMPRESSOES"]) {
+    const m = pend.match(new RegExp(`const ${nome} = "([^"]+)"`));
+    assert.ok(m && tem(m[1]), `pendências: ${nome}`);
+  }
   const escala = ler("components/guardar-escala-sem-internet.tsx").match(/const MARCA = "([^"]+)"/);
   assert.ok(escala && tem(escala[1]), "a marca da cópia da escala");
   const abrigo = ler("public/sw.js").match(/const ABRIGO = "([^"]+)"/);

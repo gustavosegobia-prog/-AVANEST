@@ -3,13 +3,11 @@
 // Na lista das fichas, com rede, o aparelho se prepara para a queda da rede
 // (05/12/2026):
 //  - pede ao service worker a tela /sem-internet;
-//  - leva ao servidor as fichas criadas sem internet (criar-no-servidor.ts);
 //  - guarda a cópia do dia: os pacientes que podem ganhar ficha hoje, com a
 //    avaliação de cada um, e o que a tela da ficha recebe do servidor
 //    (lib/evolucao/ficha-sem-internet.ts).
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { guardarCopia, lerCopia, pedirTelaSemInternet } from "@/lib/evolucao/guardadas";
 import {
@@ -19,7 +17,6 @@ import type { CasoComCadastro } from "@/lib/evolucao/mapa-do-dia";
 import type { PacienteAchado } from "@/lib/evolucao/entrada";
 import { modoDaFicha } from "@/lib/local-ativo";
 import { hoje } from "@/lib/data-local";
-import { criarAsPendentes } from "./criar-no-servidor";
 
 /** O resto (doses, equipe, serviço) muda pouco: renova a cada 6 horas ou ao trocar de hospital. */
 const CONTEXTO_VALE_MS = 6 * 3600_000;
@@ -30,17 +27,8 @@ export function PrepararSemInternet({ institutionId, local, mapa, avaliadosHoje 
   mapa: CasoComCadastro[];
   avaliadosHoje: PacienteAchado[];
 }) {
-  const router = useRouter();
-
-  useEffect(() => {
-    pedirTelaSemInternet();
-    const enviar = () => {
-      void criarAsPendentes().then((n) => { if (n > 0) router.refresh(); }, () => null);
-    };
-    enviar();
-    window.addEventListener("online", enviar);
-    return () => window.removeEventListener("online", enviar);
-  }, [router]);
+  // O envio do que ficou no aparelho mora no aviso (pendencias-do-aparelho.tsx).
+  useEffect(() => { pedirTelaSemInternet(); }, []);
 
   useEffect(() => {
     if (!navigator.onLine) return;

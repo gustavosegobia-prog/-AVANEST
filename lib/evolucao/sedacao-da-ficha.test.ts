@@ -161,7 +161,10 @@ describe("tela e impressão", () => {
   const tela = readFileSync(new URL("../../components/evolucao/sedacao-da-folha.tsx", import.meta.url), "utf8");
   const folha = readFileSync(new URL("../../components/evolucao/folha-anestesica.tsx", import.meta.url), "utf8");
   const janelas = readFileSync(new URL("../../components/evolucao/janelas-folha.tsx", import.meta.url), "utf8");
-  const imprimir = readFileSync(new URL("../../app/evolucao/[id]/imprimir/page.tsx", import.meta.url), "utf8");
+  // As folhas moram em folhas-da-ficha.tsx desde 05/12/2026 (a mesma montagem
+  // serve à página de impressão e à impressão sem internet).
+  const pagina = readFileSync(new URL("../../app/evolucao/[id]/imprimir/page.tsx", import.meta.url), "utf8");
+  const imprimir = readFileSync(new URL("../../components/evolucao/folhas-da-ficha.tsx", import.meta.url), "utf8");
   it("ficha nova: a Cirurgia segura abre sozinha na Entrada, com Pular, uma vez por ficha", () => {
     assert.match(folha, /folhaInicial\.status === "aberta" && !checklistPreenchido\(folhaInicial\.dados\)/);
     assert.match(folha, /r\.dados\.codigo === "inicio_anestesia"/);
@@ -190,6 +193,7 @@ describe("tela e impressão", () => {
     assert.match(tela, /saida: \{ \.\.\.saida, aldrete_pontos: p, aldrete: soma !== null \? String\(soma\) : "" \}/);
   });
   it("a impressão traz cada documento só se foi preenchido", () => {
+    assert.match(pagina, /<FolhasDaFicha\b/);
     assert.match(imprimir, /\{comChecklist && <ChecklistImpresso/);
     assert.match(imprimir, /\{comRpa && <RpaImpressa/);
     assert.match(imprimir, /\{comOrientacoes && \(/);

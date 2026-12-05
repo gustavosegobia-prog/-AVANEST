@@ -8,6 +8,7 @@ import {
 } from "@/lib/evolucao/fila";
 import { vigentes, type Registro, type TipoDeRegistro, type Origem } from "@/lib/evolucao/registros";
 import { lerCriacao } from "@/lib/evolucao/criacao";
+import { ehFalhaDeRede, gravarEncerramento, lerEncerramento, registrosDaFila } from "@/lib/evolucao/pendencias";
 import { garantirNoServidor } from "./criar-no-servidor";
 import { dataLocal } from "@/lib/data-local";
 
@@ -82,6 +83,7 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
   const enviando = useRef(false);
   const filaRef = useRef<Pendente[]>([]);
   const tentativa = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const enviarDeNovo = useRef<() => void>(() => {});
   /** Os campos do cabeçalho mudados neste aparelho e ainda não confirmados (lib/evolucao/fila.ts). */
   const camposPendentes = useRef<Record<string, unknown> | null>(null);
 
@@ -98,9 +100,13 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
   // A FICHA CRIADA SEM INTERNET (lib/evolucao/criacao.ts) vai para o servidor
   // antes de qualquer lançamento ou cabeçalho dela.
   const [aCriar, setACriar] = useState(false);
+  // O ENCERRAMENTO PEDIDO SEM REDE (lib/evolucao/pendencias.ts): sai depois
+  // dos lançamentos e do cabeçalho.
+  const [aEncerrar, setAEncerrar] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- o pedido mora no aparelho, só existe depois de montar
     setACriar(Boolean(lerCriacao(folhaInicial.id)));
+    setAEncerrar(Boolean(lerEncerramento(folhaInicial.id)));
   }, [folhaInicial.id]);
   /** "ok": a ficha existe no servidor; "esperar": sem rede, tentar depois; "parar": recusada ou levada a outra. */
   const garantir = useCallback(async (): Promise<"ok" | "esperar" | "parar"> => {
@@ -196,16 +202,38 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
         tentativa.current = setTimeout(() => { void enviar(); }, esperaMs(p.tentativas));
         return;
       }
+      // Tudo enviado: o encerramento pedido sem rede sai agora — mas não por
+      // cima de lançamento recusado (a pessoa precisa ver) nem de cabeçalho
+      // ainda subindo (o servidor o recusaria depois de encerrada).
+      if (lerEncerramento(folhaInicial.id) && !filaRef.current.some((x) => x.recusado)) {
+        if (camposPendentes.current) return; // o cabeçalho, ao terminar, chama de novo
+        setSincronia("salvando");
+        const { error } = await createClient().rpc("encerrar_evolucao", { p_id: folhaInicial.id })
+          .then((r) => r, (e: unknown) => ({ error: { message: e instanceof Error ? e.message : String(e) } as { code?: string; message: string } }));
+        if (error && ehFalhaDeRede(error)) {
+          setSincronia("sem_conexao");
+          tentativa.current = setTimeout(() => { void enviar(); }, 5000);
+          return;
+        }
+        if (error && !error.message.includes("FOLHA_ENCERRADA")) {
+          setRecusa("Não foi possível encerrar a ficha guardada sem internet. Confira e encerre de novo.");
+        }
+        gravarEncerramento(folhaInicial.id, null);
+        setAEncerrar(false);
+        await recarregar();
+      }
       setSincronia(filaRef.current.some((x) => x.recusado) ? "erro" : "salvo");
     } finally {
       enviando.current = false;
     }
-  }, [mudarFila, recarregar, garantir]);
+  }, [mudarFila, recarregar, garantir, folhaInicial.id]);
+
+  useEffect(() => { enviarDeNovo.current = () => { void enviar(); }; }, [enviar]);
 
   useEffect(() => {
     const volta = () => { void enviar(); };
     window.addEventListener("online", volta);
-    if (filaRef.current.length || lerCriacao(folhaInicial.id)) void enviar();
+    if (filaRef.current.length || lerCriacao(folhaInicial.id) || lerEncerramento(folhaInicial.id)) void enviar();
     return () => window.removeEventListener("online", volta);
   }, [enviar, folhaInicial.id]);
 
@@ -388,7 +416,11 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     camposPendentes.current = semOsConfirmados(camposPendentes.current, dados);
     gravarCabecalhoPendente(folhaInicial.id, camposPendentes.current);
     if (cabecalhoPendente.current) gravarDeNovo.current();
-    else setCabecalhoSalvo("salvo");
+    else {
+      setCabecalhoSalvo("salvo");
+      // O encerramento esperava o cabeçalho.
+      if (!camposPendentes.current && lerEncerramento(folhaInicial.id)) enviarDeNovo.current();
+    }
   }, [folhaInicial.id, garantir]);
   useEffect(() => { gravarDeNovo.current = () => { void gravarCabecalho(); }; }, [gravarCabecalho]);
 
@@ -435,14 +467,21 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
   useEffect(() => { lockRef.current = folha.lock_version; }, [folha.lock_version]);
 
   // ---- Visão para a tela ---------------------------------------------
-  const pendentesComoRegistro: Registro[] = useMemo(() => pendentes.filter((p) => !p.recusado).map((p) => ({
-    id: p.id, evolucao_id: p.evolucao_id, tipo: p.tipo as TipoDeRegistro, momento: p.momento,
-    dados: p.dados, origem: p.origem as Origem, substitui_id: p.substitui_id, anulado: p.anulado,
-    motivo: p.motivo, created_by: null, created_at: null,
-  })), [pendentes]);
+  const pendentesComoRegistro: Registro[] = useMemo(() => registrosDaFila(pendentes), [pendentes]);
   const todos = useMemo(() => [...registros, ...pendentesComoRegistro], [registros, pendentesComoRegistro]);
   const atuais = useMemo(() => vigentes(todos), [todos]);
   const idsPendentes = useMemo(() => new Set(pendentesComoRegistro.map((p) => p.id)), [pendentesComoRegistro]);
+
+  /** Encerrar sem rede (ou com lançamentos ainda subindo): guarda o pedido e ele sai depois deles. */
+  const pedirEncerramento = useCallback((perfilId: string) => {
+    gravarEncerramento(folhaInicial.id, { pedidoEm: Date.now(), perfilId });
+    setAEncerrar(true);
+    void enviar();
+  }, [folhaInicial.id, enviar]);
+  const cancelarEncerramento = useCallback(() => {
+    gravarEncerramento(folhaInicial.id, null);
+    setAEncerrar(false);
+  }, [folhaInicial.id]);
 
   const descartarRecusados = useCallback(() => {
     mudarFila(filaRef.current.filter((p) => !p.recusado));
@@ -451,7 +490,7 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
   }, [mudarFila]);
 
   return {
-    folha, setFolha, registros, aCriar, todos, atuais, idsPendentes, pendentes, sincronia, recusa, setRecusa,
+    folha, setFolha, registros, aCriar, aEncerrar, pedirEncerramento, cancelarEncerramento, todos, atuais, idsPendentes, pendentes, sincronia, recusa, setRecusa,
     registrar, registrarLote, corrigir, excluir, gesto, desfazerUltimo, refazerUltimo,
     podeDesfazer: desfazer.length > 0, podeRefazer: refazer.length > 0,
     mudarCabecalho, cabecalhoSalvo, recarregarTudo, descartarRecusados,

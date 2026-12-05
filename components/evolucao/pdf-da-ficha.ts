@@ -62,7 +62,7 @@ function textoEmPeComoDesenho(folha: HTMLElement) {
 
 /** Monta o PDF com as folhas de `doc` (uma página A4 por `.imprFolha`). */
 export async function pdfDaFicha(doc: Document): Promise<File> {
-  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas-pro"), import("jspdf")]);
+  const [{ default: html2canvas }, { jsPDF }] = await precarregarPdf();
   const folhas = Array.from(doc.querySelectorAll<HTMLElement>(".imprFolha"));
   if (!folhas.length) throw new Error("A página de impressão veio sem folha.");
 
@@ -129,3 +129,8 @@ export async function compartilharPdf(arquivo: File): Promise<"feito" | "precisa
 
 export const ehIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent)
   || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+/** Os dois módulos do PDF, baixados uma vez (e guardados pelo service worker). */
+export function precarregarPdf() {
+  return Promise.all([import("html2canvas-pro"), import("jspdf")]);
+}

@@ -68,13 +68,14 @@ function ehArquivoDeBuild(caminho) {
 /**
  * Sem rede, para onde vai a navegação que falhou. Nulo é a própria casca
  * (servida direto); o resto é redirecionado a ela, para o endereço na barra
- * ser o da tela que aparece. A ficha anestésica vai direto para a cópia dela;
+ * ser o da tela que aparece. A ficha anestésica (e a impressão dela) vai direto para a cópia;
  * qualquer outra página leva junto o caminho, para o "Tentar de novo".
  */
 function destinoSemRede(caminho, busca) {
   if (caminho === "/sem-internet") return null;
-  const ficha = /^\/evolucao\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i.exec(caminho);
-  if (ficha) return "/sem-internet?ficha=" + ficha[1].toLowerCase();
+  const ficha = /^\/evolucao\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\/imprimir)?\/?$/i.exec(caminho);
+  // A impressão sai da cópia do aparelho (o "Imprimir" da ficha carrega este endereço escondido).
+  if (ficha) return "/sem-internet?ficha=" + ficha[1].toLowerCase() + (ficha[2] ? "&imprimir=1" : "");
   return "/sem-internet?de=" + encodeURIComponent(caminho + (busca || ""));
 }
 

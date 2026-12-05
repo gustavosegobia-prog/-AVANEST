@@ -30,6 +30,7 @@ import { avaliarDose, idadeEmDias, type RegraDeDose } from "@/lib/evolucao/doses
 import { idadeParaGravar } from "@/lib/evolucao/idade-e-equipe";
 import type { PacienteDaFolha } from "@/lib/evolucao/importar";
 import { apagarFicha, guardarFicha, pedirTelaSemInternet } from "@/lib/evolucao/guardadas";
+import { ehFalhaDeRede } from "@/lib/evolucao/pendencias";
 import { useFolha, type Folha, type NovoRegistro, type Passo } from "./use-folha";
 import { GraficoSinais, type AlvoDaFaixa, type Toque } from "./grafico-sinais";
 import { JanelaMover, JanelaPonto, JanelaSinais, Historico, type NovoSinal } from "./janelas-sinais";
@@ -511,14 +512,20 @@ export function FolhaAnestesica({
   }
 
   async function encerrar() {
-    if (f.pendentes.some((p) => !p.recusado)) {
-      setErroAcao("Ainda há registros sendo salvos. Aguarde o indicador mostrar “Salvo”.");
+    // SEM REDE, OU COM LANÇAMENTOS AINDA SUBINDO (05/12/2026): o encerramento
+    // fica guardado no aparelho e sai logo depois deles (use-folha.ts). Antes
+    // a ficha simplesmente não encerrava sem rede, e ficava aberta.
+    if (!navigator.onLine || f.aCriar || f.pendentes.some((p) => !p.recusado)) {
+      f.pedirEncerramento(eu.id);
+      setAbrir(null);
       return;
     }
     setEncerrando(true);
     setErroAcao(null);
-    const { error } = await createClient().rpc("encerrar_evolucao", { p_id: folha.id });
+    const { error } = await createClient().rpc("encerrar_evolucao", { p_id: folha.id })
+      .then((r) => r, (e: unknown) => ({ error: { message: e instanceof Error ? e.message : String(e) } as { code?: string; message: string } }));
     setEncerrando(false);
+    if (error && ehFalhaDeRede(error)) { f.pedirEncerramento(eu.id); setAbrir(null); return; }
     if (error) { setErroAcao("Não foi possível encerrar agora. Confira a conexão."); return; }
     setAbrir(null);
     await f.recarregarTudo();
@@ -602,9 +609,13 @@ export function FolhaAnestesica({
           )}
           {/* Imprimir e Encerrar juntos: no celular quebram de linha como um par. */}
           <span className="evoTopoFim">
+            {/* Com rede, o papel sai do servidor e espera os lançamentos subirem;
+                sem rede, sai da cópia do aparelho, com eles (app/sem-internet). */}
             <ImprimirFicha id={folha.id} className="evoBotao secundario"
-              aguardar={f.pendentes.some((p) => !p.recusado)}>Imprimir</ImprimirFicha>
-            {aberta
+              aguardar={online && f.pendentes.some((p) => !p.recusado)}>Imprimir</ImprimirFicha>
+            {aberta && f.aEncerrar
+              ? <button type="button" className="evoBotao" disabled title="Encerramento guardado: sai quando a conexão voltar">Encerrando…</button>
+              : aberta
               ? <button type="button" className="evoBotao" onClick={() => { setErroAcao(null); setAbrir({ tipo: "encerrar" }); }}>Encerrar</button>
               : <button type="button" className="evoBotao secundario" onClick={() => { setErroAcao(null); setAbrir({ tipo: "reabrir" }); }}>Reabrir</button>}
           </span>
@@ -628,6 +639,14 @@ export function FolhaAnestesica({
               {" "}Os lançamentos ficam no aparelho e vão para o servidor quando a conexão voltar.
             </span>
           )}
+        </div>
+      )}
+      {f.aEncerrar && aberta && (
+        <div className="evoFaixa atencao" role="status">
+          <span>
+            Encerramento guardado neste aparelho: a ficha será encerrada assim que a conexão voltar, depois dos lançamentos.
+          </span>
+          <button type="button" className="evoBotao fantasma" onClick={f.cancelarEncerramento}>Cancelar encerramento</button>
         </div>
       )}
       {juntada && (
