@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { esperaMs, gravarFila, lerFila, type Pendente } from "@/lib/evolucao/fila";
+import {
+  comCabecalhoPendente, esperaMs, gravarCabecalhoPendente, gravarFila, lerCabecalhoPendente, lerFila, semOsConfirmados,
+  type Pendente,
+} from "@/lib/evolucao/fila";
 import { vigentes, type Registro, type TipoDeRegistro, type Origem } from "@/lib/evolucao/registros";
 import { dataLocal } from "@/lib/data-local";
 
@@ -77,6 +80,8 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
   const enviando = useRef(false);
   const filaRef = useRef<Pendente[]>([]);
   const tentativa = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Os campos do cabeçalho mudados neste aparelho e ainda não confirmados (lib/evolucao/fila.ts). */
+  const camposPendentes = useRef<Record<string, unknown> | null>(null);
 
   // A fila que ficou de uma queda de conexão ou de uma aba fechada volta aqui.
   useEffect(() => {
@@ -102,7 +107,9 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
         .eq("id", folhaInicial.id).maybeSingle(),
       supabase.from("evolucao_registros").select("*").eq("evolucao_id", folhaInicial.id).order("momento").limit(5000),
     ]);
-    if (f) setFolha(f as Folha);
+    // Os campos do cabeçalho mudados aqui e ainda não confirmados ficam por
+    // cima do que veio do servidor: recarregar não pode apagá-los da tela.
+    if (f) setFolha({ ...(f as Folha), dados: comCabecalhoPendente((f as Folha).dados ?? {}, camposPendentes.current) });
     if (r) setRegistros(r as Registro[]);
   }, [folhaInicial.id]);
 
@@ -337,12 +344,17 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
       lockRef.current = linha.lock_version;
       setFolha((f) => ({ ...f, lock_version: linha.lock_version }));
     }
+    // Do aparelho sai só o que o servidor recebeu com o mesmo valor.
+    camposPendentes.current = semOsConfirmados(camposPendentes.current, dados);
+    gravarCabecalhoPendente(folhaInicial.id, camposPendentes.current);
     if (cabecalhoPendente.current) gravarDeNovo.current();
     else setCabecalhoSalvo("salvo");
   }, [folhaInicial.id]);
   useEffect(() => { gravarDeNovo.current = () => { void gravarCabecalho(); }; }, [gravarCabecalho]);
 
   const mudarCabecalho = useCallback((mudanca: Record<string, unknown>) => {
+    camposPendentes.current = { ...(camposPendentes.current ?? {}), ...mudanca };
+    gravarCabecalhoPendente(folhaInicial.id, camposPendentes.current);
     setFolha((f) => {
       const dados = { ...f.dados, ...mudanca };
       cabecalhoPendente.current = dados;
@@ -351,12 +363,34 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     setCabecalhoSalvo("salvando");
     if (temporizador.current) clearTimeout(temporizador.current);
     temporizador.current = setTimeout(() => { void gravarCabecalho(); }, 700);
-  }, [gravarCabecalho]);
+  }, [gravarCabecalho, folhaInicial.id]);
+
+  // O cabeçalho mudado sem internet numa abertura anterior volta aqui, por
+  // cima do que o servidor tem, e é gravado. Ficha encerrada não recebe: o
+  // que ficou para trás é descartado.
+  useEffect(() => {
+    const salvos = lerCabecalhoPendente(folhaInicial.id);
+    if (!salvos) return;
+    if (folhaInicial.status !== "aberta") { gravarCabecalhoPendente(folhaInicial.id, null); return; }
+    camposPendentes.current = salvos;
+    setFolha((f) => {
+      const dados = comCabecalhoPendente(f.dados, salvos);
+      cabecalhoPendente.current = dados;
+      return { ...f, dados };
+    });
+    setCabecalhoSalvo("salvando");
+    temporizador.current = setTimeout(() => { void gravarCabecalho(); }, 700);
+  }, [folhaInicial.id, folhaInicial.status, gravarCabecalho]);
 
   const recarregarTudo = useCallback(async () => {
+    // "Recarregar" depois de um conflito é escolher o que está no servidor: o
+    // que estava pendente neste aparelho sai.
+    camposPendentes.current = null;
+    cabecalhoPendente.current = null;
+    gravarCabecalhoPendente(folhaInicial.id, null);
     await recarregar();
     setCabecalhoSalvo("salvo");
-  }, [recarregar]);
+  }, [recarregar, folhaInicial.id]);
 
   useEffect(() => { lockRef.current = folha.lock_version; }, [folha.lock_version]);
 
@@ -377,7 +411,7 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
   }, [mudarFila]);
 
   return {
-    folha, setFolha, todos, atuais, idsPendentes, pendentes, sincronia, recusa, setRecusa,
+    folha, setFolha, registros, todos, atuais, idsPendentes, pendentes, sincronia, recusa, setRecusa,
     registrar, registrarLote, corrigir, excluir, gesto, desfazerUltimo, refazerUltimo,
     podeDesfazer: desfazer.length > 0, podeRefazer: refazer.length > 0,
     mudarCabecalho, cabecalhoSalvo, recarregarTudo, descartarRecusados,

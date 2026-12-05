@@ -69,3 +69,67 @@ test("service worker: nada que só PAREÇA um arquivo de build entra", () => {
   assert.equal(ehArquivoDeBuild("/favicon.svg.html"), false);
   assert.equal(ehArquivoDeBuild("/icone192.png/../dashboard"), false);
 });
+
+// ---------------------------------------------------------------------------
+// SEM REDE (05/12/2026): a casca /sem-internet entra quando a navegação FALHA.
+// ---------------------------------------------------------------------------
+
+const fonteDoSw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+
+function textoDaFuncao(nome: string): string {
+  const i = fonteDoSw.indexOf(`function ${nome}(`);
+  assert.notEqual(i, -1, `${nome} sumiu do sw.js`);
+  const fim = fonteDoSw.indexOf("\n}", i);
+  return fonteDoSw.slice(i, fim + 2);
+}
+
+const { destinoSemRede, arquivosDaTela } = new Function(
+  `${textoDaFuncao("ehArquivoDeBuild")}\n${textoDaFuncao("destinoSemRede")}\n${textoDaFuncao("arquivosDaTela")}
+  return { destinoSemRede, arquivosDaTela };`,
+)() as { destinoSemRede: (c: string, b?: string) => string | null; arquivosDaTela: (html: string) => string[] };
+
+test("sem rede: a ficha anestésica vai direto para a cópia dela no aparelho", () => {
+  const id = "3f2b8c1e-9a4d-4e7f-b1c2-0d9e8f7a6b5c";
+  assert.equal(destinoSemRede(`/evolucao/${id}`, ""), `/sem-internet?ficha=${id}`);
+  assert.equal(destinoSemRede(`/evolucao/${id.toUpperCase()}/`, ""), `/sem-internet?ficha=${id}`);
+  // A impressão e o resto da ficha precisam do servidor: vão para a lista.
+  assert.equal(destinoSemRede(`/evolucao/${id}/imprimir`, ""), `/sem-internet?de=${encodeURIComponent(`/evolucao/${id}/imprimir`)}`);
+  assert.equal(destinoSemRede("/evolucao/nao-e-uuid", ""), `/sem-internet?de=${encodeURIComponent("/evolucao/nao-e-uuid")}`);
+});
+
+test("sem rede: as outras páginas levam o caminho junto, e a casca é servida direto", () => {
+  assert.equal(destinoSemRede("/dashboard", "?area=medico"), `/sem-internet?de=${encodeURIComponent("/dashboard?area=medico")}`);
+  assert.equal(destinoSemRede("/", ""), "/sem-internet?de=%2F");
+  // A própria casca não redireciona (senão seria um laço).
+  assert.equal(destinoSemRede("/sem-internet", "?ficha=x"), null);
+});
+
+test("sem rede: a casca guarda só os arquivos de build que o HTML dela pede", () => {
+  const html = `<link rel="stylesheet" href="/_next/static/immutable/chunks/1u6-169tb7n65.css"/>`
+    + `<script src="/_next/static/immutable/chunks/2192tva0r8ef2.js" async=""></script>`
+    + `<script>self.__next_f.push([1,"3:I[\\"/_next/static/immutable/chunks/0c0hxoamwjsbw.js\\",\\"/_next/static/immutable/chunks/2192tva0r8ef2.js\\"]"])</script>`
+    + `<link rel="preload" href="/_next/static/media/outfit.woff2" as="font"/>`
+    + `<img src="/_next/image?url=%2Flogo.png"/><a href="/dashboard">x</a>`;
+  assert.deepEqual(arquivosDaTela(html).sort(), [
+    "/_next/static/immutable/chunks/0c0hxoamwjsbw.js",
+    "/_next/static/immutable/chunks/1u6-169tb7n65.css",
+    "/_next/static/immutable/chunks/2192tva0r8ef2.js",
+    "/_next/static/media/outfit.woff2",
+  ]);
+});
+
+test("sem rede: com rede, a navegação vai para o servidor; a casca só entra no erro de rede", () => {
+  const navegacao = fonteDoSw.slice(fonteDoSw.indexOf('if (pedido.mode === "navigate")'));
+  const bloco = navegacao.slice(0, navegacao.indexOf("return;\n  }") + 1);
+  // Primeiro a rede (adiantada ou não), e a casca só no catch: um 500 do
+  // servidor passa adiante como veio, nunca vira a tela sem internet.
+  assert.ok(bloco.indexOf("evento.preloadResponse") < bloco.indexOf("fetch(pedido)"));
+  assert.ok(bloco.indexOf("fetch(pedido)") < bloco.indexOf("catch"));
+  assert.ok(bloco.indexOf("catch") < bloco.indexOf("semRede(url)"));
+  // Só GET chega até aqui.
+  assert.ok(fonteDoSw.indexOf('if (pedido.method !== "GET") return;') < fonteDoSw.indexOf('if (pedido.mode === "navigate")'));
+  // A casca só é aceita se for a página de verdade, sem login no meio.
+  assert.match(fonteDoSw, /resposta\.redirected/);
+  // A troca de versão não apaga a casca.
+  assert.match(fonteDoSw, /n !== DEPOSITO && !n\.startsWith\(ABRIGO\)/);
+});

@@ -32,6 +32,18 @@ test("a política de cookies lista o que o sistema grava, com os nomes do códig
 
   const deposito = ler("public/sw.js").match(/const DEPOSITO = "([^"]+)"/);
   assert.ok(deposito && tem(deposito[1]), "o cache do service worker");
+
+  // A ficha sem internet (05/12/2026): o cabeçalho pendente, a cópia das
+  // fichas abertas e o depósito da tela /sem-internet.
+  const cabecalho = ler("lib/evolucao/fila.ts").match(/`(avanest:evolucao-cabecalho:)\$\{/);
+  assert.ok(cabecalho && tem(cabecalho[1]), "o cabeçalho pendente da ficha");
+  const guardadas = ler("lib/evolucao/guardadas.ts");
+  const banco = guardadas.match(/const BANCO = "([^"]+)"/);
+  assert.ok(banco && tem(banco[1]), "as fichas guardadas para abrir sem internet");
+  const pedida = guardadas.match(/sessionStorage\.setItem\("([^"]+)"/);
+  assert.ok(pedida && tem(pedida[1]), "o pedido da tela sem internet");
+  const abrigo = ler("public/sw.js").match(/const ABRIGO = "([^"]+)"/);
+  assert.ok(abrigo && tem(abrigo[1]), "o depósito da tela sem internet");
 });
 
 test("a política de cookies não mostra os nomes internos do armazenamento", () => {

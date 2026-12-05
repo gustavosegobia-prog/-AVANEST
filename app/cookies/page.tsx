@@ -51,10 +51,17 @@ const NECESSARIOS: Linha[] = [
   },
   {
     oque: "Lançamentos da ficha ainda não enviados",
-    chaves: ["avanest:evolucao-fila:"],
+    chaves: ["avanest:evolucao-fila:", "avanest:evolucao-cabecalho:"],
     onde: "Armazenamento local do navegador",
-    para: "Guardar os lançamentos da ficha anestésica até o servidor confirmar que recebeu — no centro cirúrgico a rede cai, e nada pode se perder. Contém dados da ficha.",
+    para: "Guardar os lançamentos e as mudanças no cabeçalho da ficha anestésica até o servidor confirmar que recebeu — no centro cirúrgico a rede cai, e nada pode se perder. Contém dados da ficha.",
     duracao: "Apagado assim que o servidor confirma",
+  },
+  {
+    oque: "Fichas abertas, para usar sem internet",
+    chaves: ["avanest-sem-internet", "avanest:sem-internet-pedida"],
+    onde: "Banco local do navegador",
+    para: "Guardar uma cópia das fichas anestésicas abertas neste aparelho, para continuar a ficha se a internet cair. Contém dados da ficha e do paciente.",
+    duracao: "24 horas; a ficha encerrada sai na hora, e todas saem quando você sai da conta",
   },
   {
     oque: "Sua escolha sobre anúncios",
@@ -65,9 +72,9 @@ const NECESSARIOS: Linha[] = [
   },
   {
     oque: "Arquivos do aplicativo",
-    chaves: ["avanest-arquivos-v1"],
+    chaves: ["avanest-arquivos-v1", "avanest-sem-internet-v1-"],
     onde: "Cache do aplicativo no aparelho",
-    para: "Guardar os arquivos do próprio site — código e ícones — para o aplicativo abrir rápido. Nunca guarda páginas, fichas nem dados de pacientes.",
+    para: "Guardar os arquivos do próprio site — código, ícones e a tela que aparece sem internet — para o aplicativo abrir rápido. Não guarda fichas nem dados de pacientes.",
     duracao: "Até a próxima versão do site",
   },
 ];

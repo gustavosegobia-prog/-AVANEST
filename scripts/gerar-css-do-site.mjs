@@ -45,7 +45,7 @@ const postcss = require("postcss");
 /** As áreas do sistema: exigem login, e o layout delas carrega o globals.css inteiro. */
 export const AREAS_DO_SISTEMA = [
   "assinatura", "avaliacoes", "calculos", "centro-cirurgico", "comecar", "crises",
-  "dashboard", "duas-etapas", "evolucao", "financeiro", "locais", "organizacoes",
+  "dashboard", "duas-etapas", "evolucao", "financeiro", "locais", "organizacoes", "sem-internet",
 ];
 
 const EXTENSOES = [".tsx", ".ts", ".jsx", ".js", ".mjs"];

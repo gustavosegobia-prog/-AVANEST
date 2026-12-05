@@ -7,6 +7,7 @@ import { useCaptcha } from "@/components/turnstile";
 import Link from "next/link";
 import { codigoDigitado, exigeDuasEtapas } from "@/lib/duas-etapas";
 import { faltaCartao } from "@/lib/teste-gratis";
+import { apagarTodas } from "@/lib/evolucao/guardadas";
 
 export function LoginForm({ passwordChanged = false, convite = "", plano = "" }: { passwordChanged?: boolean; convite?: string; plano?: string }) {
   const router = useRouter();
@@ -156,6 +157,8 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "" }:
           {loading ? "Confirmando…" : "Entrar"}
         </button>
         <button type="button" className="avnLoginCancel" onClick={async () => {
+          // As fichas guardadas para abrir sem internet não ficam para a próxima pessoa.
+          await apagarTodas();
           await createClient().auth.signOut();
           setPedeCodigo(false); setCodigo(""); setError("");
         }}>Usar outra conta</button>

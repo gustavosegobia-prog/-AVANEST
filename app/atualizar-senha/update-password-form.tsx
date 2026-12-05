@@ -6,6 +6,7 @@ import { createClient } from "@/utils/supabase/client";
 import { temCodigoNaUrl } from "@/lib/troca-do-codigo";
 import { senhaRecusada } from "@/lib/senha-recusada";
 import { sessaoVeioDeRecuperacao } from "@/lib/sessao-de-recuperacao";
+import { apagarTodas } from "@/lib/evolucao/guardadas";
 
 // A mensagem antiga era "Este link expirou ou já foi utilizado", e ela MENTIA
 // no caso mais comum: quem pede vários e-mails fica com vários pedidos abertos
@@ -128,6 +129,8 @@ export function UpdatePasswordForm() {
       setLoading(false);
       return;
     }
+    // As fichas guardadas para abrir sem internet não ficam para a próxima pessoa.
+    await apagarTodas();
     await supabase.auth.signOut();
     router.replace("/login?senha=alterada");
     router.refresh();

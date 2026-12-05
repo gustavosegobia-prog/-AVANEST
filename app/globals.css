@@ -8331,6 +8331,11 @@ a.fcAtalho{text-decoration:none}
 .fcImprimir:hover{background:var(--cor-superficie-suave)}
 .fcVazio{margin:0;padding:18px;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:14px;
   font-size:14.5px;color:var(--cor-tinta-fraca)}
+/* A tela sem internet (app/sem-internet): o título com a explicação embaixo,
+   a lista das fichas guardadas no aparelho e o "Tentar de novo", numa coluna. */
+.semNetTitulo{flex-direction:column;align-items:flex-start;gap:0}
+.semNet .evoFaixa{margin:0 0 16px}
+.semNetAcoes{display:flex;margin-top:20px}
 
 @media(max-width:640px){
   .fcPagina{padding:4px 16px 80px}
