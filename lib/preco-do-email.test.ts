@@ -8,5 +8,7 @@ import fs from "node:fs";
 test("boas-vindas: sem o valor da sessão, vale o preço contratado, não o resto antigo", () => {
   const rota = fs.readFileSync(new URL("../app/api/assinatura/webhook/stripe/route.ts", import.meta.url), "utf8");
   assert.match(rota, /valorMensal: evento\.valorMensal \?\? Number\(instituicao\.preco_contratado \?\? 0\),/);
-  assert.match(rota, /\.select\("nome, tipo, email, preco_contratado"\)/, "o e-mail não lê mais o resto antigo");
+  // 05/12/2026: lê também a validade, para a data da primeira cobrança.
+  assert.match(rota, /\.select\("nome, tipo, email, preco_contratado, assinatura_ate"\)/, "o e-mail não lê mais o resto antigo");
+  assert.doesNotMatch(rota, /\.select\([^)]*valor_por_profissional/);
 });

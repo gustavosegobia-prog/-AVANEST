@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { boasVindas } from "./email-boas-vindas.ts";
+import { boasVindas, primeiraCobranca } from "./email-boas-vindas.ts";
 
 const base = {
   nome: "Dr. GUSTAVO SEGOBIA DA SILVA",
@@ -100,5 +100,57 @@ describe("o cumprimento", () => {
 
   it("só o tratamento não vira 'Olá, Dr. undefined'", () => {
     assert.match(boasVindas({ ...base, nome: "Dra." }).texto, /^Olá, Dra\.\./);
+  });
+});
+
+describe("no desenho da marca (05/12/2026)", () => {
+  it("faixa azul-marinho com a marca em imagem, botão verde-água e o endereço no rodapé", () => {
+    const m = boasVindas(base);
+    assert.match(m.html, /^<!DOCTYPE html>/);
+    assert.match(m.html, /background:#071C2F/);
+    assert.match(m.html, /email\/marca-email-escura\.png/);
+    assert.match(m.html, /email\/marca-email-clara\.png/);
+    assert.match(m.html, /background:#43C8B8/);
+    assert.match(m.html, /Avenida Jorge Walter, 89/);
+    // Cumprimento neutro: a assinante pode ser médica ou médico.
+    assert.match(m.html, /Boas-vindas ao AVANEST/);
+    assert.doesNotMatch(m.html, /Bem-vindo/);
+  });
+
+  it("o nome do cadastro vai escapado para o HTML", () => {
+    const m = boasVindas({ ...base, organizacao: "Clínica <b>X</b> & Cia" });
+    assert.match(m.html, /Clínica &lt;b&gt;X&lt;\/b&gt; &amp; Cia/);
+    assert.doesNotMatch(m.html, /<b>X<\/b>/);
+  });
+
+  it("sem espaço antes da vírgula ou do ponto, o defeito do e-mail da primeira assinante", () => {
+    const m = boasVindas(base);
+    assert.doesNotMatch(m.html, /\s[,.](?=\s|<)/);
+  });
+});
+
+describe("o dia da primeira cobrança no e-mail do checkout", () => {
+  // O checkout de 28/11/2026 chegou sem `trial_end` (a sessão não traz; ele
+  // mora na assinatura), e o e-mail disse "R$ 129,00 por mês, a partir de
+  // agora" a quem só seria cobrada em 13/12.
+  const fim = Date.UTC(2026, 11, 13, 23, 59, 59) / 1000;
+
+  it("a data do Stripe manda", () => {
+    assert.equal(primeiraCobranca({ acessoAte: fim }), "2026-12-13");
+  });
+
+  it("sem ela, o fim do teste gravado na sessão", () => {
+    assert.equal(primeiraCobranca({ acessoAte: null, fimDoTeste: fim, valor: 0 }), "2026-12-13");
+  });
+
+  it("checkout de valor zero sem data nenhuma usa a validade do banco", () => {
+    const daqui10 = new Date(Date.now() + 10 * 86400_000).toISOString();
+    assert.equal(primeiraCobranca({ valor: 0 }, daqui10), daqui10.slice(0, 10));
+  });
+
+  it("checkout pago na hora continua 'a partir de agora'", () => {
+    const daqui10 = new Date(Date.now() + 10 * 86400_000).toISOString();
+    assert.equal(primeiraCobranca({ valor: 129 }, daqui10), null);
+    assert.equal(primeiraCobranca({ valor: 0 }, "2020-01-01T00:00:00Z"), null);
   });
 });

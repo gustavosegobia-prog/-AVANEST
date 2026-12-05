@@ -630,3 +630,20 @@ describe("o cupom voltando pelo webhook", () => {
     assert.equal(evento?.cupom, null);
   });
 });
+
+describe("o fim do teste chega ao e-mail de boas-vindas (05/12/2026)", () => {
+  it("a sessão do checkout devolve o fim do teste gravado no metadata", () => {
+    const fim = 1_797_206_399;
+    const evento = lerEvento({
+      id: "evt_ft", type: "checkout.session.completed",
+      data: { object: {
+        id: "cs_ft", object: "checkout_session", client_reference_id: "6f1c1e1a-1111-4a4a-8b8b-123456789abc",
+        subscription: "sub_ft", customer: "cus_ft", amount_total: 0,
+        metadata: { meses_gratis: "0", fim_do_teste: String(fim) },
+      } },
+    });
+    assert.equal(evento?.fimDoTeste, fim);
+    // A validade do acesso não muda por causa disso.
+    assert.equal(evento?.acessoAte, null);
+  });
+});

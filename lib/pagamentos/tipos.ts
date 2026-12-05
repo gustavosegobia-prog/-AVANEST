@@ -116,6 +116,13 @@ export type EventoDeCobranca = {
   valorMensal?: number | null;
   /** O código do cupom usado, quando houve. */
   cupom?: string | null;
+  /**
+   * O fim do período grátis (segundos desde 1970), só para o e-mail de
+   * boas-vindas. A sessão do checkout não traz `trial_end` (ele mora na
+   * assinatura), e sem a data o e-mail dizia "a partir de agora" a quem só
+   * paga daqui a 15 dias (05/12/2026). Não mexe na validade do acesso.
+   */
+  fimDoTeste?: number | null;
   payload: Record<string, unknown>;
 };
 

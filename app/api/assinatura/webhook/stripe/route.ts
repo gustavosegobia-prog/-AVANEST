@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { conferirWebhook, lerEvento } from "@/lib/pagamentos/stripe";
 import { emailConfigurado, enviarEmail } from "@/lib/email";
-import { boasVindas } from "@/lib/email-boas-vindas";
+import { boasVindas, primeiraCobranca } from "@/lib/email-boas-vindas";
 
 // Aviso de cobrança do Stripe.
 //
@@ -143,13 +143,15 @@ type Admin = ReturnType<typeof admin>;
 async function avisarPorEmail(
   supabase: Admin,
   institutionId: string,
-  evento: { acessoAte?: number | null; valorMensal?: number | null; cupom?: string | null },
+  evento: {
+    acessoAte?: number | null; valorMensal?: number | null; cupom?: string | null;
+    fimDoTeste?: number | null; valor?: number | null;
+  },
 ) {
   if (!emailConfigurado()) return;
-  const acessoAte = evento.acessoAte;
   try {
     const { data: instituicao } = await supabase
-      .from("instituicoes").select("nome, tipo, email, preco_contratado")
+      .from("instituicoes").select("nome, tipo, email, preco_contratado, assinatura_ate")
       .eq("id", institutionId).maybeSingle();
     if (!instituicao?.email) return;
 
@@ -172,8 +174,7 @@ async function avisarPorEmail(
       // recebe como R$ 49,99 — o Solo custa R$ 129.
       valorMensal: evento.valorMensal ?? Number(instituicao.preco_contratado ?? 0),
       cupom: evento.cupom ?? null,
-      primeiraCobranca: acessoAte
-        ? new Date(acessoAte * 1000).toISOString().slice(0, 10) : null,
+      primeiraCobranca: primeiraCobranca(evento, instituicao.assinatura_ate),
     });
     const r = await enviarEmail({ para: instituicao.email, ...mensagem });
     if (!r.ok) console.error("[webhook/stripe] e-mail de boas-vindas", r.erro);
