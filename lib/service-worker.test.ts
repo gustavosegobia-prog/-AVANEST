@@ -92,8 +92,9 @@ test("sem rede: a ficha anestésica vai direto para a cópia dela no aparelho", 
   const id = "3f2b8c1e-9a4d-4e7f-b1c2-0d9e8f7a6b5c";
   assert.equal(destinoSemRede(`/evolucao/${id}`, ""), `/sem-internet?ficha=${id}`);
   assert.equal(destinoSemRede(`/evolucao/${id.toUpperCase()}/`, ""), `/sem-internet?ficha=${id}`);
-  // A impressão e o resto da ficha precisam do servidor: vão para a lista.
-  assert.equal(destinoSemRede(`/evolucao/${id}/imprimir`, ""), `/sem-internet?de=${encodeURIComponent(`/evolucao/${id}/imprimir`)}`);
+  // A impressão sai da cópia do aparelho.
+  assert.equal(destinoSemRede(`/evolucao/${id}/imprimir`, "?auto=1"), `/sem-internet?ficha=${id}&imprimir=1`);
+  assert.equal(destinoSemRede(`/evolucao/${id}/outra`, ""), `/sem-internet?de=${encodeURIComponent(`/evolucao/${id}/outra`)}`);
   assert.equal(destinoSemRede("/evolucao/nao-e-uuid", ""), `/sem-internet?de=${encodeURIComponent("/evolucao/nao-e-uuid")}`);
 });
 

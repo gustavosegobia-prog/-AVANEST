@@ -4,6 +4,7 @@ import { Decorrido } from "./decorrido";
 import { ExcluirFolha } from "./excluir-folha";
 import { ImprimirFicha } from "@/components/evolucao/imprimir-ficha";
 import { PrepararSemInternet } from "@/components/evolucao/preparar-sem-internet";
+import { PendenciasDoAparelho } from "@/components/evolucao/pendencias-do-aparelho";
 import { NovaFolha } from "./nova-folha";
 import { EscolherDia } from "./escolher-dia";
 import { tituloDoDia } from "@/lib/evolucao/encerradas-do-dia";
@@ -69,6 +70,7 @@ export function InicioDasFolhas({
           </Link>
         </header>
 
+        <PendenciasDoAparelho />
         <div className="fcTitulo">
           <h1>Ficha anestésica</h1>
           {local && <p className="fcLocal"><Icone nome="predio" tamanho={16} /> {local.nome}</p>}

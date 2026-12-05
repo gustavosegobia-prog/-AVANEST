@@ -8336,6 +8336,11 @@ a.fcAtalho{text-decoration:none}
 .semNetTitulo{flex-direction:column;align-items:flex-start;gap:0}
 .semNet .evoFaixa{margin:0 0 16px}
 .semNetAcoes{display:flex;margin-top:20px}
+/* O aviso do que ficou no aparelho (components/evolucao/pendencias-do-aparelho.tsx). */
+.pendAparelho{display:grid;gap:6px;margin:12px auto;max-width:1180px}
+.pendAparelho ul{margin:0;padding:0 0 0 18px;display:grid;gap:2px}
+.pendAparelho a{font-weight:650;color:inherit;text-decoration:underline}
+.pendAparelho .pendRecusado{font-weight:650}
 .semNetNova,.semNetEscala{margin-top:24px}
 .semNetDica{margin:0 2px 10px;font-size:14px;line-height:1.45;color:var(--cor-tinta-fraca)}
 .semNet .fcGrupoTitulo{margin:16px 0 8px;padding:0 2px}

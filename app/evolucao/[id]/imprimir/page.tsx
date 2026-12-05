@@ -1,19 +1,11 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcessoAImpressao, localDaSessao } from "@/lib/evolucao/acesso";
 import { vigentes, type Registro } from "@/lib/evolucao/registros";
-import { FolhaImpressa } from "@/components/evolucao/folha-impressa";
+import { FolhasDaFicha } from "@/components/evolucao/folhas-da-ficha";
 import { BotaoImprimirFolha } from "@/components/evolucao/botao-imprimir-folha";
 import { ImprimirAoAbrir } from "@/components/evolucao/imprimir-ao-abrir";
-import { ChecklistImpresso, OrientacoesImpressas, RpaImpressa } from "@/components/evolucao/documentos-da-sedacao";
-import { dataDoDia, idadeParaImpressao } from "@/lib/evolucao/impressao";
-import {
-  checklistEfetivo, checklistPreenchido, orientacoesParaImprimir, responsavelDaFicha, rpaEfetiva, rpaPreenchida, sugestoesDaFicha,
-  type OrientacoesDaAlta,
-} from "@/lib/evolucao/sedacao-da-ficha";
-import type { Checklist, Rpa } from "@/lib/evolucao/sedacao-ambulatorial";
 
 export const metadata: Metadata = {
   title: "Imprimir ficha anestésica | AVANEST",
@@ -66,43 +58,6 @@ export default async function ImprimirFolhaPage({ params, searchParams }: {
   const servico = localDaFicha || local?.nome || instituicao?.nome || "";
   const atuais = vigentes((registros ?? []) as Registro[]);
 
-  // Cirurgia segura e RPA (Res. CFM 2.471/2026) saem depois da ficha — SÓ O
-  // QUE FOI PREENCHIDO (01/12/2026: "se ele não fazer as fichas, não vai sair
-  // as fichas em branco"). As orientações de alta vão com a alta para casa.
-  const d = (folha.dados ?? {}) as Record<string, unknown>;
-  let sedacao: ReactNode = null;
-  const [comChecklist, comRpa, comOrientacoes] = [checklistPreenchido(d), rpaPreenchida(d), orientacoesParaImprimir(d)];
-  if (comChecklist || comRpa || comOrientacoes) {
-    const resp = responsavelDaFicha(d);
-    const sug = sugestoesDaFicha(d, atuais, resp, { retaguarda: localCadastro?.hospital_retaguarda });
-    const checklist = checklistEfetivo(d.checklist as Checklist | undefined, sug);
-    const rpa = rpaEfetiva(d.rpa as Rpa | undefined, sug);
-    const orientacoes = (d.orientacoes_alta ?? {}) as OrientacoesDaAlta;
-    const dataDoProcedimento = typeof d.data_procedimento === "string" ? d.data_procedimento : "";
-    const cab = {
-      servico,
-      paciente: {
-        nome: paciente.nome,
-        idade: idadeParaImpressao(paciente.data_nascimento, new Date(`${dataDoProcedimento || new Date().toISOString().slice(0, 10)}T12:00:00-03:00`), paciente.idade_anos),
-        data: dataDoDia(dataDoProcedimento),
-      },
-      procedimento: typeof d.procedimento === "string" ? d.procedimento : "",
-      anestesista: resp ?? undefined,
-      executante: checklist.executante,
-    };
-    const rodape = `Gerado pelo AVANEST a partir da ficha · Resolução CFM 2.471/2026${folha.status === "aberta" ? " · ficha aberta" : ""}`;
-    sedacao = (
-      <div className="imprFolhas sedDocumentos">
-        {comChecklist && <ChecklistImpresso cab={cab} checklist={checklist} rodape={rodape} />}
-        {comRpa && <RpaImpressa cab={cab} rpa={rpa} rodape={rodape} />}
-        {comOrientacoes && (
-          <OrientacoesImpressas cab={cab} rodape={rodape} outras={orientacoes.outras} acompanhante={rpa.acompanhante} vinculo={rpa.vinculo}
-            contatos={{ telefone: orientacoes.telefone || localCadastro?.telefone || instituicao?.telefone || "", retaguarda: checklist.retaguarda }} />
-        )}
-      </div>
-    );
-  }
-
   return (
     <main className="imprPagina">
       {auto === "1" && <ImprimirAoAbrir />}
@@ -116,7 +71,7 @@ export default async function ImprimirFolhaPage({ params, searchParams }: {
         </p>
         <BotaoImprimirFolha className="evoBotao" />
       </div>
-      <FolhaImpressa
+      <FolhasDaFicha
         folha={folha}
         paciente={paciente}
         vigentes={atuais}
@@ -125,8 +80,9 @@ export default async function ImprimirFolhaPage({ params, searchParams }: {
         encerradaPor={(quemEncerrou as { nome?: string } | null)?.nome ?? null}
         encerradaSozinha={folha.status === "encerrada" && !folha.encerrada_por}
         agora={new Date().toISOString()}
+        retaguarda={localCadastro?.hospital_retaguarda}
+        telefone={localCadastro?.telefone || instituicao?.telefone || ""}
       />
-      {sedacao}
     </main>
   );
 }

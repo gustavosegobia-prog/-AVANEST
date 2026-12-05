@@ -1,7 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FolhaAnestesica } from "@/components/evolucao/folha-anestesica";
+import { FolhasDaFicha } from "@/components/evolucao/folhas-da-ficha";
+import { BotaoImprimirFolha } from "@/components/evolucao/botao-imprimir-folha";
+import type { DadosDaImpressao } from "@/components/evolucao/folha-impressa";
+import { vigentes, type Registro } from "@/lib/evolucao/registros";
+import { marcarImpressaoPendente, registrosDaFila } from "@/lib/evolucao/pendencias";
 import { Icone } from "@/components/icone";
 import { lerFila } from "@/lib/evolucao/fila";
 import { apagarCriacao, gravarCriacao, lerCriacao } from "@/lib/evolucao/criacao";
@@ -34,7 +39,11 @@ type Lista = {
   escala: Copia<EscalaSemInternet> | null;
 };
 
-type Estado = { tipo: "lendo" } | { tipo: "ficha"; ficha: FichaGuardada } | ({ tipo: "lista" } & Lista);
+type Estado =
+  | { tipo: "lendo" }
+  | { tipo: "ficha"; ficha: FichaGuardada }
+  | { tipo: "imprimir"; ficha: FichaGuardada }
+  | ({ tipo: "lista" } & Lista);
 
 export function SemInternet() {
   const [estado, setEstado] = useState<Estado>({ tipo: "lendo" });
@@ -49,7 +58,9 @@ export function SemInternet() {
     void (async () => {
       const ficha = id && UUID.test(id) ? await lerFicha(id.toLowerCase()) : null;
       if (!vivo) return;
-      if (ficha) { setEstado({ tipo: "ficha", ficha }); return; }
+      // ?imprimir=1: o papel da ficha (o service worker manda para cá o
+      // /evolucao/<id>/imprimir que falhou por falta de rede).
+      if (ficha) { setEstado({ tipo: busca.get("imprimir") === "1" ? "imprimir" : "ficha", ficha }); return; }
       const [fichas, dia, escala] = await Promise.all([
         listarFichas(temPendente), lerCopia<DiaSemInternet>("dia"), lerCopia<EscalaSemInternet>("escala"),
       ]);
@@ -69,6 +80,7 @@ export function SemInternet() {
     const props = estado.ficha.props as unknown as FolhaProps;
     return <FolhaAnestesica {...props} semInternet={{ salvaEm: estado.ficha.salvaEm }} />;
   }
+  if (estado.tipo === "imprimir") return <ImpressaoSemInternet ficha={estado.ficha} />;
 
   return (
     <div className="evoInicio fcFundo temaApp">
@@ -308,5 +320,49 @@ function Escala({ escala }: { escala: Copia<EscalaSemInternet> | null }) {
         </ul>
       </>}
     </section>
+  );
+}
+
+/**
+ * O papel da ficha sem internet: as mesmas folhas da página de impressão
+ * (components/evolucao/folhas-da-ficha.tsx), montadas com a cópia do aparelho
+ * e os lançamentos ainda não enviados — sem rede, é o que existe de mais novo.
+ * A impressão vai para a auditoria quando a rede voltar.
+ */
+function ImpressaoSemInternet({ ficha }: { ficha: FichaGuardada }) {
+  const props = ficha.props as unknown as FolhaProps;
+  const folha = props.folhaInicial;
+  const [agora] = useState(() => new Date().toISOString());
+  const [atuais] = useState(() => vigentes([...(props.registrosIniciais as Registro[]), ...registrosDaFila(lerFila(ficha.id))]));
+  const marcada = useRef(false);
+  useEffect(() => {
+    if (marcada.current) return;
+    marcada.current = true;
+    marcarImpressaoPendente(ficha.id);
+  }, [ficha.id]);
+  const dados = (folha.dados ?? {}) as Record<string, unknown>;
+  const servico = String(dados.local_atendimento ?? "").trim() || props.localDaSessao?.nome || props.instituicao || "";
+  return (
+    <main className="imprPagina">
+      <div className="imprBarra">
+        <a href={`/sem-internet?ficha=${ficha.id}`} className="evoBotao fantasma">← Voltar à ficha</a>
+        <p>
+          A4 retrato. Sem internet: sai da cópia deste aparelho, com os lançamentos ainda não enviados.
+          {folha.status === "aberta" && " A ficha ainda está aberta: o rodapé de cada página diz isso."}
+        </p>
+        <BotaoImprimirFolha className="evoBotao" />
+      </div>
+      <FolhasDaFicha
+        folha={folha as DadosDaImpressao["folha"]}
+        paciente={props.paciente}
+        vigentes={atuais}
+        instituicao={servico}
+        impressoPor={props.eu.nome}
+        encerradaPor={null}
+        agora={agora}
+        retaguarda={props.retaguardaDoLocal}
+        telefone={props.telefoneDoLocal}
+      />
+    </main>
   );
 }

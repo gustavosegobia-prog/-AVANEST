@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { folhasProntas } from "./registro-que-enche";
-import { compartilharPdf, ehIOS, pdfDaFicha } from "./pdf-da-ficha";
+import { compartilharPdf, ehIOS, pdfDaFicha, precarregarPdf } from "./pdf-da-ficha";
 
 // IMPRIMIR SEM SAIR DA FICHA.
 //
@@ -37,6 +37,14 @@ export function ImprimirFicha({ id, className, rotulo, children, aguardar = fals
   const arquivo = useRef<File | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
   useEffect(() => () => quadro.current?.remove(), []);
+  // No iPhone o papel vira PDF no aparelho, com dois módulos que só baixam na
+  // hora. Com rede, já deixa os dois guardados (o service worker os mantém),
+  // para o PDF sair também sem internet.
+  useEffect(() => {
+    if (!ehIOS() || !navigator.onLine) return;
+    const t = setTimeout(() => { void precarregarPdf().catch(() => null); }, 4000);
+    return () => clearTimeout(t);
+  }, []);
   const endereco = `/evolucao/${id}/imprimir`;
   const comAuto = `${endereco}?auto=1`;
 
@@ -57,7 +65,12 @@ export function ImprimirFicha({ id, className, rotulo, children, aguardar = fals
       f.onload = async () => {
         const janela = f.contentWindow;
         try {
-          if (!janela?.document.querySelector(".imprFolha")) throw new Error("sem folha");
+          // Sem rede, a folha vem da cópia do aparelho (app/sem-internet) e se
+          // monta um instante depois de a página carregar: espera até 8 s.
+          for (let i = 0; !janela?.document.querySelector(".imprFolha"); i++) {
+            if (i >= 80 || janela?.location.pathname !== "/sem-internet") throw new Error("sem folha");
+            await new Promise((r) => setTimeout(r, 100));
+          }
         } catch (erro) { recusar(erro); return; }
         // A fonte e as imagens precisam estar prontas, ou o papel sai na
         // fonte de reserva. E cada folha esticar o gráfico até o rodapé

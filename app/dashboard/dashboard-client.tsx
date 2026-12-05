@@ -119,6 +119,7 @@ import { avisoDoCpf, cpfValido } from "@/lib/cpf";
 import { lancamentosQueOPrecoPreenche, mesmaRegra, repasseDoValor, type LancamentoSemPreco } from "@/lib/precos-do-convenio";
 import { apagarTodas } from "@/lib/evolucao/guardadas";
 import { GuardarEscalaSemInternet } from "@/components/guardar-escala-sem-internet";
+import { PendenciasDoAparelho } from "@/components/evolucao/pendencias-do-aparelho";
 const PreferenciasDeAvisoPainel = dynamic(
   () => import("@/components/preferencias-de-aviso").then((m) => m.PreferenciasDeAvisoPainel),
   { ssr: false, loading: carregando("as preferências") });
@@ -1135,6 +1136,8 @@ export function DashboardClient({
 
       {/* A escala e a agenda guardadas no aparelho, para consultar sem internet (app/sem-internet). */}
       <GuardarEscalaSemInternet perfilId={perfil.id} />
+      {/* O que ficou no aparelho sem rede: sobe daqui também, e o aviso diz o quê. */}
+      <PendenciasDoAparelho />
 
       {/* Instalar vem ANTES de ligar o aviso, porque no iPhone é pré-requisito:
           sem o AVANEST na tela de início, o Safari não entrega notificação
