@@ -134,7 +134,8 @@ const MODULOS: Modulo[] = [
     nome: "Ficha anestésica",
     texto: "A folha de anestesia no tablet, dentro da sala. Você toca no gráfico para lançar PA e FC e registra medicação, infusão, gases e eventos com um toque.",
     itens: ["Doses sugeridas pelo peso e pela idade, que você confere antes de registrar",
-      "Salva a cada lançamento e guarda autor e horário de cada registro", "Imprime em A4 no formato da folha de papel"],
+      "Salva a cada lançamento e guarda autor e horário de cada registro", "Imprime em A4 no formato da folha de papel",
+      "Em clínica e consultório, cirurgia segura, recuperação e alta pela Resolução CFM 2.471/2026"],
     link: ["/ficha-anestesica", "O que a ficha anestésica deve conter"],
     tela: ["/capa/ficha-anestesica.webp", 1500, 1042], tablet: true,
     alt: "Ficha anestésica no tablet: gases, infusões, líquidos, sinais vitais e a lista de medicação (dados fictícios)",
@@ -269,11 +270,14 @@ export default async function HomePage() {
           com uma paciente fictícia (public/capa). */}
       <section className="avnHero avnHeroComTelas" id="conteudo" tabIndex={-1}>
         <div className="avnHeroContent">
-          {/* A NOVIDADE NA PRIMEIRA TELA, um toque leva à seção que mostra. */}
-          <a className="avnNovidadeCapa" href="#questionario-whatsapp">
+          {/* A NOVIDADE NA PRIMEIRA TELA, um toque leva à página que mostra.
+              Dezembro de 2026: a ficha da sedação ambulatorial pela Resolução
+              CFM 2.471/2026 (era o questionário pelo WhatsApp, que continua
+              com a sua seção logo abaixo). */}
+          <a className="avnNovidadeCapa" href="/sedacao-ambulatorial">
             <b>Novo</b>
-            <span className="avnSoLargo">Questionário pré-anestésico pelo WhatsApp</span>
-            <span className="avnSoEstreito">Questionário pelo WhatsApp</span>
+            <span className="avnSoLargo">Sedação ambulatorial pela Resolução CFM 2.471</span>
+            <span className="avnSoEstreito">Resolução CFM 2.471/2026</span>
           </a>
           {/* Sem a linha "GESTÃO INTELIGENTE EM ANESTESIOLOGIA" acima do título
               (13/11/2026): ela repetia o que o logo já diz, e o título fala
@@ -536,7 +540,9 @@ export default async function HomePage() {
             <p>Faz. A ficha de anestesia do intraoperatório é preenchida no tablet durante o caso,
               puxa os dados da avaliação pré-anestésica e sai impressa em A4 no formato da folha de
               papel. O que cada ficha deve conter está na página da{" "}
-              <a href="/ficha-anestesica">ficha anestésica</a>.</p>
+              <a href="/ficha-anestesica">ficha anestésica</a>. Na sedação em clínica, a mesma
+              ficha traz a cirurgia segura, a recuperação e as orientações de alta da{" "}
+              <a href="/sedacao-ambulatorial">Resolução CFM 2.471/2026</a>.</p>
           </article>
           <article>
             <h3>Tem protocolo para crise em anestesia?</h3>

@@ -19,6 +19,7 @@ import { OFERTA_DO_TESTE } from "@/lib/teste-gratis";
 export const PAGINAS_DE_CONTEUDO = [
   { href: "/avaliacao-pre-anestesica", nome: "Avaliação pré-anestésica" },
   { href: "/ficha-anestesica", nome: "Ficha anestésica" },
+  { href: "/sedacao-ambulatorial", nome: "Sedação ambulatorial (CFM 2.471)" },
   { href: "/escala-medica", nome: "Escala médica" },
   { href: "/escores", nome: "Escores da avaliação" },
 ] as const;

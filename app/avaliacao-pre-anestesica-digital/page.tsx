@@ -16,7 +16,8 @@ import { DIAS_DE_TESTE } from "@/lib/teste-gratis";
 // perder o cadastro. Aqui o título repete a busca e o teste grátis está no topo.
 //
 // Cada item abaixo existe no sistema hoje (a régua de app/recursos/page.tsx). O
-// que o sistema não faz está dito com todas as letras: a ficha da recuperação.
+// que o sistema não faz está dito com todas as letras. (A ficha da recuperação,
+// que ficava de fora, entrou na sedação ambulatorial em 05/12/2026.)
 
 const CAMINHO = "/avaliacao-pre-anestesica-digital";
 const REVISADO_EM = "2026-10-10";

@@ -39,7 +39,7 @@ export function idValido(id: string): boolean {
 // sistema que ninguém lembrou de proibir ficaria exposta; aqui ela nasce fora.
 const PUBLICAS = [
   "/recursos", "/planos", "/15dias", "/escores", "/avaliacao-pre-anestesica",
-  "/avaliacao-pre-anestesica-digital", "/ficha-anestesica", "/escala-medica", "/app",
+  "/avaliacao-pre-anestesica-digital", "/ficha-anestesica", "/escala-medica", "/sedacao-ambulatorial", "/app",
   "/criar-conta", "/termos", "/privacidade", "/cookies",
 ];
 

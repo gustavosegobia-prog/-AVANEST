@@ -6927,6 +6927,40 @@ html.rolagemTravada,html.rolagemTravada body{overflow:hidden}
 .recBloco .conteudoDepoisDaLista{margin-top:20px}
 .conteudoSubtitulo{margin:26px 0 12px;font-size:17px}
 
+/* Os passos de um fluxo (app/sedacao-ambulatorial). Número num círculo à
+   esquerda, e todas as linhas do passo alinhadas depois dele, como na .recLista. */
+.conteudoPassos{margin:0;padding:0;list-style:none;counter-reset:passo;display:grid;gap:16px;max-width:860px}
+.conteudoPassos li{position:relative;min-height:30px;padding-left:46px;line-height:1.72;font-size:15px;
+  color:var(--avn-muted);counter-increment:passo}
+.conteudoPassos li::before{content:counter(passo);position:absolute;left:0;top:-1px;width:30px;height:30px;
+  display:grid;place-items:center;border-radius:50%;background:#e6f6f3;color:#0b6a61;font-size:14px;font-weight:800}
+.conteudoPassos strong{color:var(--avn-ink)}
+
+/* Telas e folhas do sistema dentro de uma página de conteúdo: duas lado a lado
+   no computador, uma por linha no telefone. A borda e a sombra leve separam a
+   captura (fundo branco) do fundo branco do bloco. */
+.conteudoTelas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px;
+  max-width:1000px;margin:26px 0 0}
+.conteudoTelas figure{margin:0}
+.conteudoTelas img{display:block;width:100%;height:auto;border:1px solid var(--avn-line);border-radius:14px;
+  background:#fff;box-shadow:0 18px 40px -30px #0b2a4a73}
+.conteudoTelas figcaption{margin-top:10px;font-size:14px;line-height:1.55;color:var(--avn-muted)}
+.conteudoTelas a{display:block;border-radius:14px;cursor:zoom-in}
+.conteudoTelas a:focus-visible{outline:2px solid var(--avn-teal);outline-offset:3px}
+
+/* Tabela de texto longo que, no telefone, vira uma linha por cartão: rolar de
+   lado para ler uma frase do artigo é pior que ler a frase inteira empilhada.
+   A coluna que perde o cabeçalho leva o rótulo em data-rotulo. */
+@media(max-width:640px){
+  .escTabelaEmpilha table{min-width:0}
+  .escTabelaEmpilha thead{display:none}
+  .escTabelaEmpilha tr{display:block;padding:14px 16px;border-bottom:1px solid var(--avn-line)}
+  .escTabelaEmpilha tbody tr:last-child{border-bottom:0}
+  .escTabelaEmpilha td{display:block;padding:0;border:0}
+  .escTabelaEmpilha td+td{margin-top:6px}
+  .escTabelaEmpilha td[data-rotulo]::before{content:attr(data-rotulo) ": ";font-weight:700;color:var(--avn-ink)}
+}
+
 /* ── O modelo de ficha para imprimir ─────────────────────────────────────────
    Na tela, uma folha sobre a página; na impressão, só a folha. Preto sobre
    branco e linhas finas, porque ela vai para impressora de consultório e
