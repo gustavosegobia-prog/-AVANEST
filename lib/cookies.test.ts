@@ -42,6 +42,13 @@ test("a política de cookies lista o que o sistema grava, com os nomes do códig
   assert.ok(banco && tem(banco[1]), "as fichas guardadas para abrir sem internet");
   const pedida = guardadas.match(/sessionStorage\.setItem\("([^"]+)"/);
   assert.ok(pedida && tem(pedida[1]), "o pedido da tela sem internet");
+  const criar = ler("lib/evolucao/criacao.ts");
+  const prefixo = criar.match(/const PREFIXO = "([^"]+)"/);
+  assert.ok(prefixo && tem(prefixo[1]), "a ficha criada sem internet");
+  const juntada = criar.match(/`(avanest:ficha-juntada:)\$\{/);
+  assert.ok(juntada && tem(juntada[1]), "o aviso da ficha juntada");
+  const escala = ler("components/guardar-escala-sem-internet.tsx").match(/const MARCA = "([^"]+)"/);
+  assert.ok(escala && tem(escala[1]), "a marca da cópia da escala");
   const abrigo = ler("public/sw.js").match(/const ABRIGO = "([^"]+)"/);
   assert.ok(abrigo && tem(abrigo[1]), "o depósito da tela sem internet");
 });

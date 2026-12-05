@@ -7,6 +7,8 @@ import {
   type Pendente,
 } from "@/lib/evolucao/fila";
 import { vigentes, type Registro, type TipoDeRegistro, type Origem } from "@/lib/evolucao/registros";
+import { lerCriacao } from "@/lib/evolucao/criacao";
+import { garantirNoServidor } from "./criar-no-servidor";
 import { dataLocal } from "@/lib/data-local";
 
 // O estado da folha aberta: registros confirmados, fila de pendentes,
@@ -93,6 +95,29 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     }
   }, [folhaInicial.id]);
 
+  // A FICHA CRIADA SEM INTERNET (lib/evolucao/criacao.ts) vai para o servidor
+  // antes de qualquer lançamento ou cabeçalho dela.
+  const [aCriar, setACriar] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- o pedido mora no aparelho, só existe depois de montar
+    setACriar(Boolean(lerCriacao(folhaInicial.id)));
+  }, [folhaInicial.id]);
+  /** "ok": a ficha existe no servidor; "esperar": sem rede, tentar depois; "parar": recusada ou levada a outra. */
+  const garantir = useCallback(async (): Promise<"ok" | "esperar" | "parar"> => {
+    if (!lerCriacao(folhaInicial.id)) return "ok";
+    const r = await garantirNoServidor(folhaInicial.id);
+    if (r.tipo === "ok") { setACriar(false); return "ok"; }
+    if (r.tipo === "sem_rede" || r.tipo === "de_outra_pessoa") return "esperar";
+    if (r.tipo === "outra") {
+      // O paciente já tinha ficha aberta: os lançamentos daqui passaram para ela.
+      window.location.replace(`/evolucao/${r.id}`);
+      return "parar";
+    }
+    setRecusa(r.motivo);
+    setSincronia("erro");
+    return "parar";
+  }, [folhaInicial.id]);
+
   const mudarFila = useCallback((nova: Pendente[]) => {
     filaRef.current = nova;
     setPendentes(nova);
@@ -118,6 +143,13 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     enviando.current = true;
     if (tentativa.current) { clearTimeout(tentativa.current); tentativa.current = null; }
     try {
+      const existe = await garantir();
+      if (existe === "esperar") {
+        setSincronia("sem_conexao");
+        tentativa.current = setTimeout(() => { void enviar(); }, 5000);
+        return;
+      }
+      if (existe === "parar") return;
       while (filaRef.current.some((p) => !p.recusado)) {
         const p = filaRef.current.find((x) => !x.recusado)!;
         setSincronia("salvando");
@@ -168,14 +200,14 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     } finally {
       enviando.current = false;
     }
-  }, [mudarFila, recarregar]);
+  }, [mudarFila, recarregar, garantir]);
 
   useEffect(() => {
     const volta = () => { void enviar(); };
     window.addEventListener("online", volta);
-    if (filaRef.current.length) void enviar();
+    if (filaRef.current.length || lerCriacao(folhaInicial.id)) void enviar();
     return () => window.removeEventListener("online", volta);
-  }, [enviar]);
+  }, [enviar, folhaInicial.id]);
 
   // O que os colegas lançam no mesmo caso aparece sem recarregar a página.
   useEffect(() => {
@@ -325,13 +357,21 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     gravando.current = true;
     cabecalhoPendente.current = null;
     setCabecalhoSalvo("salvando");
-    const { data, error } = await createClient().rpc("salvar_cabecalho_evolucao", {
-      p_id: folhaInicial.id, p_lock_version: lockRef.current, p_dados: dados,
-    }).then((r) => r, (e: unknown) => ({ data: null, error: { message: e instanceof Error ? e.message : String(e) } }));
+    // A ficha criada sem internet precisa existir no servidor antes.
+    const existe = await garantir();
+    const { data, error } = existe === "ok"
+      ? await createClient().rpc("salvar_cabecalho_evolucao", {
+        p_id: folhaInicial.id, p_lock_version: lockRef.current, p_dados: dados,
+      }).then((r) => r, (e: unknown) => ({ data: null, error: { message: e instanceof Error ? e.message : String(e) } }))
+      : { data: null, error: { message: existe === "parar" ? "FICHA_NAO_CRIADA" : "SEM_REDE" } };
     gravando.current = false;
     if (error) {
       if (error.message.includes("CONFLITO_DE_EDICAO")) setCabecalhoSalvo("conflito");
-      else {
+      else if (error.message === "FICHA_NAO_CRIADA") {
+        // Recusada (o motivo já está na faixa) ou levada a outra ficha: fica no aparelho, sem insistir.
+        cabecalhoPendente.current = cabecalhoPendente.current ?? dados;
+        setCabecalhoSalvo("erro");
+      } else {
         // Sem rede: guarda para a próxima tentativa.
         cabecalhoPendente.current = cabecalhoPendente.current ?? dados;
         setCabecalhoSalvo("erro");
@@ -349,7 +389,7 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     gravarCabecalhoPendente(folhaInicial.id, camposPendentes.current);
     if (cabecalhoPendente.current) gravarDeNovo.current();
     else setCabecalhoSalvo("salvo");
-  }, [folhaInicial.id]);
+  }, [folhaInicial.id, garantir]);
   useEffect(() => { gravarDeNovo.current = () => { void gravarCabecalho(); }; }, [gravarCabecalho]);
 
   const mudarCabecalho = useCallback((mudanca: Record<string, unknown>) => {
@@ -411,7 +451,7 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
   }, [mudarFila]);
 
   return {
-    folha, setFolha, registros, todos, atuais, idsPendentes, pendentes, sincronia, recusa, setRecusa,
+    folha, setFolha, registros, aCriar, todos, atuais, idsPendentes, pendentes, sincronia, recusa, setRecusa,
     registrar, registrarLote, corrigir, excluir, gesto, desfazerUltimo, refazerUltimo,
     podeDesfazer: desfazer.length > 0, podeRefazer: refazer.length > 0,
     mudarCabecalho, cabecalhoSalvo, recarregarTudo, descartarRecusados,

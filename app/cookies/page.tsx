@@ -51,17 +51,17 @@ const NECESSARIOS: Linha[] = [
   },
   {
     oque: "Lançamentos da ficha ainda não enviados",
-    chaves: ["avanest:evolucao-fila:", "avanest:evolucao-cabecalho:"],
+    chaves: ["avanest:evolucao-fila:", "avanest:evolucao-cabecalho:", "avanest:evolucao-criar:", "avanest:ficha-juntada:"],
     onde: "Armazenamento local do navegador",
-    para: "Guardar os lançamentos e as mudanças no cabeçalho da ficha anestésica até o servidor confirmar que recebeu — no centro cirúrgico a rede cai, e nada pode se perder. Contém dados da ficha.",
+    para: "Guardar os lançamentos, as mudanças no cabeçalho e as fichas anestésicas abertas sem internet até o servidor confirmar que recebeu — no centro cirúrgico a rede cai, e nada pode se perder. Contém dados da ficha.",
     duracao: "Apagado assim que o servidor confirma",
   },
   {
-    oque: "Fichas abertas, para usar sem internet",
-    chaves: ["avanest-sem-internet", "avanest:sem-internet-pedida"],
+    oque: "Cópias para usar sem internet",
+    chaves: ["avanest-sem-internet", "avanest:sem-internet-pedida", "avanest:escala-sem-internet-em"],
     onde: "Banco local do navegador",
-    para: "Guardar uma cópia das fichas anestésicas abertas neste aparelho, para continuar a ficha se a internet cair. Contém dados da ficha e do paciente.",
-    duracao: "24 horas; a ficha encerrada sai na hora, e todas saem quando você sai da conta",
+    para: "Guardar uma cópia das fichas anestésicas abertas, dos pacientes do dia (com a avaliação pré-anestésica), da sua escala e da agenda de consultas, para continuar trabalhando se a internet cair. Contém dados de pacientes.",
+    duracao: "24 horas; a ficha encerrada sai na hora, e tudo sai quando você sai da conta",
   },
   {
     oque: "Sua escolha sobre anúncios",

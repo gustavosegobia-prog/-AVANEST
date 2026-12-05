@@ -3,7 +3,7 @@ import { Icone } from "@/components/icone";
 import { Decorrido } from "./decorrido";
 import { ExcluirFolha } from "./excluir-folha";
 import { ImprimirFicha } from "@/components/evolucao/imprimir-ficha";
-import { GuardarTelaSemInternet } from "@/components/evolucao/guardar-tela-sem-internet";
+import { PrepararSemInternet } from "@/components/evolucao/preparar-sem-internet";
 import { NovaFolha } from "./nova-folha";
 import { EscolherDia } from "./escolher-dia";
 import { tituloDoDia } from "@/lib/evolucao/encerradas-do-dia";
@@ -61,7 +61,7 @@ export function InicioDasFolhas({
 }) {
   return (
     <div className="evoInicio fcFundo temaApp">
-      <GuardarTelaSemInternet />
+      {!semBanco && <PrepararSemInternet institutionId={institutionId} local={local} mapa={mapa} avaliadosHoje={avaliadosHoje} />}
       <main className="fcPagina">
         <header className="fcTopo">
           <Link href="/dashboard?area=medico" className="fcVoltar">
