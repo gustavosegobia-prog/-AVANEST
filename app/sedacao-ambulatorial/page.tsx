@@ -27,8 +27,8 @@ const RESOLUCAO = "https://sistemas.cfm.org.br/normas/arquivos/resolucoes/BR/202
 
 const TITULO = "Resolução CFM 2.471/2026: sedação ambulatorial";
 const DESCRICAO =
-  "O que a Resolução CFM 2.471/2026 exige na sedação ambulatorial, os seis documentos do "
-  + "art. 5º e como registrar cada um na ficha anestésica.";
+  "O que a Resolução CFM 2.471/2026 exige na sedação ambulatorial: os seis documentos do art. 5º, "
+  + "cirurgia segura, RPA e alta, e como registrar cada um.";
 
 export const metadata: Metadata = paginaPublica({
   titulo: `${TITULO} | AVANEST`,
@@ -96,8 +96,8 @@ export default function SedacaoAmbulatorialPage() {
         dangerouslySetInnerHTML={{ __html: comoJson(migalhas(TRILHA)) }}
       />
       <PaginaDeConteudo
-        sobretitulo="RESOLUÇÃO CFM 2.471/2026"
-        titulo="Sedação ambulatorial pela nova resolução do CFM"
+        sobretitulo="SEDAÇÃO AMBULATORIAL"
+        titulo="Resolução CFM 2.471/2026: o que muda na sedação ambulatorial"
         resumo={"A Resolução CFM nº 2.471/2026 substitui a 1.670/2003 e vale a partir de 16 de março "
           + "de 2027. Ela pede seis documentos no prontuário de cada sedação ambulatorial e "
           + "orientações de alta por escrito. Abaixo, o que ela exige, de quem é cada exigência e "
@@ -292,7 +292,7 @@ export default function SedacaoAmbulatorialPage() {
           <h2>Referência</h2>
           <p className="escNota">
             Conselho Federal de Medicina. <a href={RESOLUCAO} target="_blank" rel="noreferrer">
-            Resolução CFM nº 2.471, de 21 de agosto de 2026</a>. Dispõe sobre os requisitos mínimos
+            Resolução CFM nº 2.471, de 21 de agosto de 2026</a> (Resolução 2471/2026). Dispõe sobre os requisitos mínimos
             de segurança para a prática da sedação em regime ambulatorial para procedimentos
             diagnósticos e terapêuticos e dá outras providências. Diário Oficial da União, 17 set.
             2026, Seção 1, p. 177.
