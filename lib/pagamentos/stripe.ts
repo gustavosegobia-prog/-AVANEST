@@ -272,6 +272,9 @@ export async function criarAssinatura(dados: NovaAssinatura): Promise<Assinatura
       institution_id: dados.institutionId,
       meses_gratis: String(dados.mesesGratis ?? 0),
       cupom: dados.cupom?.codigo ?? "",
+      // O dia da primeira cobrança, para o e-mail de boas-vindas: a sessão não
+      // traz o `trial_end`, que vai para a assinatura.
+      fim_do_teste: trialEm ? String(trialEm) : "",
       // Quanto a pessoa vai pagar por mês DEPOIS do desconto.
       //
       // Vai gravado porque quem escreve o e-mail de boas-vindas é o webhook, e
@@ -457,6 +460,8 @@ export function lerEvento(corpo: unknown): EventoDeCobranca | null {
         acessoAte: ate,
         valorMensal: Number.isFinite(mensal) && mensal > 0 ? mensal : null,
         cupom: meta?.cupom ? String(meta.cupom) : null,
+        fimDoTeste: typeof objeto.trial_end === "number" ? objeto.trial_end
+          : Number(meta?.fim_do_teste) > 0 ? Number(meta?.fim_do_teste) : null,
       };
     }
 
