@@ -82,6 +82,11 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/2meses", destination: "/15dias", permanent: true }];
   },
+  // O aplicativo Android confere este arquivo para abrir o site sem a barra
+  // do navegador (lib/app-nas-lojas.ts).
+  async rewrites() {
+    return [{ source: "/.well-known/assetlinks.json", destination: "/api/app/assetlinks" }];
+  },
   env: { VERSAO_DO_SITE },
   async headers() {
     return [

@@ -5,6 +5,7 @@ import { modoDaFicha } from "@/lib/local-ativo";
 import { FolhaAnestesica } from "@/components/evolucao/folha-anestesica";
 import type { Registro } from "@/lib/evolucao/registros";
 import type { RegraDeDose } from "@/lib/evolucao/doses";
+import { medicosDaEquipe } from "@/lib/evolucao/ficha-sem-internet";
 
 export const metadata: Metadata = {
   title: "Ficha anestésica | AVANEST",
@@ -44,9 +45,7 @@ export default async function FolhaPage({ params }: { params: Promise<{ id: stri
   ]);
   if (!paciente) notFound();
 
-  const medicos = (equipe ?? []).filter((p) => ["medico", "admin", "owner"].includes(p.role)
-    || (Array.isArray(p.permissoes) && (p.permissoes.includes("medico") || p.permissoes.includes("todos"))))
-    .map((p) => ({ id: p.id, nome: p.nome, crm: p.crm ?? "" }));
+  const medicos = medicosDaEquipe(equipe ?? []);
 
   return (
     <FolhaAnestesica

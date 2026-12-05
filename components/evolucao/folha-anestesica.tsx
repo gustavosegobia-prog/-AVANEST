@@ -78,6 +78,10 @@ const chaveFavoritos = (id: string) => `avanest:evo-favoritos:${id}`;
 const CHAVE_PRE = "avanest:evo-pre";
 const hora = (iso: string) => horaLocal(new Date(iso));
 /** O minuto cheio de agora — evento rápido não registra segundos. */
+function lerDaSessao(chave: string) {
+  try { return sessionStorage.getItem(chave) === "1"; } catch { return false; }
+}
+
 /** A conexão do aparelho, para a faixa da ficha aberta sem internet. */
 function assinarConexao(avisar: () => void) {
   window.addEventListener("online", avisar);
@@ -141,6 +145,14 @@ export function FolhaAnestesica({
   // E a tela que abre esta cópia fica guardada também (uma vez por aba).
   useEffect(() => { if (!semInternet) pedirTelaSemInternet(); }, [semInternet]);
   const online = useSyncExternalStore(assinarConexao, () => navigator.onLine, () => true);
+  // Trazida para cá porque o paciente já tinha esta ficha aberta (lib/evolucao/criacao.ts, juntarNaFicha).
+  const chaveDaJuntada = `avanest:ficha-juntada:${folhaInicial.id}`;
+  const [juntadaFechada, setJuntadaFechada] = useState(false);
+  const juntada = useSyncExternalStore(semAssinatura, () => lerDaSessao(chaveDaJuntada), () => false) && !juntadaFechada;
+  const fecharJuntada = () => {
+    try { sessionStorage.removeItem(chaveDaJuntada); } catch { /* fecha igual */ }
+    setJuntadaFechada(true);
+  };
   const aberta = folha.status === "aberta";
   const dados = folha.dados;
   const pesoKg = typeof dados.peso_kg === "number" ? dados.peso_kg : null;
@@ -570,7 +582,7 @@ export function FolhaAnestesica({
           </p>
         </div>
         <span className={`evoSituacao ${folha.status}`}>{aberta ? "Aberta" : `Encerrada · v${folha.versao}`}</span>
-        <Sincronia estado={f.sincronia} pendentes={f.pendentes.filter((p) => !p.recusado).length} cabecalho={f.cabecalhoSalvo} />
+        <Sincronia estado={f.sincronia} pendentes={f.pendentes.filter((p) => !p.recusado).length} cabecalho={f.cabecalhoSalvo} aCriar={f.aCriar} />
         <div className="evoTopoAcoes">
           {aberta && <>
             <button type="button" className="evoBotao icone" onClick={f.desfazerUltimo} disabled={!f.podeDesfazer} title="Desfazer">↶</button>
@@ -601,15 +613,30 @@ export function FolhaAnestesica({
 
       {semInternet && (
         <div className="evoFaixa atencao" role="status">
-          {online ? <>
+          {online && !f.aCriar ? <>
             <span>A conexão voltou. Os lançamentos guardados estão sendo enviados.</span>
             <a className="evoBotao fantasma" href={`/evolucao/${folha.id}`}>Abrir a ficha atualizada</a>
-          </> : (
+          </> : online ? (
+            <span>A conexão voltou. Enviando a ficha criada sem internet…</span>
+          ) : f.aCriar ? (
+            <span>
+              Sem internet: ficha criada neste aparelho. Ela e os lançamentos vão para o servidor quando a conexão voltar.
+            </span>
+          ) : (
             <span>
               Sem internet: ficha aberta pela cópia guardada neste aparelho às {horaLocal(new Date(semInternet.salvaEm))}.
               {" "}Os lançamentos ficam no aparelho e vão para o servidor quando a conexão voltar.
             </span>
           )}
+        </div>
+      )}
+      {juntada && (
+        <div className="evoFaixa atencao" role="status">
+          <span>
+            Este paciente já tinha uma ficha aberta em outro aparelho enquanto este estava sem internet. Os lançamentos
+            feitos sem internet foram passados para esta ficha: confira.
+          </span>
+          <button type="button" className="evoBotao fantasma" onClick={fecharJuntada}>Fechar</button>
         </div>
       )}
       {f.recusa && (
@@ -1124,8 +1151,10 @@ function JanelaInfusaoAcoes({ infusao, pesoKg, onAcao, onFechar }: {
   );
 }
 
-function Sincronia({ estado, pendentes, cabecalho }: { estado: string; pendentes: number; cabecalho: string }) {
-  const texto = estado === "sem_conexao" ? `Sem conexão · ${pendentes} aguardando`
+function Sincronia({ estado, pendentes, cabecalho, aCriar = false }: { estado: string; pendentes: number; cabecalho: string; aCriar?: boolean }) {
+  // A ficha criada sem internet (lib/evolucao/criacao.ts): o que espera é ela inteira.
+  const texto = estado === "sem_conexao" && aCriar ? "Sem conexão · ficha aguardando envio"
+    : estado === "sem_conexao" ? `Sem conexão · ${pendentes} aguardando`
     : estado === "erro" ? "Registro recusado"
     : pendentes > 0 || estado === "salvando" || cabecalho === "salvando" ? "Salvando…"
     : cabecalho === "erro" ? "Cabeçalho aguardando conexão"
