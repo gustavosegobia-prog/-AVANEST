@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { codigoDigitado, segredoEmGrupos } from "@/lib/duas-etapas";
+import { apagarTodas } from "@/lib/evolucao/guardadas";
 
 const SUPORTE = "https://wa.me/5541997870810?text=" +
   encodeURIComponent("Olá! Perdi o acesso ao código da verificação em duas etapas do AVANEST.");
@@ -70,6 +71,8 @@ export function DuasEtapas({ modo, obrigatorio, depois }: {
   }
 
   async function sair() {
+    // As fichas guardadas para abrir sem internet não ficam para a próxima pessoa.
+    await apagarTodas();
     await createClient().auth.signOut();
     router.replace("/login");
   }

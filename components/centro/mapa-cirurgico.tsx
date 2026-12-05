@@ -17,6 +17,7 @@ import { JanelaDeImportar } from "./importar";
 import { TIPOS_ACEITOS } from "./ler-arquivo";
 import { MarcaDagua } from "./marca-dagua";
 import estilos from "./mapa.module.css";
+import { apagarTodas } from "@/lib/evolucao/guardadas";
 
 export type Anestesista = { id: string; nome: string; apelido: string };
 
@@ -376,6 +377,8 @@ function Sair() {
   async function sair() {
     setSaindo(true);
     try {
+      // As fichas guardadas para abrir sem internet não ficam para a próxima pessoa.
+      await apagarTodas();
       await createClient().auth.signOut();
     } catch {
       // Sem falar com o servidor, sair daqui ainda é melhor que ficar preso.

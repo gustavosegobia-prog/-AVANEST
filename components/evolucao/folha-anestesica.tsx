@@ -29,6 +29,7 @@ import { marcasDeEvento } from "@/lib/evolucao/impressao";
 import { avaliarDose, idadeEmDias, type RegraDeDose } from "@/lib/evolucao/doses";
 import { idadeParaGravar } from "@/lib/evolucao/idade-e-equipe";
 import type { PacienteDaFolha } from "@/lib/evolucao/importar";
+import { apagarFicha, guardarFicha, pedirTelaSemInternet } from "@/lib/evolucao/guardadas";
 import { useFolha, type Folha, type NovoRegistro, type Passo } from "./use-folha";
 import { GraficoSinais, type AlvoDaFaixa, type Toque } from "./grafico-sinais";
 import { JanelaMover, JanelaPonto, JanelaSinais, Historico, type NovoSinal } from "./janelas-sinais";
@@ -77,14 +78,26 @@ const chaveFavoritos = (id: string) => `avanest:evo-favoritos:${id}`;
 const CHAVE_PRE = "avanest:evo-pre";
 const hora = (iso: string) => horaLocal(new Date(iso));
 /** O minuto cheio de agora — evento rápido não registra segundos. */
+/** A conexão do aparelho, para a faixa da ficha aberta sem internet. */
+function assinarConexao(avisar: () => void) {
+  window.addEventListener("online", avisar);
+  window.addEventListener("offline", avisar);
+  return () => { window.removeEventListener("online", avisar); window.removeEventListener("offline", avisar); };
+}
+
 const minutoAtual = () => new Date(Math.round(Date.now() / 60000) * 60000).toISOString();
 const agoraMs = () => Date.now();
 const fmt = (v: number, casas = 2) => v.toLocaleString("pt-BR", { maximumFractionDigits: casas });
 
 export function FolhaAnestesica({
   folhaInicial, paciente, registrosIniciais, regras, medicos, eu, instituicao = "", localDaSessao = null, telefoneDoLocal = null,
-  modoSedacao = "neutro", retaguardaDoLocal = null,
+  modoSedacao = "neutro", retaguardaDoLocal = null, semInternet = null,
 }: {
+  /**
+   * Aberta pela cópia guardada neste aparelho (app/sem-internet), sem rede:
+   * quando a cópia foi guardada. Nulo é a ficha aberta normalmente.
+   */
+  semInternet?: { salvaEm: number } | null;
   /**
    * O modo pelo tipo do local da ficha (lib/local-ativo.ts, modoDaFicha):
    * na clínica/consultório a Cirurgia segura abre sozinha e a RPA fica à mão;
@@ -107,6 +120,27 @@ export function FolhaAnestesica({
 }) {
   const f = useFolha(folhaInicial, registrosIniciais);
   const { folha, atuais, todos } = f;
+
+  // A CÓPIA PARA ABRIR SEM INTERNET (lib/evolucao/guardadas.ts): a ficha
+  // aberta deixa no aparelho o que esta tela precisa para abrir de novo, com o
+  // cabeçalho e os registros confirmados mais recentes. Encerrada, sai.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (f.folha.status !== "aberta") { void apagarFicha(folhaInicial.id); return; }
+      void guardarFicha({
+        id: folhaInicial.id, salvaEm: Date.now(), perfilId: eu.id,
+        props: {
+          folhaInicial: f.folha, paciente, registrosIniciais: f.registros, regras, medicos, eu, instituicao,
+          localDaSessao, telefoneDoLocal, modoSedacao, retaguardaDoLocal,
+        },
+      });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [f.folha, f.registros, folhaInicial.id, paciente, regras, medicos, eu, instituicao, localDaSessao, telefoneDoLocal,
+    modoSedacao, retaguardaDoLocal]);
+  // E a tela que abre esta cópia fica guardada também (uma vez por aba).
+  useEffect(() => { if (!semInternet) pedirTelaSemInternet(); }, [semInternet]);
+  const online = useSyncExternalStore(assinarConexao, () => navigator.onLine, () => true);
   const aberta = folha.status === "aberta";
   const dados = folha.dados;
   const pesoKg = typeof dados.peso_kg === "number" ? dados.peso_kg : null;
@@ -565,6 +599,19 @@ export function FolhaAnestesica({
         </div>
       </header>
 
+      {semInternet && (
+        <div className="evoFaixa atencao" role="status">
+          {online ? <>
+            <span>A conexão voltou. Os lançamentos guardados estão sendo enviados.</span>
+            <a className="evoBotao fantasma" href={`/evolucao/${folha.id}`}>Abrir a ficha atualizada</a>
+          </> : (
+            <span>
+              Sem internet: ficha aberta pela cópia guardada neste aparelho às {horaLocal(new Date(semInternet.salvaEm))}.
+              {" "}Os lançamentos ficam no aparelho e vão para o servidor quando a conexão voltar.
+            </span>
+          )}
+        </div>
+      )}
       {f.recusa && (
         <div className="evoFaixa perigo" role="alert">
           <span>{f.recusa}</span>

@@ -117,6 +117,7 @@ import { Janela, useTravaDeRolagem } from "@/components/janela";
 import { ehJaExiste, mesmoPacienteSemCpf } from "@/lib/fluxo-sem-duplicado";
 import { avisoDoCpf, cpfValido } from "@/lib/cpf";
 import { lancamentosQueOPrecoPreenche, mesmaRegra, repasseDoValor, type LancamentoSemPreco } from "@/lib/precos-do-convenio";
+import { apagarTodas } from "@/lib/evolucao/guardadas";
 const PreferenciasDeAvisoPainel = dynamic(
   () => import("@/components/preferencias-de-aviso").then((m) => m.PreferenciasDeAvisoPainel),
   { ssr: false, loading: carregando("as preferências") });
@@ -812,6 +813,8 @@ export function DashboardClient({
   }
 
   async function logout() {
+    // As fichas guardadas para abrir sem internet não ficam para a próxima pessoa.
+    await apagarTodas();
     await createClient().auth.signOut();
     router.replace("/login");
   }

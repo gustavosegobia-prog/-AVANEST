@@ -39,6 +39,8 @@ const PRIVADO = [
   "/financeiro",
   "/centro-cirurgico",
   "/crises",
+  // A casca que o service worker mostra sem rede: nada a ler.
+  "/sem-internet",
 ];
 
 export default function robots(): MetadataRoute.Robots {

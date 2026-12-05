@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
+import { apagarTodas } from "@/lib/evolucao/guardadas";
 
 // O "Sair" da tela de assinatura.
 //
@@ -21,6 +22,8 @@ export function SairButton() {
   async function sair() {
     setSaindo(true);
     try {
+      // As fichas guardadas para abrir sem internet não ficam para a próxima pessoa.
+      await apagarTodas();
       await createClient().auth.signOut();
     } catch {
       // Falhou falar com o servidor? Sair local ainda é melhor do que ficar

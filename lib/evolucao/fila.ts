@@ -80,6 +80,45 @@ export function gravarFila(evolucaoId: string, fila: readonly Pendente[]) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// O CABEÇALHO MUDADO SEM INTERNET (05/12/2026).
+//
+// Os lançamentos já ficavam no aparelho até o servidor confirmar; o cabeçalho
+// (paciente, técnica, via aérea…) só ficava na memória da tela, tentando de
+// novo a cada 5 s. Fechou a tela sem rede, perdeu. Agora os CAMPOS mudados e
+// ainda não confirmados ficam aqui, e voltam por cima do que o servidor tiver
+// quando a ficha abre de novo: só os campos que a pessoa mexeu, e não o
+// cabeçalho inteiro, para não apagar o que um colega mudou em outro campo.
+// ---------------------------------------------------------------------------
+
+const chaveDoCabecalho = (evolucaoId: string) => `avanest:evolucao-cabecalho:${evolucaoId}`;
+
+export function lerCabecalhoPendente(evolucaoId: string): Record<string, unknown> | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(chaveDoCabecalho(evolucaoId)) ?? "null");
+    return v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Nulo (ou vazio) apaga: o servidor confirmou tudo. */
+export function gravarCabecalhoPendente(evolucaoId: string, campos: Record<string, unknown> | null) {
+  try {
+    if (campos && Object.keys(campos).length) localStorage.setItem(chaveDoCabecalho(evolucaoId), JSON.stringify(campos));
+    else localStorage.removeItem(chaveDoCabecalho(evolucaoId));
+  } catch {
+    // Sem armazenamento: o cabeçalho continua tentando da memória, como antes.
+  }
+}
+
+/** O cabeçalho do servidor com os campos mudados neste aparelho por cima. */
+export function comCabecalhoPendente(
+  dados: Record<string, unknown>, campos: Record<string, unknown> | null,
+): Record<string, unknown> {
+  return campos ? { ...dados, ...campos } : dados;
+}
+
 /**
  * Por que a folha não abriu. "Confira a conexão" só quando é mesmo a conexão:
  * banco sem a migração, falta de permissão e paciente de outro serviço têm
@@ -95,4 +134,20 @@ export function motivoAoAbrirFolha(erro: { code?: string; message?: string; deta
   if (texto.includes("PACIENTE_DE_OUTRA_INSTITUICAO")) return "Este paciente é de outro serviço.";
   if (texto.includes("AVALIACAO_NAO_CONFERE")) return "A avaliação pré-anestésica não confere com este paciente.";
   return "Não foi possível abrir a ficha. Confira a conexão e tente de novo.";
+}
+
+/**
+ * O que continua pendente depois que o servidor confirmou `enviados`: sai o
+ * campo que foi com o mesmo valor; fica o que mudou de novo enquanto a gravação
+ * estava no caminho.
+ */
+export function semOsConfirmados(
+  campos: Record<string, unknown> | null, enviados: Record<string, unknown>,
+): Record<string, unknown> | null {
+  if (!campos) return null;
+  const resto: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(campos)) {
+    if (JSON.stringify(v) !== JSON.stringify(enviados[k])) resto[k] = v;
+  }
+  return Object.keys(resto).length ? resto : null;
 }

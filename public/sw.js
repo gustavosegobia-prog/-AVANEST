@@ -22,6 +22,13 @@
 // É essa distinção que torna o cache seguro aqui. Sem ela, a resposta certa
 // seria a de antes: não guardar nada.
 //
+// A ÚNICA PÁGINA GUARDADA é /sem-internet (05/12/2026), e ela cabe na regra:
+// é uma casca sem dado nenhum do servidor. Quando a rede cai e uma navegação
+// falha, ela entra no lugar da tela "sem conexão" do navegador, e o que ela
+// mostra vem do próprio aparelho — as fichas anestésicas abertas guardadas
+// pela tela da ficha (lib/evolucao/guardadas.ts). Com rede, toda navegação vai
+// para o servidor como sempre: a casca só aparece quando a rede FALHOU.
+//
 // ESTE ARQUIVO É SERVIDO CRU. Não passa pelo compilador do Next, então nada de
 // TypeScript, nada de import — só JavaScript que o navegador entende sozinho.
 
@@ -33,6 +40,14 @@ self.addEventListener("install", () => self.skipWaiting());
 
 /** Onde os arquivos de build ficam guardados. */
 const DEPOSITO = "avanest-arquivos-v1";
+
+/**
+ * Onde fica a tela /sem-internet com os arquivos dela, num depósito à parte:
+ * o de cima tem teto e descarta os mais antigos, e a casca não pode perder um
+ * arquivo seu no dia em que for preciso. Cada cópia nova nasce num depósito
+ * novo (o prefixo + a hora) e só então a anterior sai — nunca fica metade.
+ */
+const ABRIGO = "avanest-sem-internet-v1-";
 
 /**
  * Este endereço é um ARQUIVO DE BUILD, ou é dado?
@@ -50,28 +65,125 @@ function ehArquivoDeBuild(caminho) {
   return caminho === "/favicon.svg" || caminho === "/icone192.png" || caminho === "/icone512.png";
 }
 
+/**
+ * Sem rede, para onde vai a navegação que falhou. Nulo é a própria casca
+ * (servida direto); o resto é redirecionado a ela, para o endereço na barra
+ * ser o da tela que aparece. A ficha anestésica vai direto para a cópia dela;
+ * qualquer outra página leva junto o caminho, para o "Tentar de novo".
+ */
+function destinoSemRede(caminho, busca) {
+  if (caminho === "/sem-internet") return null;
+  const ficha = /^\/evolucao\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i.exec(caminho);
+  if (ficha) return "/sem-internet?ficha=" + ficha[1].toLowerCase();
+  return "/sem-internet?de=" + encodeURIComponent(caminho + (busca || ""));
+}
+
+/** Os arquivos de build que o HTML da casca pede (scripts, CSS, fontes). */
+function arquivosDaTela(html) {
+  const achados = new Set();
+  const padrao = /\/_next\/static\/[^"'\s\\)?#]+/g;
+  let m;
+  while ((m = padrao.exec(html))) {
+    if (ehArquivoDeBuild(m[0])) achados.add(m[0]);
+  }
+  return [...achados];
+}
+
 self.addEventListener("activate", (evento) => evento.waitUntil((async () => {
   // Depósito de versão antiga sai inteiro. É o único jeito de recuperar de um
   // erro nesta lógica sem depender de a pessoa reinstalar o aplicativo.
   const nomes = await caches.keys();
-  await Promise.all(nomes.filter((n) => n !== DEPOSITO).map((n) => caches.delete(n)));
+  await Promise.all(nomes.filter((n) => n !== DEPOSITO && !n.startsWith(ABRIGO)).map((n) => caches.delete(n)));
+  // A navegação sai para a rede enquanto este código ainda acorda: com rede,
+  // ter um service worker no caminho das páginas não pode deixá-las mais lentas.
+  if (self.registration.navigationPreload) {
+    try { await self.registration.navigationPreload.enable(); } catch { /* segue sem */ }
+  }
   await self.clients.claim();
 })()));
 
+/** A cópia mais recente da casca, ou nulo se ainda não há. */
+async function cascaGuardada() {
+  const nomes = (await caches.keys()).filter((n) => n.startsWith(ABRIGO)).sort().reverse();
+  for (const nome of nomes) {
+    const r = await (await caches.open(nome)).match("/sem-internet", { ignoreSearch: true, ignoreVary: true });
+    if (r) return r;
+  }
+  return null;
+}
+
+async function semRede(url) {
+  const casca = await cascaGuardada();
+  // Sem casca guardada, a tela de sempre do navegador.
+  if (!casca) return Response.error();
+  const destino = destinoSemRede(url.pathname, url.search);
+  return destino ? Response.redirect(new URL(destino, self.location.origin).href, 302) : casca;
+}
+
+/**
+ * Guarda a casca e os arquivos dela. Só aceita a página de verdade: HTML,
+ * 200, sem redirecionamento — um login no meio do caminho não pode virar a
+ * casca. Se faltar um arquivo, desiste e fica a cópia anterior.
+ */
+async function guardarCasca() {
+  const resposta = await fetch("/sem-internet", { credentials: "same-origin", cache: "no-store" });
+  if (!resposta.ok || resposta.redirected || new URL(resposta.url).pathname !== "/sem-internet") return;
+  if (!(resposta.headers.get("content-type") || "").includes("text/html")) return;
+  const html = await resposta.clone().text();
+  const nome = ABRIGO + String(Date.now()).padStart(15, "0");
+  const abrigo = await caches.open(nome);
+  try {
+    for (const arquivo of arquivosDaTela(html)) {
+      const r = (await caches.match(arquivo)) || (await fetch(arquivo));
+      if (!r || r.status !== 200) throw new Error("arquivo da casca");
+      await abrigo.put(arquivo, r);
+    }
+    await abrigo.put("/sem-internet", resposta);
+  } catch {
+    await caches.delete(nome);
+    return;
+  }
+  const velhos = (await caches.keys()).filter((n) => n.startsWith(ABRIGO) && n !== nome);
+  await Promise.all(velhos.map((n) => caches.delete(n)));
+}
+
+self.addEventListener("message", (evento) => {
+  if (evento.data && evento.data.tipo === "guardar-sem-internet") {
+    evento.waitUntil(guardarCasca().catch(() => {}));
+  }
+});
+
 self.addEventListener("fetch", (evento) => {
   const pedido = evento.request;
-  // Só GET, só do nosso domínio, e só arquivo de build. Qualquer coisa que não
-  // passe pelas três portas segue para a rede sem este código no caminho —
-  // `return` sem `respondWith` é o navegador fazendo o de sempre.
+  // Só GET e só do nosso domínio; depois, só navegação ou arquivo de build.
+  // Qualquer coisa que não passe pelas portas segue para a rede sem este
+  // código no caminho — `return` sem `respondWith` é o navegador de sempre.
   if (pedido.method !== "GET") return;
   let url;
-  try { url = new URL(pedido.url); } catch (_) { return; }
+  try { url = new URL(pedido.url); } catch { return; }
   if (url.origin !== self.location.origin) return;
+
+  // NAVEGAÇÃO: sempre a rede. Só quando a rede FALHA (sem conexão; um erro do
+  // servidor passa adiante como veio) entra a casca /sem-internet.
+  if (pedido.mode === "navigate") {
+    evento.respondWith((async () => {
+      try {
+        const adiantada = await evento.preloadResponse;
+        if (adiantada) return adiantada;
+        return await fetch(pedido);
+      } catch {
+        return semRede(url);
+      }
+    })());
+    return;
+  }
+
   if (!ehArquivoDeBuild(url.pathname)) return;
 
   evento.respondWith((async () => {
     const deposito = await caches.open(DEPOSITO);
-    const guardado = await deposito.match(pedido);
+    // No depósito, ou no abrigo da casca (caches.match procura nos dois).
+    const guardado = (await deposito.match(pedido)) || (await caches.match(pedido));
     if (guardado) return guardado;
 
     const daRede = await fetch(pedido);
@@ -99,7 +211,7 @@ self.addEventListener("push", (evento) => {
   let dados = {};
   try {
     dados = evento.data ? evento.data.json() : {};
-  } catch (_) {
+  } catch {
     dados = {};
   }
 
