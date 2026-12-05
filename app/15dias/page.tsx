@@ -64,7 +64,7 @@ export default async function TesteGratisPage({
         </div>
         <div className="avnLoginContent avnCampanha">
           <p className="avnCampanhaSelo">Teste grátis</p>
-          <h1>Use por {OFERTA_DO_TESTE}.<br/>Só paga se continuar.</h1>
+          <h1>Use por {OFERTA_DO_TESTE}.<br/>{" "}Só paga se continuar.</h1>
           <p className="avnCampanhaLead">
             Você cadastra o cartão no início, e a primeira cobrança só vence em <b>{ate}</b>,
             criando a conta hoje. Cancele antes e não paga nada. Sem fidelidade.
