@@ -4221,9 +4221,12 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
    largura da edição, container "edicao"), a capa se abre em duas colunas e o
    índice fica fixo à esquerda da folha. Cada estudo abre pelo "Na prática";
    os números e a fonte vêm depois. */
+/* Enviar: no computador, um menu curto abaixo do botão (WhatsApp, e-mail, copiar). */
 /* O filtro por tema (?tema=): botões no alto e, escolhido um tema, os estudos
    dele em todas as edições, na mesma folha. No celular os botões correm de
    lado, numa linha só. */
+/* As edições em linhas (o histórico): data, título, estudos e revistas, e a
+   seta. Nenhuma edição some quando a nova chega. */
 /* A MESA (app/mesa): uma caixa de entrada. No computador, a fila à
    esquerda (fixa ao rolar) e a entrega aberta à direita numa folha, com a
    barra "Ao aprovar" e os botões presa no rodapé da tela enquanto se lê. No

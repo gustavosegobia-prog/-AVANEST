@@ -63,14 +63,19 @@ anestesiologia. A tarefa roda todo domingo; a edição sai a cada duas semanas.
    select max(semana) from atualizacoes_cientificas where status <> 'recusada';
    se essa data estiver a menos de 14 dias da próxima segunda, não crie
    edição nem e-mail: só trate os ajustes e termine.
-2. Busque o que saiu desde a edição anterior (14 dias; 21 se fraco) pela API
-   do PubMed (eutils: esearch com filtro [EDAT] e randomized/meta-analysis/
-   guideline no [tiab], porque artigo novo ainda não tem tipo indexado; depois
-   esummary e efetch rettype=abstract), nas revistas Anesthesiology, British Journal of Anaesthesia, Anesthesia &
-   Analgesia, Anaesthesia, Regional Anesthesia & Pain Medicine, European
-   Journal of Anaesthesiology, Canadian Journal of Anesthesia, Journal of
-   Clinical Anesthesia, Brazilian Journal of Anesthesiology), diretrizes novas
-   (ASA, SBA, ESAIC) e resoluções do CFM que afetem a anestesia.
+2. Busque o que saiu desde a edição anterior (14 dias; 21 se fraco).
+   REVISTAS PRIORITÁRIAS, primeiro: Anesthesiology (a revista da ASA,
+   americana; no PubMed "Anesthesiology"[ta]) e Brazilian Journal of
+   Anesthesiology (BJAN, da SBA; "Braz J Anesthesiol"[ta]). Havendo no
+   período um estudo relevante em cada uma, a edição traz pelo menos um de
+   cada. Depois: British Journal of Anaesthesia, Anesthesia & Analgesia,
+   Anaesthesia, Regional Anesthesia & Pain Medicine, European Journal of
+   Anaesthesiology, Canadian Journal of Anesthesia, Journal of Clinical
+   Anesthesia. Pela API do PubMed (eutils: esearch com filtro [EDAT] e
+   randomized/meta-analysis/guideline no [tiab], porque artigo novo ainda não
+   tem tipo indexado; depois esummary e efetch rettype=abstract). Também
+   diretrizes novas (ASA, SBA, ESAIC) e resoluções do CFM que afetem a
+   anestesia. As edições publicadas ficam no site: não apague nem altere.
 3. Escolha de 6 a 10 que mais importam na prática: ensaios clínicos
    randomizados, metanálises, diretrizes, grandes coortes. Abra a página de
    cada um (PubMed ou DOI) e leia o resumo. NUNCA invente estudo, número, DOI ou

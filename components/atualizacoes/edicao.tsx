@@ -10,9 +10,12 @@ import type { Edicao, Estudo } from "@/lib/atualizacoes";
 import { chaveDoSalvo, dataPorExtenso, grauDaEvidencia, revistasDa } from "@/lib/atualizacoes";
 import { Icone } from "@/components/icone";
 import { BotaoSalvar } from "./botao-salvar";
+import { BotaoEnviar } from "./botao-enviar";
 
-export function EdicaoCientifica({ edicao, nivel = 2, indice = true, salvos = null }: {
+export function EdicaoCientifica({ edicao, nivel = 2, indice = true, salvos = null, enviar = false }: {
   edicao: Edicao;
+  /** O botão Enviar em cada estudo (a página do cliente; a prévia da mesa dispensa). */
+  enviar?: boolean;
   /** Os estudos que quem lê salvou; null esconde o botão Salvar (a mesa, ou o banco sem a tabela). */
   salvos?: ReadonlySet<string> | null;
   /** O nível do título da edição (2 na página; 3 dentro da mesa). Os estudos ficam um abaixo. */
@@ -59,7 +62,8 @@ export function EdicaoCientifica({ edicao, nivel = 2, indice = true, salvos = nu
         <ol className="atuEstudos">
           {edicao.estudos.map((e, k) => (
             <BlocoDoEstudo key={k} estudo={e} numero={k + 1} id={ancora(k)} nivel={nivel === 2 ? 3 : 4}
-              salvar={salvos ? { edicaoId: edicao.id, posicao: k, salvo: salvos.has(chaveDoSalvo(edicao.id, k)) } : undefined} />
+              salvar={salvos ? { edicaoId: edicao.id, posicao: k, salvo: salvos.has(chaveDoSalvo(edicao.id, k)) } : undefined}
+              enviar={enviar ? { edicaoId: edicao.id } : undefined} />
           ))}
         </ol>
       </div>
@@ -74,7 +78,7 @@ export const ancoraDoEstudo = (edicao: Pick<Edicao, "id">, posicao: number) => `
  * Um estudo: o número, o título, a área, o "Na prática", o resumo e a fonte.
  * Serve à edição e ao filtro por tema, onde `daEdicao` diz de que edição veio.
  */
-export function BlocoDoEstudo({ estudo: e, numero, id, nivel, daEdicao, salvar }: {
+export function BlocoDoEstudo({ estudo: e, numero, id, nivel, daEdicao, salvar, enviar }: {
   estudo: Estudo;
   numero: number;
   id?: string;
@@ -82,6 +86,8 @@ export function BlocoDoEstudo({ estudo: e, numero, id, nivel, daEdicao, salvar }
   daEdicao?: string;
   /** O botão Salvar, quando quem lê pode salvar. */
   salvar?: { edicaoId: string; posicao: number; salvo: boolean };
+  /** O botão Enviar (WhatsApp, e-mail, o compartilhar do celular). Precisa do `id`. */
+  enviar?: { edicaoId: string };
 }) {
   const Titulo = nivel === 3 ? "h3" : "h4";
   const grau = grauDaEvidencia(e.evidencia);
@@ -106,9 +112,12 @@ export function BlocoDoEstudo({ estudo: e, numero, id, nivel, daEdicao, salvar }
             {e.original && <><cite lang="en">{e.original}</cite><br /></>}
             {[e.autores, [e.revista, e.ano].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
           </p>
-          {(e.link || salvar) && (
+          {(e.link || salvar || enviar) && (
             <div className="atuAcoes">
               {salvar && <BotaoSalvar edicaoId={salvar.edicaoId} posicao={salvar.posicao} salvo={salvar.salvo} />}
+              {enviar && id && (
+                <BotaoEnviar titulo={e.titulo} pratica={e.oQueMuda} link={e.link} edicaoId={enviar.edicaoId} ancora={id} />
+              )}
               {e.link && (
                 <a className="atuArtigo" href={e.link} target="_blank" rel="noopener noreferrer">
                   Ler o artigo <Icone nome="avancar" tamanho={15} />

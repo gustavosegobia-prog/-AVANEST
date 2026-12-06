@@ -31,7 +31,7 @@ export function BotaoSalvar({ edicaoId, posicao, salvo: inicial }: { edicaoId: s
 
   return (
     <>
-      <button type="button" className={salvo ? "atuSalvar salvo" : "atuSalvar"} aria-pressed={salvo}
+      <button type="button" className={salvo ? "atuBotaoAcao salvo" : "atuBotaoAcao"} aria-pressed={salvo}
         onClick={() => void alternar()} disabled={ocupado}>
         <Icone nome="estrela" tamanho={16} /> {salvo ? "Salvo" : "Salvar"}
       </button>

@@ -15,8 +15,10 @@ export const metadata: Metadata = {
 // atualizados". A cada 15 dias, os estudos novos em anestesiologia resumidos em
 // português, conferidos por um segundo agente e aprovados pelo dono antes de
 // aparecer aqui (supabase/migrations/202612060001_atualizacoes_e_mesa.sql).
-export default async function AtualizacoesPage({ searchParams }: { searchParams: Promise<{ tema?: string; salvos?: string }> }) {
-  const { tema, salvos: verSalvos } = await searchParams;
+export default async function AtualizacoesPage({ searchParams }: {
+  searchParams: Promise<{ tema?: string; salvos?: string; edicao?: string; arquivo?: string }>;
+}) {
+  const { tema, salvos: verSalvos, edicao, arquivo } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -25,7 +27,8 @@ export default async function AtualizacoesPage({ searchParams }: { searchParams:
 
   const { data, error } = await supabase.from("atualizacoes_cientificas")
     .select("id, semana, titulo, introducao, estudos, status, revisao, publicada_em")
-    .eq("status", "publicada").order("semana", { ascending: false }).limit(26);
+    // Dois anos de edições quinzenais: nenhuma some quando a nova chega.
+    .eq("status", "publicada").order("semana", { ascending: false }).limit(52);
   const edicoes = (data ?? []).map((l) => lerEdicao(l as Record<string, unknown>));
 
   // O dono vê quantas entregas esperam por ele.
@@ -47,6 +50,7 @@ export default async function AtualizacoesPage({ searchParams }: { searchParams:
   return (
     <TelaDeAtualizacoes edicoes={publicadas} aguardando={aguardando} segunda={proximaSegunda(dia)} hoje={dia}
       tema={typeof tema === "string" ? tema.slice(0, 80) : null} perfilId={user.id}
-      salvos={salvos} verSalvos={verSalvos === "1"} />
+      salvos={salvos} verSalvos={verSalvos === "1"} verArquivo={arquivo === "1"}
+      edicaoEscolhida={typeof edicao === "string" && /^[0-9a-f-]{36}$/i.test(edicao) ? edicao : null} />
   );
 }

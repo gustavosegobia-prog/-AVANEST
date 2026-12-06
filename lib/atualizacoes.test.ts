@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { estudosPorTema, faltaInstalar, lerEdicao, lerItemDaMesa, linkDoEstudo, linkSeguro, nomeDaSemana, temasDoEstudo } from "./atualizacoes.ts";
+import { estudosPorTema, textoParaEnviar, faltaInstalar, lerEdicao, lerItemDaMesa, linkDoEstudo, linkSeguro, nomeDaSemana, temasDoEstudo } from "./atualizacoes.ts";
 
 // Atualizações científicas e a mesa de aprovação (06/12/2026). O JSON vem de
 // um agente: nada dele vira link sem passar pelo filtro. Dados fictícios.
@@ -112,4 +112,15 @@ test("estudos salvos: cada um só vê, salva e tira os próprios, e só de ediç
   assert.match(sql, /a\.status = 'publicada'/, "não salva edição que ainda espera o dono");
   assert.match(sql, /revoke all on public\.estudos_salvos from anon/);
   assert.doesNotMatch(sql, /for update/i, "salvo não se edita: tira e salva de novo");
+});
+
+test("enviar um estudo: título, na prática, o artigo aberto e o resumo no AVANEST", () => {
+  const texto = textoParaEnviar({
+    titulo: "Estudo fictício", pratica: "Ainda não muda a conduta.", link: "https://doi.org/10.1000/ficticio",
+    endereco: "https://www.avanest.com.br/atualizacoes?edicao=a1#estudo-a1-1",
+  });
+  assert.equal(texto, "Estudo fictício\n\nNa prática: Ainda não muda a conduta.\n\nArtigo: https://doi.org/10.1000/ficticio"
+    + "\n\nResumo em português no AVANEST: https://www.avanest.com.br/atualizacoes?edicao=a1#estudo-a1-1");
+  assert.doesNotMatch(textoParaEnviar({ titulo: "X", pratica: "", link: null, endereco: "https://a.b/c" }), /Artigo:|Na prática:/,
+    "sem link e sem na prática, só o que existe");
 });
