@@ -69,7 +69,6 @@ export function TelaDeAtualizacoes({
         </header>
         <div className="atuTopo">
           <h1>Atualizações científicas</h1>
-          <p>Os estudos novos em anestesiologia, a cada 15 dias, resumidos em português com o que muda na prática e a referência de cada um.</p>
         </div>
 
         {aguardando > 0 && (
