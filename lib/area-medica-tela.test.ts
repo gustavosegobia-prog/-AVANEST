@@ -169,8 +169,9 @@ test("consulta solta depois de excluir a avaliação: cancelar junto, ou pela pe
   // No diálogo da exclusão a caixa começa desmarcada: excluir não cancela nada sozinho.
   assert.match(tela, /setCancelarJunto\(false\); setAExcluir\(\{ id, nome \}\)/);
   assert.match(tela, /Cancelar também a consulta de \{dataBr\(consultaDaExcluida\.data\)\}\./);
-  // Na pendência, o botão só aparece na chegada sem avaliação.
-  assert.match(tela, /p\.tipo === "chegou_sem_avaliacao" && podeCancelarConsulta/);
+  // Na pendência, o botão aparece na chegada sem avaliação e, desde
+  // 06/12/2026, na consulta que passou sem chegada nem falta.
+  assert.match(tela, /\(p\.tipo === "chegou_sem_avaliacao" \|\| p\.tipo === "consulta_sem_desfecho"\) && podeCancelarConsulta/);
   assert.match(tela, /<Dialogo titulo=\{`Cancelar a consulta de \$\{aCancelar\.nome\}\?`\} confirmar="Cancelar consulta" confirmando="Cancelando…" perigo/);
   // Quem vê o botão é quem a regra da agenda deixa mudar a situação
   // (equipe_acessa_agendamentos e area_extra_edita).
@@ -191,4 +192,12 @@ test("cancelar a consulta de quem chegou e não foi avaliado: desfaz a chegada e
   const passos = tela.slice(tela.indexOf("async function cancelarConsulta"), tela.indexOf("async function confirmarCancelamento"));
   assert.match(passos, /status === "presente"\) \{\s*const desfeita = await sb\.rpc\("registrar_presenca", \{ p_agendamento_id: id, p_status: "agendado" \}\);\s*if \(desfeita\.error\) return desfeita\.error\.message;/);
   assert.ok(passos.indexOf('p_status: "agendado"') < passos.indexOf('p_status: "cancelado"'));
+});
+
+test("pendência sem chegada nem falta: registra a falta ou cancela ali mesmo, como a recepção", () => {
+  assert.match(tela, /p\.tipo === "consulta_sem_desfecho"\) && podeCancelarConsulta/,
+    "a consulta sem desfecho ganha as ações, só para quem pode mudar a agenda");
+  assert.match(tela, /rpc\("registrar_presenca", \{ p_agendamento_id: id, p_status: "faltou" \}\)/,
+    "a falta passa pela mesma função da recepção");
+  assert.match(tela, /Registrar a falta de \$\{aCancelar\.nome\}\?/, "pede confirmação antes");
 });

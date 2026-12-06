@@ -113,16 +113,20 @@ export function AreaMedica({
   // 29/10/2026). Quem exclui pode cancelar a consulta junto; quem já excluiu
   // cancela pela própria pendência. É a mesma troca de situação da recepção.
   const [cancelarJunto, setCancelarJunto] = useState(false);
-  const [aCancelar, setACancelar] = useState<{ id: string; nome: string; data: string } | null>(null);
+  // `falta`: a mesma confirmação serve para registrar a falta (a pendência
+  // "consulta sem chegada nem falta", 06/12/2026), sem ir até a Recepção.
+  const [aCancelar, setACancelar] = useState<{ id: string; nome: string; data: string; falta?: boolean } | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [erroAoCancelar, setErroAoCancelar] = useState("");
   const [canceladas, setCanceladas] = useState<Set<string>>(new Set());
+  const [faltas, setFaltas] = useState<Set<string>>(new Set());
   const avaliacoes = useMemo(() => avaliacoesRecebidas.filter((a) => !excluidas.has(a.id)), [avaliacoesRecebidas, excluidas]);
   // O banco desliga a consulta da avaliação apagada; aqui, o mesmo, até a recarga.
   const agendamentos = useMemo(() => agendamentosRecebidos.map((c) =>
     canceladas.has(c.id) ? { ...c, status: "cancelado" }
+      : faltas.has(c.id) ? { ...c, status: "faltou" }
       : c.avaliacao_id && excluidas.has(c.avaliacao_id) ? { ...c, avaliacao_id: null } : c),
-  [agendamentosRecebidos, canceladas, excluidas]);
+  [agendamentosRecebidos, canceladas, faltas, excluidas]);
   const dataBr = (iso: string) => iso.split("-").reverse().join("/");
   const consultaAberta = (c: ConsultaDaAreaMedica) => ["agendado", "confirmado", "presente"].includes(c.status);
   const consultaDaExcluida = aExcluir
@@ -147,13 +151,20 @@ export function AreaMedica({
     setCanceladas((s) => new Set(s).add(id));
     return null;
   }
+  /** A falta, como a recepção registra (registrar_presenca). */
+  async function registrarFalta(id: string): Promise<string | null> {
+    const { error } = await createClient().rpc("registrar_presenca", { p_agendamento_id: id, p_status: "faltou" });
+    if (error) return error.message;
+    setFaltas((s) => new Set(s).add(id));
+    return null;
+  }
   async function confirmarCancelamento() {
     if (!aCancelar) return;
     setCancelando(true); setErroAoCancelar("");
     try {
-      const falha = await cancelarConsulta(aCancelar.id);
+      const falha = aCancelar.falta ? await registrarFalta(aCancelar.id) : await cancelarConsulta(aCancelar.id);
       if (falha) { setErroAoCancelar(falha); return; }
-      setAvisoDaAcao(`Consulta de ${aCancelar.nome} cancelada.`);
+      setAvisoDaAcao(aCancelar.falta ? `Falta de ${aCancelar.nome} registrada.` : `Consulta de ${aCancelar.nome} cancelada.`);
       setACancelar(null);
       onRecarregar();
     } catch {
@@ -339,7 +350,15 @@ export function AreaMedica({
           )}
         </Dialogo>
       )}
-      {aCancelar && (
+      {aCancelar && (aCancelar.falta ? (
+        <Dialogo titulo={`Registrar a falta de ${aCancelar.nome}?`} confirmar="Registrar falta" confirmando="Registrando…" perigo
+          ocupado={cancelando} erro={erroAoCancelar} onConfirmar={() => void confirmarCancelamento()} onCancelar={() => setACancelar(null)}>
+          <p>
+            A consulta de {dataBr(aCancelar.data)} fica como falta na agenda e sai das pendências. Use quando o paciente
+            não compareceu. Dá para desfazer pela Recepção (Reativar).
+          </p>
+        </Dialogo>
+      ) : (
         <Dialogo titulo={`Cancelar a consulta de ${aCancelar.nome}?`} confirmar="Cancelar consulta" confirmando="Cancelando…" perigo
           ocupado={cancelando} erro={erroAoCancelar} onConfirmar={() => void confirmarCancelamento()} onCancelar={() => setACancelar(null)}>
           <p>
@@ -347,7 +366,7 @@ export function AreaMedica({
             não vai acontecer. O cadastro do paciente continua.
           </p>
         </Dialogo>
-      )}
+      ))}
       {falhasDeCarga.length > 0 && (
         <p className="clinicalError" role="alert">
           Não foi possível carregar {falhasDeCarga.join(" e ")} agora — o que aparece abaixo pode estar incompleto.{" "}
@@ -605,8 +624,9 @@ export function AreaMedica({
                     {pendencias.map((p) => {
                       const nome = pacientePorId.get(p.patientId)?.nome ?? "Paciente não localizado";
                       const rotulo = p.acao === "continuar" ? "Continuar avaliação" : p.acao === "iniciar" ? "Iniciar avaliação" : "Ver na agenda";
-                      // Chegou e não vai ser avaliado: a consulta se encerra aqui mesmo.
-                      const consulta = p.tipo === "chegou_sem_avaliacao" && podeCancelarConsulta
+                      // Chegou e não vai ser avaliado, ou passou sem chegada nem
+                      // falta: a consulta se encerra aqui mesmo, sem ir à Recepção.
+                      const consulta = (p.tipo === "chegou_sem_avaliacao" || p.tipo === "consulta_sem_desfecho") && podeCancelarConsulta
                         ? agendamentos.find((c) => c.id === p.agendamentoId) : undefined;
                       return (
                         <li key={p.id} className="medLinha">
@@ -624,6 +644,12 @@ export function AreaMedica({
                               aria-label={`${rotulo} de ${nome}`} onClick={() => abrirPendencia(p)}>
                               {ocupado && tocado === p.id ? "Abrindo…" : rotulo}
                             </button>
+                            {consulta && p.tipo === "consulta_sem_desfecho" && (
+                              <button type="button" className="medExcluir" disabled={ocupado} aria-label={`Registrar a falta de ${nome}`}
+                                onClick={() => { setErroAoCancelar(""); setAvisoDaAcao(""); setErroDaAcao(""); setACancelar({ id: consulta.id, nome, data: consulta.data, falta: true }); }}>
+                                Registrar falta
+                              </button>
+                            )}
                             {consulta && (
                               <button type="button" className="medExcluir" disabled={ocupado} aria-label={`Cancelar a consulta de ${nome}`}
                                 onClick={() => { setErroAoCancelar(""); setAvisoDaAcao(""); setErroDaAcao(""); setACancelar({ id: consulta.id, nome, data: consulta.data }); }}>
