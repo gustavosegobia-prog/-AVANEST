@@ -4213,6 +4213,8 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* Em andamento e encerradas */
 /* A tela sem internet (app/sem-internet): o título com a explicação embaixo,
    a lista das fichas guardadas no aparelho e o "Tentar de novo", numa coluna. */
+/* ATUALIZAÇÕES CIENTÍFICAS (app/atualizacoes) e a MESA DE APROVAÇÃO (app/mesa):
+   uma coluna de leitura, um cartão por estudo ou por entrega. */
 /* O aviso do que ficou no aparelho (components/evolucao/pendencias-do-aparelho.tsx). */
 /* A escala sem internet: um dia por cartão, um plantão (ou consulta) por linha. */
 

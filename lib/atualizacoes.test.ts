@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { faltaInstalar, lerEdicao, lerItemDaMesa, linkDoEstudo, linkSeguro, nomeDaSemana } from "./atualizacoes.ts";
+
+// Atualizações científicas e a mesa de aprovação (06/12/2026). O JSON vem de
+// um agente: nada dele vira link sem passar pelo filtro. Dados fictícios.
+
+const ler = (c: string) => fs.readFileSync(new URL(`../${c}`, import.meta.url), "utf8");
+
+test("atualizações: só https vira link; DOI e PubMed viram o endereço certo", () => {
+  assert.equal(linkSeguro("https://doi.org/10.1097/ALN.0000000000000001"), "https://doi.org/10.1097/ALN.0000000000000001");
+  for (const ruim of ["javascript:alert(1)", "http://site.com", "/dashboard", "data:text/html,x", "https://localhost", "", null, 3]) {
+    assert.equal(linkSeguro(ruim), null, String(ruim));
+  }
+  assert.equal(linkDoEstudo({ doi: "10.1016/j.bja.2026.01.001" }), "https://doi.org/10.1016/j.bja.2026.01.001");
+  assert.equal(linkDoEstudo({ doi: "https://doi.org/10.1016/j.bja.2026.01.001" }), "https://doi.org/10.1016/j.bja.2026.01.001");
+  assert.equal(linkDoEstudo({ pmid: "39999999" }), "https://pubmed.ncbi.nlm.nih.gov/39999999/");
+  assert.equal(linkDoEstudo({ doi: "não sei", pmid: "abc" }), null);
+});
+
+test("atualizações: a edição traz só estudo com título e resumo, e a semana por extenso", () => {
+  const e = lerEdicao({
+    id: "e1", semana: "2026-12-07", titulo: "Edição fictícia", introducao: "Intro", status: "publicada",
+    estudos: [
+      { titulo: "Estudo A", resumo: "Resumo A", revista: "Revista Fictícia", ano: 2026, tipo_estudo: "Ensaio clínico", pmid: "39999999", o_que_muda: "Nada ainda" },
+      { titulo: "", resumo: "Sem título" },
+      "lixo",
+    ],
+  });
+  assert.equal(e.estudos.length, 1);
+  assert.equal(e.estudos[0].ano, "2026");
+  assert.equal(e.estudos[0].link, "https://pubmed.ncbi.nlm.nih.gov/39999999/");
+  assert.equal(nomeDaSemana("2026-12-07"), "Semana de 7 de dezembro de 2026");
+  assert.equal(nomeDaSemana("ontem"), "");
+});
+
+test("mesa: posts, links e a edição saem do JSON do agente, filtrados", () => {
+  const i = lerItemDaMesa({
+    id: "m1", agente: "redes", titulo: "Posts da semana", status: "aguardando",
+    links: [{ rotulo: "Prévia", url: "https://exemplo.com/previa" }, { rotulo: "Ruim", url: "javascript:x" }],
+    conteudo: {
+      posts: [{ rede: "Instagram", texto: "Texto do post", imagem_url: "https://cdn.exemplo.com/a.png" }, { rede: "LinkedIn" }],
+      edicao_id: "3f2b8c1e-9a4d-4e7f-b1c2-0d9e8f7a6b5c",
+    },
+  });
+  assert.deepEqual(i.links, [{ rotulo: "Prévia", url: "https://exemplo.com/previa" }]);
+  assert.equal(i.posts.length, 1);
+  assert.equal(i.posts[0].imagem, "https://cdn.exemplo.com/a.png");
+  assert.equal(i.edicaoId, "3f2b8c1e-9a4d-4e7f-b1c2-0d9e8f7a6b5c");
+  assert.equal(lerItemDaMesa({ conteudo: { edicao_id: "x; drop table" } }).edicaoId, null);
+});
+
+test("mesa: sem a migração, as telas avisam em vez de quebrar", () => {
+  assert.equal(faltaInstalar({ code: "PGRST205", message: "Could not find the table" }), true);
+  assert.equal(faltaInstalar({ code: "42883", message: "function public.mesa_de_aprovacao() does not exist" }), true);
+  assert.equal(faltaInstalar({ code: "P0001", message: "SO_SUPER_ADMIN" }), false);
+  assert.equal(faltaInstalar(null), false);
+});
+
+// A migração entra no repositório quando for aplicada no banco (até lá, as
+// telas avisam que falta instalar).
+const MIGRACAO = "supabase/migrations/202612060001_atualizacoes_e_mesa.sql";
+const semMigracao = !fs.existsSync(new URL(`../${MIGRACAO}`, import.meta.url));
+
+test("mesa: as telas só abrem para quem deve, e o cliente só lê o publicado", () => {
+  assert.match(ler("app/mesa/page.tsx"), /perfil\.super_admin !== true\) redirect\("\/dashboard"\)/);
+  assert.match(ler("app/atualizacoes/page.tsx"), /\.eq\("status", "publicada"\)/);
+});
+
+test("mesa: só o dono decide, e a edição só aparece depois de aprovada", { skip: semMigracao && "migração ainda não aplicada" }, () => {
+  const sql = ler(MIGRACAO);
+  // Os clientes leem só o publicado; ninguém logado escreve direto nas tabelas.
+  assert.match(sql, /for select to authenticated using \(status = 'publicada'\)/);
+  assert.doesNotMatch(sql, /for (insert|update|delete|all) to authenticated/);
+  for (const f of ["mesa_de_aprovacao", "edicao_para_revisar", "decidir_na_mesa"]) {
+    const corpo = sql.slice(sql.indexOf(`function public.${f}(`));
+    assert.match(corpo.slice(0, 600), /if not public\.e_super_admin\(\) then raise exception 'SO_SUPER_ADMIN'/, f);
+  }
+});

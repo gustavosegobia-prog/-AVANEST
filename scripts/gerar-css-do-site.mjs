@@ -46,6 +46,7 @@ const postcss = require("postcss");
 export const AREAS_DO_SISTEMA = [
   "assinatura", "avaliacoes", "calculos", "centro-cirurgico", "comecar", "crises",
   "dashboard", "duas-etapas", "evolucao", "financeiro", "locais", "organizacoes", "sem-internet",
+  "atualizacoes", "mesa",
 ];
 
 const EXTENSOES = [".tsx", ".ts", ".jsx", ".js", ".mjs"];

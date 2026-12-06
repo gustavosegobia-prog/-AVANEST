@@ -57,7 +57,8 @@ export function papelExigeDuasEtapas(perfil: QuemEntra | null | undefined): bool
  * sozinha a recusa do Supabase ("insufficient_aal") e manda confirmar o
  * código antes.
  */
-const PROTEGIDAS = ["/dashboard", "/locais", "/avaliacoes", "/assinatura", "/organizacoes", "/comecar", "/convite", "/calculos", "/api/"];
+const PROTEGIDAS = ["/dashboard", "/locais", "/avaliacoes", "/assinatura", "/organizacoes", "/comecar", "/convite", "/calculos", "/api/",
+  "/atualizacoes", "/mesa"];
 
 export function rotaPedeDuasEtapas(caminho: string): boolean {
   return PROTEGIDAS.some((p) => p.endsWith("/") ? caminho.startsWith(p) : caminho === p || caminho.startsWith(`${p}/`));
