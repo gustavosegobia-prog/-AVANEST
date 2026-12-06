@@ -4213,13 +4213,16 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* Em andamento e encerradas */
 /* A tela sem internet (app/sem-internet): o título com a explicação embaixo,
    a lista das fichas guardadas no aparelho e o "Tentar de novo", numa coluna. */
-/* ATUALIZAÇÕES CIENTÍFICAS (app/atualizacoes): página de leitura. A capa da
-   edição no azul-marinho da marca, o índice e um bloco por estudo separado por
-   linhas finas — leitura contínua, não uma pilha de cartões iguais. Cada
-   estudo abre pelo "Na prática"; os números e a fonte vêm depois. */
-/* A MESA (app/mesa): um cartão por entrega, na ordem da decisão — de quem é,
-   o que é, o que acontece ao aprovar, o que foi feito, o que está recolhido e
-   os botões. Pensada para o celular: toque cheio, texto longo fechado. */
+/* ATUALIZAÇÕES CIENTÍFICAS (app/atualizacoes): uma publicação. A capa da
+   edição no azul-marinho da marca; abaixo, o índice numerado e a folha branca
+   com um bloco por estudo, separado por linhas finas. No computador (pela
+   largura da edição, container "edicao"), a capa se abre em duas colunas e o
+   índice fica fixo à esquerda da folha. Cada estudo abre pelo "Na prática";
+   os números e a fonte vêm depois. */
+/* A MESA (app/mesa): uma caixa de entrada. No computador, a fila à
+   esquerda (fixa ao rolar) e a entrega aberta à direita numa folha, com a
+   barra "Ao aprovar" e os botões presa no rodapé da tela enquanto se lê. No
+   celular, a fila numa tela e a entrega em outra (data-escolhido). */
 /* O aviso do que ficou no aparelho (components/evolucao/pendencias-do-aparelho.tsx). */
 /* A escala sem internet: um dia por cartão, um plantão (ou consulta) por linha. */
 

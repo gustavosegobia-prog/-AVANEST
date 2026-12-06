@@ -27,6 +27,9 @@ export function DecisaoDaMesa({ id }: { id: string }) {
       setErro(error.message.includes("JA_DECIDIDO") ? "Este item já foi decidido." : "Não foi possível registrar agora. Confira a conexão e tente de novo.");
       return;
     }
+    // Volta para a fila: o computador abre a próxima entrega; o aviso no topo
+    // confirma o que foi feito com esta.
+    router.replace(`/mesa?decidido=${id}`);
     router.refresh();
   }
 
@@ -59,11 +62,11 @@ export function DecisaoDaMesa({ id }: { id: string }) {
         </div>
       ) : (
         <div className="mesaBotoes">
+          <button type="button" className="evoBotao fantasma mesaRecusar" onClick={() => setModo("recusar")} disabled={ocupado}>Recusar</button>
+          <button type="button" className="evoBotao secundario" onClick={() => setModo("ajuste")} disabled={ocupado}>Pedir ajuste</button>
           <button type="button" className="evoBotao mesaAprovar" onClick={() => void decidir("aprovado")} disabled={ocupado}>
             {enviando === "aprovado" ? "Aprovando…" : "Aprovar"}
           </button>
-          <button type="button" className="evoBotao secundario" onClick={() => setModo("ajuste")} disabled={ocupado}>Pedir ajuste</button>
-          <button type="button" className="evoBotao fantasma mesaRecusar" onClick={() => setModo("recusar")} disabled={ocupado}>Recusar</button>
         </div>
       )}
       {erro && <p className="fcErro" role="alert">{erro}</p>}
