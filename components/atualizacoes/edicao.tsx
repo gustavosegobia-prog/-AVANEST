@@ -21,6 +21,7 @@ export function EdicaoCientifica({ edicao, titulo = "h2" }: { edicao: Edicao; ti
               {[e.area, e.tipo, [e.revista, e.ano].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
             </p>
             <h4>{e.titulo}</h4>
+            {e.original && <p className="atuOriginal" lang="en">{e.original}</p>}
             {e.autores && <p className="atuAutores">{e.autores}</p>}
             <p>{e.resumo}</p>
             {e.oQueMuda && (

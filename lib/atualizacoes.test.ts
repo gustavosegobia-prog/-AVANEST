@@ -31,6 +31,11 @@ test("atualizações: a edição traz só estudo com título e resumo, e a seman
   assert.equal(e.estudos.length, 1);
   assert.equal(e.estudos[0].ano, "2026");
   assert.equal(e.estudos[0].link, "https://pubmed.ncbi.nlm.nih.gov/39999999/");
+  // Sem tradução, o título original; com ela, o português em cima e o original embaixo.
+  assert.equal(e.estudos[0].titulo, "Estudo A");
+  assert.equal(e.estudos[0].original, "");
+  const traduzido = lerEdicao({ estudos: [{ titulo: "Original title", titulo_pt: "Título em português", resumo: "R" }] }).estudos[0];
+  assert.deepEqual([traduzido.titulo, traduzido.original], ["Título em português", "Original title"]);
   assert.equal(nomeDaSemana("2026-12-07"), "Semana de 7 de dezembro de 2026");
   assert.equal(nomeDaSemana("ontem"), "");
 });

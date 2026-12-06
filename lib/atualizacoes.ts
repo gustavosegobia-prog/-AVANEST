@@ -6,7 +6,10 @@
 // agente escreveu vira link clicável sem passar por linkSeguro.
 
 export type Estudo = {
+  /** O título que a tela mostra: em português, quando o agente traduziu; senão o original. */
   titulo: string;
+  /** O título original do artigo, quando há tradução (vai em letra menor, para buscar o artigo). */
+  original: string;
   autores: string;
   revista: string;
   ano: string;
@@ -58,7 +61,8 @@ export function linkDoEstudo(e: Record<string, unknown>): string | null {
 export function lerEstudos(v: unknown): Estudo[] {
   if (!Array.isArray(v)) return [];
   return v.filter((e): e is Record<string, unknown> => Boolean(e) && typeof e === "object").map((e) => ({
-    titulo: texto(e.titulo, 400),
+    titulo: texto(e.titulo_pt, 300) || texto(e.titulo, 400),
+    original: texto(e.titulo_pt, 300) ? texto(e.titulo, 400) : "",
     autores: texto(e.autores, 400),
     revista: texto(e.revista, 200),
     ano: texto(e.ano, 10),
