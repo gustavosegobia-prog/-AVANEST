@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { DashboardClient, type DashboardView } from "./dashboard-client";
 import { COOKIE_LOCAL, decidirLocalDaSessao, type LocalDisponivel } from "@/lib/local-ativo";
-import { escalaPublicada, lembreteDeConfirmacao, lembretesDoDinheiro, montarAvisos, semOsAdiados } from "@/lib/avisos";
+import { edicaoCientificaNova, escalaPublicada, lembreteDeConfirmacao, lembretesDoDinheiro, montarAvisos, semOsAdiados } from "@/lib/avisos";
 import { mostrarPrimeirosPassos, noPrimeiroMes, primeirosPassos, type Passo } from "@/lib/primeiros-passos";
 import { nomeCurto } from "@/lib/escala";
 import { hoje as hojeNoBrasil, mesAtual, somarMeses } from "@/lib/data-local";
@@ -423,7 +423,10 @@ export default async function DashboardPage({
   // As duas do chat também vão juntas: uma conta as não lidas, a outra pega a
   // data da última: nenhuma precisa do resultado da outra, e em série eram mais
   // duas idas ao banco depois de tudo o resto já ter chegado.
-  const [{ count: chatNovas }, { data: ultimaDoChat }] = await Promise.all([
+  // A edição mais nova das Atualizações científicas: vira aviso no sino e o
+  // selo "Nova" no menu (lib/avisos.ts, edicaoCientificaNova). Sem a tabela,
+  // fica nula, como os outros avisos.
+  const [{ count: chatNovas }, { data: ultimaDoChat }, { data: ultimaEdicao }] = await Promise.all([
     supabase.from("sala_mensagens")
       .select("id", { count: "exact", head: true })
       .neq("autor_id", user.id)
@@ -431,6 +434,9 @@ export default async function DashboardPage({
     supabase.from("sala_mensagens")
       .select("created_at").neq("autor_id", user.id)
       .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("atualizacoes_cientificas")
+      .select("id, titulo, publicada_em").eq("status", "publicada")
+      .order("semana", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   // O nome já sai encurtado daqui. "GUSTAVO SEGOBIA DA SILVA" é como o cadastro
@@ -455,6 +461,10 @@ export default async function DashboardPage({
     perfilId: user.id,
     plantoes: plantoesDoDinheiro ?? [],
     nomes: new Map((equipeDoAviso ?? []).map((p) => [p.id, nomeCurto(p.nome)])),
+    vistoEm: avisosVistos?.lido_em ?? null,
+    hoje,
+  })).concat(edicaoCientificaNova({
+    edicao: ultimaEdicao ?? null,
     vistoEm: avisosVistos?.lido_em ?? null,
     hoje,
   })).sort((a, b) => b.quando.localeCompare(a.quando));
@@ -521,6 +531,7 @@ export default async function DashboardPage({
       plantaoEmFoco={plantaoEmFoco}
       abaDoChat={abaDoChat}
       avisos={avisosVisiveis}
+      ultimaEdicao={ultimaEdicao ? { id: ultimaEdicao.id as string, titulo: ultimaEdicao.titulo as string } : null}
       auditoria={auditoria ?? []}
       periodos={periodos ?? []}
       convenioValores={convenioValores ?? []}

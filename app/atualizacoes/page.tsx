@@ -15,7 +15,8 @@ export const metadata: Metadata = {
 // atualizados". A cada 15 dias, os estudos novos em anestesiologia resumidos em
 // português, conferidos por um segundo agente e aprovados pelo dono antes de
 // aparecer aqui (supabase/migrations/202612060001_atualizacoes_e_mesa.sql).
-export default async function AtualizacoesPage() {
+export default async function AtualizacoesPage({ searchParams }: { searchParams: Promise<{ tema?: string }> }) {
+  const { tema } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -37,5 +38,8 @@ export default async function AtualizacoesPage() {
   // Sem a migração (faltaInstalar), a tela mostra a espera, como sem edição.
   const publicadas = error && faltaInstalar(error) ? [] : edicoes;
   const dia = hoje();
-  return <TelaDeAtualizacoes edicoes={publicadas} aguardando={aguardando} segunda={proximaSegunda(dia)} hoje={dia} />;
+  return (
+    <TelaDeAtualizacoes edicoes={publicadas} aguardando={aguardando} segunda={proximaSegunda(dia)} hoje={dia}
+      tema={typeof tema === "string" ? tema.slice(0, 80) : null} perfilId={user.id} />
+  );
 }

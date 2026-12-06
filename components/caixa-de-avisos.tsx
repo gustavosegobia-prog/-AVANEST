@@ -37,6 +37,7 @@ const ICONE = {
   plantao_a_faturar: "nota", plantao_a_receber: "dinheiro",
   a_confirmar: "confirmado",
   escala_publicada: "calendario",
+  edicao_cientifica: "nota",
 } as const;
 
 /**

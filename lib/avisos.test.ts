@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { escalaPublicada, lembreteDeConfirmacao, lembretesDoDinheiro, montarAvisos, quantosPedemResposta, type EntradaDeAvisos, type TrocaParaAviso, podeAdiar, chaveDoAviso, chaveDeVisto, semOsAdiados, type Aviso } from "./avisos.ts";
+import { edicaoCientificaNova, escalaPublicada, lembreteDeConfirmacao, lembretesDoDinheiro, montarAvisos, quantosPedemResposta, type EntradaDeAvisos, type TrocaParaAviso, podeAdiar, chaveDoAviso, chaveDeVisto, semOsAdiados, type Aviso } from "./avisos.ts";
 
 const EU = "eu-1";
 const LUCAS = "lucas-1";
@@ -567,4 +567,20 @@ test("os dois lembretes de plantão têm chaves distintas", () => {
   });
   const chaves = new Set(avisos.map(chaveDoAviso));
   assert.equal(chaves.size, avisos.length);
+});
+
+// A edição nova das Atualizações científicas: notícia que some ao abrir o sino.
+test("edição científica nova: aparece até o sino ser aberto e só nos 15 dias", () => {
+  const edicao = { id: "ed-1", titulo: "Anestesia sem opioide", publicada_em: "2026-12-07T12:00:00Z" };
+  const [aviso] = edicaoCientificaNova({ edicao, vistoEm: "2026-12-06T10:00:00Z", hoje: "2026-12-07" });
+  assert.equal(aviso.tipo, "edicao_cientifica");
+  assert.equal(aviso.area, "atualizacoes");
+  assert.equal(aviso.acao, false, "é notícia: não conta no número vermelho");
+  assert.equal(aviso.detalhe, "Anestesia sem opioide");
+  assert.deepEqual(edicaoCientificaNova({ edicao, vistoEm: "2026-12-07T13:00:00Z", hoje: "2026-12-07" }), [],
+    "abriu o sino depois da publicação: já sabe");
+  assert.equal(edicaoCientificaNova({ edicao, vistoEm: null, hoje: "2026-12-20" }).length, 1, "quem nunca abriu o sino vê");
+  assert.deepEqual(edicaoCientificaNova({ edicao, vistoEm: null, hoje: "2026-12-30" }), [], "passados 15 dias, não");
+  assert.deepEqual(edicaoCientificaNova({ edicao: null, vistoEm: null, hoje: "2026-12-07" }), []);
+  assert.deepEqual(edicaoCientificaNova({ edicao: { ...edicao, publicada_em: null }, vistoEm: null, hoje: "2026-12-07" }), []);
 });

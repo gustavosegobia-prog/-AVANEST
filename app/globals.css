@@ -1499,6 +1499,9 @@ button:disabled{cursor:not-allowed}
 .userMenuNome strong{font-size:12.5px;font-weight:700;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .userMenuNome small{font-size:11px;color:var(--cor-tinta-fraca)}
 .userMenuSeta{color:var(--cor-tinta-fraca);font-size:11px}
+/* Edição nova das Atualizações científicas ainda não aberta neste aparelho. */
+.userMenuPonto{width:8px;height:8px;flex:none;border-radius:50%;background:var(--cor-marca);box-shadow:0 0 0 2px var(--cor-superficie)}
+.userMenuLista .menuNova{margin-left:auto;padding:2px 8px;border-radius:999px;background:var(--cor-marca);color:#fff;font-size:11px;font-weight:700;line-height:1.4}
 .userMenuFundo{position:fixed;inset:0;z-index:50;border:0;background:transparent;cursor:default}
 .userMenuLista{position:absolute;top:calc(100% + 6px);right:0;z-index:51;min-width:236px;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:var(--raio-2);box-shadow:var(--sombra-3);padding:var(--esp-1);display:flex;flex-direction:column}
 .userMenuLista button,.userMenuLista a{display:flex;align-items:center;gap:var(--esp-3);width:100%;height:38px;padding:0 var(--esp-3);border:0;border-radius:var(--raio-1);background:none;color:var(--cor-tinta);font:inherit;font-size:13.5px;font-weight:600;text-align:left;cursor:pointer;text-decoration:none}
@@ -8402,6 +8405,30 @@ a.fcAtalho{text-decoration:none}
   font-size:14.5px;font-weight:650;color:var(--cor-marca-forte);text-decoration:none;transition:border-color .15s ease,background .15s ease}
 .atuArtigo:hover{border-color:var(--cor-marca);background:var(--cor-marca-suave)}
 .atuDepois{margin-top:36px}
+/* O filtro por tema (?tema=): botões no alto e, escolhido um tema, os estudos
+   dele em todas as edições, na mesma folha. No celular os botões correm de
+   lado, numa linha só. */
+.atuTemas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.atuTemas a{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid var(--cor-borda);border-radius:999px;
+  background:var(--cor-superficie);font-size:14px;font-weight:600;color:var(--cor-tinta);text-decoration:none;white-space:nowrap;
+  transition:border-color .15s ease,background .15s ease}
+.atuTemas a span{font-size:12px;font-weight:700;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.atuTemas a:hover{border-color:var(--cor-marca)}
+.atuTemas a[aria-current="page"]{background:var(--avn-navy);border-color:var(--avn-navy);color:#fff}
+.atuTemas a[aria-current="page"] span{color:#9fb8cd}
+.atuFiltro{container:edicao/inline-size}
+.atuFiltroTopo h2{margin:0;font-size:clamp(24px,3vw,32px);line-height:1.15;font-weight:750;letter-spacing:-.02em;color:var(--cor-tinta-forte)}
+.atuFiltroTopo p{margin:6px 0 0;font-size:15px;color:var(--cor-tinta-fraca)}
+.atuFiltro .atuEstudos{margin-top:16px}
+@container pagina (min-width:900px){
+  .atuFiltro{display:grid;grid-template-columns:260px minmax(0,1fr);gap:36px;align-items:start}
+  .atuFiltroTopo{position:sticky;top:20px}
+  .atuFiltro .atuEstudos{margin-top:0}
+}
+@media(max-width:560px){
+  .atuTemas{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 18px;padding:0 16px 4px;scrollbar-width:none}
+  .atuTemas::-webkit-scrollbar{display:none}
+}
 .atuAnteriores h2{margin:0 2px 10px;font-size:18px;color:var(--cor-tinta-forte)}
 .atuAnterior{border-top:1px solid var(--cor-borda)}
 .atuAnterior:last-child{border-bottom:1px solid var(--cor-borda)}

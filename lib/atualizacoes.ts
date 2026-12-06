@@ -238,3 +238,53 @@ export function dataPorExtenso(dia: string): string {
   return new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12)));
 }
+
+// ---------------------------------------------------------------------------
+// Os temas: o filtro da página (app/atualizacoes?tema=…)
+// ---------------------------------------------------------------------------
+// O agente escreve a área livremente ("Obstetrícia e raquianestesia",
+// "Anestesia geral e analgesia"). O filtro precisa de poucos temas fixos, e um
+// estudo pode cair em mais de um: a raquianestesia na cerclagem é Obstetrícia
+// e é Anestesia regional. O que não cai em tema nenhum fica com a área como o
+// agente escreveu.
+
+const TEMAS: Array<{ tema: string; regra: RegExp }> = [
+  { tema: "Anestesia regional", regra: /regional|raqui|peridural|epidural|neuroeixo|espinhal|bloqueio (de |do |dos )?(nervo|plexo|perif)|interesc/i },
+  { tema: "Obstetrícia", regra: /obst[ée]tr|ces[áa]r|parto|gestant|cerclagem/i },
+  { tema: "Via aérea", regra: /via a[ée]rea|intuba|laring|traque/i },
+  { tema: "Pediatria", regra: /pedi[áa]tr|crian[çc]|neonat/i },
+  { tema: "Dor e analgesia", regra: /\bdor\b|analges|opioide/i },
+  { tema: "Cardiovascular", regra: /card|valv|vascular|hemodin/i },
+  { tema: "Bloqueio neuromuscular", regra: /neuromuscular|rocur|sugamad/i },
+  { tema: "Náusea e vômito", regra: /n[áa]usea|v[ôo]mito|antiem/i },
+  { tema: "Sedação", regra: /seda[çc]/i },
+  { tema: "Farmacologia", regra: /farmac|pr[ée]-?medica|benzodiaz/i },
+  { tema: "Terapia intensiva", regra: /intensiv|\buti\b|sepse/i },
+  { tema: "Segurança e qualidade", regra: /seguran[çc]a do paciente|qualidade|evento adverso/i },
+];
+
+export function temasDoEstudo(e: Pick<Estudo, "area">): string[] {
+  const area = e.area.trim();
+  if (!area) return [];
+  const temas = TEMAS.filter((t) => t.regra.test(area)).map((t) => t.tema);
+  return temas.length > 0 ? temas : [area.charAt(0).toUpperCase() + area.slice(1)];
+}
+
+export type EstudoDaEdicao = { estudo: Estudo; edicao: Edicao; posicao: number };
+
+/** Os temas de todas as edições, do mais frequente para o menos, com os estudos de cada um. */
+export function estudosPorTema(edicoes: Edicao[]): Array<{ tema: string; estudos: EstudoDaEdicao[] }> {
+  const mapa = new Map<string, EstudoDaEdicao[]>();
+  for (const edicao of edicoes) {
+    edicao.estudos.forEach((estudo, posicao) => {
+      for (const tema of temasDoEstudo(estudo)) {
+        const lista = mapa.get(tema) ?? [];
+        lista.push({ estudo, edicao, posicao });
+        mapa.set(tema, lista);
+      }
+    });
+  }
+  return [...mapa.entries()]
+    .map(([tema, estudos]) => ({ tema, estudos }))
+    .sort((a, b) => b.estudos.length - a.estudos.length || a.tema.localeCompare(b.tema, "pt-BR"));
+}

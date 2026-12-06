@@ -6,7 +6,7 @@
 // capa se abre em duas colunas e o índice fica fixo ao lado da folha. A mesma
 // edição vai para o dono revisar antes de publicar (app/mesa).
 
-import type { Edicao } from "@/lib/atualizacoes";
+import type { Edicao, Estudo } from "@/lib/atualizacoes";
 import { dataPorExtenso, grauDaEvidencia, revistasDa } from "@/lib/atualizacoes";
 import { Icone } from "@/components/icone";
 
@@ -18,9 +18,8 @@ export function EdicaoCientifica({ edicao, nivel = 2, indice = true }: {
   indice?: boolean;
 }) {
   const Titulo = nivel === 2 ? "h2" : "h3";
-  const Estudo = nivel === 2 ? "h3" : "h4";
   const revistas = revistasDa(edicao);
-  const ancora = (k: number) => `estudo-${edicao.id.slice(0, 8)}-${k + 1}`;
+  const ancora = (k: number) => ancoraDoEstudo(edicao, k);
   const comIndice = indice && edicao.estudos.length > 2;
   return (
     <article className="atuEdicao">
@@ -55,41 +54,59 @@ export function EdicaoCientifica({ edicao, nivel = 2, indice = true }: {
         )}
 
         <ol className="atuEstudos">
-          {edicao.estudos.map((e, k) => {
-            const grau = grauDaEvidencia(e.evidencia);
-            return (
-              <li key={k} id={ancora(k)} className="atuEstudo">
-                <span className="atuNum" aria-hidden="true">{k + 1}</span>
-                <Estudo>{e.titulo}</Estudo>
-                <p className="atuOnde">{[e.area, e.tipo].filter(Boolean).join(" · ")}</p>
-                {e.oQueMuda && (
-                  <p className="atuPratica"><strong>Na prática</strong>{e.oQueMuda}</p>
-                )}
-                <p className="atuResumo">{e.resumo}</p>
-                <div className="atuFonte">
-                  {grau.nivel ? (
-                    <p className="atuGrau">
-                      <span className={`atuSelo ${grau.nivel}`}>Evidência {grau.rotulo.toLowerCase()}</span>
-                      <span>{grau.detalhe}</span>
-                    </p>
-                  ) : e.evidencia && <p className="atuGrau"><span>{e.evidencia}</span></p>}
-                  <div className="atuFonteLinha">
-                    <p className="atuReferencia">
-                      {e.original && <><cite lang="en">{e.original}</cite><br /></>}
-                      {[e.autores, [e.revista, e.ano].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
-                    </p>
-                    {e.link && (
-                      <a className="atuArtigo" href={e.link} target="_blank" rel="noopener noreferrer">
-                        Ler o artigo <Icone nome="avancar" tamanho={15} />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
+          {edicao.estudos.map((e, k) => (
+            <BlocoDoEstudo key={k} estudo={e} numero={k + 1} id={ancora(k)} nivel={nivel === 2 ? 3 : 4} />
+          ))}
         </ol>
       </div>
     </article>
+  );
+}
+
+/** O endereço de um estudo dentro da página: #estudo-<8 do id>-<posição>. */
+export const ancoraDoEstudo = (edicao: Pick<Edicao, "id">, posicao: number) => `estudo-${edicao.id.slice(0, 8)}-${posicao + 1}`;
+
+/**
+ * Um estudo: o número, o título, a área, o "Na prática", o resumo e a fonte.
+ * Serve à edição e ao filtro por tema, onde `daEdicao` diz de que edição veio.
+ */
+export function BlocoDoEstudo({ estudo: e, numero, id, nivel, daEdicao }: {
+  estudo: Estudo;
+  numero: number;
+  id?: string;
+  nivel: 3 | 4;
+  daEdicao?: string;
+}) {
+  const Titulo = nivel === 3 ? "h3" : "h4";
+  const grau = grauDaEvidencia(e.evidencia);
+  return (
+    <li id={id} className="atuEstudo">
+      <span className="atuNum" aria-hidden="true">{numero}</span>
+      <Titulo>{e.titulo}</Titulo>
+      <p className="atuOnde">{[e.area, e.tipo, daEdicao].filter(Boolean).join(" · ")}</p>
+      {e.oQueMuda && (
+        <p className="atuPratica"><strong>Na prática</strong>{e.oQueMuda}</p>
+      )}
+      <p className="atuResumo">{e.resumo}</p>
+      <div className="atuFonte">
+        {grau.nivel ? (
+          <p className="atuGrau">
+            <span className={`atuSelo ${grau.nivel}`}>Evidência {grau.rotulo.toLowerCase()}</span>
+            <span>{grau.detalhe}</span>
+          </p>
+        ) : e.evidencia && <p className="atuGrau"><span>{e.evidencia}</span></p>}
+        <div className="atuFonteLinha">
+          <p className="atuReferencia">
+            {e.original && <><cite lang="en">{e.original}</cite><br /></>}
+            {[e.autores, [e.revista, e.ano].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
+          </p>
+          {e.link && (
+            <a className="atuArtigo" href={e.link} target="_blank" rel="noopener noreferrer">
+              Ler o artigo <Icone nome="avancar" tamanho={15} />
+            </a>
+          )}
+        </div>
+      </div>
+    </li>
   );
 }

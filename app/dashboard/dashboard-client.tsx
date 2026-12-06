@@ -120,6 +120,7 @@ import { lancamentosQueOPrecoPreenche, mesmaRegra, repasseDoValor, type Lancamen
 import { apagarTodas } from "@/lib/evolucao/guardadas";
 import { GuardarEscalaSemInternet } from "@/components/guardar-escala-sem-internet";
 import { PendenciasDoAparelho } from "@/components/evolucao/pendencias-do-aparelho";
+import { useEdicaoNaoLida } from "@/components/atualizacoes/edicao-lida";
 const PreferenciasDeAvisoPainel = dynamic(
   () => import("@/components/preferencias-de-aviso").then((m) => m.PreferenciasDeAvisoPainel),
   { ssr: false, loading: carregando("as preferências") });
@@ -343,6 +344,7 @@ export function DashboardClient({
   plantaoEmFoco,
   abaDoChat,
   avisos = [],
+  ultimaEdicao = null,
   chavePush = "",
   producaoDaReceita = [], despesas = [],
   carregadoEm = null,
@@ -404,6 +406,8 @@ export function DashboardClient({
   abaDoChat?: "equipe" | "suporte";
   /** O que espera você, já derivado no servidor. Ver lib/avisos.ts. */
   avisos?: Aviso[];
+  /** A edição mais nova das Atualizações científicas, para o selo "Nova" no menu. */
+  ultimaEdicao?: { id: string; titulo: string } | null;
 }) {
   const router = useRouter();
   const allowedViews = useMemo<DashboardView[]>(() => {
@@ -453,6 +457,7 @@ export function DashboardClient({
   // eslint-disable-next-line react-hooks/set-state-in-effect -- o localStorage só existe depois de montar
   useEffect(() => { setDark(temaEscuroGuardado()); }, []);
   const [userMenu, setUserMenu] = useState(false);
+  const edicaoNaoLida = useEdicaoNaoLida(perfil.id, ultimaEdicao?.id);
   // O pedido de abrir o chat, vindo da caixa de avisos. O token cresce a cada
   // clique: sem ele, clicar duas vezes no mesmo aviso não reabriria a janela.
   const [pedidoDeChat, setPedidoDeChat] = useState<
@@ -1001,6 +1006,7 @@ export function DashboardClient({
             });
           }}
           onIr={(aviso) => {
+            if (aviso.area === "atualizacoes") { router.push("/atualizacoes"); return; }
             // O clique tem de RESOLVER, não só informar. Um aviso que abre uma
             // lista onde a pessoa ainda precisa procurar do que ele falava é
             // meio caminho, e o meio caminho é onde ela desiste.
@@ -1042,6 +1048,7 @@ export function DashboardClient({
               <strong>{perfil.nome}</strong>
               <small>{ROLE_LABELS[perfil.role] ?? perfil.role}</small>
             </span>
+            {edicaoNaoLida && <span className="userMenuPonto" aria-hidden="true" />}
             <span className="userMenuSeta" aria-hidden="true">▾</span>
           </button>
           {userMenu&&<>
@@ -1084,6 +1091,7 @@ export function DashboardClient({
                 </Link>}
               <Link role="menuitem" href="/atualizacoes" onClick={()=>setUserMenu(false)}>
                 <Icone nome="nota"/> Atualizações científicas
+                {edicaoNaoLida && <span className="menuNova">Nova</span>}
               </Link>
               {perfil.super_admin===true&&
                 <Link role="menuitem" href="/mesa" onClick={()=>setUserMenu(false)}>

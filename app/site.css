@@ -1005,6 +1005,7 @@ button:disabled{cursor:not-allowed}
    Antes ele quebrava e empurrava a altura da barra. */
 
 /* Menu do usuario */
+/* Edição nova das Atualizações científicas ainda não aberta neste aparelho. */
 @media(max-width:760px){
   /* Sem teto de largura: a faixa usa o espaço que sobrar entre a marca e o
      menu. Com teto de 48vw ela ficava com menos de dois botões à mostra. */
@@ -4219,6 +4220,9 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
    largura da edição, container "edicao"), a capa se abre em duas colunas e o
    índice fica fixo à esquerda da folha. Cada estudo abre pelo "Na prática";
    os números e a fonte vêm depois. */
+/* O filtro por tema (?tema=): botões no alto e, escolhido um tema, os estudos
+   dele em todas as edições, na mesma folha. No celular os botões correm de
+   lado, numa linha só. */
 /* A MESA (app/mesa): uma caixa de entrada. No computador, a fila à
    esquerda (fixa ao rolar) e a entrega aberta à direita numa folha, com a
    barra "Ao aprovar" e os botões presa no rodapé da tela enquanto se lê. No
