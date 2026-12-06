@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Icone } from "@/components/icone";
 import { BlocoDoEstudo, EdicaoCientifica, ancoraDoEstudo } from "./edicao";
 import { MarcarEdicaoLida } from "./edicao-lida";
-import { dataPorExtenso, estudosPorTema, type Edicao } from "@/lib/atualizacoes";
+import { chaveDoSalvo, dataPorExtenso, estudosPorTema, type Edicao, type EstudoDaEdicao } from "@/lib/atualizacoes";
 
 // As revistas que o agente de ciência acompanha (docs/equipe-de-agentes.md).
 const REVISTAS = [
@@ -16,9 +16,12 @@ const REVISTAS = [
  * (app/atualizacoes) busca as edições e entrega aqui.
  *
  * Com `tema` (?tema=), a tela troca a edição pelos estudos daquele tema em
- * todas as edições publicadas (lib/atualizacoes.ts, temasDoEstudo).
+ * todas as edições publicadas (lib/atualizacoes.ts, temasDoEstudo). Com
+ * `verSalvos` (?salvos=1), pelos estudos que quem lê salvou.
  */
-export function TelaDeAtualizacoes({ edicoes, aguardando, segunda, hoje, tema = null, perfilId = "" }: {
+export function TelaDeAtualizacoes({
+  edicoes, aguardando, segunda, hoje, tema = null, perfilId = "", salvos = null, verSalvos = false,
+}: {
   /** As publicadas, da mais nova para a mais antiga. */
   edicoes: Edicao[];
   /** Entregas esperando o dono (0 para quem não é o dono). */
@@ -30,11 +33,19 @@ export function TelaDeAtualizacoes({ edicoes, aguardando, segunda, hoje, tema = 
   tema?: string | null;
   /** Quem lê: abrir a edição apaga o selo "Nova" do menu neste aparelho. */
   perfilId?: string;
+  /** Os estudos salvos ("<edição>:<posição>"); null sem a tabela no banco. */
+  salvos?: ReadonlySet<string> | null;
+  verSalvos?: boolean;
 }) {
   const [atual, ...anteriores] = edicoes;
   const temas = estudosPorTema(edicoes);
   const filtro = tema ? temas.find((t) => t.tema === tema) ?? null : null;
-  const edicoesDoFiltro = filtro ? new Set(filtro.estudos.map((x) => x.edicao.id)).size : 0;
+  const guardados: EstudoDaEdicao[] = salvos
+    ? edicoes.flatMap((edicao) => edicao.estudos.map((estudo, posicao) => ({ estudo, edicao, posicao })))
+      .filter((x) => salvos.has(chaveDoSalvo(x.edicao.id, x.posicao)))
+    : [];
+  const mostraSalvos = Boolean(salvos) && verSalvos;
+  const lista = mostraSalvos ? guardados : filtro?.estudos ?? null;
   return (
     <div className="fcFundo temaApp">
       <main className="fcPagina atuPagina">
@@ -71,34 +82,28 @@ export function TelaDeAtualizacoes({ edicoes, aguardando, segunda, hoje, tema = 
           </section>
         ) : <>
           {perfilId && <MarcarEdicaoLida perfilId={perfilId} id={atual.id} />}
-          {temas.length > 1 && (
+          {(temas.length > 1 || guardados.length > 0) && (
             <nav className="atuTemas" aria-label="Filtrar por tema">
-              <Link href="/atualizacoes" aria-current={filtro ? undefined : "page"}>Edição mais recente</Link>
-              {temas.map((t) => (
+              <Link href="/atualizacoes" aria-current={lista ? undefined : "page"}>Edição mais recente</Link>
+              {(guardados.length > 0 || mostraSalvos) && (
+                <Link href="/atualizacoes?salvos=1" aria-current={mostraSalvos ? "page" : undefined}>
+                  <Icone nome="estrela" tamanho={15} /> Salvos <span>{guardados.length}</span>
+                </Link>
+              )}
+              {temas.length > 1 && temas.map((t) => (
                 <Link key={t.tema} href={`/atualizacoes?tema=${encodeURIComponent(t.tema)}`}
-                  aria-current={filtro?.tema === t.tema ? "page" : undefined}>
+                  aria-current={!mostraSalvos && filtro?.tema === t.tema ? "page" : undefined}>
                   {t.tema} <span>{t.estudos.length}</span>
                 </Link>
               ))}
             </nav>
           )}
-          {filtro ? (
-            <section className="atuFiltro" aria-labelledby="atu-filtro">
-              <div className="atuFiltroTopo">
-                <h2 id="atu-filtro">{filtro.tema}</h2>
-                <p>
-                  {filtro.estudos.length === 1 ? "1 estudo" : `${filtro.estudos.length} estudos`}
-                  {edicoesDoFiltro > 1 ? ` em ${edicoesDoFiltro} edições` : ""}
-                </p>
-              </div>
-              <ol className="atuEstudos">
-                {filtro.estudos.map(({ estudo, edicao, posicao }, k) => (
-                  <BlocoDoEstudo key={`${edicao.id}-${posicao}`} estudo={estudo} numero={k + 1} nivel={3}
-                    id={ancoraDoEstudo(edicao, posicao)} daEdicao={`Edição de ${dataPorExtenso(edicao.semana)}`} />
-                ))}
-              </ol>
-            </section>
-          ) : <EdicaoCientifica edicao={atual} />}
+          {lista ? (
+            <ListaDeEstudos
+              titulo={mostraSalvos ? "Seus estudos salvos" : filtro!.tema}
+              itens={lista} salvos={salvos}
+              vazio="Nenhum estudo salvo ainda. Toque em Salvar num estudo para guardá-lo aqui." />
+          ) : <EdicaoCientifica edicao={atual} salvos={salvos} />}
           <div className="atuDepois">
             {anteriores.length > 0 && (
               <section className="atuAnteriores" aria-labelledby="atu-anteriores">
@@ -106,7 +111,7 @@ export function TelaDeAtualizacoes({ edicoes, aguardando, segunda, hoje, tema = 
                 {anteriores.map((e) => (
                   <details key={e.id} className="atuAnterior">
                     <summary><span>{dataPorExtenso(e.semana)}</span><strong>{e.titulo}</strong></summary>
-                    <EdicaoCientifica edicao={e} nivel={3} indice={false} />
+                    <EdicaoCientifica edicao={e} nivel={3} indice={false} salvos={salvos} />
                   </details>
                 ))}
               </section>
@@ -116,5 +121,35 @@ export function TelaDeAtualizacoes({ edicoes, aguardando, segunda, hoje, tema = 
         </>}
       </main>
     </div>
+  );
+}
+
+/** Estudos de várias edições numa folha: os de um tema, ou os salvos. */
+function ListaDeEstudos({ titulo, itens, salvos, vazio }: {
+  titulo: string;
+  itens: EstudoDaEdicao[];
+  salvos: ReadonlySet<string> | null;
+  vazio: string;
+}) {
+  const edicoes = new Set(itens.map((x) => x.edicao.id)).size;
+  return (
+    <section className="atuFiltro" aria-labelledby="atu-filtro">
+      <div className="atuFiltroTopo">
+        <h2 id="atu-filtro">{titulo}</h2>
+        <p>
+          {itens.length === 1 ? "1 estudo" : `${itens.length} estudos`}
+          {edicoes > 1 ? ` em ${edicoes} edições` : ""}
+        </p>
+      </div>
+      {itens.length === 0 ? <p className="atuFiltroVazio">{vazio}</p> : (
+        <ol className="atuEstudos">
+          {itens.map(({ estudo, edicao, posicao }, k) => (
+            <BlocoDoEstudo key={`${edicao.id}-${posicao}`} estudo={estudo} numero={k + 1} nivel={3}
+              id={ancoraDoEstudo(edicao, posicao)} daEdicao={`Edição de ${dataPorExtenso(edicao.semana)}`}
+              salvar={salvos ? { edicaoId: edicao.id, posicao, salvo: salvos.has(chaveDoSalvo(edicao.id, posicao)) } : undefined} />
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

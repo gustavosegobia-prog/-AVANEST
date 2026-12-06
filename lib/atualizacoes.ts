@@ -288,3 +288,6 @@ export function estudosPorTema(edicoes: Edicao[]): Array<{ tema: string; estudos
     .map(([tema, estudos]) => ({ tema, estudos }))
     .sort((a, b) => b.estudos.length - a.estudos.length || a.tema.localeCompare(b.tema, "pt-BR"));
 }
+
+/** A chave de um estudo salvo (estudos_salvos): "<id da edição>:<posição>". */
+export const chaveDoSalvo = (edicaoId: string, posicao: number) => `${edicaoId}:${posicao}`;
