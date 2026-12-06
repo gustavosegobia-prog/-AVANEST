@@ -13,10 +13,11 @@ export const metadata: Metadata = {
 // revisado por outro agente, esperando o dono. "Quero só autorizar." Só o
 // super-admin entra; o banco confere de novo (mesa_de_aprovacao, decidir_na_mesa).
 //
-// Cada cartão responde, nesta ordem, ao que decide a aprovação: de quem é,
-// o que é, o que acontece ao aprovar, o que foi feito (curto) e a revisão.
-// O texto longo — a edição inteira, o parecer, os detalhes — fica recolhido.
-export default async function MesaPage() {
+// Uma caixa de entrada (components/atualizacoes/tela-da-mesa.tsx): ?item=
+// abre uma entrega; ?decidido= confirma a que acabou de ser decidida.
+export default async function MesaPage({ searchParams }: { searchParams: Promise<{ item?: string; decidido?: string }> }) {
+  const { item, decidido } = await searchParams;
+  const id = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -33,5 +34,8 @@ export default async function MesaPage() {
     const linha = (Array.isArray(e) ? e[0] : e) as Record<string, unknown> | null;
     if (linha) edicoes.set(i.edicaoId, lerEdicao(linha));
   }
-  return <TelaDaMesa itens={itens} edicoes={edicoes} erro={error ? (faltaInstalar(error) ? "instalar" : "rede") : null} />;
+  return (
+    <TelaDaMesa itens={itens} edicoes={edicoes} escolhido={id(item)} decidido={id(decidido)}
+      erro={error ? (faltaInstalar(error) ? "instalar" : "rede") : null} />
+  );
 }

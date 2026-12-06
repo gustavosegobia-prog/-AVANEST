@@ -8336,56 +8336,73 @@ a.fcAtalho{text-decoration:none}
 .semNetTitulo{flex-direction:column;align-items:flex-start;gap:0}
 .semNet .evoFaixa{margin:0 0 16px}
 .semNetAcoes{display:flex;margin-top:20px}
-/* ATUALIZAÇÕES CIENTÍFICAS (app/atualizacoes): página de leitura. A capa da
-   edição no azul-marinho da marca, o índice e um bloco por estudo separado por
-   linhas finas — leitura contínua, não uma pilha de cartões iguais. Cada
-   estudo abre pelo "Na prática"; os números e a fonte vêm depois. */
-.fcPagina.atuPagina,.fcPagina.mesaPagina{max-width:820px}
-.atuTopo{margin:12px 2px 20px}
-.atuTopo h1{margin:0;font-size:clamp(28px,3.6vw,36px);line-height:1.1;font-weight:750;letter-spacing:-.025em;color:var(--cor-tinta-forte)}
-.atuTopo p{margin:8px 0 0;max-width:60ch;font-size:15.5px;line-height:1.5;color:var(--cor-tinta-fraca);text-wrap:pretty}
-.atuDono{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:0 0 20px;padding:10px 10px 10px 16px;
-  border:1px solid var(--cor-borda);border-radius:14px;background:var(--cor-superficie);font-size:14.5px;color:var(--cor-tinta)}
+/* ATUALIZAÇÕES CIENTÍFICAS (app/atualizacoes): uma publicação. A capa da
+   edição no azul-marinho da marca; abaixo, o índice numerado e a folha branca
+   com um bloco por estudo, separado por linhas finas. No computador (pela
+   largura da edição, container "edicao"), a capa se abre em duas colunas e o
+   índice fica fixo à esquerda da folha. Cada estudo abre pelo "Na prática";
+   os números e a fonte vêm depois. */
+.fcPagina.atuPagina{max-width:1320px;container:pagina/inline-size}
+.fcPagina.mesaPagina{max-width:1440px}
+@media(min-width:1100px){.fcPagina.atuPagina,.fcPagina.mesaPagina{padding:12px 40px 80px}}
+.atuPagina ::selection,.mesaPagina ::selection{background:var(--cor-marca-suave);color:var(--cor-tinta-forte)}
+.atuTopo{margin:8px 2px 24px}
+.atuTopo h1{margin:0;font-size:clamp(28px,3.4vw,38px);line-height:1.1;font-weight:750;letter-spacing:-.025em;color:var(--cor-tinta-forte)}
+.atuTopo p{margin:8px 0 0;max-width:62ch;font-size:16px;line-height:1.5;color:var(--cor-tinta-fraca);text-wrap:pretty}
+.atuDono{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 20px;padding:10px 10px 10px 16px;
+  border:1px solid var(--cor-borda);border-radius:14px;background:var(--cor-superficie);font-size:15px;color:var(--cor-tinta)}
 .atuDono svg{flex:none;color:var(--cor-marca)}
 .atuDono span{flex:1 1 220px}
-.atuCapa{padding:28px 28px 26px;border-radius:20px;background:var(--avn-navy);color:#d7e4ef}
-.atuCapa h2,.atuCapa h3{margin:0;max-width:26ch;font-size:clamp(24px,3.4vw,32px);line-height:1.15;font-weight:700;letter-spacing:-.02em;
+.atuEdicao{container:edicao/inline-size}
+.atuCapa{display:grid;gap:18px;padding:28px;border-radius:16px;color:#d7e4ef;
+  background:radial-gradient(90% 120% at 100% 0%,rgb(67 200 184 / 16%) 0,transparent 60%),var(--avn-navy)}
+.atuCapa h2,.atuCapa h3{margin:0;max-width:22ch;font-size:clamp(26px,3.2vw,40px);line-height:1.08;font-weight:750;letter-spacing:-.025em;
   color:#fff;text-wrap:balance}
-.atuCapaMeta{display:flex;flex-wrap:wrap;margin:14px 0 0;font-size:13.5px;line-height:1.5;font-weight:600;color:#cfe0ee}
-.atuCapaMeta span+span::before{content:"·";margin:0 8px;color:#6f8ca6}
-.atuCapaRevistas{margin:2px 0 0;font-size:13px;line-height:1.5;color:#93adc4}
-.atuIntro{margin:16px 0 0;max-width:66ch;font-size:16px;line-height:1.6;color:#d7e4ef}
-.atuIndice{margin:22px 0 0}
+.atuCapaMeta{display:flex;flex-wrap:wrap;margin:16px 0 0;font-size:14px;line-height:1.5;font-weight:600;color:#cfe0ee}
+.atuCapaMeta span+span::before{content:"·";margin:0 8px;color:#7d9ab3}
+.atuCapaRevistas{margin:2px 0 0;font-size:13.5px;line-height:1.5;color:#9fb8cd}
+.atuIntro{margin:0;max-width:62ch;font-size:16px;line-height:1.65;color:#d7e4ef;text-wrap:pretty}
+.atuCorpo{margin-top:20px}
+.atuIndiceRotulo{margin:0 4px 6px;font-size:13px;font-weight:700;color:var(--cor-tinta-forte)}
 .atuIndice ol{margin:0;padding:0;list-style:none;border-top:1px solid var(--cor-borda)}
 .atuIndice li{border-bottom:1px solid var(--cor-borda)}
-.atuIndice a{display:grid;grid-template-columns:2.2ch 1fr auto;align-items:baseline;gap:2px 12px;min-height:44px;padding:11px 4px;
-  font-size:15px;line-height:1.4;color:var(--cor-tinta);text-decoration:none}
+.atuIndice a{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:baseline;gap:2px 10px;min-height:44px;padding:10px 6px;
+  border-radius:8px;font-size:14.5px;line-height:1.4;color:var(--cor-tinta);text-decoration:none;transition:background .15s ease}
+.atuIndice a:hover{background:var(--cor-superficie)}
+.atuIndice a:hover .atuIndiceTitulo{color:var(--cor-marca-forte)}
 .atuNumero{font-size:13px;font-weight:700;color:var(--cor-marca);font-variant-numeric:tabular-nums}
-.atuIndice a:hover .atuIndiceTitulo{color:var(--cor-marca-forte);text-decoration:underline;text-underline-offset:3px}
-.atuIndice small{font-size:12.5px;color:var(--cor-tinta-fraca);text-align:right;white-space:nowrap}
-.atuEstudos{margin:30px 0 0;padding:0;list-style:none}
-.atuEstudo{padding:30px 2px;border-top:1px solid var(--cor-borda);scroll-margin-top:16px}
-.atuEstudo:first-child{padding-top:8px;border-top:0}
-.atuEstudo h3,.atuEstudo h4{margin:0;max-width:40ch;font-size:21px;line-height:1.3;font-weight:700;letter-spacing:-.012em;
+.atuIndiceTitulo{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.atuIndice small{grid-column:2;font-size:12.5px;color:var(--cor-tinta-fraca)}
+.atuEstudos{margin:20px 0 0;padding:4px 20px;list-style:none;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:16px}
+.atuEstudo{display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:12px;padding:26px 0;border-top:1px solid var(--cor-borda);
+  scroll-margin-top:16px}
+.atuEstudo:first-child{border-top:0;padding-top:22px}
+.atuEstudo>*{grid-column:1/-1}
+.atuEstudo>.atuNum{grid-column:1;grid-row:1/span 2;align-self:start;display:grid;place-items:center;width:32px;height:32px;margin-top:1px;
+  border-radius:50%;background:var(--avn-navy);color:#fff;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.atuEstudo>h3,.atuEstudo>h4,.atuEstudo>.atuOnde{grid-column:2}
+.atuEstudo h3,.atuEstudo h4{margin:0;max-width:44ch;font-size:19px;line-height:1.3;font-weight:700;letter-spacing:-.012em;
   color:var(--cor-tinta-forte);text-wrap:balance}
 .atuOnde{margin:6px 0 0;font-size:13.5px;line-height:1.45;color:var(--cor-tinta-fraca)}
-.atuPratica{margin:16px 0 0;padding:14px 16px;border-radius:12px;background:var(--cor-marca-suave);
+.atuPratica{display:grid;gap:4px;margin:18px 0 0;padding:14px 16px;border-radius:12px;background:var(--cor-marca-suave);
   font-size:16px;line-height:1.55;color:var(--cor-tinta-forte)}
-.atuPratica strong{color:var(--cor-marca-forte)}
-.atuResumo{margin:14px 0 0;max-width:68ch;font-size:15.5px;line-height:1.65;color:var(--cor-tinta)}
-.atuFonte{display:grid;gap:10px;margin-top:16px}
+.atuPratica strong{font-size:13px;font-weight:750;color:var(--cor-marca-forte)}
+.atuResumo{margin:16px 0 0;max-width:72ch;font-size:15.5px;line-height:1.7;color:var(--cor-tinta)}
+.atuFonte{display:grid;gap:12px;margin-top:18px;padding-top:16px;border-top:1px dashed var(--cor-borda)}
 .atuGrau{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;font-size:13.5px;line-height:1.45;color:var(--cor-tinta-fraca)}
 .atuSelo{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap}
 .atuSelo.alta{background:var(--cor-sucesso-suave);color:var(--cor-sucesso)}
 .atuSelo.moderada{background:var(--cor-marca-suave);color:var(--cor-marca-forte)}
 .atuSelo.baixa,.atuSelo.muito-baixa{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
-.atuReferencia{margin:0;font-size:13.5px;line-height:1.5;color:var(--cor-tinta-fraca)}
-.atuArtigo{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;
+.atuFonteLinha{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+.atuReferencia{flex:1 1 320px;margin:0;font-size:13.5px;line-height:1.5;color:var(--cor-tinta-fraca)}
+.atuReferencia cite{color:var(--cor-tinta)}
+.atuArtigo{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;
   border:1px solid var(--cor-borda-forte);border-radius:10px;background:var(--cor-superficie);
-  font-size:14.5px;font-weight:650;color:var(--cor-marca-forte);text-decoration:none;transition:border-color .15s ease}
-.atuArtigo:hover{border-color:var(--cor-marca)}
-.atuAnteriores{margin-top:40px}
-.atuAnteriores h2{margin:0 2px 12px;font-size:18px;color:var(--cor-tinta-forte)}
+  font-size:14.5px;font-weight:650;color:var(--cor-marca-forte);text-decoration:none;transition:border-color .15s ease,background .15s ease}
+.atuArtigo:hover{border-color:var(--cor-marca);background:var(--cor-marca-suave)}
+.atuDepois{margin-top:36px}
+.atuAnteriores h2{margin:0 2px 10px;font-size:18px;color:var(--cor-tinta-forte)}
 .atuAnterior{border-top:1px solid var(--cor-borda)}
 .atuAnterior:last-child{border-bottom:1px solid var(--cor-borda)}
 .atuAnterior summary{display:grid;gap:2px;min-height:44px;padding:14px 4px;cursor:pointer;list-style:none}
@@ -8393,60 +8410,106 @@ a.fcAtalho{text-decoration:none}
 .atuAnterior summary span{font-size:13px;color:var(--cor-tinta-fraca)}
 .atuAnterior summary strong{font-size:16px;line-height:1.35;color:var(--cor-tinta-forte)}
 .atuAnterior .atuEdicao{padding:4px 0 28px}
-.atuAviso{margin:32px 2px 0;max-width:68ch;font-size:13.5px;line-height:1.5;color:var(--cor-tinta-fraca)}
-.atuEspera{padding:30px 28px;border-radius:20px;background:var(--avn-navy);color:#d7e4ef}
-.atuEspera h2{margin:0;max-width:24ch;font-size:clamp(24px,3.4vw,30px);line-height:1.2;font-weight:700;letter-spacing:-.02em;
+.atuAviso{margin:28px 2px 0;max-width:72ch;font-size:13.5px;line-height:1.5;color:var(--cor-tinta-fraca)}
+.atuEspera{display:grid;gap:24px;padding:30px 28px;border-radius:16px;color:#d7e4ef;
+  background:radial-gradient(90% 120% at 100% 0%,rgb(67 200 184 / 16%) 0,transparent 60%),var(--avn-navy)}
+.atuEspera h2{margin:0;max-width:22ch;font-size:clamp(26px,3.2vw,38px);line-height:1.1;font-weight:750;letter-spacing:-.025em;
   color:#fff;text-wrap:balance}
-.atuEspera ul{display:grid;gap:14px;margin:22px 0 0;padding:0;list-style:none}
-.atuEspera li{position:relative;max-width:62ch;padding-left:22px;font-size:15.5px;line-height:1.55}
-.atuEspera li::before{content:"";position:absolute;left:2px;top:.62em;width:8px;height:8px;border-radius:50%;background:var(--avn-teal)}
+.atuEspera>div>ul{display:grid;gap:14px;margin:22px 0 0;padding:0;list-style:none}
+.atuEspera>div>ul li{position:relative;max-width:62ch;padding-left:22px;font-size:16px;line-height:1.55}
+.atuEspera>div>ul li::before{content:"";position:absolute;left:2px;top:.62em;width:8px;height:8px;border-radius:50%;background:var(--avn-teal)}
 .atuEspera strong{color:#fff}
-.atuRevistas{margin:24px 0 0;padding-top:18px;border-top:1px solid rgb(255 255 255 / 12%);font-size:13.5px;line-height:1.6;color:#a9c1d6}
-.atuRevistas span{display:block;margin-bottom:4px;font-weight:650;color:#fff}
-@media(max-width:560px){
-  .atuCapa,.atuEspera{padding:22px 18px;border-radius:16px}
-  .atuEstudo h3,.atuEstudo h4{font-size:19px}
-  .atuIndice a{grid-template-columns:2.2ch 1fr;font-size:14.5px}
-  .atuIndiceTitulo{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-  .atuIndice small{grid-column:2;text-align:left;white-space:normal}
+.atuRevistas{padding-top:18px;border-top:1px solid rgb(255 255 255 / 12%)}
+.atuRevistas p{margin:0 0 8px;font-size:14px;font-weight:700;color:#fff}
+.atuEspera .atuRevistas ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:14.5px;line-height:1.45;color:#b5cadb}
+.atuEspera .atuRevistas li{padding:0}
+.atuEspera .atuRevistas li::before{content:none}
+@container edicao (min-width:900px){
+  .atuCapa{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:48px;align-items:end;padding:40px 44px}
+  .atuCorpo.comIndice{display:grid;grid-template-columns:260px minmax(0,1fr);gap:36px;align-items:start;margin-top:28px}
+  .atuCorpo.comIndice .atuIndice{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto}
+  .atuCorpo.comIndice .atuEstudos{margin-top:0}
+  .atuEstudos{padding:8px 48px}
+  .atuEstudo{grid-template-columns:40px minmax(0,1fr);column-gap:20px;padding:36px 0}
+  .atuEstudo:first-child{padding-top:32px}
+  .atuEstudo>*{grid-column:2}
+  .atuEstudo>.atuNum{grid-column:1;width:40px;height:40px;font-size:15px}
+  .atuEstudo h3,.atuEstudo h4{font-size:22px}
 }
-/* A MESA (app/mesa): um cartão por entrega, na ordem da decisão — de quem é,
-   o que é, o que acontece ao aprovar, o que foi feito, o que está recolhido e
-   os botões. Pensada para o celular: toque cheio, texto longo fechado. */
-.mesaTopo{margin:12px 2px 20px}
-.mesaTopo h1{margin:0;font-size:clamp(28px,3.6vw,36px);line-height:1.1;font-weight:750;letter-spacing:-.025em;color:var(--cor-tinta-forte)}
-.mesaTopo p{margin:8px 0 0;max-width:60ch;font-size:15.5px;line-height:1.45;color:var(--cor-tinta-fraca);text-wrap:pretty}
-.mesaLista{list-style:none;margin:0;padding:0;display:grid;gap:16px}
-.mesaItem{display:grid;gap:14px;padding:20px 22px;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:16px}
-.mesaQuem{display:flex;align-items:center;justify-content:space-between;gap:12px}
+@container pagina (min-width:900px){
+  .atuDepois{margin-left:296px}
+  .atuEspera{grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:48px;padding:44px}
+  .atuRevistas{padding:0 0 0 32px;border-top:0;border-left:1px solid rgb(255 255 255 / 12%)}
+}
+@media(max-width:560px){
+  .atuCapa,.atuEspera{padding:22px 18px}
+  .atuEstudos{padding:2px 16px}
+  .atuEstudo{padding:22px 0}
+}
+/* A MESA (app/mesa): uma caixa de entrada. No computador, a fila à
+   esquerda (fixa ao rolar) e a entrega aberta à direita numa folha, com a
+   barra "Ao aprovar" e os botões presa no rodapé da tela enquanto se lê. No
+   celular, a fila numa tela e a entrega em outra (data-escolhido). */
+.mesaTopo{margin:8px 2px 22px}
+.mesaTopo h1{margin:0;font-size:clamp(28px,3.4vw,38px);line-height:1.1;font-weight:750;letter-spacing:-.025em;color:var(--cor-tinta-forte)}
+.mesaTopo p{margin:8px 0 0;max-width:62ch;font-size:16px;line-height:1.45;color:var(--cor-tinta-fraca);text-wrap:pretty}
+.mesaAviso{display:flex;align-items:flex-start;gap:10px;margin:0 0 18px;padding:12px 16px;border-radius:12px;
+  background:var(--cor-sucesso-suave);color:var(--cor-tinta-forte);font-size:15px;line-height:1.45}
+.mesaAviso svg{flex:none;margin-top:1px;color:var(--cor-sucesso)}
+.mesaApp{display:grid;gap:20px;align-items:start}
+.mesaFila h2{display:flex;align-items:center;gap:8px;margin:0 4px 8px;font-size:14px;font-weight:700;color:var(--cor-tinta-forte)}
+.mesaFila h2:not(:first-child){margin-top:24px}
+.mesaConta{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;
+  background:var(--cor-marca);color:#fff;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.mesaFila ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.mesaFilaVazia{margin:0;padding:12px;font-size:14.5px;line-height:1.45;color:var(--cor-tinta-fraca)}
+.mesaLinha{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:56px;padding:10px 12px;
+  border:1px solid transparent;border-radius:12px;color:var(--cor-tinta);text-decoration:none;transition:background .15s ease,border-color .15s ease}
+.mesaLinha:hover{background:var(--cor-superficie)}
+.mesaLinha[aria-current="true"]{background:var(--cor-superficie);border-color:var(--cor-marca)}
+.mesaIcone{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--cor-marca-suave);color:var(--cor-marca-forte)}
+.mesaLinhaTexto{display:grid;gap:2px;min-width:0}
+.mesaLinhaTexto strong{font-size:14.5px;line-height:1.35;font-weight:650;color:var(--cor-tinta-forte);
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mesaLinhaTexto span{font-size:12.5px;color:var(--cor-tinta-fraca)}
+.mesaSituacao{flex:none;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:650;white-space:nowrap;
+  background:var(--cor-superficie-suave);color:var(--cor-tinta-fraca)}
+.mesaSituacao.feito{background:var(--cor-sucesso-suave);color:var(--cor-sucesso)}
+.mesaSituacao.aprovado{background:var(--cor-marca-suave);color:var(--cor-marca-forte)}
+.mesaSituacao.ajuste{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
+.mesaSituacao.recusado{background:var(--cor-perigo-suave);color:var(--cor-perigo)}
+.mesaDetalhe{min-width:0}
+.mesaItem{display:grid;gap:22px;padding:28px 28px 0;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:16px}
+.mesaVoltarFila{display:none}
+.mesaCabeca{display:grid;gap:14px}
+.mesaQuem{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .mesaAgente{display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 9px;border-radius:999px;
   background:var(--cor-marca-suave);color:var(--cor-marca-forte);font-size:13px;font-weight:650}
 .mesaQuem time{font-size:13px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
-.mesaItem h2{margin:-4px 0 0;font-size:19px;line-height:1.3;font-weight:700;letter-spacing:-.01em;color:var(--cor-tinta-forte);text-wrap:balance}
-.mesaEfeito{margin:0;padding:12px 14px;border-radius:12px;background:var(--cor-superficie-suave);color:var(--cor-tinta);font-size:15px;line-height:1.45}
-.mesaEfeito strong{color:var(--cor-tinta-forte)}
-.mesaResumo{margin:0;max-width:68ch;font-size:15px;line-height:1.55;color:var(--cor-tinta)}
-.mesaEstudos{margin:0;padding:0;list-style:none;border-top:1px solid var(--cor-borda)}
-.mesaEstudos li{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;padding:10px 2px;
-  border-bottom:1px solid var(--cor-borda);font-size:15px;line-height:1.4;color:var(--cor-tinta)}
-.mesaEstudos small{font-size:12.5px;color:var(--cor-tinta-fraca)}
-.mesaMais{display:grid}
-.mesaMais summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;cursor:pointer;list-style:none;
-  font-size:14.5px;font-weight:650;color:var(--cor-marca-forte)}
-.mesaMais summary::-webkit-details-marker{display:none}
-.mesaMais summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;
-  transform:translateY(-2px) rotate(45deg);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
-.mesaMais details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
-.mesaMais a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;font-size:14.5px;font-weight:650;
-  color:var(--cor-marca-forte);text-decoration:underline;text-underline-offset:3px}
-.mesaPrevia{margin:2px 0 12px;padding:14px;background:var(--cor-fundo);border-radius:12px}
-.mesaPosts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.mesaCabeca h2{margin:0;max-width:34ch;font-size:clamp(22px,2.4vw,28px);line-height:1.2;font-weight:750;letter-spacing:-.02em;
+  color:var(--cor-tinta-forte);text-wrap:balance}
+.mesaResumo{margin:0;max-width:70ch;font-size:16px;line-height:1.6;color:var(--cor-tinta)}
+.mesaRevisao{display:flex;align-items:flex-start;gap:10px;margin:0;max-width:80ch;padding:12px 14px;border-radius:12px;
+  background:var(--cor-superficie-suave);font-size:14.5px;line-height:1.5;color:var(--cor-tinta)}
+.mesaRevisao svg{flex:none;margin-top:1px;color:var(--cor-sucesso)}
+.mesaRevisao strong{color:var(--cor-tinta-forte)}
+.mesaLinks{display:flex;flex-wrap:wrap;gap:8px}
+.mesaLinks .evoBotao{min-height:44px;gap:6px;text-decoration:none}
+.mesaPrevia{padding-top:22px;border-top:1px solid var(--cor-borda)}
+.mesaPrevia .atuEstudos{margin-top:8px;padding:0;border:0;border-radius:0;background:none}
+.mesaPosts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
 .mesaPosts li{border:1px solid var(--cor-borda);border-radius:12px;overflow:hidden;background:var(--cor-fundo)}
 .mesaPosts img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
 .mesaRede{margin:10px 12px 0;font-size:12.5px;font-weight:650;color:var(--cor-tinta-fraca)}
-.mesaTexto{margin:6px 12px 12px;max-width:68ch;font-size:14.5px;line-height:1.55;white-space:pre-line;color:var(--cor-tinta)}
-.mesaMais .mesaTexto{margin:0 4px 12px}
-.mesaDecisao{padding-top:14px;border-top:1px solid var(--cor-borda)}
+.mesaTexto{margin:6px 12px 12px;max-width:70ch;font-size:15px;line-height:1.6;white-space:pre-line;color:var(--cor-tinta)}
+.mesaTexto.mesaDetalhes{margin:0}
+.mesaBarra{position:sticky;bottom:0;z-index:2;display:grid;gap:12px;margin:0 -28px;padding:16px 28px calc(16px + env(safe-area-inset-bottom));
+  background:var(--cor-superficie);border-top:1px solid var(--cor-borda);border-radius:0 0 16px 16px;
+  box-shadow:0 -10px 24px -18px rgb(7 28 47 / 35%)}
+.mesaEfeito{margin:0;font-size:15px;line-height:1.45;color:var(--cor-tinta)}
+.mesaEfeito strong{color:var(--cor-tinta-forte)}
+.mesaDesfecho{display:grid;gap:6px;margin:0 -28px;padding:16px 28px 22px;border-top:1px solid var(--cor-borda);font-size:15px;line-height:1.5}
+.mesaDesfecho p{margin:0}
 .mesaDecisao form,.mesaConfirma{display:grid;gap:10px}
 .mesaDecisao label{display:grid;gap:6px;font-size:14px;font-weight:650;color:var(--cor-tinta-forte)}
 .mesaDecisao textarea{font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--cor-borda-forte);border-radius:10px;
@@ -8454,28 +8517,42 @@ a.fcAtalho{text-decoration:none}
 .mesaConfirma p{margin:0;font-size:14.5px;line-height:1.45;color:var(--cor-tinta)}
 .mesaBotoes{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .mesaBotoes .evoBotao{min-height:44px;padding:0 20px}
-.mesaAprovar{min-width:148px}
-.evoBotao.fantasma.mesaRecusar{margin-left:auto;color:var(--cor-perigo)}
+.mesaAprovar{min-width:160px}
+.evoBotao.fantasma.mesaRecusar{color:var(--cor-perigo)}
 .evoBotao.perigo:hover{background:var(--cor-perigo-forte);border-color:var(--cor-perigo-forte)}
-.mesaHistorico{margin-top:32px}
-.mesaHistorico h2{margin:0 2px 10px;font-size:17px;color:var(--cor-tinta-forte)}
-.mesaHistorico ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.mesaHistorico li{display:grid;justify-items:start;gap:8px;padding:12px 16px;border:1px solid var(--cor-borda);border-radius:12px;
-  background:var(--cor-superficie);font-size:14px;line-height:1.4}
-.mesaHistorico li div{display:grid;gap:2px;min-width:0}
-.mesaHistorico li div span{color:var(--cor-tinta-fraca)}
-.mesaSituacao{flex:none;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:650;white-space:nowrap;
-  background:var(--cor-superficie-suave);color:var(--cor-tinta-fraca)}
-.mesaSituacao.feito{background:var(--cor-sucesso-suave);color:var(--cor-sucesso)}
-.mesaSituacao.aprovado{background:var(--cor-marca-suave);color:var(--cor-marca-forte)}
-.mesaSituacao.ajuste{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
-.mesaSituacao.recusado{background:var(--cor-perigo-suave);color:var(--cor-perigo)}
+.mesaNada{display:grid;justify-items:start;gap:8px;padding:32px 28px;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:16px}
+.mesaNada svg{color:var(--cor-sucesso)}
+.mesaNada h2{margin:0;font-size:22px;color:var(--cor-tinta-forte)}
+.mesaNada p{margin:0;max-width:56ch;font-size:15.5px;line-height:1.5;color:var(--cor-tinta-fraca)}
 .mesaPagina :focus-visible,.atuPagina :focus-visible{outline:2px solid var(--cor-marca);outline-offset:2px;border-radius:6px}
+@media(min-width:1000px){
+  .mesaApp{grid-template-columns:320px minmax(0,1fr);gap:32px}
+  .mesaFila{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding-bottom:8px}
+  .mesaItem{padding:36px 40px 0}
+  .mesaBarra,.mesaDesfecho{margin:0 -40px;padding-left:40px;padding-right:40px}
+  .mesaBarra{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px}
+  .mesaBotoes{justify-content:flex-end}
+  .mesaDecisao form .mesaBotoes,.mesaConfirma .mesaBotoes{justify-content:flex-start}
+  .mesaBarra:has(form,.mesaConfirma){grid-template-columns:1fr}
+}
+@media(max-width:999px){
+  .mesaApp[data-escolhido="nao"] .mesaDetalhe{display:none}
+  .mesaApp[data-escolhido="sim"] .mesaFila{display:none}
+  .mesaApp[data-escolhido="sim"] .mesaVoltarFila{display:inline-flex;align-items:center;gap:6px;justify-self:start;min-height:44px;
+    margin:-12px 0 -10px -8px;padding:0 10px 0 8px;border-radius:10px;font-size:14.5px;font-weight:650;color:var(--cor-marca-forte);text-decoration:none}
+  .mesaLinha{background:var(--cor-superficie);border-color:var(--cor-borda)}
+  .mesaLinha[aria-current="true"]{border-color:var(--cor-borda)}
+}
 @media(max-width:560px){
-  .mesaItem{padding:16px}
-  .mesaBotoes .mesaAprovar,.mesaDecisao form .evoBotao:first-child,.mesaConfirma .evoBotao:first-child{flex:1 1 100%}
-  .mesaBotoes .evoBotao.secundario{flex:1}
-  .evoBotao.fantasma.mesaRecusar{margin-left:0}
+  .mesaItem{padding:20px 16px 0}
+  .mesaBarra,.mesaDesfecho{margin:0 -16px;padding-left:16px;padding-right:16px}
+  .mesaBarra{gap:10px;padding-top:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  .mesaEfeito{font-size:14px}
+  .mesaBotoes{flex-wrap:nowrap;gap:6px}
+  .mesaBotoes .evoBotao{padding:0 14px}
+  .mesaBotoes .evoBotao.fantasma.mesaRecusar{padding:0 6px}
+  .mesaBotoes .mesaAprovar{flex:1;min-width:0}
+  .mesaDecisao form .evoBotao:first-child,.mesaConfirma .evoBotao:first-child{flex:1;min-width:0}
 }
 /* O aviso do que ficou no aparelho (components/evolucao/pendencias-do-aparelho.tsx). */
 .pendAparelho{display:grid;gap:6px;margin:12px auto;max-width:1180px}

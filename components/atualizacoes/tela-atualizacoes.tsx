@@ -45,28 +45,35 @@ export function TelaDeAtualizacoes({ edicoes, aguardando, segunda, hoje }: {
 
         {!atual ? (
           <section className="atuEspera" aria-labelledby="atu-espera">
-            <h2 id="atu-espera">A primeira edição chega {segunda === hoje ? "hoje" : `segunda-feira, ${dataPorExtenso(segunda).replace(/ de \d{4}$/, "")}`}</h2>
-            <ul>
-              <li><strong>O que importa da semana.</strong> Ensaios clínicos, metanálises e diretrizes, escolhidos pelo impacto na prática.</li>
-              <li><strong>Em português, com os números.</strong> O resultado principal, o que muda na sala e o nível de evidência.</li>
-              <li><strong>Conferido e com a fonte.</strong> Cada resumo é checado contra o artigo por um revisor, com o link para o original.</li>
-            </ul>
-            <p className="atuRevistas"><span>Revistas acompanhadas</span>{REVISTAS.join(" · ")}</p>
+            <div>
+              <h2 id="atu-espera">A primeira edição chega {segunda === hoje ? "hoje" : `segunda-feira, ${dataPorExtenso(segunda).replace(/ de \d{4}$/, "")}`}</h2>
+              <ul>
+                <li><strong>O que importa da semana.</strong> Ensaios clínicos, metanálises e diretrizes, escolhidos pelo impacto na prática.</li>
+                <li><strong>Em português, com os números.</strong> O resultado principal, o que muda na sala e o nível de evidência.</li>
+                <li><strong>Conferido e com a fonte.</strong> Cada resumo é checado contra o artigo por um revisor, com o link para o original.</li>
+              </ul>
+            </div>
+            <div className="atuRevistas">
+              <p>Revistas acompanhadas</p>
+              <ul>{REVISTAS.map((r) => <li key={r}>{r}</li>)}</ul>
+            </div>
           </section>
         ) : <>
           <EdicaoCientifica edicao={atual} />
-          {anteriores.length > 0 && (
-            <section className="atuAnteriores" aria-labelledby="atu-anteriores">
-              <h2 id="atu-anteriores">Edições anteriores</h2>
-              {anteriores.map((e) => (
-                <details key={e.id} className="atuAnterior">
-                  <summary><span>{dataPorExtenso(e.semana)}</span><strong>{e.titulo}</strong></summary>
-                  <EdicaoCientifica edicao={e} nivel={3} indice={false} />
-                </details>
-              ))}
-            </section>
-          )}
-          <p className="atuAviso">Os resumos ajudam a acompanhar a literatura e não substituem a leitura do artigo original antes de mudar uma conduta.</p>
+          <div className="atuDepois">
+            {anteriores.length > 0 && (
+              <section className="atuAnteriores" aria-labelledby="atu-anteriores">
+                <h2 id="atu-anteriores">Edições anteriores</h2>
+                {anteriores.map((e) => (
+                  <details key={e.id} className="atuAnterior">
+                    <summary><span>{dataPorExtenso(e.semana)}</span><strong>{e.titulo}</strong></summary>
+                    <EdicaoCientifica edicao={e} nivel={3} indice={false} />
+                  </details>
+                ))}
+              </section>
+            )}
+            <p className="atuAviso">Os resumos ajudam a acompanhar a literatura e não substituem a leitura do artigo original antes de mudar uma conduta.</p>
+          </div>
         </>}
       </main>
     </div>
