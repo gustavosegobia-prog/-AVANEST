@@ -1082,6 +1082,13 @@ export function DashboardClient({
                 <Link role="menuitem" href="/assinatura" onClick={()=>setUserMenu(false)}>
                   <Icone nome="assinatura"/> Assinatura
                 </Link>}
+              <Link role="menuitem" href="/atualizacoes" onClick={()=>setUserMenu(false)}>
+                <Icone nome="nota"/> Atualizações científicas
+              </Link>
+              {perfil.super_admin===true&&
+                <Link role="menuitem" href="/mesa" onClick={()=>setUserMenu(false)}>
+                  <Icone nome="confirmado"/> Mesa de aprovação
+                </Link>}
               {perfil.super_admin===true&&
                 <Link role="menuitem" href="/organizacoes" onClick={()=>setUserMenu(false)}>
                   <Icone nome="estrela"/> Organizações
