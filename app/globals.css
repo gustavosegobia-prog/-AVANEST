@@ -1499,9 +1499,9 @@ button:disabled{cursor:not-allowed}
 .userMenuNome strong{font-size:12.5px;font-weight:700;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .userMenuNome small{font-size:11px;color:var(--cor-tinta-fraca)}
 .userMenuSeta{color:var(--cor-tinta-fraca);font-size:11px}
-/* Edição nova das Atualizações científicas ainda não aberta neste aparelho. */
-.userMenuPonto{width:8px;height:8px;flex:none;border-radius:50%;background:var(--cor-marca);box-shadow:0 0 0 2px var(--cor-superficie)}
-.userMenuLista .menuNova{margin-left:auto;padding:2px 8px;border-radius:999px;background:var(--cor-marca);color:#fff;font-size:11px;font-weight:700;line-height:1.4}
+/* Edição nova das Atualizações científicas ainda não aberta neste aparelho
+   (o item da área médica, components/area-medica.tsx). */
+.medNova{margin-left:auto;padding:2px 9px;border-radius:999px;background:var(--cor-marca);color:#fff;font-size:12px;font-weight:800}
 .userMenuFundo{position:fixed;inset:0;z-index:50;border:0;background:transparent;cursor:default}
 .userMenuLista{position:absolute;top:calc(100% + 6px);right:0;z-index:51;min-width:236px;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:var(--raio-2);box-shadow:var(--sombra-3);padding:var(--esp-1);display:flex;flex-direction:column}
 .userMenuLista button,.userMenuLista a{display:flex;align-items:center;gap:var(--esp-3);width:100%;height:38px;padding:0 var(--esp-3);border:0;border-radius:var(--raio-1);background:none;color:var(--cor-tinta);font:inherit;font-size:13.5px;font-weight:600;text-align:left;cursor:pointer;text-decoration:none}

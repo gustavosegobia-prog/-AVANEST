@@ -1005,7 +1005,8 @@ button:disabled{cursor:not-allowed}
    Antes ele quebrava e empurrava a altura da barra. */
 
 /* Menu do usuario */
-/* Edição nova das Atualizações científicas ainda não aberta neste aparelho. */
+/* Edição nova das Atualizações científicas ainda não aberta neste aparelho
+   (o item da área médica, components/area-medica.tsx). */
 @media(max-width:760px){
   /* Sem teto de largura: a faixa usa o espaço que sobrar entre a marca e o
      menu. Com teto de 48vw ela ficava com menos de dois botões à mostra. */
