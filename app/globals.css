@@ -8460,7 +8460,6 @@ a.fcAtalho{text-decoration:none}
   .atuOutras{display:grid;gap:6px}
   .atuNavegacao .atuTemas,.atuOutras .atuTemas{margin:0 -16px;padding:0 16px 4px}
 }
-.atuAviso{margin:0 2px;max-width:72ch;font-size:13.5px;line-height:1.5;color:var(--cor-tinta-fraca)}
 .atuEspera{display:grid;gap:24px;padding:30px 28px;border-radius:16px;color:#d7e4ef;
   background:radial-gradient(90% 120% at 100% 0%,rgb(67 200 184 / 16%) 0,transparent 60%),var(--avn-navy)}
 .atuEspera h2{margin:0;max-width:22ch;font-size:clamp(26px,3.2vw,38px);line-height:1.1;font-weight:750;letter-spacing:-.025em;

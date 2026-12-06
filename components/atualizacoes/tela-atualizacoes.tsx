@@ -3,7 +3,7 @@ import { Icone } from "@/components/icone";
 import { BlocoDoEstudo, EdicaoCientifica, ancoraDoEstudo } from "./edicao";
 import { MarcarEdicaoLida } from "./edicao-lida";
 import {
-  DIAS_NA_PAGINA, chaveDoSalvo, dataCurta, dataPorExtenso, estudosPorTema, type Edicao, type EstudoDaEdicao,
+  chaveDoSalvo, dataCurta, dataPorExtenso, estudosPorTema, type Edicao, type EstudoDaEdicao,
 } from "@/lib/atualizacoes";
 
 // As revistas que o agente de ciência acompanha (docs/equipe-de-agentes.md).
@@ -135,8 +135,8 @@ export function TelaDeAtualizacoes({
               vazio="Nenhum estudo salvo ainda. Toque em Salvar num estudo para guardá-lo aqui." />
           ) : <EdicaoCientifica edicao={aberta} salvos={salvos} enviar />}
 
-          <div className="atuDepois">
-            {!lista && outras.length > 0 && (
+          {!lista && outras.length > 0 && (
+            <div className="atuDepois">
               <nav className="atuOutras" aria-label="Outras edições">
                 <span className="atuGrupoRotulo">{aberta === atual ? "Edições anteriores" : "Outras edições"}</span>
                 <div className="atuTemas">
@@ -147,12 +147,8 @@ export function TelaDeAtualizacoes({
                   ))}
                 </div>
               </nav>
-            )}
-            <p className="atuAviso">
-              Cada edição fica aqui por {DIAS_NA_PAGINA} dias; o que você salvar continua em Salvos.
-              Os resumos ajudam a acompanhar a literatura e não substituem a leitura do artigo original antes de mudar uma conduta.
-            </p>
-          </div>
+            </div>
+          )}
         </>}
       </main>
     </div>
