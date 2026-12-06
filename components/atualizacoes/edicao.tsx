@@ -7,11 +7,14 @@
 // edição vai para o dono revisar antes de publicar (app/mesa).
 
 import type { Edicao, Estudo } from "@/lib/atualizacoes";
-import { dataPorExtenso, grauDaEvidencia, revistasDa } from "@/lib/atualizacoes";
+import { chaveDoSalvo, dataPorExtenso, grauDaEvidencia, revistasDa } from "@/lib/atualizacoes";
 import { Icone } from "@/components/icone";
+import { BotaoSalvar } from "./botao-salvar";
 
-export function EdicaoCientifica({ edicao, nivel = 2, indice = true }: {
+export function EdicaoCientifica({ edicao, nivel = 2, indice = true, salvos = null }: {
   edicao: Edicao;
+  /** Os estudos que quem lê salvou; null esconde o botão Salvar (a mesa, ou o banco sem a tabela). */
+  salvos?: ReadonlySet<string> | null;
   /** O nível do título da edição (2 na página; 3 dentro da mesa). Os estudos ficam um abaixo. */
   nivel?: 2 | 3;
   /** O índice "Nesta edição" (a prévia da mesa dispensa). */
@@ -55,7 +58,8 @@ export function EdicaoCientifica({ edicao, nivel = 2, indice = true }: {
 
         <ol className="atuEstudos">
           {edicao.estudos.map((e, k) => (
-            <BlocoDoEstudo key={k} estudo={e} numero={k + 1} id={ancora(k)} nivel={nivel === 2 ? 3 : 4} />
+            <BlocoDoEstudo key={k} estudo={e} numero={k + 1} id={ancora(k)} nivel={nivel === 2 ? 3 : 4}
+              salvar={salvos ? { edicaoId: edicao.id, posicao: k, salvo: salvos.has(chaveDoSalvo(edicao.id, k)) } : undefined} />
           ))}
         </ol>
       </div>
@@ -70,12 +74,14 @@ export const ancoraDoEstudo = (edicao: Pick<Edicao, "id">, posicao: number) => `
  * Um estudo: o número, o título, a área, o "Na prática", o resumo e a fonte.
  * Serve à edição e ao filtro por tema, onde `daEdicao` diz de que edição veio.
  */
-export function BlocoDoEstudo({ estudo: e, numero, id, nivel, daEdicao }: {
+export function BlocoDoEstudo({ estudo: e, numero, id, nivel, daEdicao, salvar }: {
   estudo: Estudo;
   numero: number;
   id?: string;
   nivel: 3 | 4;
   daEdicao?: string;
+  /** O botão Salvar, quando quem lê pode salvar. */
+  salvar?: { edicaoId: string; posicao: number; salvo: boolean };
 }) {
   const Titulo = nivel === 3 ? "h3" : "h4";
   const grau = grauDaEvidencia(e.evidencia);
@@ -100,10 +106,15 @@ export function BlocoDoEstudo({ estudo: e, numero, id, nivel, daEdicao }: {
             {e.original && <><cite lang="en">{e.original}</cite><br /></>}
             {[e.autores, [e.revista, e.ano].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
           </p>
-          {e.link && (
-            <a className="atuArtigo" href={e.link} target="_blank" rel="noopener noreferrer">
-              Ler o artigo <Icone nome="avancar" tamanho={15} />
-            </a>
+          {(e.link || salvar) && (
+            <div className="atuAcoes">
+              {salvar && <BotaoSalvar edicaoId={salvar.edicaoId} posicao={salvar.posicao} salvo={salvar.salvo} />}
+              {e.link && (
+                <a className="atuArtigo" href={e.link} target="_blank" rel="noopener noreferrer">
+                  Ler o artigo <Icone nome="avancar" tamanho={15} />
+                </a>
+              )}
+            </div>
           )}
         </div>
       </div>

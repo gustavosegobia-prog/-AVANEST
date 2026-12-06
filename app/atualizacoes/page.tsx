@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { TelaDeAtualizacoes } from "@/components/atualizacoes/tela-atualizacoes";
-import { faltaInstalar, lerEdicao, proximaSegunda } from "@/lib/atualizacoes";
+import { chaveDoSalvo, faltaInstalar, lerEdicao, proximaSegunda } from "@/lib/atualizacoes";
 import { hoje } from "@/lib/data-local";
 
 export const metadata: Metadata = {
@@ -15,8 +15,8 @@ export const metadata: Metadata = {
 // atualizados". A cada 15 dias, os estudos novos em anestesiologia resumidos em
 // português, conferidos por um segundo agente e aprovados pelo dono antes de
 // aparecer aqui (supabase/migrations/202612060001_atualizacoes_e_mesa.sql).
-export default async function AtualizacoesPage({ searchParams }: { searchParams: Promise<{ tema?: string }> }) {
-  const { tema } = await searchParams;
+export default async function AtualizacoesPage({ searchParams }: { searchParams: Promise<{ tema?: string; salvos?: string }> }) {
+  const { tema, salvos: verSalvos } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -35,11 +35,18 @@ export default async function AtualizacoesPage({ searchParams }: { searchParams:
     aguardando = ((mesa ?? []) as Array<{ status: string }>).filter((i) => i.status === "aguardando").length;
   }
 
+  // Os estudos que quem lê salvou (202612060002). Sem a tabela, o botão Salvar
+  // não aparece: anunciar um botão que dá erro é pior que não ter.
+  const { data: salvasDoBanco, error: semSalvos } = await supabase.from("estudos_salvos").select("edicao_id, posicao");
+  const salvos = semSalvos ? null
+    : new Set((salvasDoBanco ?? []).map((l) => chaveDoSalvo(String(l.edicao_id), Number(l.posicao))));
+
   // Sem a migração (faltaInstalar), a tela mostra a espera, como sem edição.
   const publicadas = error && faltaInstalar(error) ? [] : edicoes;
   const dia = hoje();
   return (
     <TelaDeAtualizacoes edicoes={publicadas} aguardando={aguardando} segunda={proximaSegunda(dia)} hoje={dia}
-      tema={typeof tema === "string" ? tema.slice(0, 80) : null} perfilId={user.id} />
+      tema={typeof tema === "string" ? tema.slice(0, 80) : null} perfilId={user.id}
+      salvos={salvos} verSalvos={verSalvos === "1"} />
   );
 }
