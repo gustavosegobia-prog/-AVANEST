@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { TelaDeAtualizacoes } from "@/components/atualizacoes/tela-atualizacoes";
-import { chaveDoSalvo, faltaInstalar, lerEdicao, proximaSegunda } from "@/lib/atualizacoes";
+import { DIAS_NA_PAGINA, chaveDoSalvo, diasAntes, faltaInstalar, lerEdicao, proximaSegunda, type Edicao } from "@/lib/atualizacoes";
 import { hoje } from "@/lib/data-local";
 
 export const metadata: Metadata = {
@@ -16,19 +16,22 @@ export const metadata: Metadata = {
 // português, conferidos por um segundo agente e aprovados pelo dono antes de
 // aparecer aqui (supabase/migrations/202612060001_atualizacoes_e_mesa.sql).
 export default async function AtualizacoesPage({ searchParams }: {
-  searchParams: Promise<{ tema?: string; salvos?: string; edicao?: string; arquivo?: string }>;
+  searchParams: Promise<{ tema?: string; salvos?: string; edicao?: string }>;
 }) {
-  const { tema, salvos: verSalvos, edicao, arquivo } = await searchParams;
+  const { tema, salvos: verSalvos, edicao } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   const { data: perfil } = await supabase.from("perfis").select("status, super_admin").eq("id", user.id).maybeSingle();
   if (!perfil || perfil.status !== "ativo") redirect("/dashboard");
 
-  const { data, error } = await supabase.from("atualizacoes_cientificas")
-    .select("id, semana, titulo, introducao, estudos, status, revisao, publicada_em")
-    // Dois anos de edições quinzenais: nenhuma some quando a nova chega.
-    .eq("status", "publicada").order("semana", { ascending: false }).limit(52);
+  // Só os últimos DIAS_NA_PAGINA dias: o histórico vai se renovando e não
+  // acumula. O banco guarda tudo; a página mostra a janela.
+  const dia = hoje();
+  const COLUNAS = "id, semana, titulo, introducao, estudos, status, revisao, publicada_em";
+  const { data, error } = await supabase.from("atualizacoes_cientificas").select(COLUNAS)
+    .eq("status", "publicada").gte("semana", diasAntes(dia, DIAS_NA_PAGINA))
+    .order("semana", { ascending: false }).limit(12);
   const edicoes = (data ?? []).map((l) => lerEdicao(l as Record<string, unknown>));
 
   // O dono vê quantas entregas esperam por ele.
@@ -44,13 +47,31 @@ export default async function AtualizacoesPage({ searchParams }: {
   const salvos = semSalvos ? null
     : new Set((salvasDoBanco ?? []).map((l) => chaveDoSalvo(String(l.edicao_id), Number(l.posicao))));
 
+  // O que a pessoa salvou de edição que já saiu da página continua em
+  // "Salvos": salvar é justamente guardar.
+  const naPagina = new Set(edicoes.map((e) => e.id));
+  const deFora = [...new Set((salvasDoBanco ?? []).map((l) => String(l.edicao_id)))].filter((id) => !naPagina.has(id));
+  let antigasSalvas: Edicao[] = [];
+  if (deFora.length > 0) {
+    const { data: antigas } = await supabase.from("atualizacoes_cientificas").select(COLUNAS)
+      .eq("status", "publicada").in("id", deFora.slice(0, 100));
+    antigasSalvas = (antigas ?? []).map((l) => lerEdicao(l as Record<string, unknown>));
+  }
+
+  // Sem edição na janela: a espera diz "a primeira" ou "a próxima".
+  let jaTeveEdicao = false;
+  if (edicoes.length === 0 && !error) {
+    const { count } = await supabase.from("atualizacoes_cientificas")
+      .select("id", { count: "exact", head: true }).eq("status", "publicada");
+    jaTeveEdicao = (count ?? 0) > 0;
+  }
+
   // Sem a migração (faltaInstalar), a tela mostra a espera, como sem edição.
   const publicadas = error && faltaInstalar(error) ? [] : edicoes;
-  const dia = hoje();
   return (
     <TelaDeAtualizacoes edicoes={publicadas} aguardando={aguardando} segunda={proximaSegunda(dia)} hoje={dia}
       tema={typeof tema === "string" ? tema.slice(0, 80) : null} perfilId={user.id}
-      salvos={salvos} verSalvos={verSalvos === "1"} verArquivo={arquivo === "1"}
+      salvos={salvos} verSalvos={verSalvos === "1"} antigasSalvas={antigasSalvas} jaTeveEdicao={jaTeveEdicao}
       edicaoEscolhida={typeof edicao === "string" && /^[0-9a-f-]{36}$/i.test(edicao) ? edicao : null} />
   );
 }

@@ -3,7 +3,7 @@ import { Icone } from "@/components/icone";
 import { BlocoDoEstudo, EdicaoCientifica, ancoraDoEstudo } from "./edicao";
 import { MarcarEdicaoLida } from "./edicao-lida";
 import {
-  chaveDoSalvo, dataPorExtenso, estudosPorTema, revistasDa, type Edicao, type EstudoDaEdicao,
+  DIAS_NA_PAGINA, chaveDoSalvo, dataCurta, dataPorExtenso, estudosPorTema, type Edicao, type EstudoDaEdicao,
 } from "@/lib/atualizacoes";
 
 // As revistas que o agente de ciência acompanha (docs/equipe-de-agentes.md).
@@ -15,25 +15,26 @@ const REVISTAS = [
   "Journal of Clinical Anesthesia",
 ];
 
-/** Quantas edições anteriores aparecem no pé da edição; o resto, em "Edições anteriores". */
-const NO_PE = 4;
-
 /**
  * A tela das Atualizações científicas, só o desenho: a página
  * (app/atualizacoes) busca as edições e entrega aqui.
  *
- * Nenhuma edição some: a nova entra no alto e as outras ficam em "Edições
- * anteriores" (?arquivo=1), cada uma com endereço próprio (?edicao=<id>).
- * Com `tema` (?tema=), a tela mostra os estudos daquele tema em todas as
- * edições (lib/atualizacoes.ts, temasDoEstudo); com `verSalvos` (?salvos=1),
- * os que quem lê salvou.
+ * O histórico vai se renovando: a página mostra as edições dos últimos
+ * DIAS_NA_PAGINA dias, cada uma num botão de data (?edicao=<id>). Com `tema`
+ * (?tema=), os estudos daquele tema nessas edições (lib/atualizacoes.ts,
+ * temasDoEstudo); com `verSalvos` (?salvos=1), os que quem lê salvou,
+ * inclusive de edição que já saiu da página.
  */
 export function TelaDeAtualizacoes({
   edicoes, aguardando, segunda, hoje, tema = null, perfilId = "", salvos = null, verSalvos = false,
-  edicaoEscolhida = null, verArquivo = false,
+  edicaoEscolhida = null, antigasSalvas = [], jaTeveEdicao = false,
 }: {
-  /** As publicadas, da mais nova para a mais antiga. */
+  /** As publicadas na janela de DIAS_NA_PAGINA dias, da mais nova para a mais antiga. */
   edicoes: Edicao[];
+  /** Edições que já saíram da página mas têm estudo salvo por quem lê. */
+  antigasSalvas?: Edicao[];
+  /** Já houve edição (fora da janela): a espera diz "a próxima", não "a primeira". */
+  jaTeveEdicao?: boolean;
   /** Entregas esperando o dono (0 para quem não é o dono). */
   aguardando: number;
   /** A próxima segunda-feira e o dia de hoje, "AAAA-MM-DD". */
@@ -48,21 +49,17 @@ export function TelaDeAtualizacoes({
   verSalvos?: boolean;
   /** Uma edição anterior aberta pelo endereço (?edicao=). */
   edicaoEscolhida?: string | null;
-  /** A lista de todas as edições (?arquivo=1). */
-  verArquivo?: boolean;
 }) {
-  const [atual, ...anteriores] = edicoes;
+  const [atual] = edicoes;
   const aberta = (edicaoEscolhida && edicoes.find((e) => e.id === edicaoEscolhida)) || atual;
   const temas = estudosPorTema(edicoes);
   const filtro = tema ? temas.find((t) => t.tema === tema) ?? null : null;
   const guardados: EstudoDaEdicao[] = salvos
-    ? edicoes.flatMap((edicao) => edicao.estudos.map((estudo, posicao) => ({ estudo, edicao, posicao })))
+    ? [...edicoes, ...antigasSalvas].flatMap((edicao) => edicao.estudos.map((estudo, posicao) => ({ estudo, edicao, posicao })))
       .filter((x) => salvos.has(chaveDoSalvo(x.edicao.id, x.posicao)))
     : [];
   const mostraSalvos = Boolean(salvos) && verSalvos;
-  const mostraArquivo = verArquivo && !mostraSalvos;
-  const lista = mostraArquivo ? null : mostraSalvos ? guardados : filtro?.estudos ?? null;
-  const naAnterior = !mostraArquivo && !lista && aberta !== atual;
+  const lista = mostraSalvos ? guardados : filtro?.estudos ?? null;
   const outras = edicoes.filter((e) => e !== aberta);
   return (
     <div className="fcFundo temaApp">
@@ -86,7 +83,7 @@ export function TelaDeAtualizacoes({
         {!atual ? (
           <section className="atuEspera" aria-labelledby="atu-espera">
             <div>
-              <h2 id="atu-espera">A primeira edição chega {segunda === hoje ? "hoje" : `segunda-feira, ${dataPorExtenso(segunda).replace(/ de \d{4}$/, "")}`}</h2>
+              <h2 id="atu-espera">A {jaTeveEdicao ? "próxima" : "primeira"} edição chega {segunda === hoje ? "hoje" : `segunda-feira, ${dataCurta(segunda)}`}</h2>
               <ul>
                 <li><strong>O que importa da quinzena.</strong> Ensaios clínicos, metanálises e diretrizes, escolhidos pelo impacto na prática.</li>
                 <li><strong>Em português, com os números.</strong> O resultado principal, o que muda na sala e o nível de evidência.</li>
@@ -100,37 +97,39 @@ export function TelaDeAtualizacoes({
           </section>
         ) : <>
           {perfilId && <MarcarEdicaoLida perfilId={perfilId} id={atual.id} />}
-          <nav className="atuTemas" aria-label="Edições e temas">
-            <Link href="/atualizacoes" aria-current={!lista && !mostraArquivo && !naAnterior ? "page" : undefined}>
-              Edição mais recente
-            </Link>
-            {anteriores.length > 0 && (
-              <Link href="/atualizacoes?arquivo=1" aria-current={mostraArquivo || naAnterior ? "page" : undefined}>
-                <Icone nome="calendario" tamanho={15} /> Edições anteriores <span>{anteriores.length}</span>
-              </Link>
+          <nav className="atuNavegacao" aria-label="Edições e temas">
+            <div className="atuGrupo">
+              <span className="atuGrupoRotulo">Edições</span>
+              <div className="atuTemas">
+                {edicoes.map((e) => (
+                  <Link key={e.id} href={e === atual ? "/atualizacoes" : `/atualizacoes?edicao=${e.id}`}
+                    aria-current={!lista && e === aberta ? "page" : undefined}>
+                    {dataCurta(e.semana)}{e === atual && <span>mais recente</span>}
+                  </Link>
+                ))}
+                {(guardados.length > 0 || mostraSalvos) && (
+                  <Link href="/atualizacoes?salvos=1" aria-current={mostraSalvos ? "page" : undefined}>
+                    <Icone nome="estrela" tamanho={15} /> Salvos <span>{guardados.length}</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+            {temas.length > 1 && (
+              <div className="atuGrupo">
+                <span className="atuGrupoRotulo">Temas</span>
+                <div className="atuTemas">
+                  {temas.map((t) => (
+                    <Link key={t.tema} href={`/atualizacoes?tema=${encodeURIComponent(t.tema)}`}
+                      aria-current={!mostraSalvos && filtro?.tema === t.tema ? "page" : undefined}>
+                      {t.tema} <span>{t.estudos.length}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
             )}
-            {(guardados.length > 0 || mostraSalvos) && (
-              <Link href="/atualizacoes?salvos=1" aria-current={mostraSalvos ? "page" : undefined}>
-                <Icone nome="estrela" tamanho={15} /> Salvos <span>{guardados.length}</span>
-              </Link>
-            )}
-            {temas.length > 1 && temas.map((t) => (
-              <Link key={t.tema} href={`/atualizacoes?tema=${encodeURIComponent(t.tema)}`}
-                aria-current={!mostraSalvos && !mostraArquivo && filtro?.tema === t.tema ? "page" : undefined}>
-                {t.tema} <span>{t.estudos.length}</span>
-              </Link>
-            ))}
           </nav>
 
-          {mostraArquivo ? (
-            <section className="atuFiltro" aria-labelledby="atu-filtro">
-              <div className="atuFiltroTopo">
-                <h2 id="atu-filtro">Todas as edições</h2>
-                <p>{edicoes.length === 1 ? "1 edição" : `${edicoes.length} edições`}, da mais nova para a mais antiga</p>
-              </div>
-              <ListaDeEdicoes edicoes={edicoes} maisRecente={atual.id} />
-            </section>
-          ) : lista ? (
+          {lista ? (
             <ListaDeEstudos
               titulo={mostraSalvos ? "Seus estudos salvos" : filtro!.tema}
               itens={lista} salvos={salvos}
@@ -138,48 +137,26 @@ export function TelaDeAtualizacoes({
           ) : <EdicaoCientifica edicao={aberta} salvos={salvos} enviar />}
 
           <div className="atuDepois">
-            {!mostraArquivo && outras.length > 0 && (
-              <section className="atuAnteriores" aria-labelledby="atu-anteriores">
-                <h2 id="atu-anteriores">{naAnterior ? "Outras edições" : "Edições anteriores"}</h2>
-                <ListaDeEdicoes edicoes={outras.slice(0, NO_PE)} maisRecente={atual.id} />
-                {outras.length > NO_PE && (
-                  <Link href="/atualizacoes?arquivo=1" className="atuVerTodas">
-                    Ver todas as {edicoes.length} edições <Icone nome="avancar" tamanho={15} />
-                  </Link>
-                )}
-              </section>
+            {!lista && outras.length > 0 && (
+              <nav className="atuOutras" aria-label="Outras edições">
+                <span className="atuGrupoRotulo">{aberta === atual ? "Edições anteriores" : "Outras edições"}</span>
+                <div className="atuTemas">
+                  {outras.map((e) => (
+                    <Link key={e.id} href={e === atual ? "/atualizacoes" : `/atualizacoes?edicao=${e.id}`}>
+                      <Icone nome="calendario" tamanho={15} /> {dataPorExtenso(e.semana)}
+                    </Link>
+                  ))}
+                </div>
+              </nav>
             )}
-            <p className="atuAviso">Os resumos ajudam a acompanhar a literatura e não substituem a leitura do artigo original antes de mudar uma conduta.</p>
+            <p className="atuAviso">
+              Cada edição fica aqui por {DIAS_NA_PAGINA} dias; o que você salvar continua em Salvos.
+              Os resumos ajudam a acompanhar a literatura e não substituem a leitura do artigo original antes de mudar uma conduta.
+            </p>
           </div>
         </>}
       </main>
     </div>
-  );
-}
-
-/** As edições em linhas: a data, o título, quantos estudos e de que revistas. Cada uma abre no próprio endereço. */
-function ListaDeEdicoes({ edicoes, maisRecente }: { edicoes: Edicao[]; maisRecente: string }) {
-  return (
-    <ol className="atuArquivo">
-      {edicoes.map((e) => {
-        const revistas = revistasDa(e);
-        return (
-          <li key={e.id}>
-            <Link href={e.id === maisRecente ? "/atualizacoes" : `/atualizacoes?edicao=${e.id}`}>
-              <span className="atuArquivoData">
-                {dataPorExtenso(e.semana)}{e.id === maisRecente && <b>Mais recente</b>}
-              </span>
-              <strong>{e.titulo}</strong>
-              <span className="atuArquivoMeta">
-                {e.estudos.length === 1 ? "1 estudo" : `${e.estudos.length} estudos`}
-                {revistas.length > 0 && ` · ${revistas.slice(0, 3).join(", ")}${revistas.length > 3 ? " e outras" : ""}`}
-              </span>
-              <Icone nome="avancar" tamanho={18} />
-            </Link>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 

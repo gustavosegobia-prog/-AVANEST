@@ -8422,7 +8422,7 @@ a.fcAtalho{text-decoration:none}
 .atuEnviarMenu svg{color:var(--cor-marca)}
 .atuSalvarErro{flex-basis:100%;font-size:13px;color:var(--cor-perigo)}
 .atuFiltroVazio{margin:16px 0 0;padding:20px;border:1px dashed var(--cor-borda-forte);border-radius:12px;font-size:15px;color:var(--cor-tinta-fraca)}
-.atuDepois{margin-top:36px}
+.atuDepois{display:grid;gap:20px;margin-top:32px}
 /* O filtro por tema (?tema=): botões no alto e, escolhido um tema, os estudos
    dele em todas as edições, na mesma folha. No celular os botões correm de
    lado, numa linha só. */
@@ -8447,25 +8447,20 @@ a.fcAtalho{text-decoration:none}
   .atuTemas{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 18px;padding:0 16px 4px;scrollbar-width:none}
   .atuTemas::-webkit-scrollbar{display:none}
 }
-.atuAnteriores h2{margin:0 2px 10px;font-size:18px;color:var(--cor-tinta-forte)}
-/* As edições em linhas (o histórico): data, título, estudos e revistas, e a
-   seta. Nenhuma edição some quando a nova chega. */
-.atuArquivo{list-style:none;margin:0;padding:4px 0;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:16px}
-.atuFiltro .atuArquivo{margin-top:16px}
-.atuArquivo li+li{border-top:1px solid var(--cor-borda)}
-.atuArquivo a{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;row-gap:3px;align-items:center;padding:16px 20px;
-  color:var(--cor-tinta);text-decoration:none;transition:background .15s ease}
-.atuArquivo a:hover{background:var(--cor-superficie-suave)}
-.atuArquivo a>*{grid-column:1}
-.atuArquivo a>svg{grid-column:2;grid-row:1/span 3;color:var(--cor-marca)}
-.atuArquivoData{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--cor-tinta-fraca)}
-.atuArquivoData b{padding:1px 8px;border-radius:999px;background:var(--cor-marca-suave);color:var(--cor-marca-forte);font-size:11.5px;font-weight:700}
-.atuArquivo strong{font-size:16.5px;line-height:1.35;font-weight:700;color:var(--cor-tinta-forte);text-wrap:balance}
-.atuArquivoMeta{font-size:13.5px;color:var(--cor-tinta-fraca)}
-.atuVerTodas{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:6px;padding:0 4px;
-  font-size:14.5px;font-weight:650;color:var(--cor-marca-forte);text-decoration:none}
-.atuVerTodas:hover{text-decoration:underline;text-underline-offset:3px}
-.atuAviso{margin:28px 2px 0;max-width:72ch;font-size:13.5px;line-height:1.5;color:var(--cor-tinta-fraca)}
+/* A navegação: as edições da janela por data e os temas, cada grupo com o
+   seu rótulo. No pé, as outras edições também por data. */
+.atuNavegacao{display:grid;gap:10px;margin:0 0 22px}
+.atuNavegacao .atuTemas{margin:0}
+.atuGrupo{display:flex;align-items:center;gap:12px;min-width:0}
+.atuGrupoRotulo{flex:none;min-width:64px;font-size:13px;font-weight:700;color:var(--cor-tinta-fraca)}
+.atuOutras{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
+.atuOutras .atuTemas{margin:0}
+@media(max-width:560px){
+  .atuGrupo{display:grid;gap:6px}
+  .atuOutras{display:grid;gap:6px}
+  .atuNavegacao .atuTemas,.atuOutras .atuTemas{margin:0 -16px;padding:0 16px 4px}
+}
+.atuAviso{margin:0 2px;max-width:72ch;font-size:13.5px;line-height:1.5;color:var(--cor-tinta-fraca)}
 .atuEspera{display:grid;gap:24px;padding:30px 28px;border-radius:16px;color:#d7e4ef;
   background:radial-gradient(90% 120% at 100% 0%,rgb(67 200 184 / 16%) 0,transparent 60%),var(--avn-navy)}
 .atuEspera h2{margin:0;max-width:22ch;font-size:clamp(26px,3.2vw,38px);line-height:1.1;font-weight:750;letter-spacing:-.025em;

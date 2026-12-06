@@ -305,3 +305,21 @@ export function textoParaEnviar(e: { titulo: string; pratica: string; link: stri
     `Resumo em português no AVANEST: ${e.endereco}`,
   ].filter(Boolean).join("\n\n");
 }
+
+/**
+ * Quantos dias uma edição fica na página. O histórico vai se renovando e não
+ * acumula (pedido de 06/12/2026): com edições a cada 15 dias, ficam três. O
+ * que a pessoa salvou continua em "Salvos" depois do prazo.
+ */
+export const DIAS_NA_PAGINA = 45;
+
+/** "AAAA-MM-DD" de n dias antes de `dia`. */
+export function diasAntes(dia: string, n: number): string {
+  const d = new Date(`${dia}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** "7 de dezembro" (sem o ano): o nome da edição nos botões de data. */
+export const dataCurta = (dia: string) => dataPorExtenso(dia).replace(/ de \d{4}$/, "");

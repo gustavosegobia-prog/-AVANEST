@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { estudosPorTema, textoParaEnviar, faltaInstalar, lerEdicao, lerItemDaMesa, linkDoEstudo, linkSeguro, nomeDaSemana, temasDoEstudo } from "./atualizacoes.ts";
+import { dataCurta, diasAntes, estudosPorTema, textoParaEnviar, faltaInstalar, lerEdicao, lerItemDaMesa, linkDoEstudo, linkSeguro, nomeDaSemana, temasDoEstudo } from "./atualizacoes.ts";
 
 // Atualizações científicas e a mesa de aprovação (06/12/2026). O JSON vem de
 // um agente: nada dele vira link sem passar pelo filtro. Dados fictícios.
@@ -123,4 +123,17 @@ test("enviar um estudo: título, na prática, o artigo aberto e o resumo no AVAN
     + "\n\nResumo em português no AVANEST: https://www.avanest.com.br/atualizacoes?edicao=a1#estudo-a1-1");
   assert.doesNotMatch(textoParaEnviar({ titulo: "X", pratica: "", link: null, endereco: "https://a.b/c" }), /Artigo:|Na prática:/,
     "sem link e sem na prática, só o que existe");
+});
+
+test("a janela da página: 45 dias para trás, e a data curta dos botões", () => {
+  assert.equal(diasAntes("2026-12-07", 45), "2026-10-23");
+  assert.equal(diasAntes("2026-03-01", 1), "2026-02-28");
+  assert.equal(diasAntes("ontem", 1), "");
+  assert.equal(dataCurta("2026-12-07"), "7 de dezembro");
+});
+
+test("a página só busca a janela de dias e mantém os salvos de fora dela", () => {
+  const pagina = fs.readFileSync(new URL("../app/atualizacoes/page.tsx", import.meta.url), "utf8");
+  assert.match(pagina, /\.gte\("semana", diasAntes\(dia, DIAS_NA_PAGINA\)\)/);
+  assert.match(pagina, /antigasSalvas/);
 });
