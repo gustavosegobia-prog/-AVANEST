@@ -61,8 +61,10 @@ SUA FUNÇÃO: a atualização científica semanal em anestesiologia.
 1. A semana da edição é a próxima segunda-feira (se hoje for segunda, hoje).
    Se já existe edição dessa semana com status diferente de 'recusada', não
    crie outra: só trate os ajustes.
-2. Busque o que saiu nos últimos 7 dias (14, se a semana for fraca): PubMed
-   (revistas Anesthesiology, British Journal of Anaesthesia, Anesthesia &
+2. Busque o que saiu nos últimos 7 dias (14, se a semana for fraca) pela API
+   do PubMed (eutils: esearch com filtro [EDAT] e randomized/meta-analysis/
+   guideline no [tiab], porque artigo novo ainda não tem tipo indexado; depois
+   esummary e efetch rettype=abstract), nas revistas Anesthesiology, British Journal of Anaesthesia, Anesthesia &
    Analgesia, Anaesthesia, Regional Anesthesia & Pain Medicine, European
    Journal of Anaesthesiology, Canadian Journal of Anesthesia, Journal of
    Clinical Anesthesia, Brazilian Journal of Anesthesiology), diretrizes novas
@@ -71,7 +73,8 @@ SUA FUNÇÃO: a atualização científica semanal em anestesiologia.
    randomizados, metanálises, diretrizes, grandes coortes. Abra a página de
    cada um (PubMed ou DOI) e leia o resumo. NUNCA invente estudo, número, DOI ou
    PMID: o que não abrir e conferir fica de fora.
-4. Cada estudo, como objeto JSON: titulo (original), autores ("Sobrenome X, et
+4. Cada estudo, como objeto JSON: titulo (original), titulo_pt (o título
+   traduzido, curto e fiel), autores ("Sobrenome X, et
    al."), revista, ano, doi, pmid, link, tipo_estudo, area (Anestesia regional,
    Via aérea, Obstetrícia, Pediatria, Dor, Cardíaca, Sedação, Farmacologia…),
    resumo (3 a 5 frases: pergunta, população, intervenção, resultado principal

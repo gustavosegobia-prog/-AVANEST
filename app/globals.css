@@ -8338,7 +8338,7 @@ a.fcAtalho{text-decoration:none}
 .semNetAcoes{display:flex;margin-top:20px}
 /* ATUALIZAÇÕES CIENTÍFICAS (app/atualizacoes) e a MESA DE APROVAÇÃO (app/mesa):
    uma coluna de leitura, um cartão por estudo ou por entrega. */
-.atuPagina,.mesaPagina{max-width:820px}
+.fcPagina.atuPagina,.fcPagina.mesaPagina{max-width:820px}
 .atuTitulo{flex-direction:column;align-items:flex-start;gap:0}
 .atuEdicao header{margin:8px 2px 14px}
 .atuEdicao h2,.atuEdicao h3{margin:2px 0 8px;font-size:clamp(20px,2.6vw,26px);line-height:1.2;color:var(--cor-tinta-forte);letter-spacing:-.015em}
@@ -8350,6 +8350,7 @@ a.fcAtalho{text-decoration:none}
 .atuEstudo p{margin:0 0 8px;font-size:15px;line-height:1.55;color:var(--cor-tinta)}
 .atuOnde{font-size:12.5px!important;font-weight:600;color:var(--cor-tinta-fraca)!important}
 .atuAutores{font-size:13px!important;color:var(--cor-tinta-fraca)!important}
+.atuOriginal{font-size:13px!important;font-style:italic;color:var(--cor-tinta-fraca)!important}
 .atuMuda{margin:10px 0;padding:10px 14px;border-left:3px solid var(--cor-marca);background:var(--cor-marca-suave);border-radius:0 10px 10px 0}
 .atuMuda strong{display:block;font-size:13px;color:var(--cor-tinta-forte)}
 .atuMuda p{margin:4px 0 0}
