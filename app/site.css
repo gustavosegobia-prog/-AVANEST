@@ -4225,8 +4225,8 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* O filtro por tema (?tema=): botões no alto e, escolhido um tema, os estudos
    dele em todas as edições, na mesma folha. No celular os botões correm de
    lado, numa linha só. */
-/* As edições em linhas (o histórico): data, título, estudos e revistas, e a
-   seta. Nenhuma edição some quando a nova chega. */
+/* A navegação: as edições da janela por data e os temas, cada grupo com o
+   seu rótulo. No pé, as outras edições também por data. */
 /* A MESA (app/mesa): uma caixa de entrada. No computador, a fila à
    esquerda (fixa ao rolar) e a entrega aberta à direita numa folha, com a
    barra "Ao aprovar" e os botões presa no rodapé da tela enquanto se lê. No
