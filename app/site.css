@@ -4213,8 +4213,13 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* Em andamento e encerradas */
 /* A tela sem internet (app/sem-internet): o título com a explicação embaixo,
    a lista das fichas guardadas no aparelho e o "Tentar de novo", numa coluna. */
-/* ATUALIZAÇÕES CIENTÍFICAS (app/atualizacoes) e a MESA DE APROVAÇÃO (app/mesa):
-   uma coluna de leitura, um cartão por estudo ou por entrega. */
+/* ATUALIZAÇÕES CIENTÍFICAS (app/atualizacoes): página de leitura. A capa da
+   edição no azul-marinho da marca, o índice e um bloco por estudo separado por
+   linhas finas — leitura contínua, não uma pilha de cartões iguais. Cada
+   estudo abre pelo "Na prática"; os números e a fonte vêm depois. */
+/* A MESA (app/mesa): um cartão por entrega, na ordem da decisão — de quem é,
+   o que é, o que acontece ao aprovar, o que foi feito, o que está recolhido e
+   os botões. Pensada para o celular: toque cheio, texto longo fechado. */
 /* O aviso do que ficou no aparelho (components/evolucao/pendencias-do-aparelho.tsx). */
 /* A escala sem internet: um dia por cartão, um plantão (ou consulta) por linha. */
 

@@ -133,6 +133,10 @@ export type ItemDaMesa = {
   /** Texto livre da entrega (anúncios, software, design). */
   detalhes: string;
   edicaoId: string | null;
+  /** A campanha de e-mail no Brevo (o executor agenda o envio ao aprovar). */
+  campanhaDeEmail: number | null;
+  /** O que o próprio agente disse que acontece ao aprovar, quando disse. */
+  aoAprovar: string;
 };
 
 export function lerItemDaMesa(l: Record<string, unknown>): ItemDaMesa {
@@ -160,9 +164,77 @@ export function lerItemDaMesa(l: Record<string, unknown>): ItemDaMesa {
     }).filter((p) => p.texto || p.imagem),
     detalhes: texto(c.texto, 8000),
     edicaoId: /^[0-9a-f-]{36}$/i.test(edicao) ? edicao : null,
+    campanhaDeEmail: Number.isInteger(Number(c.brevo_campanha_id)) && Number(c.brevo_campanha_id) > 0 ? Number(c.brevo_campanha_id) : null,
+    aoAprovar: texto(c.ao_aprovar, 300),
   };
+}
+
+/**
+ * A frase que decide: o que acontece quando o dono toca em Aprovar. Vem do
+ * agente quando ele disse; senão, da regra de cada agente
+ * (docs/equipe-de-agentes.md, o executor).
+ */
+export function efeitoDaAprovacao(i: Pick<ItemDaMesa, "agente" | "edicaoId" | "campanhaDeEmail" | "aoAprovar">): string {
+  if (i.aoAprovar) return i.aoAprovar;
+  if (i.agente === "ciencia" && i.edicaoId) return "A edição aparece na hora em Atualizações científicas, para todos os clientes.";
+  if (i.agente === "ciencia" && i.campanhaDeEmail) return "O e-mail é agendado no Brevo para a lista Usuários AVANEST, às 9h da manhã seguinte.";
+  if (i.agente === "redes") return "Os posts ficam liberados para você publicar nas redes.";
+  if (i.agente === "anuncios") return "A campanha é ativada na Meta e começa a usar o orçamento.";
+  if (i.agente === "software") return "A mudança entra no site na manhã seguinte.";
+  return "O agente executa na próxima rodada.";
+}
+
+/** "hoje, 14:17", "ontem, 09:02" ou "04/12, 18:30", no horário de Brasília. */
+export function quandoFoi(iso: string, agora: Date = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const dia = (x: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(x);
+  const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(d);
+  if (dia(d) === dia(agora)) return `hoje, ${hora}`;
+  if (dia(d) === dia(new Date(agora.getTime() - 86400000))) return `ontem, ${hora}`;
+  const data = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(d);
+  return `${data}, ${hora}`;
 }
 
 /** A tabela ainda não existe no banco (migração por aplicar). */
 export const faltaInstalar = (e: { code?: string; message?: string } | null | undefined) =>
   Boolean(e) && /PGRST20[25]|42P01|42883|does not exist|Could not find/i.test(`${e?.code ?? ""} ${e?.message ?? ""}`);
+
+export type GrauDeEvidencia = { nivel: "alta" | "moderada" | "baixa" | "muito-baixa" | null; rotulo: string; detalhe: string };
+
+/**
+ * "Alta: ensaio randomizado…" vira o selo (Alta) e o detalhe. O agente
+ * escreve o grau no começo; o que não começa por um grau conhecido fica só
+ * como texto, sem selo.
+ */
+export function grauDaEvidencia(texto: string): GrauDeEvidencia {
+  const t = texto.trim();
+  const [cabeca, ...resto] = t.split(":");
+  const detalhe = resto.join(":").trim();
+  const c = cabeca.trim().toLowerCase();
+  const nivel = c.startsWith("muito baixa") ? "muito-baixa"
+    : c.startsWith("alta") ? "alta"
+    : c.startsWith("moderada") ? "moderada"
+    : c.startsWith("baixa") ? "baixa" : null;
+  if (!nivel || !detalhe) return { nivel: null, rotulo: "", detalhe: t };
+  return { nivel, rotulo: cabeca.trim(), detalhe };
+}
+
+/** As revistas da edição, sem repetir, na ordem em que aparecem. */
+export const revistasDa = (e: Pick<Edicao, "estudos">) => [...new Set(e.estudos.map((x) => x.revista).filter(Boolean))];
+
+/** A próxima segunda-feira a partir de um dia "AAAA-MM-DD" (o próprio dia, se for segunda). */
+export function proximaSegunda(dia: string): string {
+  const d = new Date(`${dia}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+/** "7 de dezembro de 2026". */
+export function dataPorExtenso(dia: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dia);
+  if (!m) return "";
+  return new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12)));
+}
