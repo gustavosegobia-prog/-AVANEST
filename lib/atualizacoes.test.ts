@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { faltaInstalar, lerEdicao, lerItemDaMesa, linkDoEstudo, linkSeguro, nomeDaSemana } from "./atualizacoes.ts";
+import { estudosPorTema, faltaInstalar, lerEdicao, lerItemDaMesa, linkDoEstudo, linkSeguro, nomeDaSemana, temasDoEstudo } from "./atualizacoes.ts";
 
 // Atualizações científicas e a mesa de aprovação (06/12/2026). O JSON vem de
 // um agente: nada dele vira link sem passar pelo filtro. Dados fictícios.
@@ -82,4 +82,25 @@ test("mesa: só o dono decide, e a edição só aparece depois de aprovada", { s
     const corpo = sql.slice(sql.indexOf(`function public.${f}(`));
     assert.match(corpo.slice(0, 600), /if not public\.e_super_admin\(\) then raise exception 'SO_SUPER_ADMIN'/, f);
   }
+});
+
+test("temas: a área livre do agente cai em poucos temas fixos, às vezes em dois", () => {
+  assert.deepEqual(temasDoEstudo({ area: "Obstetrícia e raquianestesia" }), ["Anestesia regional", "Obstetrícia"]);
+  assert.deepEqual(temasDoEstudo({ area: "Anestesia regional" }), ["Anestesia regional"]);
+  assert.deepEqual(temasDoEstudo({ area: "Bloqueio neuromuscular" }), ["Bloqueio neuromuscular"], "não é bloqueio regional");
+  assert.deepEqual(temasDoEstudo({ area: "Náusea e vômito pós-operatórios" }), ["Náusea e vômito"]);
+  assert.deepEqual(temasDoEstudo({ area: "Pré-medicação" }), ["Farmacologia"]);
+  assert.deepEqual(temasDoEstudo({ area: "Cardiovascular" }), ["Cardiovascular"]);
+  assert.deepEqual(temasDoEstudo({ area: "Anestesia geral e analgesia" }), ["Dor e analgesia"]);
+  assert.deepEqual(temasDoEstudo({ area: "neuroanestesia" }), ["Neuroanestesia"], "fora dos temas: a área como veio");
+  assert.deepEqual(temasDoEstudo({ area: "" }), []);
+});
+
+test("temas: estudos de todas as edições, o tema mais frequente primeiro", () => {
+  const estudo = (titulo: string, area: string) => ({ titulo, area, resumo: "Resumo fictício." });
+  const nova = lerEdicao({ id: "a1", semana: "2026-12-21", titulo: "Nova", estudos: [estudo("A", "Obstetrícia"), estudo("B", "Anestesia regional")] });
+  const velha = lerEdicao({ id: "b2", semana: "2026-12-07", titulo: "Velha", estudos: [estudo("C", "Obstetrícia e raquianestesia")] });
+  const temas = estudosPorTema([nova, velha]);
+  assert.deepEqual(temas.map((t) => [t.tema, t.estudos.length]), [["Anestesia regional", 2], ["Obstetrícia", 2]]);
+  assert.deepEqual(temas[1].estudos.map((x) => [x.estudo.titulo, x.edicao.id, x.posicao]), [["A", "a1", 0], ["C", "b2", 0]]);
 });

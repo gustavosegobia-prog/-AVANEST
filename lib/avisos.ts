@@ -26,7 +26,7 @@ export type TipoDeAviso =
   | "troca_pedida" | "troca_resolvida" | "chat" | "suporte"
   | "a_faturar" | "a_receber"
   | "plantao_a_faturar" | "plantao_a_receber" | "a_confirmar"
-  | "escala_publicada";
+  | "escala_publicada" | "edicao_cientifica";
 
 export type Aviso = {
   /** Estável entre recargas: é o id da linha que originou o aviso. */
@@ -37,7 +37,7 @@ export type Aviso = {
   /** ISO. Ordena a lista e decide o que é novo. */
   quando: string;
   /** Para onde o clique leva. */
-  area: "plantoes" | "chat" | "suporte" | "producao";
+  area: "plantoes" | "chat" | "suporte" | "producao" | "atualizacoes";
   /**
    * Pede uma resposta sua, ou só informa?
    *
@@ -440,6 +440,35 @@ export function escalaPublicada(entrada: {
           : contar(quantos, "plantão seu", "plantões seus"),
       };
     });
+}
+
+/** Por quantos dias a edição nova ainda vira aviso para quem não abriu o sino. */
+export const DIAS_DA_EDICAO_NOVA = 15;
+
+/**
+ * A edição nova das Atualizações científicas (app/atualizacoes): notícia, não
+ * tarefa. Aparece quando foi publicada depois da última vez que a pessoa abriu
+ * o sino, e só a mais recente — quem chega hoje não precisa saber da edição de
+ * três meses atrás. Passados DIAS_DA_EDICAO_NOVA, a próxima já está chegando.
+ */
+export function edicaoCientificaNova(entrada: {
+  edicao: { id: string; titulo: string; publicada_em: string | null } | null;
+  vistoEm: string | null;
+  /** "AAAA-MM-DD", no fuso de São Paulo. */
+  hoje: string;
+}): Aviso[] {
+  const e = entrada.edicao;
+  if (!e?.publicada_em) return [];
+  if (entrada.vistoEm && e.publicada_em <= entrada.vistoEm) return [];
+  const limite = new Date(`${entrada.hoje}T12:00:00Z`);
+  limite.setUTCDate(limite.getUTCDate() - DIAS_DA_EDICAO_NOVA);
+  if (e.publicada_em.slice(0, 10) < limite.toISOString().slice(0, 10)) return [];
+  return [{
+    id: `edicao-${e.id}`, tipo: "edicao_cientifica", area: "atualizacoes", acao: false,
+    quando: e.publicada_em,
+    titulo: "Nova edição das Atualizações científicas",
+    detalhe: e.titulo,
+  }];
 }
 
 /**
