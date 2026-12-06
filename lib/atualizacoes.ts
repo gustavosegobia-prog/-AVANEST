@@ -291,3 +291,17 @@ export function estudosPorTema(edicoes: Edicao[]): Array<{ tema: string; estudos
 
 /** A chave de um estudo salvo (estudos_salvos): "<id da edição>:<posição>". */
 export const chaveDoSalvo = (edicaoId: string, posicao: number) => `${edicaoId}:${posicao}`;
+
+/**
+ * O texto que vai quando o cliente envia um estudo (WhatsApp, e-mail, o
+ * compartilhar do celular): o título, o "Na prática", o artigo original
+ * (aberto para quem receber) e o resumo no AVANEST (para quem tem conta).
+ */
+export function textoParaEnviar(e: { titulo: string; pratica: string; link: string | null; endereco: string }): string {
+  return [
+    e.titulo,
+    e.pratica && `Na prática: ${e.pratica}`,
+    e.link && `Artigo: ${e.link}`,
+    `Resumo em português no AVANEST: ${e.endereco}`,
+  ].filter(Boolean).join("\n\n");
+}
