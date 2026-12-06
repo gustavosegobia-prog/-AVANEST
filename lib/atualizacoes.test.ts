@@ -104,3 +104,12 @@ test("temas: estudos de todas as edições, o tema mais frequente primeiro", () 
   assert.deepEqual(temas.map((t) => [t.tema, t.estudos.length]), [["Anestesia regional", 2], ["Obstetrícia", 2]]);
   assert.deepEqual(temas[1].estudos.map((x) => [x.estudo.titulo, x.edicao.id, x.posicao]), [["A", "a1", 0], ["C", "b2", 0]]);
 });
+
+test("estudos salvos: cada um só vê, salva e tira os próprios, e só de edição publicada", () => {
+  const sql = fs.readFileSync(new URL("../supabase/migrations/202612060002_estudos_salvos.sql", import.meta.url), "utf8");
+  assert.match(sql, /alter table public\.estudos_salvos enable row level security/);
+  assert.equal((sql.match(/perfil_id = \(select auth\.uid\(\)\)/g) ?? []).length, 3, "select, insert e delete presos ao dono");
+  assert.match(sql, /a\.status = 'publicada'/, "não salva edição que ainda espera o dono");
+  assert.match(sql, /revoke all on public\.estudos_salvos from anon/);
+  assert.doesNotMatch(sql, /for update/i, "salvo não se edita: tira e salva de novo");
+});
