@@ -46,7 +46,7 @@ const ICONE_DA_ETAPA: Partial<Record<Etapa, Parameters<typeof Icone>[0]["nome"]>
 
 export function AreaMedica({
   perfilId, perfilEhMedico, podeFichaAnestesica = false, podeExcluir = false, podeCancelarConsulta = false, pacientes, avaliacoes: avaliacoesRecebidas, agendamentos: agendamentosRecebidos, locais, localAtivo, ocupado, erro, falhasDeCarga,
-  onNovaAvaliacao, onAbrirAvaliacao, onRecarregar,
+  onNovaAvaliacao, onAbrirAvaliacao, onRecarregar, edicaoNova = false,
 }: {
   perfilId: string;
   perfilEhMedico: boolean;
@@ -67,6 +67,8 @@ export function AreaMedica({
   onNovaAvaliacao: () => void;
   onAbrirAvaliacao: (patientId: string, appointmentId?: string, assessmentId?: string | null) => void;
   onRecarregar: () => void;
+  /** Há edição das Atualizações científicas que esta pessoa ainda não abriu neste aparelho. */
+  edicaoNova?: boolean;
 }) {
   const hoje = dataLocal();
   const [secao, setSecao] = useState<Secao>("agenda");
@@ -379,6 +381,13 @@ export function AreaMedica({
           <Link href="/crises" data-secao="crises" className="finMenuDireto">
             <Icone nome="boia" tamanho={18} />
             <span>Manejo de crises em anestesia</span>
+          </Link>
+          {/* As Atualizações científicas (app/atualizacoes): logo abaixo das
+              crises, pedido de 06/12/2026. "Nova" até a pessoa abrir a edição. */}
+          <Link href="/atualizacoes" data-secao="atualizacoes" className="finMenuDireto">
+            <Icone nome="livro" tamanho={18} />
+            <span>Atualizações científicas</span>
+            {edicaoNova && <b className="medNova">Nova</b>}
           </Link>
         </nav>
         <p className="sr-only" aria-live="polite">{anuncio}</p>

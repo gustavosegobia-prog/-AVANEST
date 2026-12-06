@@ -1048,7 +1048,6 @@ export function DashboardClient({
               <strong>{perfil.nome}</strong>
               <small>{ROLE_LABELS[perfil.role] ?? perfil.role}</small>
             </span>
-            {edicaoNaoLida && <span className="userMenuPonto" aria-hidden="true" />}
             <span className="userMenuSeta" aria-hidden="true">▾</span>
           </button>
           {userMenu&&<>
@@ -1089,10 +1088,6 @@ export function DashboardClient({
                 <Link role="menuitem" href="/assinatura" onClick={()=>setUserMenu(false)}>
                   <Icone nome="assinatura"/> Assinatura
                 </Link>}
-              <Link role="menuitem" href="/atualizacoes" onClick={()=>setUserMenu(false)}>
-                <Icone nome="nota"/> Atualizações científicas
-                {edicaoNaoLida && <span className="menuNova">Nova</span>}
-              </Link>
               {perfil.super_admin===true&&
                 <Link role="menuitem" href="/mesa" onClick={()=>setUserMenu(false)}>
                   <Icone nome="confirmado"/> Mesa de aprovação
@@ -1196,7 +1191,7 @@ export function DashboardClient({
           ocupado={busy} erro={error} falhasDeCarga={falhasDeCarga}
           onNovaAvaliacao={()=>setOpen(true)}
           onAbrirAvaliacao={(pac,ag,av)=>void openAssessment(pac,ag,av)}
-          onRecarregar={()=>router.refresh()} />
+          onRecarregar={()=>router.refresh()} edicaoNova={edicaoNaoLida} />
       ) : view === "plantoes" ? (
         <Plantoes
           perfilId={perfil.id} institutionId={perfil.institution_id}
