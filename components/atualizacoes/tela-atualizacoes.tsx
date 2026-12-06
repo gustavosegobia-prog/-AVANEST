@@ -32,7 +32,7 @@ export function TelaDeAtualizacoes({ edicoes, aguardando, segunda, hoje }: {
         </header>
         <div className="atuTopo">
           <h1>Atualizações científicas</h1>
-          <p>Os estudos novos em anestesiologia, toda segunda-feira, resumidos em português com o que muda na prática e a referência de cada um.</p>
+          <p>Os estudos novos em anestesiologia, a cada 15 dias, resumidos em português com o que muda na prática e a referência de cada um.</p>
         </div>
 
         {aguardando > 0 && (
@@ -48,7 +48,7 @@ export function TelaDeAtualizacoes({ edicoes, aguardando, segunda, hoje }: {
             <div>
               <h2 id="atu-espera">A primeira edição chega {segunda === hoje ? "hoje" : `segunda-feira, ${dataPorExtenso(segunda).replace(/ de \d{4}$/, "")}`}</h2>
               <ul>
-                <li><strong>O que importa da semana.</strong> Ensaios clínicos, metanálises e diretrizes, escolhidos pelo impacto na prática.</li>
+                <li><strong>O que importa da quinzena.</strong> Ensaios clínicos, metanálises e diretrizes, escolhidos pelo impacto na prática.</li>
                 <li><strong>Em português, com os números.</strong> O resultado principal, o que muda na sala e o nível de evidência.</li>
                 <li><strong>Conferido e com a fonte.</strong> Cada resumo é checado contra o artigo por um revisor, com o link para o original.</li>
               </ul>

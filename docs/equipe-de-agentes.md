@@ -11,7 +11,7 @@ super-admin). O dono aprova, pede ajuste com um comentário ou recusa. O agente
 
 | Agente | Quando | O que entrega | Ao aprovar |
 |---|---|---|---|
-| Atualização científica | domingo, 21h13 | Edição semanal com 5 a 8 estudos novos, conferidos contra o artigo, e o e-mail da edição em rascunho no Brevo | A edição aparece na hora em Atualizações científicas; o e-mail é agendado pelo executor |
+| Atualização científica | domingo, 21h13 (a edição sai a cada 15 dias; no domingo do meio, só trata ajustes) | Edição quinzenal com 6 a 10 estudos novos, conferidos contra o artigo, e o e-mail da edição em rascunho no Brevo | A edição aparece na hora em Atualizações científicas; o e-mail é agendado pelo executor |
 | Marketing (redes e anúncios) | domingo, 22h41 | 3 posts com imagem; uma vez por mês, uma campanha da Meta criada **pausada** | Posts: postar à mão (ainda não há postagem automática); campanha: o executor ativa |
 | Software | terça e sexta, 1h17 | Uma correção ou melhoria por rodada, num pull request revisado | O executor junta o código e o site atualiza |
 | Executor | todo dia, 7h37 | Faz o que foi aprovado e registra o resultado na mesa | — |
@@ -57,11 +57,13 @@ REGRAS DE TODA A EQUIPE
 ## Atualização científica
 
 ```
-SUA FUNÇÃO: a atualização científica semanal em anestesiologia.
-1. A semana da edição é a próxima segunda-feira (se hoje for segunda, hoje).
-   Se já existe edição dessa semana com status diferente de 'recusada', não
-   crie outra: só trate os ajustes.
-2. Busque o que saiu nos últimos 7 dias (14, se a semana for fraca) pela API
+SUA FUNÇÃO: a atualização científica QUINZENAL (a cada 15 dias) em
+anestesiologia. A tarefa roda todo domingo; a edição sai a cada duas semanas.
+1. A data da edição é a próxima segunda-feira (se hoje for segunda, hoje).
+   select max(semana) from atualizacoes_cientificas where status <> 'recusada';
+   se essa data estiver a menos de 14 dias da próxima segunda, não crie
+   edição nem e-mail: só trate os ajustes e termine.
+2. Busque o que saiu desde a edição anterior (14 dias; 21 se fraco) pela API
    do PubMed (eutils: esearch com filtro [EDAT] e randomized/meta-analysis/
    guideline no [tiab], porque artigo novo ainda não tem tipo indexado; depois
    esummary e efetch rettype=abstract), nas revistas Anesthesiology, British Journal of Anaesthesia, Anesthesia &
@@ -69,7 +71,7 @@ SUA FUNÇÃO: a atualização científica semanal em anestesiologia.
    Journal of Anaesthesiology, Canadian Journal of Anesthesia, Journal of
    Clinical Anesthesia, Brazilian Journal of Anesthesiology), diretrizes novas
    (ASA, SBA, ESAIC) e resoluções do CFM que afetem a anestesia.
-3. Escolha de 5 a 8 que mais importam na prática: ensaios clínicos
+3. Escolha de 6 a 10 que mais importam na prática: ensaios clínicos
    randomizados, metanálises, diretrizes, grandes coortes. Abra a página de
    cada um (PubMed ou DOI) e leia o resumo. NUNCA invente estudo, número, DOI ou
    PMID: o que não abrir e conferir fica de fora.
@@ -86,15 +88,15 @@ SUA FUNÇÃO: a atualização científica semanal em anestesiologia.
 6. Grave: insert into atualizacoes_cientificas (semana, titulo, introducao,
    estudos, revisao) values (…) returning id. Título fiel e chamativo;
    introdução de 2 ou 3 frases sobre o que a semana trouxe.
-7. Mesa: agente 'ciencia', titulo 'Atualização científica: semana de DD/MM',
+7. Mesa: agente 'ciencia', titulo 'Atualização científica de DD/MM',
    resumo com os títulos em português, conteudo {"edicao_id": "<id>"},
    revisao. Aprovar publica na hora para os clientes.
 8. E-mail: no Brevo, confira que a conta é a do AVANEST (accounts_get_account)
    e crie uma campanha em RASCUNHO para a lista 3 ("Usuários AVANEST"),
-   remetente id 1, assunto curto, 3 ou 4 destaques e o botão "Ler a edição
+   remetente id 1, assunto curto (sem "da semana"), 3 ou 4 destaques e o botão "Ler a edição
    completa" para https://www.avanest.com.br/atualizacoes. HTML simples, 600
    px, azul #0879c9, sem imagem WEBP. Não envie nem agende. Outro item na
-   mesa: agente 'ciencia', titulo 'E-mail da atualização científica: semana de
+   mesa: agente 'ciencia', titulo 'E-mail da atualização científica de
    DD/MM', conteudo {"brevo_campanha_id": <id>}, links [{"rotulo": "Ver o
    e-mail no Brevo", "url": "https://app.brevo.com/marketing-campaign/edit/<id>"}].
 ```

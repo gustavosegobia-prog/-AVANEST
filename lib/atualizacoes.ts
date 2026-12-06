@@ -1,6 +1,6 @@
 // ATUALIZAÇÕES CIENTÍFICAS E A MESA DE APROVAÇÃO (06/12/2026).
 //
-// As edições semanais (os estudos novos em anestesiologia, resumidos em
+// As edições quinzenais (os estudos novos em anestesiologia, resumidos em
 // português) e as entregas da equipe de agentes chegam do banco como JSON
 // escrito por um agente. Aqui elas viram o que a tela mostra — e nada que o
 // agente escreveu vira link clicável sem passar por linkSeguro.
@@ -101,7 +101,7 @@ export function nomeDaSemana(semana: string): string {
 // ---------------------------------------------------------------------------
 
 export const AGENTES: Record<string, { nome: string; faz: string }> = {
-  ciencia: { nome: "Atualização científica", faz: "Edição semanal dos estudos novos" },
+  ciencia: { nome: "Atualização científica", faz: "Edição quinzenal dos estudos novos" },
   redes: { nome: "Redes sociais", faz: "Posts com imagem" },
   anuncios: { nome: "Anúncios", faz: "Campanhas na Meta, criadas pausadas" },
   software: { nome: "Software", faz: "Correções e melhorias do sistema" },
