@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 // ATUALIZAÇÕES CIENTÍFICAS (06/12/2026): "quero um lugar no site para os
 // trabalhos científicos; nossos clientes merecem tudo para se manter
-// atualizados". Toda semana, os estudos novos em anestesiologia resumidos em
+// atualizados". A cada 15 dias, os estudos novos em anestesiologia resumidos em
 // português, conferidos por um segundo agente e aprovados pelo dono antes de
 // aparecer aqui (supabase/migrations/202612060001_atualizacoes_e_mesa.sql).
 export default async function AtualizacoesPage() {
