@@ -40,6 +40,8 @@ export type ConsultaDaRecepcao = {
   medico_id?: string | null; status_at?: string | null; status_by?: string | null; reagendado_de?: string | null;
   /** O pagamento registrado na agenda (migração 202611110002). */
   pago_em?: string | null; pago_valor?: number | null; pago_metodo?: string | null; pago_referencia?: string | null;
+  /** O paciente tocou "Preciso remarcar" no WhatsApp automático (migração 202612070001). */
+  remarcar_pedido_em?: string | null;
 };
 
 type Evento = {
@@ -455,6 +457,11 @@ export function RecepcaoView({
                       <span className={`recConfirmacao ${conf}`}>
                         <Icone nome={conf === "confirmada" ? "confirmado" : "alerta"} tamanho={12} />
                         {conf === "confirmada" ? "Confirmada" : "Confirmação pendente"}
+                      </span>
+                    )}
+                    {c.remarcar_pedido_em && (c.status === "agendado" || c.status === "confirmado") && (
+                      <span className="recConfirmacao pendente">
+                        <Icone nome="whatsapp" tamanho={12} /> Pediu para remarcar
                       </span>
                     )}
                     <SeloDoQuestionario linha={questionarios.get(c.patient_id)} />
