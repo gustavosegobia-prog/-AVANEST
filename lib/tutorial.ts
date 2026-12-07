@@ -64,6 +64,12 @@ export type Papel = {
   fichaAnestesica?: boolean;
   /** O mapa do centro cirúrgico está ligado para a casa e a pessoa pode vê-lo. */
   mapaCirurgico?: boolean;
+  /**
+   * Conta individual (07/12/2026): a Escala não tem Escala do grupo nem
+   * Trocas, e com o Financeiro a Produção e o Meu financeiro moram nele, em
+   * Produção e faturamento (Minha produção e Plantões e despesas).
+   */
+  contaIndividual?: boolean;
 };
 
 /** O primeiro nome, para o "Bem-vindo" não gritar o nome inteiro do cadastro. */
@@ -88,6 +94,9 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
   // anestesiologista cadastrar valor de convênio é mandá-lo a uma tela que o
   // recusa.
   const monta = ["owner", "admin"].includes(papel.role) || tem("admin");
+  const solo = papel.contaIndividual === true;
+  // Na conta individual com o Financeiro, a produção é ensinada lá.
+  const producaoNoFinanceiro = solo && tem("financeiro");
 
   const etapas: Etapa[] = [{
     titulo: nome ? `Bem-vindo, ${nome}` : "Bem-vindo ao AVANEST",
@@ -189,14 +198,21 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
     etapas.push({
       area: "plantoes",
       alvo: '[data-secao="minha"]',
-      titulo: "Escala: uma por hospital",
-      texto: "Na coluna da esquerda há uma escala para cada hospital cadastrado, e Minha escala, que junta todos os seus plantões de todos os lugares num calendário só.",
+      ...(solo ? {
+        titulo: "Escala: seus plantões",
+        texto: "Minha escala junta todos os seus plantões, de todos os hospitais, num calendário só.",
+      } : {
+        titulo: "Escala: uma por hospital",
+        texto: "Na coluna da esquerda há uma escala para cada hospital cadastrado, e Minha escala, que junta todos os seus plantões de todos os lugares num calendário só.",
+      }),
     });
     etapas.push({
       area: "plantoes",
       alvo: ".plantaoGrade",
       titulo: "Montar a escala",
-      texto: "Clique num dia do calendário para lançar um plantão. Quem administra lança para qualquer colega; cada um lança para si. Modelos guarda os turnos que se repetem, para não redigitar horário toda vez.",
+      texto: solo
+        ? "Clique num dia do calendário para lançar um plantão. Modelos guarda os turnos que se repetem, para não redigitar horário toda vez."
+        : "Clique num dia do calendário para lançar um plantão. Quem administra lança para qualquer colega; cada um lança para si. Modelos guarda os turnos que se repetem, para não redigitar horário toda vez.",
     });
     etapas.push({
       area: "plantoes",
@@ -205,25 +221,25 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       // Regra que surpreende, e surpresa sobre pagamento é a pior de todas.
       texto: "A confirmação só pode ser feita no dia do plantão, até o fim do turno. É ela que faz o turno entrar no fechamento do mês — o que ninguém confirmar aparece no relatório marcado como pendente.",
     });
-    etapas.push({
+    if (!solo) etapas.push({
       area: "plantoes",
       alvo: '[data-secao="trocas"]',
       titulo: "Trocas de plantão",
       texto: "Escala → Trocas. No plantão, use Trocar: ofereça ao grupo inteiro, e qualquer um assume, ou convide uma pessoa. Quem recebe vê na aba Trocas e no sino, e a escala se ajusta sozinha quando alguém aceita.",
     });
-    etapas.push({
+    if (!producaoNoFinanceiro) etapas.push({
       area: "plantoes",
       alvo: '[data-secao="producao"]',
       titulo: "Produção do dia",
       texto: "Escala → Produção. Anote quem você anestesiou: paciente, convênio e cirurgia numa linha. Dá para fotografar a ficha de internação e os campos vêm preenchidos. Marque se foi urgência e as marcas da clínica (um bloqueio, um cateter): o Financeiro dá o código pelo nome do procedimento. Calcular honorário mostra o valor pela tabela do plano.",
     });
-    etapas.push({
+    if (!producaoNoFinanceiro) etapas.push({
       area: "plantoes",
       alvo: '[data-secao="producao"]',
       titulo: "Baixa e planilha para o contador",
       texto: "Ainda em Produção: quando o dinheiro cair, mude a situação da linha para Recebido — a data entra sozinha e o mês do caixa fica certo. Os botões Planilha baixam um Excel de verdade, por hospital, por quem paga ou por convênio, para mandar a quem emite a nota.",
     });
-    etapas.push({
+    if (!producaoNoFinanceiro) etapas.push({
       area: "plantoes",
       alvo: '[data-secao="meufinanceiro"]',
       titulo: "Meu financeiro",
@@ -239,6 +255,20 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       titulo: "Financeiro: o caixa do serviço",
       texto: "A coluna da esquerda é a lista do que fazer, em três blocos: Operação, Análise e Configuração. Uma tarefa de cada vez, em vez de tudo empilhado numa tela só.",
     });
+    if (producaoNoFinanceiro) {
+      etapas.push({
+        area: "financeiro",
+        alvo: '[data-secao="minhaproducao"]',
+        titulo: "Minha produção",
+        texto: "Financeiro → Produção e faturamento → Minha produção. Anote quem você anestesiou: paciente, convênio e cirurgia numa linha, ou fotografe a ficha de internação. Lançar na receita faz o mês contar no caixa; quando o dinheiro cair, mude a linha para Recebido. Os botões Planilha baixam o Excel para quem emite a nota.",
+      });
+      etapas.push({
+        area: "financeiro",
+        alvo: '[data-secao="meusplantoes"]',
+        titulo: "Plantões e despesas",
+        texto: "Financeiro → Produção e faturamento → Plantões e despesas. Quanto entrou dos seus plantões e anestesias, quanto falta receber, o gráfico do ano e as suas despesas de trabalho — anuidade, congresso, combustível.",
+      });
+    }
     etapas.push({
       area: "financeiro",
       alvo: '[data-secao="lancamentos"]',
@@ -249,7 +279,7 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       area: "financeiro",
       alvo: '[data-secao="despesas"]',
       titulo: "Despesas, lotes e repasses",
-      texto: "Despesas é o outro lado do caixa: aluguel, material, imposto — sem elas não é fluxo de caixa, é faturamento. Lotes de cobrança agrupa por convênio para enviar. Produção da equipe reúne o que os colegas anotaram, e Repasses divide o que cabe a cada um.",
+      texto: `Despesas é o outro lado do caixa: aluguel, material, imposto — sem elas não é fluxo de caixa, é faturamento. Lotes de cobrança agrupa por convênio para enviar.${solo ? "" : " Produção da equipe reúne o que os colegas anotaram, e Repasses divide o que cabe a cada um."}`,
     });
     etapas.push({
       area: "financeiro",
@@ -267,7 +297,7 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       area: "financeiro",
       alvo: '[data-secao="honorarios"]',
       titulo: "Tabelas e honorários",
-      texto: "Financeiro → Tabelas e honorários. Importe a tabela de cada plano — código TUSS, porte anestésico e valor. Em Códigos e marcas, cadastre as marcas e o código de cada procedimento; na Produção da equipe, Conferir códigos calcula o honorário do que a equipe enviou. Confira o valor com o contrato antes de cobrar.",
+      texto: `Financeiro → Tabelas e honorários. Importe a tabela de cada plano — código TUSS, porte anestésico e valor. Em Códigos e marcas, cadastre as marcas e o código de cada procedimento; ${solo ? "em Minha produção, Calcular honorário mostra o valor pela tabela do plano" : "na Produção da equipe, Conferir códigos calcula o honorário do que a equipe enviou"}. Confira o valor com o contrato antes de cobrar.`,
     });
     etapas.push({
       area: "financeiro",

@@ -399,8 +399,8 @@ export function DashboardClient({
   testeAte?: string | null;
   /** Aba em que a Escala abre quando o endereço pede — ver app/dashboard/page.tsx. */
   abaDaEscala?: "escala" | "producao" | "trocas";
-  /** Tarefa em que o Financeiro abre quando o endereço pede (só "producao"). */
-  tarefaDoFinanceiro?: "producao";
+  /** Tarefa em que o Financeiro abre quando o endereço pede. */
+  tarefaDoFinanceiro?: "producao" | "minhaproducao";
   /** O plantão que a notificação tocada pediu para abrir. */
   plantaoEmFoco?: string;
   /** Janela de conversa a abrir quando o endereço pede. Mesma razão. */
@@ -473,6 +473,14 @@ export function DashboardClient({
   // Estável de propósito: ela entra nas dependências do efeito lá na Escala,
   // e uma função recriada a cada render faria o efeito rodar sem parar.
   const esquecerAberturaDaEscala = useCallback(() => setAberturaDaEscala(null), []);
+  // CONTA INDIVIDUAL (07/12/2026): "se for usuário solo, não precisa; dessa
+  // parte vai direto para o faturamento". Sem colegas, a Escala fica só com
+  // Minha escala e Modelos; a Produção e o Meu financeiro moram no Financeiro,
+  // em Produção e faturamento. Sem o Financeiro contratado, ficam na Escala.
+  const contaIndividual = organizacao?.tipo === "individual";
+  const faturamentoNoFinanceiro = contaIndividual && allowedViews.includes("financeiro");
+  /** Em que tarefa do Financeiro abrir, quando o pedido vem do sino. */
+  const [pedidoDoFinanceiro, setPedidoDoFinanceiro] = useState<{ tarefa: string; token: number } | null>(null);
   /** Em que seção do Admin abrir, quando o pedido vem de outra área. */
   const [aberturaDoAdmin, setAberturaDoAdmin] = useState<
     { aba: string; token: number } | null
@@ -1020,6 +1028,11 @@ export function DashboardClient({
             // Os lembretes de dinheiro moram na Escala, na aba Produção: é lá
             // que se marca "faturado" e "recebido". Mandar para o Financeiro
             // seria mandar para a tela da organização, e a conta é da pessoa.
+            if (aviso.area === "producao" && faturamentoNoFinanceiro) {
+              setPedidoDoFinanceiro({ tarefa: "minhaproducao", token: Date.now() });
+              changeView("financeiro");
+              return;
+            }
             if (aviso.area === "plantoes" || aviso.area === "producao") {
               changeView("plantoes");
               setAberturaDaEscala({
@@ -1244,6 +1257,8 @@ export function DashboardClient({
           // precisa ser remontado no servidor, senão o alerta continua lá
           // depois de a coisa já ter sido resolvida.
           onAvisosMudaram={()=>router.refresh()}
+          semEquipe={contaIndividual}
+          faturamentoNoFinanceiro={faturamentoNoFinanceiro}
         />
       ) : view === "recepcao" ? (
         /* A Recepção mora em components/recepcao.tsx: agenda do dia, busca,
@@ -1253,7 +1268,21 @@ export function DashboardClient({
           podeReceber={(()=>{ const m=modulosDaOrganizacao(organizacao?.modulos); return m===null||m.includes("financeiro"); })()}
           pacientes={pacientes} agendamentos={agendamentos} erroExterno={open ? "" : error}
           onNovoPaciente={()=>setOpen(true)} onAtualizar={()=>router.refresh()} />
-      ) : view==="financeiro" ? <FinanceView perfil={perfil} pacientes={pacientes} avaliacoes={avaliacoes} financeiro={financeiro} pagamentos={pagamentos} periodos={periodos} convenioValores={convenioValores} producaoDaReceita={producaoDaReceita} despesas={despesas} perfis={perfis} ehGrupo={organizacao?.tipo==="grupo"} onRefresh={()=>router.refresh()} nomeDaOrganizacao={organizacao?.nome??null} carregadoEm={carregadoEm} tarefaInicial={tarefaDoFinanceiro}/>
+      ) : view==="financeiro" ? <FinanceView perfil={perfil} pacientes={pacientes} avaliacoes={avaliacoes} financeiro={financeiro} pagamentos={pagamentos} periodos={periodos} convenioValores={convenioValores} producaoDaReceita={producaoDaReceita} despesas={despesas} perfis={perfis} ehGrupo={organizacao?.tipo==="grupo"} onRefresh={()=>router.refresh()} nomeDaOrganizacao={organizacao?.nome??null} carregadoEm={carregadoEm}
+        // O token remonta o Financeiro: o aviso do sino escolhe a tarefa mesmo
+        // com a tela já aberta em outra.
+        key={pedidoDoFinanceiro?.token ?? "financeiro"}
+        tarefaInicial={pedidoDoFinanceiro?.tarefa ?? tarefaDoFinanceiro}
+        escalaNoFinanceiro={faturamentoNoFinanceiro ? (aba, mes, onMes) => (
+          <Plantoes key={aba} perfilId={perfil.id} institutionId={perfil.institution_id}
+            locais={locais} ehAdmin={podeMontarEscala(perfil, perfis)}
+            colegas={perfis.map(p=>({id:p.id,nome:p.nome,cor_escala:p.cor_escala??null}))}
+            escalaveis={perfis.filter(ehEscalavel).map(p=>({id:p.id,nome:p.nome,cor_escala:p.cor_escala??null}))}
+            localAtivoId={localAtivo?.id ?? null}
+            semEquipe faturamentoNoFinanceiro faturamento={aba}
+            mesDoFinanceiro={mes} onMesDoFinanceiro={onMes}
+            onAvisosMudaram={()=>router.refresh()} />
+        ) : undefined}/>
       : <AdminView perfil={perfil} organizacao={organizacao} perfis={perfis} auditoria={auditoria} localAtivo={localAtivo} onRefresh={()=>router.refresh()} abrirEm={aberturaDoAdmin} onAberturaAtendida={esquecerAberturaDoAdmin} comCentro={podeMapaCirurgico}/>}
 
       {/* A janela compartilhada (components/janela.tsx): contorno por fora,
@@ -1364,7 +1393,7 @@ export function DashboardClient({
           avaliação" olhando para o Financeiro não ensina nada. */}
       <TutorialInicial
         papel={{ role: perfil.role, nome: perfil.nome, areas: allowedViews,
-          fichaAnestesica: podeFichaAnestesica, mapaCirurgico: podeMapaCirurgico }}
+          fichaAnestesica: podeFichaAnestesica, mapaCirurgico: podeMapaCirurgico, contaIndividual }}
         abrirSozinho={tutorialNoPrimeiroAcesso}
         onIrPara={(area) => changeView(area as DashboardView)}
       />
@@ -1373,9 +1402,15 @@ export function DashboardClient({
   );
 }
 
-function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
+function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial,escalaNoFinanceiro}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
   /** Quando o servidor leu estes dados (ISO) — o "atualizado em" do cabeçalho. */
-  carregadoEm?:string|null;tarefaInicial?:string}) {
+  carregadoEm?:string|null;tarefaInicial?:string;
+  /**
+   * Conta individual com o Financeiro (07/12/2026): a Produção e o Meu
+   * financeiro da Escala moram aqui, em Produção e faturamento — a mesma tela
+   * da Escala, aberta sem o menu dela (components/plantoes.tsx, faturamento).
+   */
+  escalaNoFinanceiro?:(aba:"producao"|"meufinanceiro",mes:string,onMes:(mes:string)=>void)=>React.ReactNode}) {
   const [busy,setBusy]=useState("");
   const [message,setMessage]=useState("");
   const [configOpen,setConfigOpen]=useState(false);
@@ -1988,7 +2023,11 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
             {rotulo:"Visão geral",icone:"painel",itens:[["visao-geral","Visão geral"]]},
             {rotulo:"Produção e faturamento",icone:"nota",itens:[
               ["lancamentos","Lançamentos",pendingPatients.length],
-              ["producao","Produção da equipe"],
+              // Conta individual: a produção é a da própria pessoa, direto da
+              // escala, e não a "da equipe" enviada por cada um (07/12/2026).
+              ...(escalaNoFinanceiro
+                ? [["minhaproducao","Minha produção"],["meusplantoes","Plantões e despesas"]] as [string,string][]
+                : [["producao","Produção da equipe"]] as [string,string][]),
               ["notas","Notas fiscais",noteAlerts.length],
               ["lotes","Lotes de cobrança"],
               ["faturamento","Faturado por convênio"],
@@ -2280,6 +2319,8 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
     <PainelRecolhivel chave="fin-notas" className="noteAlerts" titulo="Notas fiscais para acompanhamento" legenda="Alerta após 15 dias da emissão, até receber baixa financeira." abrePadrao={noteAlerts.length>0}>{noteAlerts.length?noteAlerts.map(item=>{const patient=patientMap.get(item.patient_id);const due=item.nota_vencimento_at||somarDias(item.nota_emitida_at,15);return <div className="noteAlertRow" key={item.id}><span><strong>NF {item.nota_fiscal}</strong><small>{item.convenio} · {patient?.nome||"Paciente"} · verificar pagamento desde {brDate(due)}</small></span><button className="paymentButton" disabled={busy===item.id} onClick={()=>{setTarefa("recebimentos");setMessage("Informe o valor recebido abaixo para confirmar a baixa da nota.");/* o alvo da rolagem vive na seção de Recebimentos: sem trocar de seção antes, getElementById não acha nada e o botão não faz coisa alguma */ requestAnimationFrame(()=>document.getElementById(`recebimento-${item.id}`)?.scrollIntoView({behavior:"smooth",block:"center"}))}}>Dar baixa</button><button className="outlineClinical" disabled={busy===item.id} onClick={()=>reprogramNote(item)}>+15 dias</button></div>}):<div className="emptyClinical compactEmpty">Nenhuma nota vencida para acompanhamento.</div>}</PainelRecolhivel>
       </>}
       {tarefa==="producao"&&<ProducaoRecebida mes={period} nomeMes={NOMES_MES[Number(period.slice(5,7))-1]??""} ano={Number(period.slice(0,4))}/>}
+      {tarefa==="minhaproducao"&&escalaNoFinanceiro?.("producao",period,setPeriod)}
+      {tarefa==="meusplantoes"&&escalaNoFinanceiro?.("meufinanceiro",period,setPeriod)}
 
       {tarefa==="lotes"&&<>
     <PainelRecolhivel chave="fin-lotes" titulo="Lotes de cobrança" legenda="agrupamento por convênio/hospital, sem dados clínicos" abrePadrao>{lots.length?lots.map(([lot,items])=><div className="financeLotRow" key={lot}><strong>{lot}</strong><span>{items[0]?.convenio} · {items.length} atendimento(s)</span><b>{valorVisivel(items.reduce((s,i)=>s+Number(i.valor),0))}</b><span className={`statusChip ${items.every(i=>i.status==="pago")?"present":"waiting"}`}>{items.every(i=>i.status==="pago")?"PAGO":"EM ABERTO"}</span></div>):<div className="emptyClinical compactEmpty">Informe o número do lote nos atendimentos para agrupá-los aqui.</div>}</PainelRecolhivel>

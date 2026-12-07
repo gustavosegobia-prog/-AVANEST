@@ -184,9 +184,16 @@ export default async function DashboardPage({
   // Pode não sobrar área nenhuma — um recepcionista numa organização que não
   // contratou recepção. `initialView` fica indefinido e o cliente diz isso na
   // cara, em vez de abrir uma tela que a organização não comprou.
-  const initialView = requestedView && allowedViews.includes(requestedView)
-    ? requestedView
-    : allowedViews[0];
+  // CONTA INDIVIDUAL (07/12/2026): a Produção e o Meu financeiro saíram da
+  // Escala e moram no Financeiro, em Produção e faturamento. A notificação
+  // "plantões sem receber" (lib/aviso-no-telefone.ts) ainda aponta para a
+  // Escala; aqui ela é levada para onde a produção está agora.
+  const producaoNoFinanceiro = instituicao?.tipo === "individual" && canFinance
+    && requestedView === "plantoes" && aba === "producao";
+  const initialView = producaoNoFinanceiro ? "financeiro"
+    : requestedView && allowedViews.includes(requestedView)
+      ? requestedView
+      : allowedViews[0];
   // A ABA DA ESCALA, quando o pedido veio de fora do sistema.
   //
   // O sino escolhe a aba por estado, porque o clique acontece com a tela já
@@ -194,12 +201,14 @@ export default async function DashboardPage({
   // zero, e sem isto o lembrete "9 plantões de julho sem receber" cairia no
   // calendário da Escala — obrigando a procurar a aba Produção, que é onde se
   // marca recebido. Aviso que dá trabalho para ser atendido fica para depois.
-  const abaDaEscala = ["escala", "producao", "trocas"].includes(aba ?? "")
+  const abaDaEscala = !producaoNoFinanceiro && ["escala", "producao", "trocas"].includes(aba ?? "")
     ? aba as "escala" | "producao" | "trocas"
     : undefined;
   // No Financeiro, "producao" é a Produção da equipe: o aviso de honorário
   // pendente em Tabelas e honorários leva direto à lista que se confere.
-  const tarefaDoFinanceiro = initialView === "financeiro" && aba === "producao" ? "producao" : undefined;
+  // Na conta individual, a produção é a da própria pessoa ("Minha produção").
+  const tarefaDoFinanceiro = producaoNoFinanceiro ? "minhaproducao" as const
+    : initialView === "financeiro" && aba === "producao" ? "producao" as const : undefined;
   // O PLANTÃO QUE A NOTIFICAÇÃO PEDIU PARA ABRIR.
   //
   // "Ao tocar numa notificação de plantão, abrir diretamente o plantão

@@ -868,8 +868,30 @@ export function Plantoes({
   perfilId, institutionId, locais, ehAdmin, colegas, escalaveis, semCRM = [],
   localAtivoId = null, abrirEm = null, plantaoEmFoco = null,
   onAvisosMudaram, onEquipeMudou, onNovoLocal, onAberturaAtendida,
-  equipe = [],
+  equipe = [], semEquipe = false, faturamentoNoFinanceiro = false, faturamento = null,
+  mesDoFinanceiro, onMesDoFinanceiro,
 }: {
+  /**
+   * Dentro do Financeiro, o mês é um só: o da competência lá de cima. Trocar
+   * aqui troca lá, e vice-versa; dois meses na mesma tela levam a ler o
+   * número errado.
+   */
+  mesDoFinanceiro?: string;
+  onMesDoFinanceiro?: (mes: string) => void;
+  /** Conta individual (07/12/2026): sem colegas, Trocas e Escala do grupo saem do menu. */
+  semEquipe?: boolean;
+  /**
+   * O faturamento (Produção e Meu financeiro) mora no Financeiro, e não aqui:
+   * conta individual com o Financeiro liberado (07/12/2026). Sem o Financeiro,
+   * ele continua na Escala, senão a pessoa ficaria sem onde faturar.
+   */
+  faturamentoNoFinanceiro?: boolean;
+  /**
+   * Esta tela aberta DENTRO do Financeiro, só numa das telas de faturamento:
+   * sem o título da Escala, sem os cartões e sem o menu dela. É o que o
+   * usuário solo vê em Financeiro → Produção e faturamento.
+   */
+  faturamento?: "producao" | "meufinanceiro" | null;
   perfilId: string;
   institutionId: string;
   locais: LocalDisponivel[];
@@ -964,8 +986,15 @@ export function Plantoes({
    */
   onEquipeMudou?: () => void;
 }) {
-  const [mes, setMes] = useState(mesAtual());
-  const [aba, setAba] = useState<"escala" | "producao" | "modelos" | "trocas" | "meufinanceiro">("escala");
+  const [mes, setMes] = useState(mesDoFinanceiro ?? mesAtual());
+  /* eslint-disable react-hooks/set-state-in-effect -- o mês vem da competência do Financeiro */
+  useEffect(() => { if (mesDoFinanceiro) setMes(mesDoFinanceiro); }, [mesDoFinanceiro]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+  useEffect(() => { onMesDoFinanceiro?.(mes); }, [mes, onMesDoFinanceiro]);
+  const [aba, setAba] = useState<"escala" | "producao" | "modelos" | "trocas" | "meufinanceiro">(faturamento ?? "escala");
+  // Dentro do Financeiro, a tela pedida manda: trocar de item lá troca aqui.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- a aba segue o item escolhido no Financeiro
+  useEffect(() => { if (faturamento) setAba(faturamento); }, [faturamento]);
   const [modelos, setModelos] = useState<Modelo[]>([]);
   const [plantoes, setPlantoes] = useState<Plantao[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -2004,7 +2033,10 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
   /* eslint-disable react-hooks/set-state-in-effect -- ver acima */
   useEffect(() => {
     if (!abrirEm) return;
-    setAba(abrirEm.aba);
+    // Sem Produção ou sem Trocas aqui, o pedido abre a escala (o painel leva
+    // a Produção ao Financeiro).
+    setAba((abrirEm.aba === "producao" && faturamentoNoFinanceiro) || (abrirEm.aba === "trocas" && semEquipe)
+      ? "escala" : abrirEm.aba);
     if (abrirEm.aba === "escala") setEscopo("minha");
     // RECARREGA JUNTO COM O SALTO.
     //
@@ -2018,7 +2050,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
     // sem esta linha, a Escala abria para sempre na aba do último aviso que
     // alguém clicou.
     onAberturaAtendida?.();
-  }, [abrirEm, carregar, onAberturaAtendida]);
+  }, [abrirEm, carregar, onAberturaAtendida, faturamentoNoFinanceiro, semEquipe]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   /**
@@ -2600,7 +2632,9 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
   if (carregando) return <div className="emptyClinical">Carregando plantões…</div>;
 
   return (
-    <div className="clinicalMain plantaoMain">
+    // Dentro do Financeiro, a tela já está na página dele: sem a margem de
+    // página (clinicalMain), senão a produção chega encolhida e afastada.
+    <div className={faturamento ? "plantaoMain plantaoNoFinanceiro" : "clinicalMain plantaoMain"}>
       {removendo && (
         <Dialogo perigo titulo={removendo.privado ? "Apagar este plantão?" : "Remover este plantão da escala?"}
           confirmar={removendo.privado ? "Apagar" : "Remover"} cancelar="Cancelar"
@@ -2610,12 +2644,14 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
             : "O turno fica vazio na escala do grupo."}</p>
         </Dialogo>
       )}
-      <section className="clinicalWelcome">
-        <div>
-          <h1>Escala</h1>
-          <p>Seus plantões, o valor de cada turno e as trocas com a equipe.</p>
-        </div>
-      </section>
+      {!faturamento && (
+        <section className="clinicalWelcome">
+          <div>
+            <h1>Escala</h1>
+            <p>{semEquipe ? "Seus plantões e o valor de cada turno." : "Seus plantões, o valor de cada turno e as trocas com a equipe."}</p>
+          </div>
+        </section>
+      )}
 
       {erro && <p className="clinicalError">{erro}</p>}
       {aviso && <p className="financeSuccess" role="status">{aviso}</p>}
@@ -2636,7 +2672,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
           centro cirúrgico com gente ao lado. O rótulo do cartão fica — cartão
           em branco não diz o que está escondido, e a pessoa mostra tudo de
           novo só para lembrar o que era. */}
-      {mostraMetricas && (() => {
+      {mostraMetricas && !faturamento && (() => {
         // Os cartões viram lista para o olho poder morar no ÚLTIMO deles.
         // Plantão é 12 horas: o lançamento de 24h conta dois. Quando o número
         // de lançamentos é outro, ele aparece embaixo, com esse nome — é o que
@@ -2683,14 +2719,14 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
           fileiras de pílulas empilhadas — seção em cima, escopo embaixo —, e
           além de ocuparem duas alturas antes do calendário davam à Escala uma
           navegação diferente da de todas as outras áreas do sistema. */}
-      <div className="financeLayout">
-        <nav className="financeTarefas menuLateral" aria-label="Seções da Escala">
+      <div className={faturamento ? undefined : "financeLayout"}>
+        {!faturamento && <nav className="financeTarefas menuLateral" aria-label="Seções da Escala">
           {(() => {
             // O mesmo desenho do Financeiro e da Administração: ícone, nome em
             // negrito no que se clica, e grupo de um item só sem título
             // próprio — "Escala › Minha escala", "Equipe › Trocas" e
             // "Configuração › Modelos" viram uma linha cada.
-            const grupos: { rotulo: string; icone: NomeDoIcone; fixo?: boolean; itens: [string, string, number?][] }[] = [
+            const todos: { rotulo: string; icone: NomeDoIcone; fixo?: boolean; itens: [string, string, number?][] }[] = [
               { rotulo: "Escala", icone: "calendario", itens: [["minha", "Minha escala"]] },
               // Uma escala por hospital, cada uma na sua linha. O grupo não tem
               // uma escala: tem a da Santa Casa, a do Hospital da Unimed, a do
@@ -2712,6 +2748,12 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
               { rotulo: "Faturamento", icone: "dinheiro", itens: [["producao", "Produção"], ["meufinanceiro", "Meu financeiro"]] },
               { rotulo: "Configuração", icone: "ajustes", itens: [["modelos", "Modelos"]] },
             ];
+            // Conta individual (07/12/2026): sem colegas, nem escala do grupo
+            // nem trocas; e o faturamento, quando o Financeiro está liberado,
+            // mora lá.
+            const grupos = todos.filter((g) =>
+              !(semEquipe && (g.rotulo === "Escala do grupo" || g.rotulo === "Equipe"))
+              && !(faturamentoNoFinanceiro && g.rotulo === "Faturamento"));
             const botao = (id: string, rotulo: string, contador: number | undefined, classe: string, icone?: NomeDoIcone, escondido = false) =>
               <button
                 type="button" key={id}
@@ -2747,7 +2789,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                   })(),
             );
           })()}
-        </nav>
+        </nav>}
 
         <div className="financeConteudo">
       {aba === "escala" && (
@@ -3364,6 +3406,8 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
       {aba === "producao" && (
         <ProducaoDoMes
           mes={mes} nomeMes={MESES[m - 1]} ano={ano} conveniosConhecidos={conveniosConhecidos}
+          // Dentro do Financeiro, "Enviar ao financeiro" vira "Lançar na receita".
+          naReceita={Boolean(faturamento)}
           locais={locais.map((l) => ({ id: l.id, nome: nomeDoLocal(l) }))}
           lugarPeloPlantao={lugarPeloPlantao} onMudarMes={mudarMes} onEscolherMes={setMes}
           onImprimir={imprimirProducao}
@@ -3545,7 +3589,7 @@ function CampoDoValor({ p, onGravar }: { p: Plantao; onGravar: (texto: string) =
 function SeletorDaExecucao({ p, ehAdmin, onMudar }: { p: Plantao; ehAdmin: boolean; onMudar: (situacao: string) => void }) {
   if (["faturado", "pago"].includes(p.situacao)) {
     return (
-      <span className="escalaExecucaoFixa" title="Para desfazer a nota ou o pagamento, use Meu financeiro → Plantões por local.">
+      <span className="escalaExecucaoFixa" title="Para desfazer a nota ou o pagamento, use Plantões por local, no seu financeiro.">
         Realizado
       </span>
     );

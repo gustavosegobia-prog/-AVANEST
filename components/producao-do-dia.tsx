@@ -692,9 +692,15 @@ export function ProducaoDoDia({
 export function ProducaoDoMes({
   mes, nomeMes, ano, locais, lugarPeloPlantao, onMudarMes, onEscolherMes,
   onImprimir, onImprimirFaturamento, onPlanilhaConvenio, onImprimirPlantoes,
-  onPlanilhaPlantoes, onPlanilhaFaturamento, conveniosConhecidos = [],
+  onPlanilhaPlantoes, onPlanilhaFaturamento, conveniosConhecidos = [], naReceita = false,
 }: {
   mes: string; nomeMes: string; ano: number;
+  /**
+   * Aberta dentro do Financeiro (conta individual, 07/12/2026): "Enviar ao
+   * financeiro" não faz sentido para quem já está nele. O botão faz o mesmo
+   * (a anotação passa a contar na receita) e diz isso.
+   */
+  naReceita?: boolean;
   /** A grafia dos convênios do cadastro, para a correção na linha (Unimed, e não UNIMED). */
   conveniosConhecidos?: string[];
   /**
@@ -909,8 +915,12 @@ export function ProducaoDoMes({
     }
     const n = Number(data) || 0;
     setRecado(desfazer
-      ? n > 0 ? `Envio desfeito. O financeiro deixou de ver ${plural(n, "anotação", "anotações")}.`
-              : "Não havia nada enviado neste mês."
+      ? n > 0 ? naReceita ? `${plural(n, "anotação saiu", "anotações saíram")} da receita.`
+                          : `Envio desfeito. O financeiro deixou de ver ${plural(n, "anotação", "anotações")}.`
+              : naReceita ? "Não havia nada na receita neste mês." : "Não havia nada enviado neste mês."
+      : naReceita
+        ? n > 0 ? `${plural(n, "anotação entrou", "anotações entraram")} na receita do mês.`
+                : "Tudo deste mês já estava na receita."
       : n > 0 ? `${plural(n, "anotação foi enviada", "anotações foram enviadas")} ao financeiro.`
               : "Tudo deste mês já tinha sido enviado.");
     setRecarregar((x) => x + 1);
@@ -1158,17 +1168,18 @@ export function ProducaoDoMes({
                 três botões de imprimir espalhados por dois painéis. */}
             <button className="primaryClinical compact" disabled={aEnviar === 0 || enviando}
               onClick={() => void enviar()}
-              title={aEnviar === 0 ? "Nada novo para enviar neste mês"
-                                   : "O financeiro passa a ver estas anotações"}>
-              {enviando ? "Enviando…"
-                : aEnviar === 0 ? "Enviado ao financeiro"
-                : `Enviar ao financeiro (${aEnviar})`}
+              title={naReceita
+                ? aEnviar === 0 ? "Tudo deste mês já conta na receita" : "Estas anotações passam a contar na receita do mês"
+                : aEnviar === 0 ? "Nada novo para enviar neste mês" : "O financeiro passa a ver estas anotações"}>
+              {naReceita
+                ? enviando ? "Lançando…" : aEnviar === 0 ? "Na receita do mês" : `Lançar na receita (${aEnviar})`
+                : enviando ? "Enviando…" : aEnviar === 0 ? "Enviado ao financeiro" : `Enviar ao financeiro (${aEnviar})`}
             </button>
             {jaEnviados > 0 && (
               <button className="outlineClinical" disabled={enviando}
                 onClick={() => void enviar(true)}
-                title="O financeiro deixa de ver o que foi enviado neste mês">
-                Desfazer envio
+                title={naReceita ? "O que foi lançado neste mês sai da receita" : "O financeiro deixa de ver o que foi enviado neste mês"}>
+                {naReceita ? "Tirar da receita" : "Desfazer envio"}
               </button>
             )}
           </div>
@@ -1178,21 +1189,21 @@ export function ProducaoDoMes({
             <input type="checkbox" checked={vaiSozinha} disabled={mudandoSozinha}
               onChange={(e) => void mudarVaiSozinha(e.target.checked)} />
             <span>
-              <strong>Enviar sozinho todo dia</strong>
-              <small>Depois da meia-noite, o que é de ontem para trás vai ao financeiro. Você continua podendo corrigir.</small>
+              <strong>{naReceita ? "Lançar sozinho todo dia" : "Enviar sozinho todo dia"}</strong>
+              <small>Depois da meia-noite, o que é de ontem para trás {naReceita ? "entra na receita" : "vai ao financeiro"}. Você continua podendo corrigir.</small>
             </span>
           </label>
         )}
         {atrasados.length > 0 && (
           <p className="financeNota producaoMesesSemEnviar" role="status">
-            <span>Ainda não foram ao financeiro:</span>
+            <span>{naReceita ? "Ainda fora da receita:" : "Ainda não foram ao financeiro:"}</span>
             {atrasados.map(({ mes: m, n }) => (
               <button key={m} type="button" className="outlineClinical compacto"
                 onClick={() => onEscolherMes ? onEscolherMes(m) : undefined} disabled={!onEscolherMes}>
                 {nomeDoMesDaProducao(m, Number(hojeLocal().slice(0, 4)))} ({n})
               </button>
             ))}
-            <small>Abra o mês e toque em “Enviar ao financeiro”.</small>
+            <small>Abra o mês e toque em {naReceita ? "“Lançar na receita”" : "“Enviar ao financeiro”"}.</small>
           </p>
         )}
         {porConvenio.length === 0
