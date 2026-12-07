@@ -197,19 +197,15 @@ export default function SedacaoAmbulatorialPage() {
           </ol>
           <div className="conteudoTelas">
             <figure>
-              <a href="/capa/cirurgia-segura.webp" target="_blank" rel="noreferrer">
-                <Image src="/capa/cirurgia-segura.webp" width={1120} height={985} loading="lazy"
-                  sizes="(max-width: 700px) 100vw, 500px"
-                  alt="Cirurgia segura no AVANEST: a Entrada completa, com identidade, termo, jejum e acompanhante confirmados (dados fictícios)" />
-              </a>
+              <Image src="/capa/cirurgia-segura.webp" width={900} height={792} loading="lazy"
+                sizes="(max-width: 700px) 100vw, 500px"
+                alt="Cirurgia segura no AVANEST: a Entrada completa, com identidade, termo, jejum e acompanhante confirmados (dados fictícios)" />
               <figcaption>A Entrada da cirurgia segura, com o jejum puxado da avaliação.</figcaption>
             </figure>
             <figure>
-              <a href="/capa/rpa-alta.webp" target="_blank" rel="noreferrer">
-                <Image src="/capa/rpa-alta.webp" width={1120} height={985} loading="lazy"
-                  sizes="(max-width: 700px) 100vw, 500px"
-                  alt="Alta da recuperação no AVANEST: Aldrete modificado com soma 10, PADSS e o botão Dar alta e encerrar a ficha (dados fictícios)" />
-              </a>
+              <Image src="/capa/rpa-alta.webp" width={900} height={792} loading="lazy"
+                sizes="(max-width: 700px) 100vw, 500px"
+                alt="Alta da recuperação no AVANEST: Aldrete modificado com soma 10, PADSS e o botão Dar alta e encerrar a ficha (dados fictícios)" />
               <figcaption>A alta da recuperação: Aldrete 10, 50 minutos na RPA e o botão que encerra a ficha.</figcaption>
             </figure>
           </div>
@@ -223,24 +219,6 @@ export default function SedacaoAmbulatorialPage() {
             RQE. Documento que não foi usado não sai em branco. Para quem usa papel em parte do
             serviço, os modelos em branco ficam dentro do sistema, em Modelos.
           </p>
-          <div className="conteudoTelas">
-            <figure>
-              <a href="/capa/checklist-impresso.webp" target="_blank" rel="noreferrer">
-                <Image src="/capa/checklist-impresso.webp" width={900} height={1265} loading="lazy"
-                  sizes="(max-width: 700px) 100vw, 500px"
-                  alt="Lista de verificação de segurança cirúrgica impressa, com Entrada, Pausa e Saída preenchidas e o hospital de retaguarda (dados fictícios)" />
-              </a>
-              <figcaption>A lista de verificação, com os três momentos e as assinaturas.</figcaption>
-            </figure>
-            <figure>
-              <a href="/capa/rpa-impressa.webp" target="_blank" rel="noreferrer">
-                <Image src="/capa/rpa-impressa.webp" width={900} height={1264} loading="lazy"
-                  sizes="(max-width: 700px) 100vw, 500px"
-                  alt="Registro de recuperação pós-anestésica impresso, com sinais vitais, Aldrete, PADSS, medicação, destino e acompanhante (dados fictícios)" />
-              </a>
-              <figcaption>O registro da recuperação, com o evento adverso e o destino.</figcaption>
-            </figure>
-          </div>
         </section>
 
         <section className="recBloco" id="estabelecimento">

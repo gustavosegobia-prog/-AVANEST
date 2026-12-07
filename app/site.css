@@ -4539,14 +4539,12 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
    desenho de três passos; a folha impressa em pé, como papel. */
 .avnCfm .avnSecondary{border-color:var(--avn-line);color:var(--avn-navy);background:#fff}
 .avnCfm .avnSecondary:hover{border-color:var(--avn-teal);color:#0b6d64}
-.avnPalcoFolha{margin:0;height:100%;max-height:372px;aspect-ratio:900/1265;border-radius:4px;overflow:hidden;background:#fff;
-  box-shadow:0 1px 3px #0b2a4229,0 24px 48px -24px #0b2a42a6}
-.avnPalcoFolha img{display:block;width:100%;height:100%;object-fit:cover}
+.avnCfm .avnPreConsultaPassos{grid-template-columns:repeat(2,minmax(0,1fr))}
+.avnCfm .avnPalcoAlertas{max-width:440px}
 .avnCfm+.avnPreConsulta{padding-top:24px}
 @media(max-width:900px){
   .avnPreConsultaPassos{grid-template-columns:minmax(0,1fr);gap:40px}
   .avnPalco{height:auto;min-height:0;padding:28px 20px}
-  .avnPalcoFolha{height:auto;width:min(240px,70%)}
 }
 @media(max-width:760px){
   .avnPreConsulta{padding-top:56px;padding-bottom:56px}

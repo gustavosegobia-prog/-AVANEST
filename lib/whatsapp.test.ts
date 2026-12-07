@@ -125,3 +125,17 @@ test("PARAR e a resposta automática", () => {
   assert.match(respostaAutomatica("Clínica Fictícia — Anestesia", "(44) 3333-4444"), /ligue \(44\) 3333-4444/);
   assert.match(respostaAutomatica(null, null), /responda PARAR/);
 });
+
+test("a migração: a equipe só lê; só o servidor responde e tira do aviso; ligar é do dono ou do administrador", async () => {
+  const fs = await import("node:fs");
+  const sql = fs.readFileSync(new URL("../supabase/migrations/202612070001_whatsapp_automatico.sql", import.meta.url), "utf8");
+  assert.match(sql, /alter table public\.whatsapp_mensagens enable row level security/);
+  assert.match(sql, /revoke all on public\.whatsapp_mensagens from anon, authenticated;\s*grant select on public\.whatsapp_mensagens to authenticated;/);
+  assert.match(sql, /whatsapp_mensagens_uma_por_tipo\s+on public\.whatsapp_mensagens \(agendamento_id, tipo\)/, "uma de cada tipo por consulta");
+  for (const f of ["whatsapp_resposta(uuid, text)", "whatsapp_parar(text[])"]) {
+    assert.ok(sql.includes(`revoke all on function public.${f} from public, anon, authenticated;`), `${f} fechada`);
+    assert.ok(sql.includes(`grant execute on function public.${f} to service_role;`), `${f} só do servidor`);
+  }
+  assert.match(sql, /current_app_role\(\) not in \('owner', 'admin'\)/);
+  assert.match(sql, /whatsapp_automatico boolean not null default false/, "desligado por padrão");
+});
