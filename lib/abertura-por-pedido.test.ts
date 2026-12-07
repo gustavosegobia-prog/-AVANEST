@@ -59,6 +59,8 @@ test("a Escala continua abrindo no calendário por padrão", () => {
   // ninguém pediu nada" — e é para onde a tela volta agora que o pedido se
   // gasta.
   const escala = ler("components/plantoes.tsx");
-  assert.ok(/const \[aba, setAba\] = useState<[^>]*>\("escala"\)/.test(escala),
+  // `faturamento` só vem quando a tela é aberta dentro do Financeiro (conta
+  // individual, lib/conta-individual-faturamento.test.ts); na Escala, nulo.
+  assert.ok(/const \[aba, setAba\] = useState<[^>]*>\(faturamento \?\? "escala"\)/.test(escala),
     "a Escala deixou de abrir no calendário quando ninguém pediu outra aba");
 });
