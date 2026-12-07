@@ -270,6 +270,7 @@ export default async function DashboardPage({
     { data: plantoesDoDinheiro },
     { data: producaoDaReceita },
     { data: despesas },
+    { data: plantoesDaReceita },
     { data: conveniosDaOrganizacao },
   ] = await Promise.all([
     needsFinanceData && perfil.role === "financeiro"
@@ -410,6 +411,16 @@ export default async function DashboardPage({
           .gte("data", dozeMesesAtras).order("data", { ascending: false })
       : Promise.resolve({ data: [] }),
 
+    // NA CONTA INDIVIDUAL O PLANTÃO É RECEITA DO SERVIÇO (07/12/2026).
+    // No grupo ele é dinheiro de cada um e fica fora do Financeiro (ver acima).
+    // Sozinho, a pessoa é o serviço: "vai direto para o faturamento". Só os
+    // dela, e só o que já aconteceu (lib/receitas.ts, dePlantao).
+    needsFinanceData && instituicao?.tipo === "individual"
+      ? supabase.from("plantoes")
+          .select("id,perfil_id,data,valor,situacao,local_id,local_texto")
+          .eq("perfil_id", user.id).gte("data", dozeMesesAtras).lte("data", hoje)
+      : Promise.resolve({ data: [] }),
+
     // Os convênios da organização para o cadastro de paciente. A tabela de
     // preços acima só é legível para quem tem Financeiro; a recepção recebia
     // vazia e ficava com a lista fixa de convênios comuns. A função devolve
@@ -547,6 +558,7 @@ export default async function DashboardPage({
       conveniosDaOrganizacao={conveniosDaOrganizacao ?? []}
       producaoDaReceita={producaoDaReceita ?? []}
       despesas={despesas ?? []}
+      plantoesDaReceita={plantoesDaReceita ?? []}
       // O "atualizado em" do Financeiro: o momento em que ESTA leitura do
       // banco aconteceu. Um router.refresh() refaz a leitura e o carimbo.
       carregadoEm={new Date().toISOString()}

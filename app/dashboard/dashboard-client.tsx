@@ -92,7 +92,7 @@ import {
 import {
   deProducao, deConsulta, doMes, glosasDe, porOrigem, porProfissional, somar,
   type ProducaoBruta, type Receita,
-  paraRecebivel,
+  paraRecebivel, dePlantao, type PlantaoBruto,
 } from "@/lib/receitas";
 import {
   CATEGORIAS, NOME_DA_CATEGORIA, despesasDoMes, porCategoria,
@@ -347,7 +347,7 @@ export function DashboardClient({
   avisos = [],
   ultimaEdicao = null,
   chavePush = "",
-  producaoDaReceita = [], despesas = [],
+  producaoDaReceita = [], despesas = [], plantoesDaReceita = [],
   carregadoEm = null,
   falhasDeCarga = [],
 }: {
@@ -370,6 +370,8 @@ export function DashboardClient({
   producaoDaReceita?: ProducaoBruta[];
   /** O outro lado do caixa. Sem saída não é fluxo de caixa, é faturamento. */
   despesas?: Despesa[];
+  /** Conta individual: os plantões entram na receita (vazio no grupo). */
+  plantoesDaReceita?: PlantaoBruto[];
   /** A chave pública do VAPID. Vazia = push não configurado, e o convite some. */
   chavePush?: string;
   /** Onde a pessoa está atendendo agora. Null quando a organização ainda não cadastrou nenhum local. */
@@ -1268,7 +1270,8 @@ export function DashboardClient({
           podeReceber={(()=>{ const m=modulosDaOrganizacao(organizacao?.modulos); return m===null||m.includes("financeiro"); })()}
           pacientes={pacientes} agendamentos={agendamentos} erroExterno={open ? "" : error}
           onNovoPaciente={()=>setOpen(true)} onAtualizar={()=>router.refresh()} />
-      ) : view==="financeiro" ? <FinanceView perfil={perfil} pacientes={pacientes} avaliacoes={avaliacoes} financeiro={financeiro} pagamentos={pagamentos} periodos={periodos} convenioValores={convenioValores} producaoDaReceita={producaoDaReceita} despesas={despesas} perfis={perfis} ehGrupo={organizacao?.tipo==="grupo"} onRefresh={()=>router.refresh()} nomeDaOrganizacao={organizacao?.nome??null} carregadoEm={carregadoEm}
+      ) : view==="financeiro" ? <FinanceView perfil={perfil} pacientes={pacientes} avaliacoes={avaliacoes} financeiro={financeiro} pagamentos={pagamentos} periodos={periodos} convenioValores={convenioValores} producaoDaReceita={producaoDaReceita} despesas={despesas} perfis={perfis} ehGrupo={organizacao?.tipo==="grupo"}
+        plantoesDaReceita={plantoesDaReceita.map(p=>({...p,local_nome:p.local_id?(()=>{const l=locais.find(x=>x.id===p.local_id);return l?nomeDoLocal(l):null;})():null}))} onRefresh={()=>router.refresh()} nomeDaOrganizacao={organizacao?.nome??null} carregadoEm={carregadoEm}
         // O token remonta o Financeiro: o aviso do sino escolhe a tarefa mesmo
         // com a tela já aberta em outra.
         key={pedidoDoFinanceiro?.token ?? "financeiro"}
@@ -1402,9 +1405,11 @@ export function DashboardClient({
   );
 }
 
-function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial,escalaNoFinanceiro}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
+function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial,escalaNoFinanceiro,plantoesDaReceita=[]}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
   /** Quando o servidor leu estes dados (ISO) — o "atualizado em" do cabeçalho. */
   carregadoEm?:string|null;tarefaInicial?:string;
+  /** Conta individual (07/12/2026): a pessoa é o serviço, e o plantão dela é receita dele. */
+  plantoesDaReceita?:PlantaoBruto[];
   /**
    * Conta individual com o Financeiro (07/12/2026): a Produção e o Meu
    * financeiro da Escala moram aqui, em Produção e faturamento — a mesma tela
@@ -1525,11 +1530,13 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       if(r) lista.push(r);
     }
     for(const item of producaoDaReceita){ const r=deProducao(item); if(r) lista.push(r); }
+    // Só na conta individual: lá não há "dinheiro de cada um" a separar.
+    for(const item of plantoesDaReceita){ const r=dePlantao(item); if(r) lista.push(r); }
     // O convênio gratuito (o SUS no InovaNest) conta pela quantidade, e não
     // como "sem valor" — ver marcarSemCobranca.
     return marcarSemCobranca(lista,convenioValores);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[financeiro,producaoDaReceita,pacientes,convenioValores]);
+  },[financeiro,producaoDaReceita,plantoesDaReceita,pacientes,convenioValores]);
 
   const receitasDoMes=doMes(receitas,period);
   const receitaTotal=somar(receitasDoMes);
@@ -2026,7 +2033,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
               // Conta individual: a produção é a da própria pessoa, direto da
               // escala, e não a "da equipe" enviada por cada um (07/12/2026).
               ...(escalaNoFinanceiro
-                ? [["minhaproducao","Minha produção"],["meusplantoes","Plantões e despesas"]] as [string,string][]
+                ? [["minhaproducao","Minha produção"]] as [string,string][]
                 : [["producao","Produção da equipe"]] as [string,string][]),
               ["notas","Notas fiscais",noteAlerts.length],
               ["lotes","Lotes de cobrança"],
@@ -2034,6 +2041,11 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
             ]},
             {rotulo:"Contas a receber",icone:"dinheiro",itens:[
               ["recebimentos","Recebimentos",financeiro.filter(i=>Number(i.valor)-Number(i.recebido)>0).length],
+              // Conta individual: o plantão feito e ainda não pago, por
+              // hospital, com a baixa e a folha para o contador.
+              ...(escalaNoFinanceiro
+                ? [["meusplantoes","Plantões",plantoesDaReceita.filter(p=>p.situacao==="realizado"||p.situacao==="faturado").length]] as [string,string,number][]
+                : []),
               ["glosas","Glosas",glosasParaRecurso.length],
               // O contador é o que está vencido, e não o total a receber: a
               // coluna conta o que pede ação hoje.

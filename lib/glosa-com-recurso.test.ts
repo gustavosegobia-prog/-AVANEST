@@ -49,7 +49,7 @@ test("glosasParaRecurso conta glosa sem desfecho — nem aceita, nem negada", ()
 
 test("a aba Glosas existe na navegação, com o contador de glosas em aberto", () => {
   const i = tela.indexOf('aria-label="Seções do Financeiro"');
-  const nav = tela.slice(i, i + 2700);
+  const nav = tela.slice(i, i + 3600);
   assert.match(nav, /\["glosas","Glosas",glosasParaRecurso\.length\]/,
     "a aba Glosas sumiu da navegação, ou parou de mostrar o contador certo");
 });

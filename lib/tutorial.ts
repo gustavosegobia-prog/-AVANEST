@@ -260,13 +260,13 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
         area: "financeiro",
         alvo: '[data-secao="minhaproducao"]',
         titulo: "Minha produção",
-        texto: "Financeiro → Produção e faturamento → Minha produção. Anote quem você anestesiou: paciente, convênio e cirurgia numa linha, ou fotografe a ficha de internação. Lançar na receita faz o mês contar no caixa; quando o dinheiro cair, mude a linha para Recebido. Os botões Planilha baixam o Excel para quem emite a nota.",
+        texto: "Financeiro → Produção e faturamento → Minha produção. Anote quem você anestesiou: paciente, convênio e cirurgia numa linha, ou fotografe a ficha de internação. Tudo o que você anota já entra na receita do mês; quando o dinheiro cair, mude a linha para Recebido. Os botões Planilha baixam o Excel para quem emite a nota.",
       });
       etapas.push({
         area: "financeiro",
         alvo: '[data-secao="meusplantoes"]',
-        titulo: "Plantões e despesas",
-        texto: "Financeiro → Produção e faturamento → Plantões e despesas. Quanto entrou dos seus plantões e anestesias, quanto falta receber, o gráfico do ano e as suas despesas de trabalho — anuidade, congresso, combustível.",
+        titulo: "Plantões a receber",
+        texto: "Financeiro → Contas a receber → Plantões. Os plantões feitos entram sozinhos na receita do mês. Aqui, por hospital, você marca a nota emitida e o pagamento quando o dinheiro cair, e baixa a folha para o contador.",
       });
     }
     etapas.push({

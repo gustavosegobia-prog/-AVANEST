@@ -85,8 +85,14 @@ const MES_LONGO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
   "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 export function MeuFinanceiro({
-  perfilId, institutionId, mes, nomeMes, ano, onEscolherMes, nomeDoLocalPeloId,
+  perfilId, institutionId, mes, nomeMes, ano, onEscolherMes, nomeDoLocalPeloId, soPlantoes = false,
 }: {
+  /**
+   * Conta individual, aberta no Financeiro → Contas a receber → Plantões
+   * (07/12/2026): só os plantões por hospital, com a baixa. O resumo do mês e
+   * as despesas já estão nos números gerais do Financeiro e em Contas a pagar.
+   */
+  soPlantoes?: boolean;
   perfilId: string;
   institutionId: string;
   /** AAAA-MM. O mês vem da barra da Escala; não há um seletor a mais aqui. */
@@ -454,6 +460,7 @@ export function MeuFinanceiro({
       {erro && <p className="clinicalError">{erro}</p>}
       {aviso && <p className="financeSuccess" role="status">{aviso}</p>}
 
+      {!soPlantoes && <>
       {/* O cartão do mês e o ano inteiro na mesma caixa: o número de agosto só
           quer dizer alguma coisa ao lado dos outros onze. */}
       <section className="mfResumo">
@@ -592,6 +599,11 @@ export function MeuFinanceiro({
             ))}
         </div>
       </section>
+      </>}
+
+      {soPlantoes && locais.length === 0 && (
+        <div className="emptyClinical">Nenhum plantão em {nomeMes} de {ano}. Os plantões entram pela Escala.</div>
+      )}
 
       {locais.length > 0 && (
         <section className="mfLocais">
@@ -759,6 +771,7 @@ export function MeuFinanceiro({
           Uma faixa de texto para explicar o que já se lê de relance é ruído
           entre a pessoa e o que ela veio fazer. */}
 
+      {!soPlantoes && <>
       {/* As despesas ficam depois: o plantonista abre esta tela para ver quanto
           fez, e é isso que aparece primeiro. O que ele gasta vem em seguida, e
           o "sobrou" fecha a conta. */}
@@ -805,6 +818,7 @@ export function MeuFinanceiro({
           </table>
         </div>}
       </PainelRecolhivel>
+      </>}
     </>
   );
 }
