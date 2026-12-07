@@ -345,13 +345,63 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* O QUESTIONÁRIO PELO WHATSAPP, logo depois da primeira tela: é a
-          novidade, e o colega entende em três passos, cada um com o que ele
-          vai ver de fato. A mensagem é a mesma que o sistema monta
-          (lib/questionario-pre.ts), e as duas telas são capturas reais com
-          paciente fictícia (public/capa). */}
-      <section className="avnPreConsulta" id="questionario-whatsapp" aria-labelledby="avn-pre-consulta">
+      {/* A NOVIDADE, logo depois da primeira tela (07/12/2026): a sedação em
+          clínica e consultório pela Resolução CFM 2.471/2026, em três passos,
+          cada um com a tela de verdade (public/capa, paciente fictícia). O
+          questionário pelo WhatsApp, que era a novidade, segue logo abaixo. */}
+      <section className="avnPreConsulta avnCfm" id="resolucao-cfm" aria-labelledby="avn-cfm">
         <p className="avnNovoSelo">Novo</p>
+        <h2 id="avn-cfm">Sedação em clínica e consultório, documentada como a Resolução CFM 2.471/2026 pede.</h2>
+        <p className="avnPreConsultaLead">
+          Cadastre o local como clínica ou consultório e a ficha abre no modo de sedação ambulatorial:
+          cirurgia segura, recuperação e alta preenchidas com o que a avaliação e a ficha já têm.
+        </p>
+        <ol className="avnPreConsultaPassos" role="list">
+          <li>
+            <div className="avnPalco">
+              <figure className="avnPalcoAlertas">
+                <Image src="/capa/cirurgia-segura.webp" width={1120} height={985} loading="lazy"
+                  sizes="(min-width: 1101px) 330px, (min-width: 761px) 30vw, calc(100vw - 88px)"
+                  alt="Cirurgia segura no AVANEST: a Entrada completa, com identidade, termo, jejum e acompanhante confirmados (dados fictícios)" />
+              </figure>
+            </div>
+            <h3>Cirurgia segura dentro da ficha</h3>
+            <p>Entrada, Pausa e Saída abrem na hora certa, com alergia, jejum e via aérea vindos da avaliação e o hospital de retaguarda do local.</p>
+          </li>
+          <li>
+            <div className="avnPalco">
+              <figure className="avnPalcoAlertas">
+                <Image src="/capa/rpa-alta.webp" width={1120} height={985} loading="lazy"
+                  sizes="(min-width: 1101px) 330px, (min-width: 761px) 30vw, calc(100vw - 88px)"
+                  alt="Alta da recuperação no AVANEST: Aldrete modificado com soma 10, PADSS e o botão Dar alta e encerrar a ficha (dados fictícios)" />
+              </figure>
+            </div>
+            <h3>Recuperação e alta com um toque por critério</h3>
+            <p>A recuperação já chega com a hora de entrada e os sinais da saída da sala. Aldrete e PADSS se marcam por toque, e a alta encerra a ficha.</p>
+          </li>
+          <li>
+            <div className="avnPalco">
+              <figure className="avnPalcoFolha">
+                <Image src="/capa/checklist-impresso.webp" width={900} height={1265} loading="lazy"
+                  sizes="(min-width: 761px) 260px, 220px"
+                  alt="Lista de verificação de segurança cirúrgica impressa, com Entrada, Pausa e Saída preenchidas e o hospital de retaguarda (dados fictícios)" />
+              </figure>
+            </div>
+            <h3>Os documentos saem impressos</h3>
+            <p>Lista de verificação, registro da recuperação e orientações de alta, cada um numa folha A4 com o local, o anestesiologista, o CRM e o RQE.</p>
+          </li>
+        </ol>
+        <div className="avnActions">
+          <a className="avnPrimary" href={`${CAMINHO_DA_CAMPANHA}?de=resolucao-cfm`}>Começar {OFERTA_DO_TESTE}</a>
+          <a className="avnSecondary" href="/sedacao-ambulatorial">Ver o que a resolução pede</a>
+        </div>
+      </section>
+
+      {/* O QUESTIONÁRIO PELO WHATSAPP: o colega entende em três passos, cada
+          um com o que ele vai ver de fato. A mensagem é a mesma que o sistema
+          monta (lib/questionario-pre.ts), e as duas telas são capturas reais
+          com paciente fictícia (public/capa). */}
+      <section className="avnPreConsulta" id="questionario-whatsapp" aria-labelledby="avn-pre-consulta">
         <h2 id="avn-pre-consulta">O paciente responde a anamnese pelo WhatsApp, antes da consulta.</h2>
         <p className="avnPreConsultaLead">
           A recepção manda um link pessoal, e o paciente responde no celular em menos de 10 minutos.
