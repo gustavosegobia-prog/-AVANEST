@@ -57,10 +57,10 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: "Escala", short_name: "Escala", url: "/dashboard?area=plantoes", icons: [{ src: "/icone192.png", sizes: "192x192", type: "image/png" }] },
     ],
     screenshots: [
-      { src: "/capa/ficha-anestesica.webp", sizes: "1500x1042", type: "image/webp", form_factor: "wide", label: "Ficha anestésica com gráfico, gases, infusões e medicação" },
-      { src: "/capa/avaliacao-computador.webp", sizes: "1600x1025", type: "image/webp", form_factor: "wide", label: "Consulta pré-anestésica" },
-      { src: "/capa/escala.webp", sizes: "1600x956", type: "image/webp", form_factor: "wide", label: "Escala do grupo" },
-      { src: "/capa/manejo-de-crises.webp", sizes: "1600x1000", type: "image/webp", form_factor: "wide", label: "Manejo de crises" },
+      { src: "/capa/ficha-anestesica.webp", sizes: "1000x695", type: "image/webp", form_factor: "wide", label: "Ficha anestésica com gráfico, gases, infusões e medicação" },
+      { src: "/capa/avaliacao-computador.webp", sizes: "1000x641", type: "image/webp", form_factor: "wide", label: "Consulta pré-anestésica" },
+      { src: "/capa/escala.webp", sizes: "1000x598", type: "image/webp", form_factor: "wide", label: "Escala do grupo" },
+      { src: "/capa/manejo-de-crises.webp", sizes: "1000x625", type: "image/webp", form_factor: "wide", label: "Manejo de crises" },
       { src: "/capa/avaliacao-celular.webp", sizes: "780x1688", type: "image/webp", form_factor: "narrow", label: "Consulta pré-anestésica no celular" },
     ],
   };

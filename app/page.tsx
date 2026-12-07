@@ -117,7 +117,7 @@ const MODULOS: Modulo[] = [
     itens: ["Agendado, aguardando, em atendimento e concluído na mesma lista", "Busca por nome, CPF ou telefone",
       "Falta, desmarcação e reagendamento ficam no histórico",
       "O questionário pré-anestésico vai pelo WhatsApp, e a agenda mostra quem já respondeu"],
-    tela: ["/capa/recepcao.webp", 1600, 956],
+    tela: ["/capa/recepcao.webp", 1000, 598],
     alt: "Recepção do AVANEST: a agenda do dia com pacientes concluídos, em atendimento e aguardando (dados fictícios)",
   },
   {
@@ -127,7 +127,7 @@ const MODULOS: Modulo[] = [
       "O medicamento a suspender sai com o prazo escrito", "Os dados da consulta seguem para a ficha anestésica",
       "As respostas do questionário do paciente entram só nos campos vazios"],
     link: ["/avaliacao-pre-anestesica", "Guia da avaliação pré-anestésica"],
-    tela: ["/capa/avaliacao-computador.webp", 1600, 1025],
+    tela: ["/capa/avaliacao-computador.webp", 1000, 641],
     alt: "Avaliação pré-anestésica no AVANEST: as nove etapas e a identificação da paciente (dados fictícios)",
   },
   {
@@ -137,7 +137,7 @@ const MODULOS: Modulo[] = [
       "Salva a cada lançamento e guarda autor e horário de cada registro", "Imprime em A4 no formato da folha de papel",
       "Em clínica e consultório, cirurgia segura, recuperação e alta pela Resolução CFM 2.471/2026"],
     link: ["/ficha-anestesica", "O que a ficha anestésica deve conter"],
-    tela: ["/capa/ficha-anestesica.webp", 1500, 1042], tablet: true,
+    tela: ["/capa/ficha-anestesica.webp", 1000, 695], tablet: true,
     alt: "Ficha anestésica no tablet: gases, infusões, líquidos, sinais vitais e a lista de medicação (dados fictícios)",
   },
   {
@@ -145,7 +145,7 @@ const MODULOS: Modulo[] = [
     texto: `${QUANTOS_DE_CRISE} protocolos de crise em anestesia, de PCR e anafilaxia a hipertermia maligna e via aérea difícil. Com o peso e a idade do paciente, as doses saem calculadas, com o volume de cada apresentação.`,
     itens: ["Agir agora em passos numerados, para ler de longe", "Ritmos de parada como aparecem no monitor",
       "Cada protocolo cita a diretriz de onde saiu e sai em PDF para deixar na sala"],
-    tela: ["/capa/manejo-de-crises.webp", 1600, 1000],
+    tela: ["/capa/manejo-de-crises.webp", 1000, 625],
     alt: "Hipertermia maligna no AVANEST: dantroleno calculado para 72 kg, com o volume em frascos (dados fictícios)",
   },
   {
@@ -154,7 +154,7 @@ const MODULOS: Modulo[] = [
     itens: ["Mês, semana ou lista, com os feriados marcados", "Cada médico recebe os próprios plantões por e-mail",
       "Plantões fora do grupo entram na sua escala e só você vê"],
     link: ["/escala-medica", "Escala médica do grupo"],
-    tela: ["/capa/escala.webp", 1600, 956],
+    tela: ["/capa/escala.webp", 1000, 598],
     alt: "Minha escala no AVANEST: o mês com os plantões em dois hospitais e o total a receber (dados fictícios)",
   },
   {
@@ -163,9 +163,9 @@ const MODULOS: Modulo[] = [
     itens: ["Faturado, recebido e a receber por convênio e por competência", "Glosas com prazo de recurso e cobranças em atraso apontadas",
       "Meu financeiro: o ano em um gráfico, plantão por plantão"],
     link: ["/recursos", "O controle financeiro por dentro"],
-    tela: ["/capa/financeiro-grupo.webp", 1600, 956],
+    tela: ["/capa/financeiro-grupo.webp", 1000, 598],
     alt: "Financeiro do grupo no AVANEST: recebido, a receber, faturado e recebimentos por convênio (dados fictícios)",
-    segunda: ["/capa/financeiro-pessoal.webp", 1600, 956, "Meu financeiro: o total do mês e o gráfico do ano do médico (dados fictícios)"],
+    segunda: ["/capa/financeiro-pessoal.webp", 1000, 598, "Meu financeiro: o total do mês e o gráfico do ano do médico (dados fictícios)"],
   },
 ];
 
@@ -329,7 +329,7 @@ export default async function HomePage() {
           <figure className="avnTelaComputador">
             <div className="avnTelaBarra" aria-hidden="true"><i /><i /><i /><span>avanest.com.br</span></div>
             <Image
-              src="/capa/avaliacao-computador.webp" width={1600} height={1025} priority
+              src="/capa/avaliacao-computador.webp" width={1000} height={641} priority
               sizes="(min-width: 1101px) 52vw, (min-width: 1000px) 46vw, calc(100vw - 40px)"
               alt="Avaliação pré-anestésica no AVANEST: as nove etapas, a identificação da paciente e o IMC e o peso ideal calculados (dados fictícios)"
             />
@@ -346,22 +346,24 @@ export default async function HomePage() {
       </section>
 
       {/* A NOVIDADE, logo depois da primeira tela (07/12/2026): a sedação em
-          clínica e consultório pela Resolução CFM 2.471/2026, em três passos,
-          cada um com a tela de verdade (public/capa, paciente fictícia). O
-          questionário pelo WhatsApp, que era a novidade, segue logo abaixo. */}
+          clínica e consultório pela Resolução CFM 2.471/2026, em dois passos
+          com a tela de verdade (public/capa, paciente fictícia). Só duas telas
+          e nenhuma folha impressa: o site mostra o sistema sem entregar o
+          modelo pronto. O questionário pelo WhatsApp segue logo abaixo. */}
       <section className="avnPreConsulta avnCfm" id="resolucao-cfm" aria-labelledby="avn-cfm">
         <p className="avnNovoSelo">Novo</p>
         <h2 id="avn-cfm">Sedação em clínica e consultório, documentada como a Resolução CFM 2.471/2026 pede.</h2>
         <p className="avnPreConsultaLead">
           Cadastre o local como clínica ou consultório e a ficha abre no modo de sedação ambulatorial:
-          cirurgia segura, recuperação e alta preenchidas com o que a avaliação e a ficha já têm.
+          cirurgia segura, recuperação e alta preenchidas com o que a avaliação e a ficha já têm, e
+          impressas no timbre do local.
         </p>
         <ol className="avnPreConsultaPassos" role="list">
           <li>
             <div className="avnPalco">
               <figure className="avnPalcoAlertas">
-                <Image src="/capa/cirurgia-segura.webp" width={1120} height={985} loading="lazy"
-                  sizes="(min-width: 1101px) 330px, (min-width: 761px) 30vw, calc(100vw - 88px)"
+                <Image src="/capa/cirurgia-segura.webp" width={900} height={792} loading="lazy"
+                  sizes="(min-width: 1101px) 440px, (min-width: 761px) 45vw, calc(100vw - 88px)"
                   alt="Cirurgia segura no AVANEST: a Entrada completa, com identidade, termo, jejum e acompanhante confirmados (dados fictícios)" />
               </figure>
             </div>
@@ -371,24 +373,13 @@ export default async function HomePage() {
           <li>
             <div className="avnPalco">
               <figure className="avnPalcoAlertas">
-                <Image src="/capa/rpa-alta.webp" width={1120} height={985} loading="lazy"
-                  sizes="(min-width: 1101px) 330px, (min-width: 761px) 30vw, calc(100vw - 88px)"
+                <Image src="/capa/rpa-alta.webp" width={900} height={792} loading="lazy"
+                  sizes="(min-width: 1101px) 440px, (min-width: 761px) 45vw, calc(100vw - 88px)"
                   alt="Alta da recuperação no AVANEST: Aldrete modificado com soma 10, PADSS e o botão Dar alta e encerrar a ficha (dados fictícios)" />
               </figure>
             </div>
             <h3>Recuperação e alta com um toque por critério</h3>
             <p>A recuperação já chega com a hora de entrada e os sinais da saída da sala. Aldrete e PADSS se marcam por toque, e a alta encerra a ficha.</p>
-          </li>
-          <li>
-            <div className="avnPalco">
-              <figure className="avnPalcoFolha">
-                <Image src="/capa/checklist-impresso.webp" width={900} height={1265} loading="lazy"
-                  sizes="(min-width: 761px) 260px, 220px"
-                  alt="Lista de verificação de segurança cirúrgica impressa, com Entrada, Pausa e Saída preenchidas e o hospital de retaguarda (dados fictícios)" />
-              </figure>
-            </div>
-            <h3>Os documentos saem impressos</h3>
-            <p>Lista de verificação, registro da recuperação e orientações de alta, cada um numa folha A4 com o local, o anestesiologista, o CRM e o RQE.</p>
           </li>
         </ol>
         <div className="avnActions">

@@ -101,8 +101,15 @@ test("a sedação ambulatorial diz o que é do estabelecimento e não promete o 
   assert.doesNotMatch(ler("app/ficha-anestesica/page.tsx"),
     /A ficha da recuperação pós-anestésica continua no prontuário do hospital/);
   // As imagens da página existem.
-  for (const img of ["cirurgia-segura", "rpa-alta", "checklist-impresso", "rpa-impressa"]) {
+  for (const img of ["cirurgia-segura", "rpa-alta"]) {
     assert.ok(texto.includes(`/capa/${img}.webp`), `${img} fora da página`);
     assert.ok(fs.existsSync(new URL(`../public/capa/${img}.webp`, import.meta.url)), `${img}.webp não existe`);
   }
+  // O site mostra o sistema sem entregar o modelo (07/12/2026): nenhuma folha
+  // impressa inteira e nenhum clique que abra o print em tamanho grande.
+  for (const img of ["checklist-impresso", "rpa-impressa"]) {
+    assert.ok(!fs.existsSync(new URL(`../public/capa/${img}.webp`, import.meta.url)), `${img}.webp voltou ao site`);
+    assert.ok(!texto.includes(img) && !ler("app/page.tsx").includes(img), `${img} voltou a uma página`);
+  }
+  assert.doesNotMatch(texto, /href="\/capa\//, "print que abre em tamanho grande");
 });
