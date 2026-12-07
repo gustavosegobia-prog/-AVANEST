@@ -63,6 +63,7 @@ import { PrimeirosPassos } from "@/components/primeiros-passos";
 import type { Passo } from "@/lib/primeiros-passos";
 import { NovidadeNoPainel } from "@/components/novidade-no-painel";
 import { PixDaOrganizacao } from "@/components/pagamento/pix-da-organizacao";
+import { WhatsappDaOrganizacao } from "@/components/whatsapp-da-organizacao";
 import { iniciais, plural } from "@/lib/escala";
 import { DIAS_ADIADO, DIAS_VISTO, chaveDeVisto, chaveDoAviso, type Aviso } from "@/lib/avisos";
 import { PainelRecolhivel } from "@/components/painel-recolhivel";
@@ -3038,6 +3039,7 @@ function AdminView({perfil,organizacao,perfis,auditoria,localAtivo=null,onRefres
             </div>
           </div>}
           {subOrg==="dados"&&<PixDaOrganizacao podeAdministrar={podeAdministrar} nomeDaOrganizacao={org.nome}/>}
+          {subOrg==="dados"&&<WhatsappDaOrganizacao institutionId={perfil.institution_id} podeAdministrar={podeAdministrar}/>}
           {subOrg==="locais"&&<div className="locaisAdminCaixa">
             <EtiquetaDeEscopo escopo="organizacao"/>
             <LocaisAdmin

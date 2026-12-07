@@ -23,6 +23,10 @@
     {
       "path": "/api/escala/realizar-passados",
       "schedule": "40 * * * *"
+    },
+    {
+      "path": "/api/whatsapp/processar",
+      "schedule": "*/10 * * * *"
     }
   ]
 }
