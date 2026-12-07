@@ -3389,6 +3389,9 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
 
       {aba === "meufinanceiro" && (
         <MeuFinanceiro
+          // No Financeiro da conta individual, só os plantões por hospital: os
+          // totais e as despesas já estão nos números gerais e em Contas a pagar.
+          soPlantoes={faturamento === "meufinanceiro"}
           perfilId={perfilId} institutionId={institutionId}
           mes={mes} nomeMes={MESES[m - 1]} ano={ano}
           // Ela busca o ANO inteiro por conta própria: a Escala só carrega o mês

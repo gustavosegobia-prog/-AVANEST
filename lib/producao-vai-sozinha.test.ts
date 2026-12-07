@@ -27,9 +27,9 @@ test("produção sozinha: por pessoa, começando desligado, e a tela diz o que a
   assert.match(sql, /revoke all on function public\.enviar_producao_sozinha\(date\) from public, anon, authenticated;/);
   const tela = ler("components/producao-do-dia.tsx");
   assert.match(tela, /rpc\("definir_producao_vai_sozinha", \{ p_ligado: ligado \}\)/);
-  // Dentro do Financeiro (conta individual), o mesmo texto fala em receita.
-  assert.match(tela, /<strong>\{naReceita \? "Lançar sozinho todo dia" : "Enviar sozinho todo dia"\}<\/strong>/);
-  assert.match(tela, /Depois da meia-noite, o que é de ontem para trás \{naReceita \? "entra na receita" : "vai ao financeiro"\}\. Você continua podendo corrigir\./);
-  // Antes da migração (ou sem saber), a opção não aparece.
-  assert.match(tela, /\{vaiSozinha !== null && \(/);
+  assert.match(tela, /<strong>Enviar sozinho todo dia<\/strong>/);
+  assert.match(tela, /Depois da meia-noite, o que é de ontem para trás vai ao financeiro\. Você continua podendo corrigir\./);
+  // Antes da migração (ou sem saber), a opção não aparece; nem na conta
+  // individual, onde a anotação já nasce enviada (lib/conta-individual-faturamento.test.ts).
+  assert.match(tela, /\{vaiSozinha !== null && !naReceita && \(/);
 });

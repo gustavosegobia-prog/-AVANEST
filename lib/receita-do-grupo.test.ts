@@ -33,21 +33,27 @@ test("o Financeiro do grupo não soma plantão", () => {
   const tela = ler("app/dashboard/dashboard-client.tsx");
   const bloco = tela.match(/const receitas=useMemo\(\(\)=>\{([^]*?)\},\[/);
   assert.ok(bloco, "não achei a montagem da receita do grupo");
-  assert.ok(!/dePlantao/.test(bloco![1]),
-    "o plantão voltou a entrar na receita do serviço");
+  // A única entrada de plantão é a da conta individual (07/12/2026), onde a
+  // pessoa É o serviço; o grupo recebe a lista vazia (teste abaixo).
+  const comPlantao = bloco![1].match(/dePlantao\([^)]*\)/g) ?? [];
+  assert.deepEqual(comPlantao, ["dePlantao(item)"]);
+  assert.match(bloco![1], /for\(const item of plantoesDaReceita\)\{ const r=dePlantao\(item\)/,
+    "o plantão voltou a entrar na receita do serviço por outro caminho");
   // As duas que o serviço de fato fatura continuam entrando.
   assert.match(bloco![1], /deConsulta/, "sumiu a consulta pré-anestésica");
   assert.match(bloco![1], /deProducao/, "sumiu a produção anestésica");
 });
 
-test("a página nem busca plantão para o Financeiro", () => {
+test("a página só busca plantão para o Financeiro na conta individual", () => {
   // Não basta parar de somar: buscar doze meses de plantão a cada abertura do
-  // Financeiro é uma consulta cara para um dado que ninguém mais usa ali. E
-  // enquanto o dado chegar à tela, alguém volta a somá-lo sem querer.
-  assert.ok(!/plantoesDaReceita/.test(ler("app/dashboard/page.tsx")),
-    "a consulta de plantões para o Financeiro voltou");
-  assert.ok(!/plantoesDaReceita/.test(ler("app/dashboard/dashboard-client.tsx")),
-    "sobrou encanamento de plantoesDaReceita na tela");
+  // Financeiro é uma consulta cara para um dado que o grupo não usa ali. E
+  // enquanto o dado chegar à tela, alguém volta a somá-lo sem querer. Na conta
+  // individual (07/12/2026) o plantão é da pessoa e do serviço ao mesmo tempo.
+  const pagina = ler("app/dashboard/page.tsx");
+  assert.match(pagina, /needsFinanceData && instituicao\?\.tipo === "individual"\s*\? supabase\.from\("plantoes"\)/,
+    "a consulta de plantões para o Financeiro voltou a valer para o grupo");
+  assert.equal(pagina.match(/supabase\.from\("plantoes"\)/g)?.length, 3,
+    "apareceu outra consulta de plantões na página");
 });
 
 test("meu financeiro: continua trazendo os meus plantões, privados inclusive", () => {

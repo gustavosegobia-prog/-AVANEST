@@ -1166,7 +1166,9 @@ export function ProducaoDoMes({
                 baixo: um "Imprimir" solto ao lado de "Enviar ao financeiro"
                 fazia parecer que os dois eram o mesmo caminho, e a tela tinha
                 três botões de imprimir espalhados por dois painéis. */}
-            <button className="primaryClinical compact" disabled={aEnviar === 0 || enviando}
+            {/* Na conta individual a anotação já nasce na receita: o botão só
+                aparece para o que tiver ficado de fora. */}
+            {!(naReceita && aEnviar === 0) && <button className="primaryClinical compact" disabled={aEnviar === 0 || enviando}
               onClick={() => void enviar()}
               title={naReceita
                 ? aEnviar === 0 ? "Tudo deste mês já conta na receita" : "Estas anotações passam a contar na receita do mês"
@@ -1174,23 +1176,23 @@ export function ProducaoDoMes({
               {naReceita
                 ? enviando ? "Lançando…" : aEnviar === 0 ? "Na receita do mês" : `Lançar na receita (${aEnviar})`
                 : enviando ? "Enviando…" : aEnviar === 0 ? "Enviado ao financeiro" : `Enviar ao financeiro (${aEnviar})`}
-            </button>
-            {jaEnviados > 0 && (
+            </button>}
+            {jaEnviados > 0 && !naReceita && (
               <button className="outlineClinical" disabled={enviando}
                 onClick={() => void enviar(true)}
-                title={naReceita ? "O que foi lançado neste mês sai da receita" : "O financeiro deixa de ver o que foi enviado neste mês"}>
-                {naReceita ? "Tirar da receita" : "Desfazer envio"}
+                title="O financeiro deixa de ver o que foi enviado neste mês">
+                Desfazer envio
               </button>
             )}
           </div>
         </div>
-        {vaiSozinha !== null && (
+        {vaiSozinha !== null && !naReceita && (
           <label className="producaoSozinha">
             <input type="checkbox" checked={vaiSozinha} disabled={mudandoSozinha}
               onChange={(e) => void mudarVaiSozinha(e.target.checked)} />
             <span>
-              <strong>{naReceita ? "Lançar sozinho todo dia" : "Enviar sozinho todo dia"}</strong>
-              <small>Depois da meia-noite, o que é de ontem para trás {naReceita ? "entra na receita" : "vai ao financeiro"}. Você continua podendo corrigir.</small>
+              <strong>Enviar sozinho todo dia</strong>
+              <small>Depois da meia-noite, o que é de ontem para trás vai ao financeiro. Você continua podendo corrigir.</small>
             </span>
           </label>
         )}
