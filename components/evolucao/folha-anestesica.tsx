@@ -32,6 +32,7 @@ import type { PacienteDaFolha } from "@/lib/evolucao/importar";
 import { apagarFicha, guardarFicha, pedirTelaSemInternet } from "@/lib/evolucao/guardadas";
 import { ehFalhaDeRede } from "@/lib/evolucao/pendencias";
 import { useFolha, type Folha, type NovoRegistro, type Passo } from "./use-folha";
+import { descreverPendente, recusadoPorEncerramento } from "@/lib/evolucao/fila";
 import { GraficoSinais, type AlvoDaFaixa, type Toque } from "./grafico-sinais";
 import { JanelaMover, JanelaPonto, JanelaSinais, Historico, type NovoSinal } from "./janelas-sinais";
 import { JanelaMedicamento } from "./janela-medicamento";
@@ -539,6 +540,8 @@ export function FolhaAnestesica({
     if (error) { setErroAcao("Não foi possível reabrir agora."); return; }
     setAbrir(null);
     await f.recarregarTudo();
+    // O que chegou depois do encerramento entra agora, com a ficha aberta.
+    f.reenviarRecusados(true);
   }
 
   // CORRIGIR A IDADE (25/11/2026): grava no cadastro do paciente, que é de
@@ -558,9 +561,13 @@ export function FolhaAnestesica({
     router.refresh();
   }
 
+  const recusados = f.pendentes.filter((p) => p.recusado);
   const avisoRpa = abrir?.tipo === "encerrar" ? avisoDaRpaAoEncerrar(dados, atuais) : null;
   const pendenciasEncerrar = abrir?.tipo === "encerrar"
-    ? [...conferirEncerramento(dados, atuais, folha.intervalo_minutos), ...(avisoRpa ? [{ tipo: "aviso" as const, texto: avisoRpa }] : [])]
+    ? [
+      ...(recusados.length ? [{ tipo: "falta" as const, texto: `${recusados.length === 1 ? "Um lançamento recusado" : `${recusados.length} lançamentos recusados`} neste aparelho: reenvie ou descarte antes de encerrar.` }] : []),
+      ...conferirEncerramento(dados, atuais, folha.intervalo_minutos), ...(avisoRpa ? [{ tipo: "aviso" as const, texto: avisoRpa }] : []),
+    ]
     : [];
   const sedacao = resumoDaSedacao(dados, atuais, { retaguarda: retaguardaDoLocal });
   // No hospital a ficha fica limpa: Cirurgia segura e RPA só aparecem se já foram usadas nela.
@@ -658,12 +665,41 @@ export function FolhaAnestesica({
           <button type="button" className="evoBotao fantasma" onClick={fecharJuntada}>Fechar</button>
         </div>
       )}
-      {f.recusa && (
+      {recusados.length > 0 ? (
+        // O QUE FOI RECUSADO E POR QUÊ (07/12/2026): cada lançamento, o motivo
+        // e o que fazer. Antes ficava só o selo vermelho, sem saída.
+        <div className="evoFaixa perigo evoRecusados" role="alert">
+          <strong>
+            {recusados.length === 1 ? "Um lançamento feito neste aparelho foi recusado pelo servidor."
+              : `${recusados.length} lançamentos feitos neste aparelho foram recusados pelo servidor.`}
+          </strong>
+          <ul>
+            {recusados.map((p) => (
+              <li key={p.id}>
+                <b>{descreverPendente(p)}</b>
+                <span>{p.recusado}</span>
+                {recusados.length > 1 && (
+                  <button type="button" className="evoBotao fantasma" onClick={() => f.descartarRecusado(p.id)}>Descartar</button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div>
+            {!aberta && recusados.some(recusadoPorEncerramento) ? (
+              <button type="button" className="evoBotao secundario" onClick={() => { setErroAcao(null); setAbrir({ tipo: "reabrir" }); }}>
+                Reabrir e enviar
+              </button>
+            ) : (
+              <button type="button" className="evoBotao secundario" onClick={() => f.reenviarRecusados()}>Tentar de novo</button>
+            )}
+            <button type="button" className="evoBotao fantasma" onClick={f.descartarRecusados}>
+              {recusados.length === 1 ? "Descartar" : "Descartar todos"}
+            </button>
+          </div>
+        </div>
+      ) : f.recusa && (
         <div className="evoFaixa perigo" role="alert">
           <span>{f.recusa}</span>
-          {f.pendentes.some((p) => p.recusado) && (
-            <button type="button" className="evoBotao fantasma" onClick={f.descartarRecusados}>Descartar o recusado</button>
-          )}
           <button type="button" className="evoBotao fantasma" onClick={() => f.setRecusa(null)}>Fechar</button>
         </div>
       )}
