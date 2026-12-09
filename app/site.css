@@ -3215,6 +3215,8 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
    como complemento. A busca vem logo abaixo, e a agenda do dia depois dos
    números do dia. Cada estado tem texto e ícone além da cor. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* Segunda via por dia (09/12/2026): os dias com ficha encerrada em botões; a
+   lista aparece só para o dia escolhido. No celular os botões correm de lado. */
 /* O menu "Mais ▾" da última consulta passava da borda do quadro e o quadro o
    cortava (.clinicalPanel esconde o que sai): só "Confirmar" aparecia, e
    "Reagendar…" e o questionário ficavam escondidos. O quadro da agenda deixa
