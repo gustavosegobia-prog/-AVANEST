@@ -9470,3 +9470,40 @@ button.fcImprimir:disabled{cursor:progress;opacity:.7}
 .finPartes small{color:var(--cor-tinta-fraca)}
 .finPartes b{font-variant-numeric:tabular-nums}
 @media(max-width:680px){.finAgrupar{margin-left:0}.finPartes li{padding-left:24px;padding-right:16px}}
+/* Envio ao grupo, conferência e lançamentos (09/12/2026, 202612090002). */
+.finAcoesEnvio{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+.finAcoesEnvio small{color:var(--cor-tinta-fraca);font-size:13px}
+.finFiltros{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px;padding:14px 25px 0}
+.finFiltroCampo{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--cor-tinta-fraca)}
+.finFiltroCampo select{min-height:40px;border:1px solid var(--cor-borda);border-radius:10px;background:var(--cor-superficie);color:var(--cor-tinta);font:inherit;font-size:14px;font-weight:500;padding:0 10px}
+.finEnvioLista.comMarca li{grid-template-columns:22px 56px minmax(0,1fr) auto auto}
+.finEnvioLista.comMarca input[type=checkbox],.finMarcaLinha input{width:18px;height:18px;accent-color:var(--cor-marca)}
+.finEnvioTodos{display:block!important;background:color-mix(in srgb,var(--cor-marca) 5%,transparent)}
+.finEnvioTodos label{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--cor-tinta-fraca);cursor:pointer}
+.finMotivo{color:var(--cor-perigo)!important;font-weight:650}
+.finSelo-devolvido{background:color-mix(in srgb,var(--cor-perigo) 14%,transparent);color:var(--cor-perigo)}
+.finSelo-recebido_grupo{background:color-mix(in srgb,var(--cor-sucesso) 12%,transparent);color:var(--cor-sucesso)}
+.finSelo-repassado{background:var(--cor-sucesso);color:#fff}
+.finNotaPainel{margin:0;padding:12px 25px;font-size:14px;color:var(--cor-tinta-fraca)}
+.finFormLancamento{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;padding:16px 25px;border-bottom:1px solid var(--cor-borda)}
+.finFormLancamento label{display:grid;gap:5px;font-size:12px;font-weight:700;color:var(--cor-tinta-fraca)}
+.finFormLancamento input,.finFormLancamento select{min-height:42px;border:1px solid var(--cor-borda);border-radius:10px;background:var(--cor-superficie);color:var(--cor-tinta);font:inherit;font-size:14px;font-weight:500;padding:0 10px}
+.finFormLargo{grid-column:1/-1}
+.finFormLancamento button{justify-self:start;align-self:end}
+.finLancAcoes{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.finCancelado{opacity:.55}.finCancelado strong{text-decoration:line-through}
+.finPendencias ul{list-style:none;margin:0;padding:4px 0}
+.finPendencias li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 25px}
+.finPendencias li+li{border-top:1px solid var(--cor-borda)}
+.finPendencias li span{display:grid;gap:2px;min-width:0}
+.finPendencias li small{font-size:13px;color:var(--cor-tinta-fraca)}
+.finPendencias li.alta strong{color:var(--cor-perigo)}
+.finConferencia{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 25px;border-bottom:1px solid var(--cor-borda)}
+.finMarcaLinha{display:flex;align-items:center;flex-wrap:wrap;gap:8px;cursor:pointer}
+@media(max-width:680px){
+  .finEnvioLista.comMarca li{grid-template-columns:22px 44px minmax(0,1fr) auto}
+  .finEnvioLista.comMarca .finSelo{grid-column:3/-1}
+  .finFiltros,.finNotaPainel,.finFormLancamento,.finPendencias li,.finConferencia{padding-left:16px;padding-right:16px}
+  .finPendencias li{flex-direction:column;align-items:flex-start}
+  .finAcoesEnvio{margin-left:0}
+}

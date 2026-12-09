@@ -275,6 +275,10 @@ export default async function DashboardPage({
     { data: producaoDaReceita },
     { data: despesas },
     { data: plantoesDaReceita },
+    { data: lancamentosDoGrupo },
+    { data: lancamentosEnviados },
+    { count: producaoAguardando },
+    { count: lancamentosAguardando },
     { data: conveniosDaOrganizacao },
   ] = await Promise.all([
     needsFinanceData && perfil.role === "financeiro"
@@ -428,6 +432,28 @@ export default async function DashboardPage({
           .eq("perfil_id", user.id).gte("data", dozeMesesAtras).lte("data", hoje)
       : Promise.resolve({ data: [] }),
 
+    // O FINANCEIRO DO GRUPO RECEBE (09/12/2026, docs/financeiro-dois-ambientes.md):
+    // o lançamento coletivo do administrador e os lançamentos à mão que os
+    // médicos ENVIARAM — o filtro de enviado_em fica escrito aqui porque a
+    // regra do banco também devolve os do próprio administrador, enviados ou
+    // não. E quantos envios esperam aprovação, para a Atenção hoje.
+    needsFinanceData
+      ? supabase.from("lancamentos_do_grupo").select("id,tipo,data,valor,situacao,medico_id,descricao,convenio")
+          .gte("data", dozeMesesAtras)
+      : Promise.resolve({ data: [] }),
+    needsFinanceData
+      ? supabase.from("lancamentos_pessoais").select("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em")
+          .not("enviado_em", "is", null).gte("data", dozeMesesAtras)
+      : Promise.resolve({ data: [] }),
+    needsFinanceData
+      ? supabase.from("producao_do_dia").select("id", { count: "exact", head: true })
+          .not("enviado_em", "is", null).eq("envio_status", "enviado")
+      : Promise.resolve({ count: 0 }),
+    needsFinanceData
+      ? supabase.from("lancamentos_pessoais").select("id", { count: "exact", head: true })
+          .not("enviado_em", "is", null).eq("envio_status", "enviado")
+      : Promise.resolve({ count: 0 }),
+
     // Os convênios da organização para o cadastro de paciente. A tabela de
     // preços acima só é legível para quem tem Financeiro; a recepção recebia
     // vazia e ficava com a lista fixa de convênios comuns. A função devolve
@@ -566,6 +592,17 @@ export default async function DashboardPage({
       producaoDaReceita={producaoDaReceita ?? []}
       despesas={despesas ?? []}
       plantoesDaReceita={plantoesDaReceita ?? []}
+      outrosDaReceita={[
+        ...((lancamentosDoGrupo ?? []) as Array<Record<string, string | number | null>>).map((l) => ({
+          id: String(l.id), fonte: "grupo" as const, tipo: String(l.tipo), data: String(l.data), valor: Number(l.valor) || 0,
+          situacao: String(l.situacao), recebido: l.situacao === "recebido", dono: (l.medico_id as string) ?? null,
+          descricao: (l.descricao as string) ?? null, convenio: (l.convenio as string) ?? null })),
+        ...((lancamentosEnviados ?? []) as Array<Record<string, string | number | null>>).map((l) => ({
+          id: String(l.id), fonte: "pessoal" as const, tipo: String(l.tipo), data: String(l.data), valor: Number(l.valor) || 0,
+          situacao: String(l.situacao), recebido: Boolean(l.grupo_recebido_em), dono: (l.perfil_id as string) ?? null,
+          descricao: (l.descricao as string) ?? null, convenio: (l.convenio as string) ?? null })),
+      ]}
+      enviosAguardando={(producaoAguardando ?? 0) + (lancamentosAguardando ?? 0)}
       // O "atualizado em" do Financeiro: o momento em que ESTA leitura do
       // banco aconteceu. Um router.refresh() refaz a leitura e o carimbo.
       carregadoEm={new Date().toISOString()}

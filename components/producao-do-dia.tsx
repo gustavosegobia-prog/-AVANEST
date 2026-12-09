@@ -18,6 +18,7 @@ import { avisoDeAnotacaoRepetida, jaAnotadoNoDia } from "@/lib/fluxo-sem-duplica
 import { nomeSimples } from "@/lib/honorarios";
 import { mesesSemEnviar, nomeDoMesDaProducao } from "@/lib/producao-sem-enviar";
 import { agruparEmDois } from "@/lib/producao-da-equipe";
+import { ORDEM_DO_ENVIO, ROTULO_DO_ENVIO, statusDoEnvio, type StatusDoEnvio } from "@/lib/financeiro-pessoal";
 
 // Produção do dia: o caderninho do bolso do pijama.
 //
@@ -1580,8 +1581,17 @@ export function ProducaoRecebida({ mes, nomeMes, ano, nomeDoLocal }: {
     urgencia?: boolean; marcas?: string[] | null;
     honorario_situacao?: string; honorario_valor_previsto?: number | string | null;
     local_id?: string | null;
+    // O passo no grupo (202612090002): aprovação, recebimento pelo grupo e repasse.
+    envio_status?: string; grupo_recebido_em?: string | null; repassado_em?: string | null;
   };
   const [linhas, setLinhas] = useState<Linha[]>([]);
+  // A conferência do grupo (docs/financeiro-dois-ambientes.md, M3): marcar uma
+  // ou várias anotações e aprovar, devolver com motivo, dar o recebimento pelo
+  // grupo ou o repasse ao médico. Cada passo vai para a auditoria pelo banco.
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  const [filtroDoPasso, setFiltroDoPasso] = useState<StatusDoEnvio | null>(null);
+  const [conferindo, setConferindo] = useState(false);
+  const [recarregar, setRecarregar] = useState(0);
   // Por convênio (a lista, que se confere), por médico ou por hospital
   // (docs/financeiro-dois-ambientes.md, item 7).
   const [agrupar, setAgrupar] = useState<"convenio" | "medico" | "hospital">("convenio");
@@ -1620,7 +1630,7 @@ export function ProducaoRecebida({ mes, nomeMes, ano, nomeDoLocal }: {
       const extras = new Map<string, Partial<Linha>>();
       for (let i = 0; i < recebidas.length; i += 100) {
         const { data: deles, error: semHonorario } = await createClient().from("producao_do_dia")
-          .select("id, urgencia, marcas, honorario_situacao, honorario_valor_previsto, local_id")
+          .select("id, urgencia, marcas, honorario_situacao, honorario_valor_previsto, local_id, envio_status, grupo_recebido_em, repassado_em")
           .in("id", recebidas.slice(i, i + 100).map((l) => l.id));
         if (semHonorario) return;
         for (const d of (deles ?? []) as Array<Partial<Linha> & { id: string }>) extras.set(d.id, d);
@@ -1631,7 +1641,7 @@ export function ProducaoRecebida({ mes, nomeMes, ano, nomeDoLocal }: {
       if (vivo) setNomesDasMarcas(new Map(marcas.map((m) => [m.id, m.nome])));
     })();
     return () => { vivo = false; };
-  }, [mes]);
+  }, [mes, recarregar]);
 
   const comHonorario = linhas.some((l) => l.honorario_situacao !== undefined);
   const honorario = useMemo(() => resumoDoHonorarioDoMes(linhas), [linhas]);
@@ -1674,10 +1684,32 @@ export function ProducaoRecebida({ mes, nomeMes, ano, nomeDoLocal }: {
   const total = linhas.reduce((s, l) => s + Number(l.valor), 0);
   const quantos = new Set(linhas.map((l) => l.profissional)).size;
   const hospitalDe = (l: Linha) => nomeDoLocal?.(l.local_id ?? null) || "Sem hospital";
+  const passoDe = (l: Linha) => statusDoEnvio({ ...l, enviado_em: l.enviado_em, honorario_situacao: l.honorario_situacao });
+  const contaDosPassos = ORDEM_DO_ENVIO.map((p) => [p, linhas.filter((l) => passoDe(l) === p).length] as const).filter(([, n]) => n > 0);
+  const linhasVisiveis = filtroDoPasso ? linhas.filter((l) => passoDe(l) === filtroDoPasso) : linhas;
+  const escolhidas = linhas.filter((l) => marcadas.has(l.id));
+  const alternarMarca = (id: string) => setMarcadas((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  async function conferirNoGrupo(acao: "aprovar" | "devolver" | "recebido" | "repassado", lista: Linha[]) {
+    let motivo: string | null = null;
+    if (acao === "devolver") {
+      motivo = window.prompt("Motivo da devolução (o médico vai ver):")?.trim() ?? null;
+      if (!motivo) return;
+    }
+    setConferindo(true); setRecado("");
+    const { data, error } = await createClient().rpc("conferir_no_grupo", {
+      p_producao: lista.map((l) => l.id), p_lancamentos: [], p_acao: acao, p_motivo: motivo,
+    });
+    setConferindo(false);
+    if (error) { setRecado(`Não foi possível: ${error.message}`); return; }
+    const n = Number(data) || 0;
+    const feito = { aprovar: "aprovadas", devolver: "devolvidas para correção", recebido: "marcadas como recebidas pelo grupo", repassado: "marcadas como repassadas" }[acao];
+    setRecado(`${n} ${n === 1 ? "anotação" : "anotações"} ${feito}.`);
+    setMarcadas(new Set()); setRecarregar((x) => x + 1);
+  }
   const agrupados = agrupar === "medico"
-    ? agruparEmDois(linhas, (l) => l.profissional, hospitalDe, (l) => Number(l.valor))
+    ? agruparEmDois(linhasVisiveis, (l) => l.profissional, hospitalDe, (l) => Number(l.valor))
     : agrupar === "hospital"
-      ? agruparEmDois(linhas, hospitalDe, (l) => l.profissional, (l) => Number(l.valor))
+      ? agruparEmDois(linhasVisiveis, hospitalDe, (l) => l.profissional, (l) => Number(l.valor))
       : [];
 
   if (carregando) return <div className="emptyClinical">Carregando produção enviada…</div>;
@@ -1743,6 +1775,25 @@ export function ProducaoRecebida({ mes, nomeMes, ano, nomeDoLocal }: {
             </div>
           )}
         </div>
+        {linhas.length > 0 && (
+          <div className="finConferencia">
+            <div className="recDias" role="group" aria-label="Passo no grupo">
+              {contaDosPassos.map(([p, n]) => (
+                <button key={p} type="button" aria-pressed={filtroDoPasso === p} onClick={() => setFiltroDoPasso(filtroDoPasso === p ? null : p)}>
+                  {ROTULO_DO_ENVIO[p]} <span>{n}</span>
+                </button>
+              ))}
+            </div>
+            <span className="finAcoesEnvio">
+              {escolhidas.length === 0 ? <small>Marque as anotações para aprovar, devolver ou dar baixa.</small> : <>
+                <button type="button" className="primaryClinical compact" disabled={conferindo} onClick={() => void conferirNoGrupo("aprovar", escolhidas)}>Aprovar ({escolhidas.length})</button>
+                <button type="button" className="outlineClinical" disabled={conferindo} onClick={() => void conferirNoGrupo("devolver", escolhidas)}>Devolver</button>
+                <button type="button" className="outlineClinical" disabled={conferindo} onClick={() => void conferirNoGrupo("recebido", escolhidas)}>Recebido pelo grupo</button>
+                <button type="button" className="outlineClinical" disabled={conferindo} onClick={() => void conferirNoGrupo("repassado", escolhidas)}>Repassado ao médico</button>
+              </>}
+            </span>
+          </div>
+        )}
         {linhas.length === 0
           ? <div className="emptyClinical">
               Ninguém compartilhou produção deste mês ainda. Cada anestesiologista
@@ -1773,9 +1824,14 @@ export function ProducaoRecebida({ mes, nomeMes, ano, nomeDoLocal }: {
                 <span>{plural(doConvenio.length, "anotação", "anotações")}</span>
                 <b>{mascara(money(doConvenio.reduce((s, l) => s + Number(l.valor), 0)))}</b>
               </div>
-              {doConvenio.map((l) => (
+              {doConvenio.filter((l) => !filtroDoPasso || passoDe(l) === filtroDoPasso).map((l) => (
                 <div className="producaoRecebidaLinha" key={l.id}>
-                  <span><strong>{l.paciente}</strong>
+                  <span>
+                    <label className="finMarcaLinha">
+                      <input type="checkbox" checked={marcadas.has(l.id)} onChange={() => alternarMarca(l.id)} aria-label={`Marcar ${l.paciente}`} />
+                      <strong>{l.paciente}</strong>
+                      <span className={`finSelo finSelo-${passoDe(l)}`}>{ROTULO_DO_ENVIO[passoDe(l)]}</span>
+                    </label>
                     <small>
                       {l.procedimento || "procedimento não informado"}
                       {l.urgencia ? " · urgência" : ""}

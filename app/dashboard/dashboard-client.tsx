@@ -70,6 +70,7 @@ import { PainelRecolhivel } from "@/components/painel-recolhivel";
 import { nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
 import { FinanceiroPessoal } from "@/components/financeiro-pessoal";
 import { EntradaDoFinanceiro, TrocaDeAmbiente, type Ambiente } from "@/components/financeiro/entrada";
+import { LancamentosDoGrupo, LancamentosEnviados } from "@/components/financeiro/paineis-do-grupo";
 import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
 import { EquipeEAcessos, FILTROS_LIMPOS, useDadosDaEquipe, type Filtros } from "@/components/admin-equipe";
 import { NovaPessoa, PainelDaPessoa } from "@/components/admin-pessoa";
@@ -94,7 +95,7 @@ import {
 import {
   deProducao, deConsulta, doMes, glosasDe, porOrigem, porProfissional, somar,
   type ProducaoBruta, type Receita,
-  paraRecebivel, dePlantao, type PlantaoBruto,
+  paraRecebivel, dePlantao, deLancamento, type PlantaoBruto, type LancamentoBruto,
 } from "@/lib/receitas";
 import {
   CATEGORIAS, NOME_DA_CATEGORIA, despesasDoMes, porCategoria,
@@ -349,7 +350,7 @@ export function DashboardClient({
   avisos = [],
   ultimaEdicao = null,
   chavePush = "",
-  producaoDaReceita = [], despesas = [], plantoesDaReceita = [],
+  producaoDaReceita = [], despesas = [], plantoesDaReceita = [], outrosDaReceita = [], enviosAguardando = 0,
   carregadoEm = null,
   falhasDeCarga = [],
 }: {
@@ -374,6 +375,10 @@ export function DashboardClient({
   despesas?: Despesa[];
   /** Conta individual: os plantões entram na receita (vazio no grupo). */
   plantoesDaReceita?: PlantaoBruto[];
+  /** Os lançamentos do grupo e os pessoais enviados pelos médicos (202612090002). */
+  outrosDaReceita?: LancamentoBruto[];
+  /** Envios dos médicos esperando aprovação. */
+  enviosAguardando?: number;
   /** A chave pública do VAPID. Vazia = push não configurado, e o convite some. */
   chavePush?: string;
   /** Onde a pessoa está atendendo agora. Null quando a organização ainda não cadastrou nenhum local. */
@@ -503,6 +508,7 @@ export function DashboardClient({
   // eslint-disable-next-line react-hooks/set-state-in-effect -- a área vem da URL; sair dela zera a escolha
   useEffect(() => { if (view !== "financeiro") setAmbiente(null); }, [view]);
   const nomeDoGrupo = organizacao?.nome?.trim() || "Financeiro do grupo";
+  const locaisComNome = useMemo(() => locais.map((l) => ({ id: l.id, nome: nomeDoLocal(l) })), [locais]);
   const nomeDoLocalPorId = useCallback((id: string | null) => {
     const l = id ? locais.find((x) => x.id === id) : null;
     return l ? nomeDoLocal(l) : "";
@@ -1299,6 +1305,7 @@ export function DashboardClient({
         // Meu financeiro: o único de quem não administra o do grupo, ou o que
         // quem administra escolheu na entrada.
         <FinanceiroPessoal key={pedidoDoFinanceiro?.token ?? "meu"} perfilId={perfil.id}
+          institutionId={perfil.institution_id} locais={locaisComNome}
           tarefaInicial={pedidoDoFinanceiro?.tarefa ?? tarefaDoFinanceiro}
           nomeDoLocal={nomeDoLocalPorId}
           troca={veFinanceiroDaClinica ? <TrocaDeAmbiente ambiente="meu" nomeDoGrupo={nomeDoGrupo} onTrocar={setAmbiente} /> : undefined}
@@ -1316,6 +1323,7 @@ export function DashboardClient({
       ) : view==="financeiro" && temFinanceiroPessoal && !contaIndividual && ambiente===null ? (
         <EntradaDoFinanceiro nomeDoGrupo={nomeDoGrupo} onEscolher={setAmbiente} />
       ) : view==="financeiro" ? <FinanceView perfil={perfil} pacientes={pacientes} avaliacoes={avaliacoes} financeiro={financeiro} pagamentos={pagamentos} periodos={periodos} convenioValores={convenioValores} producaoDaReceita={producaoDaReceita} despesas={despesas} perfis={perfis} ehGrupo={organizacao?.tipo==="grupo"} contaIndividual={contaIndividual} nomeDoLocal={nomeDoLocalPorId}
+        locais={locaisComNome} outrosDaReceita={outrosDaReceita} enviosAguardando={enviosAguardando}
         // Sem a Escala não há Meu financeiro: quem só cuida do financeiro do
         // grupo entra direto nele, sem a escolha.
         troca={contaIndividual || !temFinanceiroPessoal ? undefined : <TrocaDeAmbiente ambiente="grupo" nomeDoGrupo={nomeDoGrupo} onTrocar={setAmbiente} />}
@@ -1455,7 +1463,7 @@ export function DashboardClient({
   );
 }
 
-function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial,escalaNoFinanceiro,plantoesDaReceita=[],contaIndividual=false,troca,nomeDoLocal}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
+function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial,escalaNoFinanceiro,plantoesDaReceita=[],contaIndividual=false,troca,nomeDoLocal,locais=[],outrosDaReceita=[],enviosAguardando=0}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
   /** Quando o servidor leu estes dados (ISO) — o "atualizado em" do cabeçalho. */
   carregadoEm?:string|null;tarefaInicial?:string;
   /** Conta individual (07/12/2026): a pessoa é o serviço, e o plantão dela é receita dele. */
@@ -1471,7 +1479,10 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   /** O seletor dos dois ambientes (components/financeiro/entrada.tsx). */
   troca?:React.ReactNode;
   /** O nome do hospital pelo id (Produção da equipe por hospital). */
-  nomeDoLocal?:(id:string|null)=>string}) {
+  nomeDoLocal?:(id:string|null)=>string;
+  locais?:{id:string;nome:string}[];
+  outrosDaReceita?:LancamentoBruto[];
+  enviosAguardando?:number}) {
   const [busy,setBusy]=useState("");
   const [message,setMessage]=useState("");
   const [configOpen,setConfigOpen]=useState(false);
@@ -1588,11 +1599,14 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
     for(const item of producaoDaReceita){ const r=deProducao(item); if(r) lista.push(r); }
     // Só na conta individual: lá não há "dinheiro de cada um" a separar.
     for(const item of plantoesDaReceita){ const r=dePlantao(item); if(r) lista.push(r); }
+    // O lançamento do grupo e o pessoal ENVIADO (09/12/2026): cada um com a sua
+    // chave; a avaliação pessoal nunca chega aqui (lib/receitas.ts, deLancamento).
+    for(const item of outrosDaReceita){ const r=deLancamento(item); if(r) lista.push(r); }
     // O convênio gratuito (o SUS no InovaNest) conta pela quantidade, e não
     // como "sem valor" — ver marcarSemCobranca.
     return marcarSemCobranca(lista,convenioValores);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[financeiro,producaoDaReceita,plantoesDaReceita,pacientes,convenioValores]);
+  },[financeiro,producaoDaReceita,plantoesDaReceita,outrosDaReceita,pacientes,convenioValores]);
 
   const receitasDoMes=doMes(receitas,period);
   const receitaTotal=somar(receitasDoMes);
@@ -1723,6 +1737,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
     fechamentos:fechamentosParaAtencao,
     depoisDoFechamento:Object.entries(depoisDoFechamento.reduce<Record<string,number>>((acc,i)=>{acc[i.periodo!]=(acc[i.periodo!]??0)+1;return acc},{})).sort(([a],[b])=>a.localeCompare(b)),
     producaoMudou,
+    enviosAguardando,
   });
   // Os quatro números do topo. Recebido e Faturado são da COMPETÊNCIA;
   // A receber e Vencido, de TODOS os meses — e cada cartão diz isso, porque
@@ -2093,9 +2108,11 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
             // própria pessoa (07/12/2026).
             escalaNoFinanceiro
               ? {rotulo:"Minha produção",icone:"nota",itens:[["minhaproducao","Minha produção"]]}
-              : {rotulo:"Produção da equipe",icone:"grupo",itens:[["producao","Produção da equipe"]]},
+              : {rotulo:"Produção da equipe",icone:"grupo",itens:[["producao","Produção da equipe",enviosAguardando]]},
             {rotulo:"Faturamento",icone:"nota",itens:[
               ["lancamentos","Lançamentos",pendingPatients.length],
+              // M4 (09/12/2026): a receita coletiva cadastrada pelo administrador.
+              ["lancamentosgrupo","Lançamentos do grupo"],
               ["notas","Notas fiscais",noteAlerts.length],
               ["lotes","Lotes de cobrança"],
               ["faturamento","Faturado por convênio"],
@@ -2391,7 +2408,13 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       {tarefa==="notas"&&<>
     <PainelRecolhivel chave="fin-notas" className="noteAlerts" titulo="Notas fiscais para acompanhamento" legenda="Alerta após 15 dias da emissão, até receber baixa financeira." abrePadrao={noteAlerts.length>0}>{noteAlerts.length?noteAlerts.map(item=>{const patient=patientMap.get(item.patient_id);const due=item.nota_vencimento_at||somarDias(item.nota_emitida_at,15);return <div className="noteAlertRow" key={item.id}><span><strong>NF {item.nota_fiscal}</strong><small>{item.convenio} · {patient?.nome||"Paciente"} · verificar pagamento desde {brDate(due)}</small></span><button className="paymentButton" disabled={busy===item.id} onClick={()=>{setTarefa("recebimentos");setMessage("Informe o valor recebido abaixo para confirmar a baixa da nota.");/* o alvo da rolagem vive na seção de Recebimentos: sem trocar de seção antes, getElementById não acha nada e o botão não faz coisa alguma */ requestAnimationFrame(()=>document.getElementById(`recebimento-${item.id}`)?.scrollIntoView({behavior:"smooth",block:"center"}))}}>Dar baixa</button><button className="outlineClinical" disabled={busy===item.id} onClick={()=>reprogramNote(item)}>+15 dias</button></div>}):<div className="emptyClinical compactEmpty">Nenhuma nota vencida para acompanhamento.</div>}</PainelRecolhivel>
       </>}
-      {tarefa==="producao"&&<ProducaoRecebida mes={period} nomeMes={NOMES_MES[Number(period.slice(5,7))-1]??""} ano={Number(period.slice(0,4))} nomeDoLocal={nomeDoLocal}/>}
+      {tarefa==="producao"&&<>
+        <ProducaoRecebida mes={period} nomeMes={NOMES_MES[Number(period.slice(5,7))-1]??""} ano={Number(period.slice(0,4))} nomeDoLocal={nomeDoLocal}/>
+        <LancamentosEnviados mes={period} nomeDoLocal={nomeDoLocal??(()=>"")}
+          nomeDoMedico={(id)=>perfis.find(p=>p.id===id)?.nome??"Médico"}/>
+      </>}
+      {tarefa==="lancamentosgrupo"&&<LancamentosDoGrupo institutionId={perfil.institution_id} mes={period} locais={locais}
+        medicos={perfis.filter(p=>p.status==="ativo"&&!EQUIPE_DE_APOIO.includes(p.role)).map(p=>({id:p.id,nome:p.nome}))} onMudou={onRefresh}/>}
       {tarefa==="minhaproducao"&&escalaNoFinanceiro?.("producao",period,setPeriod)}
       {tarefa==="meusplantoes"&&escalaNoFinanceiro?.("plantoes",period,setPeriod)}
 

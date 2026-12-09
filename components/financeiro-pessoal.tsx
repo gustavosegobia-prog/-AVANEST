@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 import { Icone, type NomeDoIcone } from "@/components/icone";
 import { mesAtual } from "@/lib/data-local";
 import {
-  EnviosAoGrupo, IndicadoresPessoais, RecebimentosPessoais, type DestinoPessoal,
+  EnviosAoGrupo, IndicadoresPessoais, LancamentosPessoais, PendenciasPessoais, PlanilhaDoMes,
+  RecebimentosPessoais, type DestinoPessoal,
 } from "@/components/financeiro/paineis-pessoais";
 
 // MEU FINANCEIRO (09/12/2026, docs/financeiro-dois-ambientes.md).
@@ -29,8 +30,11 @@ const TAREFAS: [TarefaPessoal, string, NomeDoIcone][] = [
 /** A parte da tela da Escala que cada item mostra (components/plantoes.tsx, faturamento). */
 export type ParteDaEscala = "meufinanceiro" | "producao" | "plantoes" | "relatorios";
 
-export function FinanceiroPessoal({ perfilId, tarefaInicial, troca, nomeDoLocal, conteudo }: {
+export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInicial, troca, nomeDoLocal, conteudo }: {
   perfilId: string;
+  institutionId: string;
+  /** Os hospitais, para o cadastro dos outros lançamentos. */
+  locais: { id: string; nome: string }[];
   tarefaInicial?: string | null;
   /** O seletor dos dois ambientes, para quem tem também o do grupo. */
   troca?: ReactNode;
@@ -68,14 +72,21 @@ export function FinanceiroPessoal({ perfilId, tarefaInicial, troca, nomeDoLocal,
         </nav>
         <div className="financeConteudo">
           {tarefa === "visao" && <>
+            <PendenciasPessoais perfilId={perfilId} onIr={ir} />
             <IndicadoresPessoais perfilId={perfilId} mes={mes} onIr={ir} />
             {conteudo("meufinanceiro", mes, setMes)}
           </>}
-          {tarefa === "producao" && conteudo("producao", mes, setMes)}
+          {tarefa === "producao" && <>
+            {conteudo("producao", mes, setMes)}
+            <LancamentosPessoais perfilId={perfilId} institutionId={institutionId} mes={mes} locais={locais} />
+          </>}
           {tarefa === "plantoes" && conteudo("plantoes", mes, setMes)}
           {tarefa === "recebimentos" && <RecebimentosPessoais perfilId={perfilId} nomeDoLocal={nomeDoLocal} onIr={ir} />}
-          {tarefa === "envios" && <EnviosAoGrupo perfilId={perfilId} mes={mes} onIr={ir} />}
-          {tarefa === "relatorios" && conteudo("relatorios", mes, setMes)}
+          {tarefa === "envios" && <EnviosAoGrupo perfilId={perfilId} mes={mes} nomeDoLocal={nomeDoLocal} />}
+          {tarefa === "relatorios" && <>
+            <PlanilhaDoMes perfilId={perfilId} mes={mes} nomeDoLocal={nomeDoLocal} />
+            {conteudo("relatorios", mes, setMes)}
+          </>}
         </div>
       </div>
     </div>

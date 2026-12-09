@@ -380,6 +380,8 @@ export type EntradaDaAtencao = {
   fechamentos: { competencia: string; estado: EstadoDoFechamento }[];
   depoisDoFechamento: [string, number][];
   producaoMudou: { mes: string; antes: { anotacoes: number; valor: number }; agora: { anotacoes: number; valor: number } }[];
+  /** Envios dos médicos esperando aprovação (202612090002). */
+  enviosAguardando?: number;
 };
 
 const ORDEM: Record<Prioridade, number> = { alta: 0, media: 1, baixa: 2 };
@@ -436,6 +438,13 @@ export function montarAtencao(e: EntradaDaAtencao): Pendencia[] {
     },
     acao: e.podeConfigurarPrecos ? "Configurar preços" : "Conferir a tabela de preços",
     tarefa: "valores",
+  });
+  if ((e.enviosAguardando ?? 0) > 0) fila.push({
+    chave: "envios", prioridade: "media",
+    titulo: `${plural(e.enviosAguardando!, "envio dos médicos aguarda", "envios dos médicos aguardam")} aprovação`,
+    detalhe: "Confira, aprove ou devolva para correção com o motivo.",
+    impacto: { valor: null, texto: "fora da conferência do grupo" },
+    acao: "Conferir os envios", tarefa: "producao",
   });
   if (e.aguardandoLancamento > 0) fila.push({
     chave: "lancamentos", prioridade: "media",

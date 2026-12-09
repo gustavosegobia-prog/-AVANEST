@@ -28,9 +28,11 @@ Pedido do dono (09/12/2026): transformar o Financeiro em dois ambientes independ
 
 **Etapa 2: banco (cada migração com autorização do dono)**
 - M1 (aplicada em 09/12/2026, `202612090001_despesas_pessoais_privadas.sql`). Despesas: a pessoal só o dono lê; a do grupo (`perfil_id` nulo) só quem tem o financeiro da clínica.
-- M2. Lançamentos pessoais (avaliação, consulta, sobreaviso, honorário, outra receita): hospital, data, tipo, convênio, valor, vencimento, situação e observações, lidos só pelo dono.
-- M3. Envio item a item, "devolvido para correção" com motivo, e cada passo (envio, aprovação, devolução, pagamento) na auditoria.
-- M4. Lançamento coletivo manual do administrador.
+- M2, M3 e M4 (aplicadas em 09/12/2026, `202612090002_envio_ao_grupo.sql`, rodada pelo dono no SQL Editor):
+  - M2. Tabela `lancamentos_pessoais` (sobreaviso, consulta, honorário, outra receita): hospital, data, tipo, convênio, valor, vencimento, situação e observações. Só o dono lê; o financeiro da clínica lê só o que o médico enviou. Apagar só se nunca foi enviado.
+  - M3. Envio item a item ou em lote (`enviar_ao_grupo`, `retirar_do_grupo`) e conferência (`conferir_no_grupo`: aprovar, devolver com motivo, recebido pelo grupo, repassado ao médico e os "desfazer"). Os campos do grupo só mudam pelas funções (gatilho `envio_ao_grupo_coerente`) e cada passo vai para a `auditoria`. Avaliação pessoal não vai ao grupo, porque as avaliações do grupo já entram sozinhas.
+  - M4. Tabela `lancamentos_do_grupo`: receita cadastrada pelo administrador, sem apagar (só cancelar), auditada.
+- Teste de acesso (em transação desfeita, 09/12/2026): médico não aprova o próprio envio nem vê os lançamentos do grupo; administrador não vê o lançamento pessoal antes do envio, nem despesa pessoal, nem edita o dado do médico; devolução exige motivo; aprovado não volta pelo médico; outro grupo não vê nada.
 
-**Etapa 3**
+**Etapa 3** (em andamento)
 - Recebimentos unificados, filtros globais, relatórios e central de pendências do Meu financeiro.

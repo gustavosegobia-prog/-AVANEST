@@ -61,7 +61,7 @@ test("cada um tem o seu Financeiro; o do grupo continua com a permissão", () =>
 
 test("conta individual: um Financeiro só, com Minha produção e Plantões; o grupo, com Produção da equipe", () => {
   assert.match(painel, /escalaNoFinanceiro=\{faturamentoNoFinanceiro && contaIndividual \? \(aba, mes, onMes\) =>/);
-  assert.match(painel, /escalaNoFinanceiro\s*\? \{rotulo:"Minha produção",icone:"nota",itens:\[\["minhaproducao","Minha produção"\]\]\}\s*: \{rotulo:"Produção da equipe",icone:"grupo",itens:\[\["producao","Produção da equipe"\]\]\},/);
+  assert.match(painel, /escalaNoFinanceiro\s*\? \{rotulo:"Minha produção",icone:"nota",itens:\[\["minhaproducao","Minha produção"\]\]\}\s*: \{rotulo:"Produção da equipe",icone:"grupo",itens:\[\["producao","Produção da equipe",enviosAguardando\]\]\},/);
   assert.match(painel, /\.\.\.\(escalaNoFinanceiro&&contaIndividual\s*\? \[\["meusplantoes","Plantões",plantoesDaReceita\.filter\(p=>p\.situacao==="realizado"\|\|p\.situacao==="faturado"\)\.length\]\]/);
   assert.match(painel, /tarefa==="minhaproducao"&&escalaNoFinanceiro\?\.\("producao",period,setPeriod\)/);
   assert.match(painel, /tarefa==="meusplantoes"&&escalaNoFinanceiro\?\.\("plantoes",period,setPeriod\)/);
