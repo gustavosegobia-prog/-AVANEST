@@ -95,8 +95,37 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
   // recusa.
   const monta = ["owner", "admin"].includes(papel.role) || tem("admin");
   const solo = papel.contaIndividual === true;
-  // Na conta individual com o Financeiro, a produção é ensinada lá.
-  const producaoNoFinanceiro = solo && tem("financeiro");
+  // O financeiro de cada um (09/12/2026): quem tem a Escala tem a aba
+  // Financeiro com o seu (Minha produção e Meu financeiro); a produção não
+  // mora mais na Escala.
+  const financeiroPessoal = tem("plantoes");
+  const etapasDoSeu = (): Etapa[] => solo ? [
+    {
+      area: "financeiro",
+      alvo: '[data-secao="minhaproducao"]',
+      titulo: "Minha produção",
+      texto: "Financeiro → Produção e faturamento → Minha produção. Anote quem você anestesiou: paciente, convênio e cirurgia numa linha, ou fotografe a ficha de internação. Tudo o que você anota já entra na receita do mês; quando o dinheiro cair, mude a linha para Recebido. Os botões Planilha baixam o Excel para quem emite a nota.",
+    },
+    {
+      area: "financeiro",
+      alvo: '[data-secao="meusplantoes"]',
+      titulo: "Plantões a receber",
+      texto: "Financeiro → Contas a receber → Plantões. Os plantões feitos entram sozinhos na receita do mês. Aqui, por hospital, você marca a nota emitida e o pagamento quando o dinheiro cair, e baixa a folha para o contador.",
+    },
+  ] : [
+    {
+      area: "financeiro",
+      alvo: '[data-secao="minhaproducao"]',
+      titulo: "Minha produção",
+      texto: "Financeiro → Minha produção. Anote quem você anestesiou: paciente, convênio e cirurgia numa linha, ou fotografe a ficha de internação. A lista é só sua até você tocar em Compartilhar com a clínica; aí quem administra a clínica passa a ver. Quando o dinheiro cair, mude a linha para Recebido. Os botões Planilha baixam o Excel para quem emite a nota.",
+    },
+    {
+      area: "financeiro",
+      alvo: '[data-secao="meufinanceiro"]',
+      titulo: "Meu financeiro",
+      texto: "Financeiro → Meu financeiro. Quanto entrou dos seus plantões e anestesias, quanto falta receber, o gráfico do ano, o valor por hora de cada hospital e as suas despesas. Os plantões não vão para a clínica: quem monta a escala já sabe de quem é cada um.",
+    },
+  ];
 
   const etapas: Etapa[] = [{
     titulo: nome ? `Bem-vindo, ${nome}` : "Bem-vindo ao AVANEST",
@@ -227,27 +256,19 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       titulo: "Trocas de plantão",
       texto: "Escala → Trocas. No plantão, use Trocar: ofereça ao grupo inteiro, e qualquer um assume, ou convide uma pessoa. Quem recebe vê na aba Trocas e no sino, e a escala se ajusta sozinha quando alguém aceita.",
     });
-    if (!producaoNoFinanceiro) etapas.push({
-      area: "plantoes",
-      alvo: '[data-secao="producao"]',
-      titulo: "Produção do dia",
-      texto: "Escala → Produção. Anote quem você anestesiou: paciente, convênio e cirurgia numa linha. Dá para fotografar a ficha de internação e os campos vêm preenchidos. Marque se foi urgência e as marcas da clínica (um bloqueio, um cateter): o Financeiro dá o código pelo nome do procedimento. Calcular honorário mostra o valor pela tabela do plano.",
-    });
-    if (!producaoNoFinanceiro) etapas.push({
-      area: "plantoes",
-      alvo: '[data-secao="producao"]',
-      titulo: "Baixa e planilha para o contador",
-      texto: "Ainda em Produção: quando o dinheiro cair, mude a situação da linha para Recebido — a data entra sozinha e o mês do caixa fica certo. Os botões Planilha baixam um Excel de verdade, por hospital, por quem paga ou por convênio, para mandar a quem emite a nota.",
-    });
-    if (!producaoNoFinanceiro) etapas.push({
-      area: "plantoes",
-      alvo: '[data-secao="meufinanceiro"]',
-      titulo: "Meu financeiro",
-      texto: "Escala → Meu financeiro. Mostra só o seu: quanto entrou, quanto falta receber, o gráfico do ano e o valor por hora de cada hospital. Mesmo num grupo, essa parte é sua e ninguém mais vê.",
-    });
   }
 
   // ── 4. Financeiro ────────────────────────────────────────────────────────
+  // Sem o da clínica, só o seu.
+  if (!tem("financeiro") && financeiroPessoal) {
+    etapas.push({
+      area: "financeiro",
+      alvo: ".financeTarefas",
+      titulo: "Financeiro: o seu",
+      texto: "Aqui ficam só os seus números. O financeiro da clínica é de quem a administra, e a sua produção só chega lá quando você compartilha.",
+    });
+    etapas.push(...etapasDoSeu());
+  }
   if (tem("financeiro")) {
     etapas.push({
       area: "financeiro",
@@ -255,20 +276,7 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       titulo: "Financeiro: o caixa do serviço",
       texto: "A coluna da esquerda é a lista do que fazer, em três blocos: Operação, Análise e Configuração. Uma tarefa de cada vez, em vez de tudo empilhado numa tela só.",
     });
-    if (producaoNoFinanceiro) {
-      etapas.push({
-        area: "financeiro",
-        alvo: '[data-secao="minhaproducao"]',
-        titulo: "Minha produção",
-        texto: "Financeiro → Produção e faturamento → Minha produção. Anote quem você anestesiou: paciente, convênio e cirurgia numa linha, ou fotografe a ficha de internação. Tudo o que você anota já entra na receita do mês; quando o dinheiro cair, mude a linha para Recebido. Os botões Planilha baixam o Excel para quem emite a nota.",
-      });
-      etapas.push({
-        area: "financeiro",
-        alvo: '[data-secao="meusplantoes"]',
-        titulo: "Plantões a receber",
-        texto: "Financeiro → Contas a receber → Plantões. Os plantões feitos entram sozinhos na receita do mês. Aqui, por hospital, você marca a nota emitida e o pagamento quando o dinheiro cair, e baixa a folha para o contador.",
-      });
-    }
+    if (financeiroPessoal) etapas.push(...etapasDoSeu());
     etapas.push({
       area: "financeiro",
       alvo: '[data-secao="lancamentos"]',

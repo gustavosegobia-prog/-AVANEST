@@ -25,7 +25,8 @@ test("o anestesiologista aprende avaliação e escala, nesta ordem", () => {
   // A ordem segue o DIA de trabalho, e não o menu: a avaliação vem antes do
   // paciente entrar. Quem organiza pelo menu ensina o menu.
   const areas = passosDoTutorial(medico).map((e) => e.area).filter(Boolean);
-  assert.deepEqual([...new Set(areas)], ["medico", "plantoes"]);
+  // Desde 09/12/2026 cada um tem o seu Financeiro (a produção saiu da Escala).
+  assert.deepEqual([...new Set(areas)], ["medico", "plantoes", "financeiro"]);
 });
 
 test("a ordem é a do dia de trabalho: recepção, médico, escala, financeiro, admin", () => {
@@ -143,7 +144,7 @@ test("etapa que manda ir a outro lugar diz o CAMINHO", () => {
   // texto tem de escrever o caminho — "Financeiro → Valores por convênio" —
   // em vez de só nomear a área.
   const comCaminho = ["Convites", "Locais de atendimento",
-    "Trocas de plantão", "Produção do dia", "Meu financeiro"];
+    "Trocas de plantão", "Minha produção", "Meu financeiro"];
   const etapas = passosDoTutorial(tudo);
   for (const titulo of comCaminho) {
     const etapa = etapas.find((e) => e.titulo === titulo);
