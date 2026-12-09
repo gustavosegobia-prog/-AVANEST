@@ -572,7 +572,7 @@ export function FolhaAnestesica({
   // producao_da_ficha). A janela diz antes para onde vai — ou por que não vai.
   const producaoAoEncerrar = !responsavel?.nome.trim() ? ""
     : responsavel.perfil_id
-      ? `Ao encerrar, a ficha entra ${responsavel.perfil_id === eu.id ? "na sua Produção" : `na Produção de ${responsavel.nome}`} (Escala → Produção): paciente, convênio, cirurgia, data e horário da anestesia. Reabrir e encerrar de novo não duplica.`
+      ? `Ao encerrar, a ficha entra ${responsavel.perfil_id === eu.id ? "na sua Produção" : `na Produção de ${responsavel.nome}`} (Financeiro → Minha produção): paciente, convênio, cirurgia, data e horário da anestesia. Reabrir e encerrar de novo não duplica.`
       : `${responsavel.nome} não está ligado a uma conta do AVANEST, então a ficha não entra em nenhuma Produção. Para entrar, escolha o nome na lista do médico anestesista.`;
 
   return (

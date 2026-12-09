@@ -692,8 +692,13 @@ export function ProducaoDoDia({
 export function ProducaoDoMes({
   mes, nomeMes, ano, locais, lugarPeloPlantao, onMudarMes, onEscolherMes,
   onImprimir, onImprimirFaturamento, onPlanilhaConvenio, onImprimirPlantoes,
-  onPlanilhaPlantoes, onPlanilhaFaturamento, conveniosConhecidos = [], naReceita = false,
+  onPlanilhaPlantoes, onPlanilhaFaturamento, conveniosConhecidos = [], naReceita = false, mesNoTopo = false,
 }: {
+  /**
+   * Aberta no Financeiro (09/12/2026): o mês é a Competência lá do alto, e esta
+   * barra sairia como um segundo seletor de mês na mesma tela.
+   */
+  mesNoTopo?: boolean;
   mes: string; nomeMes: string; ano: number;
   /**
    * Aberta dentro do Financeiro (conta individual, 07/12/2026): "Enviar ao
@@ -787,8 +792,8 @@ export function ProducaoDoMes({
     if (error) { setErro("Não foi possível mudar o envio automático agora."); return; }
     setVaiSozinha(ligado);
     setRecado(ligado
-      ? "Ligado: depois da meia-noite, o que é de ontem para trás vai sozinho ao financeiro. Você continua podendo corrigir."
-      : "Desligado: a produção só vai ao financeiro pelo botão.");
+      ? "Ligado: depois da meia-noite, o que é de ontem para trás é compartilhado sozinho com a clínica. Você continua podendo corrigir."
+      : "Desligado: a produção só é compartilhada com a clínica pelo botão.");
   }
   /**
    * Quais atos entram na nota deste momento.
@@ -916,13 +921,13 @@ export function ProducaoDoMes({
     const n = Number(data) || 0;
     setRecado(desfazer
       ? n > 0 ? naReceita ? `${plural(n, "anotação saiu", "anotações saíram")} da receita.`
-                          : `Envio desfeito. O financeiro deixou de ver ${plural(n, "anotação", "anotações")}.`
-              : naReceita ? "Não havia nada na receita neste mês." : "Não havia nada enviado neste mês."
+                          : `Pronto. A clínica deixou de ver ${plural(n, "anotação", "anotações")}.`
+              : naReceita ? "Não havia nada na receita neste mês." : "Não havia nada compartilhado neste mês."
       : naReceita
         ? n > 0 ? `${plural(n, "anotação entrou", "anotações entraram")} na receita do mês.`
                 : "Tudo deste mês já estava na receita."
-      : n > 0 ? `${plural(n, "anotação foi enviada", "anotações foram enviadas")} ao financeiro.`
-              : "Tudo deste mês já tinha sido enviado.");
+      : n > 0 ? `${plural(n, "anotação foi compartilhada", "anotações foram compartilhadas")} com a clínica.`
+              : "Tudo deste mês já tinha sido compartilhado.");
     setRecarregar((x) => x + 1);
   }
 
@@ -1082,7 +1087,7 @@ export function ProducaoDoMes({
       {/* O mês, e as setas para trocá-lo, no alto de tudo. Faturar é sempre
           olhar para trás: quem abre esta tela no dia 3 quer o mês passado, não
           este. */}
-      <section className="clinicalPanel producaoMesBarra">
+      {!mesNoTopo && <section className="clinicalPanel producaoMesBarra">
         <div className="plantaoMesNav">
           <button className="outlineClinical" onClick={() => onMudarMes(-1)}
             aria-label="Mês anterior">‹</button>
@@ -1107,7 +1112,7 @@ export function ProducaoDoMes({
           <button className="outlineClinical" onClick={() => onMudarMes(1)}
             aria-label="Próximo mês">›</button>
         </div>
-      </section>
+      </section>}
 
       <section className="metricGrid plantaoMetrics">
         <div className="metricCard"><strong>{mascara(String(itens.length))}</strong><span>Pacientes no mês</span></div>
@@ -1168,20 +1173,20 @@ export function ProducaoDoMes({
                 três botões de imprimir espalhados por dois painéis. */}
             {/* Na conta individual a anotação já nasce na receita: o botão só
                 aparece para o que tiver ficado de fora. */}
-            {!(naReceita && aEnviar === 0) && <button className="primaryClinical compact" disabled={aEnviar === 0 || enviando}
+            {!((naReceita || itens.length === 0) && aEnviar === 0) && <button className="primaryClinical compact" disabled={aEnviar === 0 || enviando}
               onClick={() => void enviar()}
               title={naReceita
                 ? aEnviar === 0 ? "Tudo deste mês já conta na receita" : "Estas anotações passam a contar na receita do mês"
-                : aEnviar === 0 ? "Nada novo para enviar neste mês" : "O financeiro passa a ver estas anotações"}>
+                : aEnviar === 0 ? "Nada novo para compartilhar neste mês" : "Quem administra a clínica passa a ver estas anotações"}>
               {naReceita
                 ? enviando ? "Lançando…" : aEnviar === 0 ? "Na receita do mês" : `Lançar na receita (${aEnviar})`
-                : enviando ? "Enviando…" : aEnviar === 0 ? "Enviado ao financeiro" : `Enviar ao financeiro (${aEnviar})`}
+                : enviando ? "Compartilhando…" : aEnviar === 0 ? "Compartilhado com a clínica" : `Compartilhar com a clínica (${aEnviar})`}
             </button>}
             {jaEnviados > 0 && !naReceita && (
               <button className="outlineClinical" disabled={enviando}
                 onClick={() => void enviar(true)}
-                title="O financeiro deixa de ver o que foi enviado neste mês">
-                Desfazer envio
+                title="A clínica deixa de ver o que foi compartilhado neste mês">
+                Deixar de compartilhar
               </button>
             )}
           </div>
@@ -1191,21 +1196,21 @@ export function ProducaoDoMes({
             <input type="checkbox" checked={vaiSozinha} disabled={mudandoSozinha}
               onChange={(e) => void mudarVaiSozinha(e.target.checked)} />
             <span>
-              <strong>Enviar sozinho todo dia</strong>
-              <small>Depois da meia-noite, o que é de ontem para trás vai ao financeiro. Você continua podendo corrigir.</small>
+              <strong>Compartilhar sozinho todo dia</strong>
+              <small>Depois da meia-noite, o que é de ontem para trás é compartilhado com a clínica. Você continua podendo corrigir.</small>
             </span>
           </label>
         )}
         {atrasados.length > 0 && (
           <p className="financeNota producaoMesesSemEnviar" role="status">
-            <span>{naReceita ? "Ainda fora da receita:" : "Ainda não foram ao financeiro:"}</span>
+            <span>{naReceita ? "Ainda fora da receita:" : "Ainda não compartilhados com a clínica:"}</span>
             {atrasados.map(({ mes: m, n }) => (
               <button key={m} type="button" className="outlineClinical compacto"
                 onClick={() => onEscolherMes ? onEscolherMes(m) : undefined} disabled={!onEscolherMes}>
                 {nomeDoMesDaProducao(m, Number(hojeLocal().slice(0, 4)))} ({n})
               </button>
             ))}
-            <small>Abra o mês e toque em {naReceita ? "“Lançar na receita”" : "“Enviar ao financeiro”"}.</small>
+            <small>Abra o mês e toque em {naReceita ? "“Lançar na receita”" : "“Compartilhar com a clínica”"}.</small>
           </p>
         )}
         {porConvenio.length === 0
@@ -1706,8 +1711,8 @@ export function ProducaoRecebida({ mes, nomeMes, ano }: {
         </div>
         {linhas.length === 0
           ? <div className="emptyClinical">
-              Ninguém enviou produção deste mês ainda. Cada anestesiologista envia a
-              dele em Escala → Produção.
+              Ninguém compartilhou produção deste mês ainda. Cada anestesiologista
+              compartilha a dele em Financeiro → Minha produção.
             </div>
           : porConvenio.map(([convenio, doConvenio]) => (
             <div key={convenio}>

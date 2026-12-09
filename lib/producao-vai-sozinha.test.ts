@@ -27,8 +27,9 @@ test("produção sozinha: por pessoa, começando desligado, e a tela diz o que a
   assert.match(sql, /revoke all on function public\.enviar_producao_sozinha\(date\) from public, anon, authenticated;/);
   const tela = ler("components/producao-do-dia.tsx");
   assert.match(tela, /rpc\("definir_producao_vai_sozinha", \{ p_ligado: ligado \}\)/);
-  assert.match(tela, /<strong>Enviar sozinho todo dia<\/strong>/);
-  assert.match(tela, /Depois da meia-noite, o que é de ontem para trás vai ao financeiro\. Você continua podendo corrigir\./);
+  // Desde 09/12/2026 "enviar ao financeiro" se chama compartilhar com a clínica.
+  assert.match(tela, /<strong>Compartilhar sozinho todo dia<\/strong>/);
+  assert.match(tela, /Depois da meia-noite, o que é de ontem para trás é compartilhado com a clínica\. Você continua podendo corrigir\./);
   // Antes da migração (ou sem saber), a opção não aparece; nem na conta
   // individual, onde a anotação já nasce enviada (lib/conta-individual-faturamento.test.ts).
   assert.match(tela, /\{vaiSozinha !== null && !naReceita && \(/);

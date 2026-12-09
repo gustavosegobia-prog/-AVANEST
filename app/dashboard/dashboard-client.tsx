@@ -68,6 +68,7 @@ import { iniciais, plural } from "@/lib/escala";
 import { DIAS_ADIADO, DIAS_VISTO, chaveDeVisto, chaveDoAviso, type Aviso } from "@/lib/avisos";
 import { PainelRecolhivel } from "@/components/painel-recolhivel";
 import { nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
+import { FinanceiroPessoal } from "@/components/financeiro-pessoal";
 import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
 import { EquipeEAcessos, FILTROS_LIMPOS, useDadosDaEquipe, type Filtros } from "@/components/admin-equipe";
 import { NovaPessoa, PainelDaPessoa } from "@/components/admin-pessoa";
@@ -450,7 +451,17 @@ export function DashboardClient({
       || (area === "plantoes" && (perfil.role === "medico" || assignedPermissions.includes("medico"))));
     return areasLiberadas(permittedViews.length > 0 ? permittedViews : ["medico"], modulos);
   }, [perfil.role, perfil.permissoes, organizacao?.modulos]);
-  const view = initialView && allowedViews.includes(initialView) ? initialView : allowedViews[0];
+  // O FINANCEIRO DE CADA UM (09/12/2026): "cada um vê o seu financeiro, e
+  // quem é administrador da clínica vê o da clínica". Quem tem a Escala tem a
+  // aba Financeiro: com a permissão, a da clínica (e o seu dentro dela); sem,
+  // só o seu (components/financeiro-pessoal.tsx). `allowedViews` continua
+  // dizendo só quem vê o da clínica; `areas` é o que a barra mostra.
+  const veFinanceiroDaClinica = allowedViews.includes("financeiro");
+  const temFinanceiroPessoal = allowedViews.includes("plantoes");
+  const areas = useMemo<DashboardView[]>(
+    () => veFinanceiroDaClinica || !temFinanceiroPessoal ? allowedViews : [...allowedViews, "financeiro"],
+    [allowedViews, veFinanceiroDaClinica, temFinanceiroPessoal]);
+  const view = initialView && areas.includes(initialView) ? initialView : allowedViews[0];
   const [isAreaPending, startAreaTransition] = useTransition();
   // A área tocada fica marcada NA HORA; a página dela chega em seguida.
   const [areaPedida, setAreaPedida] = useState<DashboardView | null>(null);
@@ -475,12 +486,12 @@ export function DashboardClient({
   // Estável de propósito: ela entra nas dependências do efeito lá na Escala,
   // e uma função recriada a cada render faria o efeito rodar sem parar.
   const esquecerAberturaDaEscala = useCallback(() => setAberturaDaEscala(null), []);
-  // CONTA INDIVIDUAL (07/12/2026): "se for usuário solo, não precisa; dessa
-  // parte vai direto para o faturamento". Sem colegas, a Escala fica só com
-  // Minha escala e Modelos; a Produção e o Meu financeiro moram no Financeiro,
-  // em Produção e faturamento. Sem o Financeiro contratado, ficam na Escala.
+  // CONTA INDIVIDUAL (07/12/2026): sem colegas, a Escala fica só com Minha
+  // escala e Modelos.
   const contaIndividual = organizacao?.tipo === "individual";
-  const faturamentoNoFinanceiro = contaIndividual && allowedViews.includes("financeiro");
+  // A Produção e o Meu financeiro moram no Financeiro, para todo mundo que
+  // tem a Escala (09/12/2026): cada um vê o seu ali.
+  const faturamentoNoFinanceiro = temFinanceiroPessoal;
   /** Em que tarefa do Financeiro abrir, quando o pedido vem do sino. */
   const [pedidoDoFinanceiro, setPedidoDoFinanceiro] = useState<{ tarefa: string; token: number } | null>(null);
   /** Em que seção do Admin abrir, quando o pedido vem de outra área. */
@@ -849,11 +860,11 @@ export function DashboardClient({
     if (area !== view) router.prefetch(`/dashboard?area=${area}`);
   }, [router, view]);
   useEffect(() => {
-    const outras = allowedViews.filter((a) => a !== view);
+    const outras = areas.filter((a) => a !== view);
     if (!outras.length) return;
     const id = setTimeout(() => outras.forEach(prefetchar), 1500);
     return () => clearTimeout(id);
-  }, [allowedViews, view, prefetchar]);
+  }, [areas, view, prefetchar]);
   const desvioDoRelogio = useRef<number | null>(null);
   useEffect(() => {
     if (!geradoEm) return;
@@ -942,7 +953,7 @@ export function DashboardClient({
             Escala
             {trocasEsperando>0&&<b className="navAviso" title={`${trocasEsperando===1?"Um plantão oferecido espera":"Plantões oferecidos esperam"} a sua resposta`}>{trocasEsperando}</b>}
           </button>}
-          {allowedViews.includes("financeiro")&&<button data-area="financeiro" disabled={isAreaPending} className={naBarra === "financeiro" ? "active" : ""} aria-current={view==="financeiro"?"page":undefined} onClick={() => changeView("financeiro")} onPointerEnter={() => prefetchar("financeiro")} onFocus={() => prefetchar("financeiro")}>Financeiro</button>}
+          {areas.includes("financeiro")&&<button data-area="financeiro" disabled={isAreaPending} className={naBarra === "financeiro" ? "active" : ""} aria-current={view==="financeiro"?"page":undefined} onClick={() => changeView("financeiro")} onPointerEnter={() => prefetchar("financeiro")} onFocus={() => prefetchar("financeiro")}>Financeiro</button>}
           {allowedViews.includes("admin")&&<button data-area="admin" disabled={isAreaPending} className={naBarra === "admin" ? "active" : ""} aria-current={view==="admin"?"page":undefined} onClick={() => changeView("admin")} onPointerEnter={() => prefetchar("admin")} onFocus={() => prefetchar("admin")}>Admin</button>}
         </nav>
         {/* Sino e menu do usuário viajam JUNTOS, num item só.
@@ -1270,7 +1281,20 @@ export function DashboardClient({
           podeReceber={(()=>{ const m=modulosDaOrganizacao(organizacao?.modulos); return m===null||m.includes("financeiro"); })()}
           pacientes={pacientes} agendamentos={agendamentos} erroExterno={open ? "" : error}
           onNovoPaciente={()=>setOpen(true)} onAtualizar={()=>router.refresh()} />
-      ) : view==="financeiro" ? <FinanceView perfil={perfil} pacientes={pacientes} avaliacoes={avaliacoes} financeiro={financeiro} pagamentos={pagamentos} periodos={periodos} convenioValores={convenioValores} producaoDaReceita={producaoDaReceita} despesas={despesas} perfis={perfis} ehGrupo={organizacao?.tipo==="grupo"}
+      ) : view==="financeiro" && !veFinanceiroDaClinica ? (
+        <FinanceiroPessoal key={pedidoDoFinanceiro?.token ?? "financeiro"}
+          tarefaInicial={pedidoDoFinanceiro?.tarefa ?? tarefaDoFinanceiro}
+          conteudo={(aba, mes, onMes) => (
+            <Plantoes key={aba} perfilId={perfil.id} institutionId={perfil.institution_id}
+              locais={locais} ehAdmin={podeMontarEscala(perfil, perfis)}
+              colegas={perfis.map(p=>({id:p.id,nome:p.nome,cor_escala:p.cor_escala??null}))}
+              escalaveis={perfis.filter(ehEscalavel).map(p=>({id:p.id,nome:p.nome,cor_escala:p.cor_escala??null}))}
+              localAtivoId={localAtivo?.id ?? null}
+              semEquipe={contaIndividual} faturamentoNoFinanceiro faturamento={aba}
+              mesDoFinanceiro={mes} onMesDoFinanceiro={onMes}
+              onAvisosMudaram={()=>router.refresh()} />
+          )} />
+      ) : view==="financeiro" ? <FinanceView perfil={perfil} pacientes={pacientes} avaliacoes={avaliacoes} financeiro={financeiro} pagamentos={pagamentos} periodos={periodos} convenioValores={convenioValores} producaoDaReceita={producaoDaReceita} despesas={despesas} perfis={perfis} ehGrupo={organizacao?.tipo==="grupo"} contaIndividual={contaIndividual}
         plantoesDaReceita={plantoesDaReceita.map(p=>({...p,local_nome:p.local_id?(()=>{const l=locais.find(x=>x.id===p.local_id);return l?nomeDoLocal(l):null;})():null}))} onRefresh={()=>router.refresh()} nomeDaOrganizacao={organizacao?.nome??null} carregadoEm={carregadoEm}
         // O token remonta o Financeiro: o aviso do sino escolhe a tarefa mesmo
         // com a tela já aberta em outra.
@@ -1282,7 +1306,7 @@ export function DashboardClient({
             colegas={perfis.map(p=>({id:p.id,nome:p.nome,cor_escala:p.cor_escala??null}))}
             escalaveis={perfis.filter(ehEscalavel).map(p=>({id:p.id,nome:p.nome,cor_escala:p.cor_escala??null}))}
             localAtivoId={localAtivo?.id ?? null}
-            semEquipe faturamentoNoFinanceiro faturamento={aba}
+            semEquipe={contaIndividual} faturamentoNoFinanceiro faturamento={aba}
             mesDoFinanceiro={mes} onMesDoFinanceiro={onMes}
             onAvisosMudaram={()=>router.refresh()} />
         ) : undefined}/>
@@ -1405,7 +1429,7 @@ export function DashboardClient({
   );
 }
 
-function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial,escalaNoFinanceiro,plantoesDaReceita=[]}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
+function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial,escalaNoFinanceiro,plantoesDaReceita=[],contaIndividual=false}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
   /** Quando o servidor leu estes dados (ISO) — o "atualizado em" do cabeçalho. */
   carregadoEm?:string|null;tarefaInicial?:string;
   /** Conta individual (07/12/2026): a pessoa é o serviço, e o plantão dela é receita dele. */
@@ -1415,7 +1439,9 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
    * financeiro da Escala moram aqui, em Produção e faturamento — a mesma tela
    * da Escala, aberta sem o menu dela (components/plantoes.tsx, faturamento).
    */
-  escalaNoFinanceiro?:(aba:"producao"|"meufinanceiro",mes:string,onMes:(mes:string)=>void)=>React.ReactNode}) {
+  escalaNoFinanceiro?:(aba:"producao"|"meufinanceiro"|"plantoes",mes:string,onMes:(mes:string)=>void)=>React.ReactNode;
+  /** Conta individual: não há "equipe", e o plantão é receita da clínica. */
+  contaIndividual?:boolean}) {
   const [busy,setBusy]=useState("");
   const [message,setMessage]=useState("");
   const [configOpen,setConfigOpen]=useState(false);
@@ -2030,11 +2056,11 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
             {rotulo:"Visão geral",icone:"painel",itens:[["visao-geral","Visão geral"]]},
             {rotulo:"Produção e faturamento",icone:"nota",itens:[
               ["lancamentos","Lançamentos",pendingPatients.length],
-              // Conta individual: a produção é a da própria pessoa, direto da
-              // escala, e não a "da equipe" enviada por cada um (07/12/2026).
-              ...(escalaNoFinanceiro
-                ? [["minhaproducao","Minha produção"]] as [string,string][]
-                : [["producao","Produção da equipe"]] as [string,string][]),
+              // A produção que cada um compartilhou com a clínica; na conta
+              // individual não há equipe, só a da própria pessoa (07/12/2026).
+              ...(contaIndividual&&escalaNoFinanceiro ? [] : [["producao","Produção da equipe"]] as [string,string][]),
+              // A do próprio administrador, direto da escala (09/12/2026).
+              ...(escalaNoFinanceiro ? [["minhaproducao","Minha produção"]] as [string,string][] : []),
               ["notas","Notas fiscais",noteAlerts.length],
               ["lotes","Lotes de cobrança"],
               ["faturamento","Faturado por convênio"],
@@ -2043,7 +2069,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
               ["recebimentos","Recebimentos",financeiro.filter(i=>Number(i.valor)-Number(i.recebido)>0).length],
               // Conta individual: o plantão feito e ainda não pago, por
               // hospital, com a baixa e a folha para o contador.
-              ...(escalaNoFinanceiro
+              ...(escalaNoFinanceiro&&contaIndividual
                 ? [["meusplantoes","Plantões",plantoesDaReceita.filter(p=>p.situacao==="realizado"||p.situacao==="faturado").length]] as [string,string,number][]
                 : []),
               ["glosas","Glosas",glosasParaRecurso.length],
@@ -2053,6 +2079,9 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
               ["extrato","Extrato de pagamentos"],
             ]},
             {rotulo:"Contas a pagar",icone:"assinatura",itens:[["despesas","Contas a pagar",faltamRecorrentes.length]]},
+            // No grupo, os números do próprio administrador: plantões (que o
+            // hospital paga a ele) e despesas dele. Não somam na clínica.
+            ...(escalaNoFinanceiro&&!contaIndividual ? [{rotulo:"Meu financeiro",icone:"pessoa" as NomeDoIcone,itens:[["meufinanceiro","Meu financeiro"]] as [string,string,number?][]}] : []),
             {rotulo:"Repasses",icone:"troca",itens:[["repasses","Repasses"]]},
             {rotulo:"Relatórios e fechamento",icone:"grafico",itens:[
               ["resultado","Resultado do mês"],
@@ -2332,7 +2361,8 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       </>}
       {tarefa==="producao"&&<ProducaoRecebida mes={period} nomeMes={NOMES_MES[Number(period.slice(5,7))-1]??""} ano={Number(period.slice(0,4))}/>}
       {tarefa==="minhaproducao"&&escalaNoFinanceiro?.("producao",period,setPeriod)}
-      {tarefa==="meusplantoes"&&escalaNoFinanceiro?.("meufinanceiro",period,setPeriod)}
+      {tarefa==="meusplantoes"&&escalaNoFinanceiro?.("plantoes",period,setPeriod)}
+      {tarefa==="meufinanceiro"&&escalaNoFinanceiro?.("meufinanceiro",period,setPeriod)}
 
       {tarefa==="lotes"&&<>
     <PainelRecolhivel chave="fin-lotes" titulo="Lotes de cobrança" legenda="agrupamento por convênio/hospital, sem dados clínicos" abrePadrao>{lots.length?lots.map(([lot,items])=><div className="financeLotRow" key={lot}><strong>{lot}</strong><span>{items[0]?.convenio} · {items.length} atendimento(s)</span><b>{valorVisivel(items.reduce((s,i)=>s+Number(i.valor),0))}</b><span className={`statusChip ${items.every(i=>i.status==="pago")?"present":"waiting"}`}>{items.every(i=>i.status==="pago")?"PAGO":"EM ABERTO"}</span></div>):<div className="emptyClinical compactEmpty">Informe o número do lote nos atendimentos para agrupá-los aqui.</div>}</PainelRecolhivel>

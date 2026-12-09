@@ -184,14 +184,18 @@ export default async function DashboardPage({
   // Pode não sobrar área nenhuma — um recepcionista numa organização que não
   // contratou recepção. `initialView` fica indefinido e o cliente diz isso na
   // cara, em vez de abrir uma tela que a organização não comprou.
-  // CONTA INDIVIDUAL (07/12/2026): a Produção e o Meu financeiro saíram da
-  // Escala e moram no Financeiro, em Produção e faturamento. A notificação
-  // "plantões sem receber" (lib/aviso-no-telefone.ts) ainda aponta para a
-  // Escala; aqui ela é levada para onde a produção está agora.
-  const producaoNoFinanceiro = instituicao?.tipo === "individual" && canFinance
+  // O FINANCEIRO DE CADA UM (09/12/2026): "cada um vê o seu; quem é
+  // administrador vê o da clínica". Quem tem a Escala tem a aba Financeiro,
+  // com o seu: a Produção e o Meu financeiro saíram da Escala. O da clínica
+  // continua só com a permissão (`canFinance`), e é ela que decide os dados.
+  const temFinanceiroPessoal = allowedViews.includes("plantoes");
+  const podeAbrir = (v: DashboardView) => allowedViews.includes(v) || (v === "financeiro" && temFinanceiroPessoal);
+  // A notificação "plantões sem receber" (lib/aviso-no-telefone.ts) ainda
+  // aponta para a Escala; aqui ela é levada para onde a produção está agora.
+  const producaoNoFinanceiro = temFinanceiroPessoal
     && requestedView === "plantoes" && aba === "producao";
   const initialView = producaoNoFinanceiro ? "financeiro"
-    : requestedView && allowedViews.includes(requestedView)
+    : requestedView && podeAbrir(requestedView)
       ? requestedView
       : allowedViews[0];
   // A ABA DA ESCALA, quando o pedido veio de fora do sistema.
@@ -206,7 +210,7 @@ export default async function DashboardPage({
     : undefined;
   // No Financeiro, "producao" é a Produção da equipe: o aviso de honorário
   // pendente em Tabelas e honorários leva direto à lista que se confere.
-  // Na conta individual, a produção é a da própria pessoa ("Minha produção").
+  // Vinda da notificação, é a produção da própria pessoa ("Minha produção").
   const tarefaDoFinanceiro = producaoNoFinanceiro ? "minhaproducao" as const
     : initialView === "financeiro" && aba === "producao" ? "producao" as const : undefined;
   // O PLANTÃO QUE A NOTIFICAÇÃO PEDIU PARA ABRIR.

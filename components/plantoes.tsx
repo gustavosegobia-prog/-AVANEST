@@ -881,17 +881,18 @@ export function Plantoes({
   /** Conta individual (07/12/2026): sem colegas, Trocas e Escala do grupo saem do menu. */
   semEquipe?: boolean;
   /**
-   * O faturamento (Produção e Meu financeiro) mora no Financeiro, e não aqui:
-   * conta individual com o Financeiro liberado (07/12/2026). Sem o Financeiro,
-   * ele continua na Escala, senão a pessoa ficaria sem onde faturar.
+   * O faturamento (Produção e Meu financeiro) mora no Financeiro, e não aqui.
+   * Desde 09/12/2026 vale para todo mundo: cada um tem a sua aba Financeiro
+   * (components/financeiro-pessoal.tsx), e quem administra vê também a da
+   * clínica.
    */
   faturamentoNoFinanceiro?: boolean;
   /**
    * Esta tela aberta DENTRO do Financeiro, só numa das telas de faturamento:
-   * sem o título da Escala, sem os cartões e sem o menu dela. É o que o
-   * usuário solo vê em Financeiro → Produção e faturamento.
+   * sem o título da Escala, sem os cartões e sem o menu dela. "plantoes" é o
+   * Meu financeiro reduzido aos plantões por hospital (conta individual).
    */
-  faturamento?: "producao" | "meufinanceiro" | null;
+  faturamento?: "producao" | "meufinanceiro" | "plantoes" | null;
   perfilId: string;
   institutionId: string;
   locais: LocalDisponivel[];
@@ -991,10 +992,13 @@ export function Plantoes({
   useEffect(() => { if (mesDoFinanceiro) setMes(mesDoFinanceiro); }, [mesDoFinanceiro]);
   /* eslint-enable react-hooks/set-state-in-effect */
   useEffect(() => { onMesDoFinanceiro?.(mes); }, [mes, onMesDoFinanceiro]);
-  const [aba, setAba] = useState<"escala" | "producao" | "modelos" | "trocas" | "meufinanceiro">(faturamento ?? "escala");
+  // "plantoes" é o Meu financeiro só com os plantões por hospital (a conta
+  // individual, onde os totais já estão no Financeiro da clínica).
+  const abaDoFaturamento = faturamento === "plantoes" ? "meufinanceiro" : faturamento;
+  const [aba, setAba] = useState<"escala" | "producao" | "modelos" | "trocas" | "meufinanceiro">(abaDoFaturamento ?? "escala");
   // Dentro do Financeiro, a tela pedida manda: trocar de item lá troca aqui.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- a aba segue o item escolhido no Financeiro
-  useEffect(() => { if (faturamento) setAba(faturamento); }, [faturamento]);
+  useEffect(() => { if (abaDoFaturamento) setAba(abaDoFaturamento); }, [abaDoFaturamento]);
   const [modelos, setModelos] = useState<Modelo[]>([]);
   const [plantoes, setPlantoes] = useState<Plantao[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -3391,7 +3395,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
         <MeuFinanceiro
           // No Financeiro da conta individual, só os plantões por hospital: os
           // totais e as despesas já estão nos números gerais e em Contas a pagar.
-          soPlantoes={faturamento === "meufinanceiro"}
+          soPlantoes={faturamento === "plantoes"}
           perfilId={perfilId} institutionId={institutionId}
           mes={mes} nomeMes={MESES[m - 1]} ano={ano}
           // Ela busca o ANO inteiro por conta própria: a Escala só carrega o mês
@@ -3410,7 +3414,8 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
         <ProducaoDoMes
           mes={mes} nomeMes={MESES[m - 1]} ano={ano} conveniosConhecidos={conveniosConhecidos}
           // Dentro do Financeiro, "Enviar ao financeiro" vira "Lançar na receita".
-          naReceita={Boolean(faturamento)}
+          naReceita={Boolean(faturamento) && semEquipe}
+          mesNoTopo={Boolean(faturamento)}
           locais={locais.map((l) => ({ id: l.id, nome: nomeDoLocal(l) }))}
           lugarPeloPlantao={lugarPeloPlantao} onMudarMes={mudarMes} onEscolherMes={setMes}
           onImprimir={imprimirProducao}
