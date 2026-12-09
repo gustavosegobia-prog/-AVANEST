@@ -3,37 +3,52 @@
 import { useState, type ReactNode } from "react";
 import { Icone, type NomeDoIcone } from "@/components/icone";
 import { mesAtual } from "@/lib/data-local";
+import {
+  EnviosAoGrupo, IndicadoresPessoais, RecebimentosPessoais, type DestinoPessoal,
+} from "@/components/financeiro/paineis-pessoais";
 
-// O FINANCEIRO DE CADA UM (09/12/2026).
+// MEU FINANCEIRO (09/12/2026, docs/financeiro-dois-ambientes.md).
 //
-// Pedido do dono: "cada um vê o seu financeiro, e quem é administrador da
-// clínica vê o da clínica total; se eu quiser compartilhar o meu com a
-// clínica, compartilho". Esta é a aba Financeiro de quem NÃO administra o
-// financeiro da clínica: só os números da pessoa, que antes moravam na
-// Escala (Produção e Meu financeiro). A produção vai à clínica quando a pessoa
-// toca em "Compartilhar com a clínica"; os plantões não, porque quem monta a
-// escala já sabe de quem é cada um.
+// O ambiente de cada médico, ligado só ao login dele: nem quem administra a
+// clínica vê o que está aqui. A produção só chega ao grupo quando a pessoa
+// compartilha; os plantões não vão, porque quem monta a escala já sabe de quem
+// é cada um. O que vem da escala é lido dela, sem cópia: troca, cancelamento e
+// mudança de horário aparecem na hora, sem duplicar.
 
-export type TarefaPessoal = "meufinanceiro" | "minhaproducao";
+export type TarefaPessoal = "visao" | "producao" | "plantoes" | "recebimentos" | "envios" | "relatorios";
 
 const TAREFAS: [TarefaPessoal, string, NomeDoIcone][] = [
-  ["meufinanceiro", "Meu financeiro", "dinheiro"],
-  ["minhaproducao", "Minha produção", "nota"],
+  ["visao", "Visão geral", "painel"],
+  ["producao", "Minha produção", "nota"],
+  ["plantoes", "Plantões", "calendario"],
+  ["recebimentos", "Recebimentos", "dinheiro"],
+  ["envios", "Envios ao grupo", "enviar"],
+  ["relatorios", "Relatórios", "grafico"],
 ];
 
-export function FinanceiroPessoal({ tarefaInicial, conteudo }: {
+/** A parte da tela da Escala que cada item mostra (components/plantoes.tsx, faturamento). */
+export type ParteDaEscala = "meufinanceiro" | "producao" | "plantoes" | "relatorios";
+
+export function FinanceiroPessoal({ perfilId, tarefaInicial, troca, nomeDoLocal, conteudo }: {
+  perfilId: string;
   tarefaInicial?: string | null;
-  /** A tela da Escala aberta numa das telas de faturamento (components/plantoes.tsx). */
-  conteudo: (aba: "meufinanceiro" | "producao", mes: string, onMes: (mes: string) => void) => ReactNode;
+  /** O seletor dos dois ambientes, para quem tem também o do grupo. */
+  troca?: ReactNode;
+  nomeDoLocal: (id: string | null) => string;
+  conteudo: (parte: ParteDaEscala, mes: string, onMes: (mes: string) => void) => ReactNode;
 }) {
-  const [tarefa, setTarefa] = useState<TarefaPessoal>(tarefaInicial === "minhaproducao" ? "minhaproducao" : "meufinanceiro");
+  const [tarefa, setTarefa] = useState<TarefaPessoal>(
+    tarefaInicial === "minhaproducao" ? "producao"
+      : TAREFAS.some(([id]) => id === tarefaInicial) ? tarefaInicial as TarefaPessoal : "visao");
   const [mes, setMes] = useState(mesAtual());
+  const ir = (destino: DestinoPessoal) => setTarefa(destino);
   return (
     <div className="clinicalMain financeMain">
+      {troca}
       <section className="financeHeading">
         <div>
-          <h1>Financeiro</h1>
-          <p className="finPessoalLegenda">Os seus números. O financeiro da clínica fica com quem administra.</p>
+          <h1>Meu financeiro</h1>
+          <p className="finPessoalLegenda">Só você vê. A produção chega ao grupo quando você compartilha.</p>
         </div>
         <div className="financeHeadingActions">
           <label><span>Competência</span>
@@ -42,9 +57,9 @@ export function FinanceiroPessoal({ tarefaInicial, conteudo }: {
         </div>
       </section>
       <div className="financeLayout">
-        <nav className="financeTarefas menuLateral" aria-label="Seções do Financeiro">
+        <nav className="financeTarefas menuLateral" aria-label="Seções do Meu financeiro">
           {TAREFAS.map(([id, rotulo, icone]) => (
-            <button key={id} type="button" data-secao={id}
+            <button key={id} type="button" data-secao={id === "producao" ? "minhaproducao" : id === "visao" ? "meufinanceiro" : `meu-${id}`}
               className={`finMenuDireto${tarefa === id ? " active" : ""}`}
               aria-current={tarefa === id ? "true" : undefined} onClick={() => setTarefa(id)}>
               <Icone nome={icone} tamanho={18} /><span>{rotulo}</span>
@@ -52,7 +67,15 @@ export function FinanceiroPessoal({ tarefaInicial, conteudo }: {
           ))}
         </nav>
         <div className="financeConteudo">
-          {conteudo(tarefa === "minhaproducao" ? "producao" : "meufinanceiro", mes, setMes)}
+          {tarefa === "visao" && <>
+            <IndicadoresPessoais perfilId={perfilId} mes={mes} onIr={ir} />
+            {conteudo("meufinanceiro", mes, setMes)}
+          </>}
+          {tarefa === "producao" && conteudo("producao", mes, setMes)}
+          {tarefa === "plantoes" && conteudo("plantoes", mes, setMes)}
+          {tarefa === "recebimentos" && <RecebimentosPessoais perfilId={perfilId} nomeDoLocal={nomeDoLocal} onIr={ir} />}
+          {tarefa === "envios" && <EnviosAoGrupo perfilId={perfilId} mes={mes} onIr={ir} />}
+          {tarefa === "relatorios" && conteudo("relatorios", mes, setMes)}
         </div>
       </div>
     </div>

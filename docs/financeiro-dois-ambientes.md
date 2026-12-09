@@ -20,14 +20,14 @@ Pedido do dono (09/12/2026): transformar o Financeiro em dois ambientes independ
 
 ## Etapas
 
-**Etapa 1: tela, sem mudança no banco**
+**Etapa 1: tela, sem mudança no banco** (feita em 09/12/2026, menos a Produção da equipe por médico e por hospital)
 - Tela inicial com os dois cartões e a troca entre ambientes no alto.
 - Menus dos dois ambientes como no pedido, com submenus recolhíveis.
 - Meu financeiro: Visão geral com os indicadores que já dá para calcular, Plantões com os previstos e Envios ao grupo com o status que os campos atuais já dizem.
 - Produção da equipe por médico e por hospital.
 
 **Etapa 2: banco (cada migração com autorização do dono)**
-- M1. Despesas: a pessoal só o dono lê; a do grupo (`perfil_id` nulo) só quem tem o financeiro da clínica.
+- M1 (aplicada em 09/12/2026, `202612090001_despesas_pessoais_privadas.sql`). Despesas: a pessoal só o dono lê; a do grupo (`perfil_id` nulo) só quem tem o financeiro da clínica.
 - M2. Lançamentos pessoais (avaliação, consulta, sobreaviso, honorário, outra receita): hospital, data, tipo, convênio, valor, vencimento, situação e observações, lidos só pelo dono.
 - M3. Envio item a item, "devolvido para correção" com motivo, e cada passo (envio, aprovação, devolução, pagamento) na auditoria.
 - M4. Lançamento coletivo manual do administrador.

@@ -692,8 +692,14 @@ export function ProducaoDoDia({
 export function ProducaoDoMes({
   mes, nomeMes, ano, locais, lugarPeloPlantao, onMudarMes, onEscolherMes,
   onImprimir, onImprimirFaturamento, onPlanilhaConvenio, onImprimirPlantoes,
-  onPlanilhaPlantoes, onPlanilhaFaturamento, conveniosConhecidos = [], naReceita = false, mesNoTopo = false,
+  onPlanilhaPlantoes, onPlanilhaFaturamento, conveniosConhecidos = [], naReceita = false, mesNoTopo = false, parte = "tudo",
 }: {
+  /**
+   * No Meu financeiro (09/12/2026) a tela se divide em dois itens do menu:
+   * "lista" (Minha produção: o que foi anotado) e "relatorios" (as folhas e
+   * planilhas). "tudo" é a tela inteira, como na conta individual.
+   */
+  parte?: "tudo" | "lista" | "relatorios";
   /**
    * Aberta no Financeiro (09/12/2026): o mês é a Competência lá do alto, e esta
    * barra sairia como um segundo seletor de mês na mesma tela.
@@ -1124,6 +1130,7 @@ export function ProducaoDoMes({
         </div>
       </section>
 
+      {parte !== "relatorios" && <>
       {comHonorario && itens.length > 0 && (
         // O total é PARCIAL enquanto faltar anestesia: o painel diz em quantas
         // ele se baseia, e a diferença para o anotado só onde dá para comparar.
@@ -1230,6 +1237,9 @@ export function ProducaoDoMes({
           ))}
       </section>
 
+      </>}
+
+      {parte !== "lista" && <>
       {/* Tudo o que se imprime, num lugar só.
           Antes havia três botões de imprimir espalhados por dois painéis, com
           nomes que não diziam o que sairia do papel. Aqui cada folha é uma
@@ -1344,10 +1354,13 @@ export function ProducaoDoMes({
         )}
       </section>
 
+      </>}
+
       <datalist id="producao-mes-convenios">
         {[...new Set([...conveniosConhecidos, ...conveniosDoMes.map((c) => c.rotulo)])].map((c) => <option key={c} value={c} />)}
       </datalist>
 
+      {parte !== "relatorios" && <>
       {itens.length > 0 && (
         <section className="clinicalPanel">
           <div className="panelTitle">
@@ -1536,6 +1549,7 @@ export function ProducaoDoMes({
           onFechar={() => setLoteDoMes(null)} onCalculado={guardarHonorario}
           onEscolherCodigo={(a) => { setLoteDoMes(null); setConferindo(itens.find((x) => x.id === a.id) ?? null); }} />
       )}
+      </>}
     </>
   );
 }

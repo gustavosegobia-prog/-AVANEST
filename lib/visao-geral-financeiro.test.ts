@@ -28,14 +28,18 @@ const IDS_DE_SEMPRE = [
   "fechamento", "extrato", "valores",
 ];
 
-test("a navegação ganhou sete grupos, sem perder nenhuma aba antiga", () => {
+// 09/12/2026 (docs/financeiro-dois-ambientes.md): o menu do grupo segue o
+// pedido do dono — Visão geral, Produção da equipe, Faturamento, Contas a
+// receber, Contas a pagar, Repasses médicos, Relatórios e fechamento e
+// Configurações —, e nenhuma aba antiga some.
+test("a navegação do grupo tem os oito grupos do pedido, sem perder nenhuma aba antiga", () => {
   const tela = ler("app/dashboard/dashboard-client.tsx");
   const i = tela.indexOf('aria-label="Seções do Financeiro"');
   assert.notEqual(i, -1, "não achei a navegação do Financeiro");
   const nav = tela.slice(i, i + 4200);
   for (const grupo of [
-    "Visão geral", "Produção e faturamento", "Contas a receber",
-    "Contas a pagar", "Repasses", "Relatórios e fechamento", "Configurações",
+    "Visão geral", "Produção da equipe", "Faturamento", "Contas a receber",
+    "Contas a pagar", "Repasses médicos", "Relatórios e fechamento", "Configurações",
   ]) {
     assert.match(nav, new RegExp(`\\{rotulo:"${grupo}",icone:"`),
       `sumiu o grupo "${grupo}" da navegação`);
