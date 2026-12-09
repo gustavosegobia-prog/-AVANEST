@@ -123,7 +123,7 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       area: "financeiro",
       alvo: '[data-secao="meufinanceiro"]',
       titulo: "Meu financeiro",
-      texto: "Financeiro → Meu financeiro. Quanto entrou dos seus plantões e anestesias, quanto falta receber, o gráfico do ano, o valor por hora de cada hospital e as suas despesas. Os plantões não vão para a clínica: quem monta a escala já sabe de quem é cada um.",
+      texto: "Financeiro → Meu financeiro → Visão geral. Quanto entrou dos seus plantões e anestesias, quanto falta receber, o gráfico do ano, o valor por hora de cada hospital e as suas despesas. Os plantões não vão para a clínica: quem monta a escala já sabe de quem é cada um.",
     },
   ];
 

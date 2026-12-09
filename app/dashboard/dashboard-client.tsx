@@ -69,6 +69,7 @@ import { DIAS_ADIADO, DIAS_VISTO, chaveDeVisto, chaveDoAviso, type Aviso } from 
 import { PainelRecolhivel } from "@/components/painel-recolhivel";
 import { nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
 import { FinanceiroPessoal } from "@/components/financeiro-pessoal";
+import { EntradaDoFinanceiro, TrocaDeAmbiente, type Ambiente } from "@/components/financeiro/entrada";
 import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
 import { EquipeEAcessos, FILTROS_LIMPOS, useDadosDaEquipe, type Filtros } from "@/components/admin-equipe";
 import { NovaPessoa, PainelDaPessoa } from "@/components/admin-pessoa";
@@ -494,6 +495,18 @@ export function DashboardClient({
   const faturamentoNoFinanceiro = temFinanceiroPessoal;
   /** Em que tarefa do Financeiro abrir, quando o pedido vem do sino. */
   const [pedidoDoFinanceiro, setPedidoDoFinanceiro] = useState<{ tarefa: string; token: number } | null>(null);
+  // OS DOIS AMBIENTES (09/12/2026, docs/financeiro-dois-ambientes.md): quem
+  // tem o financeiro do grupo escolhe na entrada (nulo = a entrada) e troca
+  // pelo seletor do alto. Sair do Financeiro volta para a entrada.
+  const [ambiente, setAmbiente] = useState<Ambiente | null>(
+    tarefaDoFinanceiro === "minhaproducao" ? "meu" : tarefaDoFinanceiro === "producao" ? "grupo" : null);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- a área vem da URL; sair dela zera a escolha
+  useEffect(() => { if (view !== "financeiro") setAmbiente(null); }, [view]);
+  const nomeDoGrupo = organizacao?.nome?.trim() || "Financeiro do grupo";
+  const nomeDoLocalPorId = useCallback((id: string | null) => {
+    const l = id ? locais.find((x) => x.id === id) : null;
+    return l ? nomeDoLocal(l) : "";
+  }, [locais]);
   /** Em que seção do Admin abrir, quando o pedido vem de outra área. */
   const [aberturaDoAdmin, setAberturaDoAdmin] = useState<
     { aba: string; token: number } | null
@@ -1043,6 +1056,7 @@ export function DashboardClient({
             // seria mandar para a tela da organização, e a conta é da pessoa.
             if (aviso.area === "producao" && faturamentoNoFinanceiro) {
               setPedidoDoFinanceiro({ tarefa: "minhaproducao", token: Date.now() });
+              setAmbiente("meu");
               changeView("financeiro");
               return;
             }
@@ -1281,26 +1295,38 @@ export function DashboardClient({
           podeReceber={(()=>{ const m=modulosDaOrganizacao(organizacao?.modulos); return m===null||m.includes("financeiro"); })()}
           pacientes={pacientes} agendamentos={agendamentos} erroExterno={open ? "" : error}
           onNovoPaciente={()=>setOpen(true)} onAtualizar={()=>router.refresh()} />
-      ) : view==="financeiro" && !veFinanceiroDaClinica ? (
-        <FinanceiroPessoal key={pedidoDoFinanceiro?.token ?? "financeiro"}
+      ) : view==="financeiro" && (!veFinanceiroDaClinica || (!contaIndividual && ambiente==="meu")) ? (
+        // Meu financeiro: o único de quem não administra o do grupo, ou o que
+        // quem administra escolheu na entrada.
+        <FinanceiroPessoal key={pedidoDoFinanceiro?.token ?? "meu"} perfilId={perfil.id}
           tarefaInicial={pedidoDoFinanceiro?.tarefa ?? tarefaDoFinanceiro}
-          conteudo={(aba, mes, onMes) => (
-            <Plantoes key={aba} perfilId={perfil.id} institutionId={perfil.institution_id}
+          nomeDoLocal={nomeDoLocalPorId}
+          troca={veFinanceiroDaClinica ? <TrocaDeAmbiente ambiente="meu" nomeDoGrupo={nomeDoGrupo} onTrocar={setAmbiente} /> : undefined}
+          conteudo={(parte, mes, onMes) => (
+            <Plantoes key={parte} perfilId={perfil.id} institutionId={perfil.institution_id}
               locais={locais} ehAdmin={podeMontarEscala(perfil, perfis)}
               colegas={perfis.map(p=>({id:p.id,nome:p.nome,cor_escala:p.cor_escala??null}))}
               escalaveis={perfis.filter(ehEscalavel).map(p=>({id:p.id,nome:p.nome,cor_escala:p.cor_escala??null}))}
               localAtivoId={localAtivo?.id ?? null}
-              semEquipe={contaIndividual} faturamentoNoFinanceiro faturamento={aba}
+              semEquipe={contaIndividual} faturamentoNoFinanceiro faturamento={parte}
+              parteDaProducao={parte === "producao" ? "lista" : undefined}
               mesDoFinanceiro={mes} onMesDoFinanceiro={onMes}
               onAvisosMudaram={()=>router.refresh()} />
           )} />
+      ) : view==="financeiro" && temFinanceiroPessoal && !contaIndividual && ambiente===null ? (
+        <EntradaDoFinanceiro nomeDoGrupo={nomeDoGrupo} onEscolher={setAmbiente} />
       ) : view==="financeiro" ? <FinanceView perfil={perfil} pacientes={pacientes} avaliacoes={avaliacoes} financeiro={financeiro} pagamentos={pagamentos} periodos={periodos} convenioValores={convenioValores} producaoDaReceita={producaoDaReceita} despesas={despesas} perfis={perfis} ehGrupo={organizacao?.tipo==="grupo"} contaIndividual={contaIndividual}
+        // Sem a Escala não há Meu financeiro: quem só cuida do financeiro do
+        // grupo entra direto nele, sem a escolha.
+        troca={contaIndividual || !temFinanceiroPessoal ? undefined : <TrocaDeAmbiente ambiente="grupo" nomeDoGrupo={nomeDoGrupo} onTrocar={setAmbiente} />}
         plantoesDaReceita={plantoesDaReceita.map(p=>({...p,local_nome:p.local_id?(()=>{const l=locais.find(x=>x.id===p.local_id);return l?nomeDoLocal(l):null;})():null}))} onRefresh={()=>router.refresh()} nomeDaOrganizacao={organizacao?.nome??null} carregadoEm={carregadoEm}
         // O token remonta o Financeiro: o aviso do sino escolhe a tarefa mesmo
         // com a tela já aberta em outra.
         key={pedidoDoFinanceiro?.token ?? "financeiro"}
         tarefaInicial={pedidoDoFinanceiro?.tarefa ?? tarefaDoFinanceiro}
-        escalaNoFinanceiro={faturamentoNoFinanceiro ? (aba, mes, onMes) => (
+        // Só a conta individual junta os dois ambientes numa tela; no grupo o
+        // Meu financeiro é o outro ambiente (09/12/2026).
+        escalaNoFinanceiro={faturamentoNoFinanceiro && contaIndividual ? (aba, mes, onMes) => (
           <Plantoes key={aba} perfilId={perfil.id} institutionId={perfil.institution_id}
             locais={locais} ehAdmin={podeMontarEscala(perfil, perfis)}
             colegas={perfis.map(p=>({id:p.id,nome:p.nome,cor_escala:p.cor_escala??null}))}
@@ -1429,7 +1455,7 @@ export function DashboardClient({
   );
 }
 
-function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial,escalaNoFinanceiro,plantoesDaReceita=[],contaIndividual=false}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
+function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial,escalaNoFinanceiro,plantoesDaReceita=[],contaIndividual=false,troca}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
   /** Quando o servidor leu estes dados (ISO) — o "atualizado em" do cabeçalho. */
   carregadoEm?:string|null;tarefaInicial?:string;
   /** Conta individual (07/12/2026): a pessoa é o serviço, e o plantão dela é receita dele. */
@@ -1441,7 +1467,9 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
    */
   escalaNoFinanceiro?:(aba:"producao"|"meufinanceiro"|"plantoes",mes:string,onMes:(mes:string)=>void)=>React.ReactNode;
   /** Conta individual: não há "equipe", e o plantão é receita da clínica. */
-  contaIndividual?:boolean}) {
+  contaIndividual?:boolean;
+  /** O seletor dos dois ambientes (components/financeiro/entrada.tsx). */
+  troca?:React.ReactNode}) {
   const [busy,setBusy]=useState("");
   const [message,setMessage]=useState("");
   const [configOpen,setConfigOpen]=useState(false);
@@ -2017,6 +2045,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   }
 
   return <div className="clinicalMain financeMain">
+    {troca}
     <section className="financeHeading"><div><h1>Financeiro</h1><ContextoDaCompetencia organizacao={nomeDaOrganizacao} competencia={period} estado={estadoFechamento} carregadoEm={carregadoEm} onAtualizar={onRefresh}/></div><div className="financeHeadingActions"><label><span>Competência</span><input type="month" value={period} onChange={e=>setPeriod(e.target.value)}/></label><button className="outlineClinical" disabled={!periodItems.length} title={periodItems.length?undefined:"Sem lançamentos na competência selecionada"} onClick={exportCsv}><Icone nome="imprimir" tamanho={15}/> Exportar CSV</button>{(perfil.role==="admin"||perfil.role==="owner")&&<button className="outlineClinical" onClick={openPriceConfig}>Configurar valores das consultas</button>}<OlhoValores oculto={oculto} onAlternar={alternar}/></div></section>
     {message&&<p className={message.includes("não foi")?"clinicalError":"financeSuccess"}>{message}</p>}
     {/* OS QUATRO NÚMEROS DO TOPO, em todas as abas: Recebido | A receber |
@@ -2054,13 +2083,17 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
           // lugar — o mesmo em Visão geral, Contas a pagar e Configurações.
           const grupos:{rotulo:string;icone:NomeDoIcone;itens:[string,string,number?][]}[]=[
             {rotulo:"Visão geral",icone:"painel",itens:[["visao-geral","Visão geral"]]},
-            {rotulo:"Produção e faturamento",icone:"nota",itens:[
+            // MENU DO GRUPO (09/12/2026, docs/financeiro-dois-ambientes.md):
+            // Visão geral, Produção da equipe, Faturamento, Contas a receber,
+            // Contas a pagar, Repasses médicos, Relatórios e fechamento e
+            // Configurações. O Meu financeiro de quem administra mora no outro
+            // ambiente. Na conta individual não há equipe: a produção é a da
+            // própria pessoa (07/12/2026).
+            escalaNoFinanceiro
+              ? {rotulo:"Minha produção",icone:"nota",itens:[["minhaproducao","Minha produção"]]}
+              : {rotulo:"Produção da equipe",icone:"grupo",itens:[["producao","Produção da equipe"]]},
+            {rotulo:"Faturamento",icone:"nota",itens:[
               ["lancamentos","Lançamentos",pendingPatients.length],
-              // A produção que cada um compartilhou com a clínica; na conta
-              // individual não há equipe, só a da própria pessoa (07/12/2026).
-              ...(contaIndividual&&escalaNoFinanceiro ? [] : [["producao","Produção da equipe"]] as [string,string][]),
-              // A do próprio administrador, direto da escala (09/12/2026).
-              ...(escalaNoFinanceiro ? [["minhaproducao","Minha produção"]] as [string,string][] : []),
               ["notas","Notas fiscais",noteAlerts.length],
               ["lotes","Lotes de cobrança"],
               ["faturamento","Faturado por convênio"],
@@ -2079,10 +2112,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
               ["extrato","Extrato de pagamentos"],
             ]},
             {rotulo:"Contas a pagar",icone:"assinatura",itens:[["despesas","Contas a pagar",faltamRecorrentes.length]]},
-            // No grupo, os números do próprio administrador: plantões (que o
-            // hospital paga a ele) e despesas dele. Não somam na clínica.
-            ...(escalaNoFinanceiro&&!contaIndividual ? [{rotulo:"Meu financeiro",icone:"pessoa" as NomeDoIcone,itens:[["meufinanceiro","Meu financeiro"]] as [string,string,number?][]}] : []),
-            {rotulo:"Repasses",icone:"troca",itens:[["repasses","Repasses"]]},
+            {rotulo:"Repasses médicos",icone:"troca",itens:[["repasses","Repasses médicos"]]},
             {rotulo:"Relatórios e fechamento",icone:"grafico",itens:[
               ["resultado","Resultado do mês"],
               ["origem","Origem da receita"],
@@ -2362,7 +2392,6 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       {tarefa==="producao"&&<ProducaoRecebida mes={period} nomeMes={NOMES_MES[Number(period.slice(5,7))-1]??""} ano={Number(period.slice(0,4))}/>}
       {tarefa==="minhaproducao"&&escalaNoFinanceiro?.("producao",period,setPeriod)}
       {tarefa==="meusplantoes"&&escalaNoFinanceiro?.("plantoes",period,setPeriod)}
-      {tarefa==="meufinanceiro"&&escalaNoFinanceiro?.("meufinanceiro",period,setPeriod)}
 
       {tarefa==="lotes"&&<>
     <PainelRecolhivel chave="fin-lotes" titulo="Lotes de cobrança" legenda="agrupamento por convênio/hospital, sem dados clínicos" abrePadrao>{lots.length?lots.map(([lot,items])=><div className="financeLotRow" key={lot}><strong>{lot}</strong><span>{items[0]?.convenio} · {items.length} atendimento(s)</span><b>{valorVisivel(items.reduce((s,i)=>s+Number(i.valor),0))}</b><span className={`statusChip ${items.every(i=>i.status==="pago")?"present":"waiting"}`}>{items.every(i=>i.status==="pago")?"PAGO":"EM ABERTO"}</span></div>):<div className="emptyClinical compactEmpty">Informe o número do lote nos atendimentos para agrupá-los aqui.</div>}</PainelRecolhivel>

@@ -41,7 +41,7 @@ test("dentro do Financeiro, a Escala aparece sem título, sem cartões e sem o m
   assert.match(escala, /faturamento \? "plantaoMain plantaoNoFinanceiro" : "clinicalMain plantaoMain"/);
 });
 
-test("cada um tem a sua aba Financeiro; o da clínica continua com a permissão", () => {
+test("cada um tem o seu Financeiro; o do grupo continua com a permissão", () => {
   assert.match(painel, /const contaIndividual = organizacao\?\.tipo === "individual";/);
   assert.match(painel, /const veFinanceiroDaClinica = allowedViews\.includes\("financeiro"\);/);
   assert.match(painel, /const temFinanceiroPessoal = allowedViews\.includes\("plantoes"\);/);
@@ -50,48 +50,36 @@ test("cada um tem a sua aba Financeiro; o da clínica continua com a permissão"
   // A Produção e o Meu financeiro saem da Escala de todo mundo.
   assert.match(painel, /const faturamentoNoFinanceiro = temFinanceiroPessoal;/);
   assert.match(painel, /semEquipe=\{contaIndividual\}\s*faturamentoNoFinanceiro=\{faturamentoNoFinanceiro\}/);
-  // Sem a permissão, o Financeiro é só o seu.
-  assert.match(painel, /view==="financeiro" && !veFinanceiroDaClinica \? \(\s*<FinanceiroPessoal/);
-  const pessoal = ler("components/financeiro-pessoal.tsx");
-  assert.match(pessoal, /\["meufinanceiro", "Meu financeiro", "dinheiro"\],\s*\["minhaproducao", "Minha produção", "nota"\]/);
-  assert.match(pessoal, /O financeiro da clínica fica com quem administra\./);
+  // Sem a permissão, o Financeiro é só o seu; com ela, o Meu financeiro é o ambiente "meu".
+  assert.match(painel, /view==="financeiro" && \(!veFinanceiroDaClinica \|\| \(!contaIndividual && ambiente==="meu"\)\) \? \(/);
   // O servidor deixa abrir; os dados da clínica continuam só com a permissão.
   assert.match(pagina, /const podeAbrir = \(v: DashboardView\) => allowedViews\.includes\(v\) \|\| \(v === "financeiro" && temFinanceiroPessoal\);/);
   assert.match(pagina, /const needsFinanceData = initialView === "financeiro" && canFinance;/);
-  assert.match(painel, /escalaNoFinanceiro=\{faturamentoNoFinanceiro \? \(aba, mes, onMes\) =>/);
-  // Um mês só na tela: o da competência do Financeiro.
+  // Um mês só na tela: o da competência.
   assert.match(painel, /mesDoFinanceiro=\{mes\} onMesDoFinanceiro=\{onMes\}/);
 });
 
-test("no Financeiro da clínica: Minha produção junto da da equipe; Plantões só na conta individual", () => {
-  assert.match(painel, /\.\.\.\(contaIndividual&&escalaNoFinanceiro \? \[\] : \[\["producao","Produção da equipe"\]\] as \[string,string\]\[\]\),/);
-  assert.match(painel, /\.\.\.\(escalaNoFinanceiro \? \[\["minhaproducao","Minha produção"\]\] as \[string,string\]\[\] : \[\]\),/);
+test("conta individual: um Financeiro só, com Minha produção e Plantões; o grupo, com Produção da equipe", () => {
+  assert.match(painel, /escalaNoFinanceiro=\{faturamentoNoFinanceiro && contaIndividual \? \(aba, mes, onMes\) =>/);
+  assert.match(painel, /escalaNoFinanceiro\s*\? \{rotulo:"Minha produção",icone:"nota",itens:\[\["minhaproducao","Minha produção"\]\]\}\s*: \{rotulo:"Produção da equipe",icone:"grupo",itens:\[\["producao","Produção da equipe"\]\]\},/);
   assert.match(painel, /\.\.\.\(escalaNoFinanceiro&&contaIndividual\s*\? \[\["meusplantoes","Plantões",plantoesDaReceita\.filter\(p=>p\.situacao==="realizado"\|\|p\.situacao==="faturado"\)\.length\]\]/);
-  // No grupo, o administrador tem também o Meu financeiro dele.
-  assert.match(painel, /\.\.\.\(escalaNoFinanceiro&&!contaIndividual \? \[\{rotulo:"Meu financeiro"/);
-  assert.match(painel, /tarefa==="meufinanceiro"&&escalaNoFinanceiro\?\.\("meufinanceiro",period,setPeriod\)/);
+  assert.match(painel, /tarefa==="minhaproducao"&&escalaNoFinanceiro\?\.\("producao",period,setPeriod\)/);
+  assert.match(painel, /tarefa==="meusplantoes"&&escalaNoFinanceiro\?\.\("plantoes",period,setPeriod\)/);
   // Em Plantões, só a baixa por hospital: totais e despesas já estão no Financeiro.
   assert.match(escala, /soPlantoes=\{faturamento === "plantoes"\}/);
   const meu = ler("components/meu-financeiro.tsx");
   assert.match(meu, /\{!soPlantoes && <>\n\s*\{\/\* O cartão do mês/);
   assert.match(meu, /\{!soPlantoes && <>\n\s*\{\/\* As despesas ficam depois/);
-  assert.match(painel, /tarefa==="minhaproducao"&&escalaNoFinanceiro\?\.\("producao",period,setPeriod\)/);
-  assert.match(painel, /tarefa==="meusplantoes"&&escalaNoFinanceiro\?\.\("plantoes",period,setPeriod\)/);
-  // Quem já está no Financeiro não "envia ao financeiro": lança na receita.
   // "Lançar na receita" só na conta individual (a anotação já nasce enviada);
-  // no grupo, dentro do Financeiro, o botão é "Compartilhar com a clínica".
+  // no grupo, o botão é "Compartilhar com a clínica".
   assert.match(escala, /naReceita=\{Boolean\(faturamento\) && semEquipe\}/);
-  // Um mês só na tela: a Competência do Financeiro.
   assert.match(escala, /mesNoTopo=\{Boolean\(faturamento\)\}/);
-  assert.match(ler("components/producao-do-dia.tsx"), /\{!mesNoTopo && <section className="clinicalPanel producaoMesBarra">/);
   const producao = ler("components/producao-do-dia.tsx");
+  assert.match(producao, /\{!mesNoTopo && <section className="clinicalPanel producaoMesBarra">/);
   assert.match(producao, /`Lançar na receita \(\$\{aEnviar\}\)`/);
-  // Com tudo na receita, nada de botão; e não há "desfazer" nem "enviar sozinho".
-  // Sem nada anotado no mês, também não há botão (nada a compartilhar).
   assert.match(producao, /\{!\(\(naReceita \|\| itens\.length === 0\) && aEnviar === 0\) && <button/);
   assert.match(producao, /jaEnviados > 0 && !naReceita/);
   assert.match(producao, /vaiSozinha !== null && !naReceita/);
-  // No grupo, "enviar ao financeiro" virou "compartilhar com a clínica".
   assert.match(producao, /`Compartilhar com a clínica \(\$\{aEnviar\}\)`/);
   assert.match(producao, /Deixar de compartilhar/);
   assert.doesNotMatch(producao, /`Enviar ao financeiro \(|"Enviado ao financeiro"/);

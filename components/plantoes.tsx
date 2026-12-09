@@ -869,7 +869,7 @@ export function Plantoes({
   localAtivoId = null, abrirEm = null, plantaoEmFoco = null,
   onAvisosMudaram, onEquipeMudou, onNovoLocal, onAberturaAtendida,
   equipe = [], semEquipe = false, faturamentoNoFinanceiro = false, faturamento = null,
-  mesDoFinanceiro, onMesDoFinanceiro,
+  mesDoFinanceiro, onMesDoFinanceiro, parteDaProducao,
 }: {
   /**
    * Dentro do Financeiro, o mês é um só: o da competência lá de cima. Trocar
@@ -892,7 +892,9 @@ export function Plantoes({
    * sem o título da Escala, sem os cartões e sem o menu dela. "plantoes" é o
    * Meu financeiro reduzido aos plantões por hospital (conta individual).
    */
-  faturamento?: "producao" | "meufinanceiro" | "plantoes" | null;
+  faturamento?: "producao" | "meufinanceiro" | "plantoes" | "relatorios" | null;
+  /** Só a lista ou só os relatórios da produção (o Meu financeiro, 09/12/2026). */
+  parteDaProducao?: "lista" | "relatorios";
   perfilId: string;
   institutionId: string;
   locais: LocalDisponivel[];
@@ -994,7 +996,8 @@ export function Plantoes({
   useEffect(() => { onMesDoFinanceiro?.(mes); }, [mes, onMesDoFinanceiro]);
   // "plantoes" é o Meu financeiro só com os plantões por hospital (a conta
   // individual, onde os totais já estão no Financeiro da clínica).
-  const abaDoFaturamento = faturamento === "plantoes" ? "meufinanceiro" : faturamento;
+  const abaDoFaturamento = faturamento === "plantoes" ? "meufinanceiro"
+    : faturamento === "relatorios" ? "producao" : faturamento;
   const [aba, setAba] = useState<"escala" | "producao" | "modelos" | "trocas" | "meufinanceiro">(abaDoFaturamento ?? "escala");
   // Dentro do Financeiro, a tela pedida manda: trocar de item lá troca aqui.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- a aba segue o item escolhido no Financeiro
@@ -3416,6 +3419,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
           // Dentro do Financeiro, "Enviar ao financeiro" vira "Lançar na receita".
           naReceita={Boolean(faturamento) && semEquipe}
           mesNoTopo={Boolean(faturamento)}
+          parte={faturamento === "relatorios" ? "relatorios" : parteDaProducao ?? "tudo"}
           locais={locais.map((l) => ({ id: l.id, nome: nomeDoLocal(l) }))}
           lugarPeloPlantao={lugarPeloPlantao} onMudarMes={mudarMes} onEscolherMes={setMes}
           onImprimir={imprimirProducao}
