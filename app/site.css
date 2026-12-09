@@ -4693,3 +4693,4 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
 .finSelo-em_conferencia{background:color-mix(in srgb,var(--cor-atencao) 18%,transparent);color:var(--cor-atencao)}
 .finSelo-aprovado,.finSelo-pago{background:color-mix(in srgb,var(--cor-sucesso) 16%,transparent);color:var(--cor-sucesso)}
 .finSelo-glosado{background:color-mix(in srgb,var(--cor-perigo) 14%,transparent);color:var(--cor-perigo)}
+/* Produção da equipe por médico e por hospital (09/12/2026). */

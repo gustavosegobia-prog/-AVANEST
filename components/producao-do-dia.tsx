@@ -17,6 +17,7 @@ import { resumoDoHonorarioDoMes, type MarcaDaClinica } from "@/lib/honorarios-te
 import { avisoDeAnotacaoRepetida, jaAnotadoNoDia } from "@/lib/fluxo-sem-duplicado";
 import { nomeSimples } from "@/lib/honorarios";
 import { mesesSemEnviar, nomeDoMesDaProducao } from "@/lib/producao-sem-enviar";
+import { agruparEmDois } from "@/lib/producao-da-equipe";
 
 // Produção do dia: o caderninho do bolso do pijama.
 //
@@ -1566,8 +1567,10 @@ export function ProducaoDoMes({
  * operadora. E traz o nome de quem enviou, que é o que separa duas guias da
  * mesma cirurgia cobradas por anestesistas diferentes.
  */
-export function ProducaoRecebida({ mes, nomeMes, ano }: {
+export function ProducaoRecebida({ mes, nomeMes, ano, nomeDoLocal }: {
   mes: string; nomeMes: string; ano: number;
+  /** O nome do hospital pelo id, para agrupar por hospital (09/12/2026). */
+  nomeDoLocal?: (id: string | null) => string;
 }) {
   type Linha = {
     id: string; data: string; paciente: string; convenio: string;
@@ -1576,8 +1579,12 @@ export function ProducaoRecebida({ mes, nomeMes, ano }: {
     // O honorário (Tabelas e honorários): lido à parte, depois da lista.
     urgencia?: boolean; marcas?: string[] | null;
     honorario_situacao?: string; honorario_valor_previsto?: number | string | null;
+    local_id?: string | null;
   };
   const [linhas, setLinhas] = useState<Linha[]>([]);
+  // Por convênio (a lista, que se confere), por médico ou por hospital
+  // (docs/financeiro-dois-ambientes.md, item 7).
+  const [agrupar, setAgrupar] = useState<"convenio" | "medico" | "hospital">("convenio");
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const { oculto, alternar, mascara } = useValoresOcultos();
@@ -1613,7 +1620,7 @@ export function ProducaoRecebida({ mes, nomeMes, ano }: {
       const extras = new Map<string, Partial<Linha>>();
       for (let i = 0; i < recebidas.length; i += 100) {
         const { data: deles, error: semHonorario } = await createClient().from("producao_do_dia")
-          .select("id, urgencia, marcas, honorario_situacao, honorario_valor_previsto")
+          .select("id, urgencia, marcas, honorario_situacao, honorario_valor_previsto, local_id")
           .in("id", recebidas.slice(i, i + 100).map((l) => l.id));
         if (semHonorario) return;
         for (const d of (deles ?? []) as Array<Partial<Linha> & { id: string }>) extras.set(d.id, d);
@@ -1666,6 +1673,12 @@ export function ProducaoRecebida({ mes, nomeMes, ano }: {
 
   const total = linhas.reduce((s, l) => s + Number(l.valor), 0);
   const quantos = new Set(linhas.map((l) => l.profissional)).size;
+  const hospitalDe = (l: Linha) => nomeDoLocal?.(l.local_id ?? null) || "Sem hospital";
+  const agrupados = agrupar === "medico"
+    ? agruparEmDois(linhas, (l) => l.profissional, hospitalDe, (l) => Number(l.valor))
+    : agrupar === "hospital"
+      ? agruparEmDois(linhas, hospitalDe, (l) => l.profissional, (l) => Number(l.valor))
+      : [];
 
   if (carregando) return <div className="emptyClinical">Carregando produção enviada…</div>;
 
@@ -1722,12 +1735,37 @@ export function ProducaoRecebida({ mes, nomeMes, ano }: {
       <section className="clinicalPanel">
         <div className="panelTitle">
           <strong>Produção da equipe em {mesEmMaiusculas(nomeMes)} de {ano}</strong>
+          {linhas.length > 0 && (
+            <div className="recDias finAgrupar" role="group" aria-label="Agrupar a produção">
+              {([["convenio", "Por convênio"], ["medico", "Por médico"], ["hospital", "Por hospital"]] as const).map(([id, rotulo]) => (
+                <button key={id} type="button" aria-pressed={agrupar === id} onClick={() => setAgrupar(id)}>{rotulo}</button>
+              ))}
+            </div>
+          )}
         </div>
         {linhas.length === 0
           ? <div className="emptyClinical">
               Ninguém compartilhou produção deste mês ainda. Cada anestesiologista
               compartilha a dele em Financeiro → Minha produção.
             </div>
+          : agrupar !== "convenio" ? agrupados.map((g) => (
+            <div key={g.nome}>
+              <div className="financeGroupHead">
+                <strong>{g.nome}</strong>
+                <span>{plural(g.n, "anotação", "anotações")}</span>
+                <b>{mascara(money(g.total))}</b>
+              </div>
+              <ul className="finPartes">
+                {g.partes.map((p) => (
+                  <li key={p.nome}>
+                    <span>{p.nome}</span>
+                    <small>{plural(p.n, "anotação", "anotações")}</small>
+                    <b>{mascara(money(p.total))}</b>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
           : porConvenio.map(([convenio, doConvenio]) => (
             <div key={convenio}>
               <div className="financeGroupHead">

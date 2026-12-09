@@ -70,3 +70,25 @@ test("Meu financeiro: o menu do pedido, e cada painel busca só o da pessoa", ()
   assert.match(producao, /\{parte !== "lista" && <>\n\s*\{\/\* Tudo o que se imprime/);
   assert.match(ler("app/dashboard/dashboard-client.tsx"), /parteDaProducao=\{parte === "producao" \? "lista" : undefined\}/);
 });
+
+test("Produção da equipe por médico (com os hospitais) e por hospital (com os médicos)", async () => {
+  const { agruparEmDois } = await import("./producao-da-equipe.ts");
+  const linhas = [
+    { medico: "Dra. A", hospital: "Santa Casa", valor: 500 },
+    { medico: "Dra. A", hospital: "FUNDHOSPAR", valor: 300 },
+    { medico: "Dr. B", hospital: "Santa Casa", valor: 900 },
+    { medico: "Dra. A", hospital: "Santa Casa", valor: 100 },
+  ];
+  const porMedico = agruparEmDois(linhas, (l) => l.medico, (l) => l.hospital, (l) => l.valor);
+  assert.deepEqual(porMedico.map((g) => [g.nome, g.total, g.n, g.partes.map((p) => [p.nome, p.total, p.n])]), [
+    ["Dr. B", 900, 1, [["Santa Casa", 900, 1]]],
+    ["Dra. A", 900, 3, [["Santa Casa", 600, 2], ["FUNDHOSPAR", 300, 1]]],
+  ]);
+  const porHospital = agruparEmDois(linhas, (l) => l.hospital, (l) => l.medico, (l) => l.valor);
+  assert.deepEqual(porHospital.map((g) => [g.nome, g.total]), [["Santa Casa", 1500], ["FUNDHOSPAR", 300]]);
+  // Só o que foi compartilhado: a lista continua vindo de producao_recebida.
+  const tela = ler("components/producao-do-dia.tsx");
+  assert.match(tela, /rpc\("producao_recebida", \{ p_mes: mes \}\)/);
+  assert.match(tela, /honorario_valor_previsto, local_id"\)/);
+  assert.match(tela, /\["convenio", "Por convênio"\], \["medico", "Por médico"\], \["hospital", "Por hospital"\]/);
+});
