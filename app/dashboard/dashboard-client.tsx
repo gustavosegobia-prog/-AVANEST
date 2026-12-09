@@ -1747,15 +1747,15 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   /**
    * Lança uma despesa.
    *
-   * `perfil_id` nulo quer dizer despesa do serviço — a que se rateia. O
-   * formulário oferece a escolha só em grupo: sozinho, "minha" e "do serviço"
-   * são a mesma coisa, e a pergunta seria trabalho sem resposta útil.
+   * Aqui é sempre a do grupo (`escopo` "grupo", `perfil_id` nulo). A pessoal
+   * mora no Meu financeiro de cada um e só o dono lê (202612090001): o "é
+   * minha, não do serviço" saiu daqui em 09/12/2026.
    */
-  async function salvarDespesa(dados:{data:string;descricao:string;categoria:string;valor:number;recorrente:boolean;minha:boolean}) {
+  async function salvarDespesa(dados:{data:string;descricao:string;categoria:string;valor:number;recorrente:boolean}) {
     setBusy("despesa"); setMessage("");
     const {error}=await createClient().from("despesas").insert({
       institution_id:perfil.institution_id,
-      perfil_id:dados.minha?perfil.id:null,
+      perfil_id:null, escopo:"grupo",
       data:dados.data, descricao:dados.descricao, categoria:dados.categoria,
       valor:dados.valor, recorrente:dados.recorrente, created_by:perfil.id,
     });
@@ -2390,7 +2390,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         {faltamRecorrentes.map(d=><div className="financeSetupRow" key={d.id}>
           <span><strong>{d.descricao}</strong><small>{NOME_DA_CATEGORIA.get(d.categoria as never)??"Outra"} · último valor {mascara(money(Number(d.valor)))} em {brDate(d.data)}</small></span>
           <button className="outlineClinical" disabled={busy==="despesa"}
-            onClick={()=>void salvarDespesa({data:`${period}-05`,descricao:d.descricao,categoria:d.categoria,valor:Number(d.valor),recorrente:true,minha:Boolean(d.perfil_id)})}>
+            onClick={()=>void salvarDespesa({data:`${period}-05`,descricao:d.descricao,categoria:d.categoria,valor:Number(d.valor),recorrente:true})}>
             Lançar {mascara(money(Number(d.valor)))}
           </button>
         </div>)}
@@ -2401,7 +2401,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         efeito que sincronizava estado com prop — e o defeito que ele existia
         para tapar: em setembro conferindo agosto, a despesa nova nasceria em
         setembro, calada. */}
-    <NovaDespesa key={period} ehGrupo={ehGrupo} periodo={period} ocupado={busy==="despesa"} onSalvar={salvarDespesa}/>
+    <NovaDespesa key={period} periodo={period} ocupado={busy==="despesa"} onSalvar={salvarDespesa}/>
 
     <PainelRecolhivel chave="fin-despesas-lista" titulo="Despesas do mês"
       legenda={`${despesasMes.length} lançamento(s)`} abrePadrao
@@ -3330,16 +3330,15 @@ function ConvenioValoresPanel({perfil,convenioValores,pendentes,lancamentos=[],o
 
 // `mascara` e `extra` existem para o olho que esconde os números: a função de
 // mascarar vem de fora, e o botão entra no último cartão da fileira.
-function NovaDespesa({ehGrupo,periodo,ocupado,onSalvar}:{
-  ehGrupo:boolean; periodo:string; ocupado:boolean;
-  onSalvar:(d:{data:string;descricao:string;categoria:string;valor:number;recorrente:boolean;minha:boolean})=>Promise<boolean>;
+function NovaDespesa({periodo,ocupado,onSalvar}:{
+  periodo:string; ocupado:boolean;
+  onSalvar:(d:{data:string;descricao:string;categoria:string;valor:number;recorrente:boolean})=>Promise<boolean>;
 }) {
   const [data,setData]=useState(`${periodo}-05`);
   const [descricao,setDescricao]=useState("");
   const [categoria,setCategoria]=useState("estrutura");
   const [valor,setValor]=useState("");
   const [recorrente,setRecorrente]=useState(false);
-  const [minha,setMinha]=useState(false);
   const [erro,setErro]=useState("");
 
   async function enviar(evento:FormEvent<HTMLFormElement>) {
@@ -3349,7 +3348,7 @@ function NovaDespesa({ehGrupo,periodo,ocupado,onSalvar}:{
     const numero=Number(valor.replace(/\s|R\$/gi,"").replace(/\./g,"").replace(",","."));
     if(!Number.isFinite(numero)||numero<=0){setErro("Informe um valor maior que zero.");return}
     setErro("");
-    if(await onSalvar({data,descricao:texto,categoria,valor:numero,recorrente,minha})){
+    if(await onSalvar({data,descricao:texto,categoria,valor:numero,recorrente})){
       setDescricao("");setValor("");setRecorrente(false);
     }
   }
@@ -3368,10 +3367,6 @@ function NovaDespesa({ehGrupo,periodo,ocupado,onSalvar}:{
         </select></label>
       <label><span>Valor</span>
         <input value={valor} onChange={e=>setValor(e.target.value)} placeholder="R$ 0,00" inputMode="decimal" required/></label>
-      {/* Só em grupo. Sozinho, "minha" e "do serviço" são a mesma coisa. */}
-      {ehGrupo&&<label className="despesaCheck">
-        <input type="checkbox" checked={minha} onChange={e=>setMinha(e.target.checked)}/>
-        <span>É minha, não do serviço</span></label>}
       <label className="despesaCheck">
         <input type="checkbox" checked={recorrente} onChange={e=>setRecorrente(e.target.checked)}/>
         <span>Repete todo mês</span></label>

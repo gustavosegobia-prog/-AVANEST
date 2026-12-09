@@ -412,6 +412,9 @@ export default async function DashboardPage({
     needsFinanceData
       ? supabase.from("despesas")
           .select("id,perfil_id,data,descricao,categoria,valor,recorrente,local_id,observacoes")
+          // Só as do grupo: as pessoais de quem administra ficam no Meu
+          // financeiro dele (202612090001), fora das contas da clínica.
+          .eq("escopo", "grupo")
           .gte("data", dozeMesesAtras).order("data", { ascending: false })
       : Promise.resolve({ data: [] }),
 

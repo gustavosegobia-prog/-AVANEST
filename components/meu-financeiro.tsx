@@ -158,7 +158,7 @@ export function MeuFinanceiro({
       // janeiro, senão toda conta fixa pareceria nova no começo do ano.
       cliente.from("despesas")
         .select("id,perfil_id,data,descricao,categoria,valor,recorrente")
-        .eq("perfil_id", perfilId).gte("data", `${ano - 1}-01-01`)
+        .eq("perfil_id", perfilId).eq("escopo", "pessoal").gte("data", `${ano - 1}-01-01`)
         .order("data", { ascending: false }),
     ]);
     // 42P01 = a tabela não existe. Sem esta mensagem o erro cru do Postgres
@@ -438,7 +438,8 @@ export function MeuFinanceiro({
   }) {
     setSalvando("nova"); setAviso("");
     const { error } = await createClient().from("despesas").insert({
-      institution_id: institutionId, perfil_id: perfilId, created_by: perfilId, ...novo,
+      // Pessoal: só o dono lê (202612090001), nem quem administra a clínica.
+      institution_id: institutionId, perfil_id: perfilId, created_by: perfilId, escopo: "pessoal", ...novo,
     });
     setSalvando("");
     if (error) { setErro(`Não foi possível lançar: ${error.message}`); return false; }
