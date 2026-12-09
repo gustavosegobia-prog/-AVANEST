@@ -9462,3 +9462,11 @@ button.fcImprimir:disabled{cursor:progress;opacity:.7}
   .finEnvioLista .finSelo{grid-column:2/-1;justify-self:start}
   .finHospitais li,.finFiltroStatus{padding-left:16px;padding-right:16px}
 }
+/* Produção da equipe por médico e por hospital (09/12/2026). */
+.finAgrupar{margin-left:auto}
+.finPartes{list-style:none;margin:0;padding:0 0 6px}
+.finPartes li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:9px 25px 9px 41px;font-size:14px}
+.finPartes li+li{border-top:1px dashed var(--cor-borda)}
+.finPartes small{color:var(--cor-tinta-fraca)}
+.finPartes b{font-variant-numeric:tabular-nums}
+@media(max-width:680px){.finAgrupar{margin-left:0}.finPartes li{padding-left:24px;padding-right:16px}}
