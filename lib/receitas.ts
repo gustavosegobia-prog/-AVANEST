@@ -15,12 +15,13 @@
 // Aqui elas viram um tipo só. O resto da tela — total, por origem, por
 // profissional — trabalha sobre `Receita` e não sabe de onde cada linha veio.
 
-export type Origem = "consulta" | "producao" | "plantao";
+export type Origem = "consulta" | "producao" | "plantao" | "outros";
 
 export const ROTULO_ORIGEM: Record<Origem, string> = {
   consulta: "Consultas pré-anestésicas",
   producao: "Produção anestésica",
   plantao: "Plantões",
+  outros: "Outros lançamentos",
 };
 
 export type Receita = {
@@ -143,6 +144,37 @@ export function deProducao(item: ProducaoBruta): Receita | null {
     pagador: item.convenio || "Particular",
     valor: numero(item.valor),
     recebido: item.situacao === "recebido" ? numero(item.valor) : 0,
+  };
+}
+
+/**
+ * Os lançamentos à mão que chegam ao grupo (09/12/2026, 202612090002): o
+ * pessoal que o médico ENVIOU (recebido quando o grupo recebeu) e o coletivo
+ * cadastrado pelo administrador. Anestesia conta como produção; avaliação e
+ * consulta, como consulta; o resto, em "outros". Cancelado sai. Cada um tem a
+ * sua chave (pessoal:/grupo:), e a avaliação pessoal nunca chega ao grupo, então
+ * nada daqui repete a avaliação automática nem a produção enviada.
+ */
+export type LancamentoBruto = {
+  id: string; fonte: "pessoal" | "grupo"; tipo: string; data: string; valor: number | string;
+  situacao: string; recebido: boolean; dono: string | null; descricao?: string | null; convenio?: string | null;
+};
+
+export function deLancamento(item: LancamentoBruto): Receita | null {
+  if (item.situacao === "cancelado") return null;
+  const origem: Origem = item.tipo === "anestesia" ? "producao"
+    : item.tipo === "avaliacao" || item.tipo === "consulta" ? "consulta" : "outros";
+  const valor = numero(item.valor);
+  return {
+    id: `${item.fonte}:${item.id}`,
+    origem,
+    data: item.data,
+    competencia: competenciaDe(item.data),
+    donoId: item.dono,
+    descricao: item.descricao || "Lançamento",
+    pagador: item.convenio || "Particular",
+    valor,
+    recebido: item.recebido ? valor : 0,
   };
 }
 

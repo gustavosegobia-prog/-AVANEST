@@ -5,49 +5,85 @@
 // cancelamento muda o número na hora, sem duplicar), e o status do envio ao
 // grupo sai dos campos da produção.
 
-/** O caminho de uma anotação até o dinheiro, do ponto de vista de quem anotou. */
-export type StatusDoEnvio = "nao_enviado" | "enviado" | "em_conferencia" | "aprovado" | "pago" | "glosado";
+/** O caminho de um lançamento até o dinheiro, do envio ao repasse. */
+export type StatusDoEnvio =
+  | "nao_enviado" | "devolvido" | "enviado" | "em_conferencia"
+  | "aprovado" | "recebido_grupo" | "repassado" | "glosado";
 
 export const ROTULO_DO_ENVIO: Record<StatusDoEnvio, string> = {
   nao_enviado: "Não enviado",
+  devolvido: "Devolvido para correção",
   enviado: "Enviado",
   em_conferencia: "Em conferência",
   aprovado: "Aprovado",
-  pago: "Pago",
+  recebido_grupo: "Recebido pelo grupo",
+  repassado: "Repassado",
   glosado: "Glosado",
 };
 
-export const ORDEM_DO_ENVIO: StatusDoEnvio[] = ["nao_enviado", "enviado", "em_conferencia", "aprovado", "pago", "glosado"];
+export const ORDEM_DO_ENVIO: StatusDoEnvio[] = [
+  "nao_enviado", "devolvido", "enviado", "em_conferencia", "aprovado", "recebido_grupo", "repassado", "glosado",
+];
 
 export type AnotacaoComEnvio = {
   enviado_em: string | null;
   situacao: string;
   honorario_situacao?: string | null;
+  /** 202612090002: o passo do envio, gravado pelo banco. */
+  envio_status?: string | null;
+  grupo_recebido_em?: string | null;
+  repassado_em?: string | null;
 };
 
 /**
- * Em que pé está a anotação.
+ * Em que pé está o lançamento (202612090002, docs/financeiro-dois-ambientes.md).
  *
- * Sem `enviado_em`, só quem anotou a vê. Enviada, o grupo confere o honorário
- * (`honorario_situacao`: calculado ou pendente = em conferência; conferido =
- * aprovado) e dá a baixa (`situacao`: recebido = pago; glosado).
- * "Devolvido para correção" depende da migração M3 e ainda não existe.
+ * O banco guarda o passo (`envio_status`: não enviado, enviado, aprovado,
+ * devolvido) e, separados da aprovação, o recebimento pelo grupo e o repasse
+ * ao médico. "Em conferência" é o enviado cujo honorário o grupo já começou a
+ * calcular. Glosado vem da situação da anestesia.
  */
 export function statusDoEnvio(a: AnotacaoComEnvio): StatusDoEnvio {
-  if (!a.enviado_em) return "nao_enviado";
-  if (a.situacao === "recebido") return "pago";
+  const passo = a.envio_status ?? (a.enviado_em ? "enviado" : "nao_enviado");
+  if (passo === "devolvido") return "devolvido";
+  if (passo === "nao_enviado" || !a.enviado_em) return "nao_enviado";
   if (a.situacao === "glosado") return "glosado";
-  if (a.honorario_situacao === "conferido") return "aprovado";
-  if (a.honorario_situacao === "calculado" || a.honorario_situacao === "pendente") return "em_conferencia";
+  if (a.repassado_em) return "repassado";
+  if (a.grupo_recebido_em) return "recebido_grupo";
+  if (passo === "aprovado") return "aprovado";
+  if (a.honorario_situacao === "calculado" || a.honorario_situacao === "pendente" || a.honorario_situacao === "conferido") return "em_conferencia";
   return "enviado";
 }
 
-/** Quantas anotações há em cada status, sempre com todos (zerados inclusive). */
+/** Quantos lançamentos há em cada status, sempre com todos (zerados inclusive). */
 export function contarEnvios(anotacoes: ReadonlyArray<AnotacaoComEnvio>) {
   const conta = Object.fromEntries(ORDEM_DO_ENVIO.map((s) => [s, 0])) as Record<StatusDoEnvio, number>;
   for (const a of anotacoes) conta[statusDoEnvio(a)] += 1;
   return conta;
 }
+
+/** O médico pode enviar (ou reenviar) o que não está no grupo. */
+export const podeEnviar = (s: StatusDoEnvio) => s === "nao_enviado" || s === "devolvido";
+/** E retirar o que ainda não foi aprovado. */
+export const podeRetirar = (s: StatusDoEnvio) => s === "enviado" || s === "em_conferencia";
+
+export const TIPOS_PESSOAIS = [
+  ["avaliacao", "Avaliação pré-anestésica"],
+  ["consulta", "Consulta"],
+  ["sobreaviso", "Sobreaviso"],
+  ["honorario", "Honorário"],
+  ["outra_receita", "Outra receita"],
+] as const;
+export type TipoPessoal = typeof TIPOS_PESSOAIS[number][0];
+export const ROTULO_DO_TIPO: Record<string, string> = {
+  ...Object.fromEntries(TIPOS_PESSOAIS), anestesia: "Anestesia",
+};
+/**
+ * A avaliação pré-anestésica cadastrada à mão fica só no Meu financeiro: as
+ * do grupo entram sozinhas no financeiro dele, e mandar a mesma avaliação de
+ * novo contaria a receita em dobro (o banco também recusa, em enviar_ao_grupo).
+ */
+export const tipoVaiAoGrupo = (tipo: string) => tipo !== "avaliacao";
 
 type PlantaoDoMes = { data: string; valor: number | string | null; situacao: string };
 

@@ -143,9 +143,10 @@ describe("por origem", () => {
   it("mostra SEMPRE as três, mesmo zeradas", () => {
     // Origem que some da tabela vira pergunta ("cadê os plantões?") em vez de
     // resposta ("os plantões deram zero").
-    assert.deepEqual(linhas.map((l) => l.origem), ["consulta", "producao", "plantao"]);
+    // Desde 09/12/2026, também os outros lançamentos (sobreaviso, honorário...).
+    assert.deepEqual(linhas.map((l) => l.origem), ["consulta", "producao", "plantao", "outros"]);
     const semNada = porOrigem([]);
-    assert.equal(semNada.length, 3);
+    assert.equal(semNada.length, 4);
     assert.equal(semNada.every((l) => l.valor === 0), true);
   });
 

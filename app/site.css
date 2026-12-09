@@ -4689,8 +4689,16 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
    financeiro: indicadores clicáveis, envios ao grupo e o que falta receber. */
 /* Com o seletor dos ambientes em cima, o título deixa de ser o primeiro filho
    e perdia o tamanho de .financeMain>section:first-child h1. */
+.finFiltroStatus{padding:14px 25px 0}
 .finSelo-enviado{background:color-mix(in srgb,var(--cor-marca) 14%,transparent);color:var(--cor-marca)}
 .finSelo-em_conferencia{background:color-mix(in srgb,var(--cor-atencao) 18%,transparent);color:var(--cor-atencao)}
 .finSelo-aprovado,.finSelo-pago{background:color-mix(in srgb,var(--cor-sucesso) 16%,transparent);color:var(--cor-sucesso)}
 .finSelo-glosado{background:color-mix(in srgb,var(--cor-perigo) 14%,transparent);color:var(--cor-perigo)}
+@media(max-width:680px){
+  .finFiltroStatus{padding-left:16px;padding-right:16px}
+}
 /* Produção da equipe por médico e por hospital (09/12/2026). */
+/* Envio ao grupo, conferência e lançamentos (09/12/2026, 202612090002). */
+.finSelo-devolvido{background:color-mix(in srgb,var(--cor-perigo) 14%,transparent);color:var(--cor-perigo)}
+.finSelo-recebido_grupo{background:color-mix(in srgb,var(--cor-sucesso) 12%,transparent);color:var(--cor-sucesso)}
+.finSelo-repassado{background:var(--cor-sucesso);color:#fff}

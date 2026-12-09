@@ -10,17 +10,21 @@ import {
 // e troca pelo alto.
 const ler = (c: string) => fs.readFileSync(new URL(`../${c}`, import.meta.url), "utf8");
 
-test("status do envio ao grupo sai dos campos que a produção já tem", () => {
-  assert.equal(statusDoEnvio({ enviado_em: null, situacao: "a_cobrar" }), "nao_enviado");
-  assert.equal(statusDoEnvio({ enviado_em: "2026-12-01", situacao: "a_cobrar", honorario_situacao: "nao_calculado" }), "enviado");
-  assert.equal(statusDoEnvio({ enviado_em: "2026-12-01", situacao: "a_cobrar", honorario_situacao: "calculado" }), "em_conferencia");
-  assert.equal(statusDoEnvio({ enviado_em: "2026-12-01", situacao: "faturado", honorario_situacao: "conferido" }), "aprovado");
-  assert.equal(statusDoEnvio({ enviado_em: "2026-12-01", situacao: "recebido", honorario_situacao: "conferido" }), "pago");
-  assert.equal(statusDoEnvio({ enviado_em: "2026-12-01", situacao: "glosado" }), "glosado");
-  // O que não foi enviado é "não enviado" mesmo recebido: o grupo não o vê.
-  assert.equal(statusDoEnvio({ enviado_em: null, situacao: "recebido" }), "nao_enviado");
-  const conta = contarEnvios([{ enviado_em: null, situacao: "a_cobrar" }, { enviado_em: "x", situacao: "recebido" }]);
-  assert.equal(conta.nao_enviado, 1); assert.equal(conta.pago, 1); assert.equal(conta.aprovado, 0);
+test("status do envio ao grupo: aprovação, recebimento pelo grupo e repasse são passos separados (202612090002)", () => {
+  assert.equal(statusDoEnvio({ enviado_em: null, situacao: "a_cobrar", envio_status: "nao_enviado" }), "nao_enviado");
+  assert.equal(statusDoEnvio({ enviado_em: null, situacao: "a_cobrar", envio_status: "devolvido" }), "devolvido");
+  assert.equal(statusDoEnvio({ enviado_em: "x", situacao: "a_cobrar", envio_status: "enviado", honorario_situacao: "nao_calculado" }), "enviado");
+  assert.equal(statusDoEnvio({ enviado_em: "x", situacao: "a_cobrar", envio_status: "enviado", honorario_situacao: "calculado" }), "em_conferencia");
+  assert.equal(statusDoEnvio({ enviado_em: "x", situacao: "a_cobrar", envio_status: "aprovado" }), "aprovado");
+  assert.equal(statusDoEnvio({ enviado_em: "x", situacao: "a_cobrar", envio_status: "aprovado", grupo_recebido_em: "2026-12-09" }), "recebido_grupo");
+  assert.equal(statusDoEnvio({ enviado_em: "x", situacao: "a_cobrar", envio_status: "aprovado", grupo_recebido_em: "2026-12-09", repassado_em: "2026-12-10" }), "repassado");
+  assert.equal(statusDoEnvio({ enviado_em: "x", situacao: "glosado", envio_status: "aprovado" }), "glosado");
+  // O "recebido" do próprio médico não é o recebimento pelo grupo.
+  assert.equal(statusDoEnvio({ enviado_em: "x", situacao: "recebido", envio_status: "aprovado" }), "aprovado");
+  // Sem o campo novo (antes da migração), vale o enviado_em.
+  assert.equal(statusDoEnvio({ enviado_em: "x", situacao: "a_cobrar" }), "enviado");
+  const conta = contarEnvios([{ enviado_em: null, situacao: "a_cobrar" }, { enviado_em: "x", situacao: "a", envio_status: "aprovado" }]);
+  assert.equal(conta.nao_enviado, 1); assert.equal(conta.aprovado, 1); assert.equal(conta.repassado, 0);
 });
 
 test("plantões do mês: escalado é previsto, cancelado não conta", () => {
@@ -89,6 +93,53 @@ test("Produção da equipe por médico (com os hospitais) e por hospital (com os
   // Só o que foi compartilhado: a lista continua vindo de producao_recebida.
   const tela = ler("components/producao-do-dia.tsx");
   assert.match(tela, /rpc\("producao_recebida", \{ p_mes: mes \}\)/);
-  assert.match(tela, /honorario_valor_previsto, local_id"\)/);
+  assert.match(tela, /honorario_valor_previsto, local_id, envio_status, grupo_recebido_em, repassado_em"\)/);
   assert.match(tela, /\["convenio", "Por convênio"\], \["medico", "Por médico"\], \["hospital", "Por hospital"\]/);
+});
+
+test("M2/M3/M4 no banco: privado até enviar, o grupo só confere pela função, cada passo na auditoria", () => {
+  const sql = ler("supabase/migrations/202612090002_envio_ao_grupo.sql").replace(/--.*$/gm, "");
+  // M2: o lançamento pessoal só o dono lê, até enviar; o financeiro do grupo, só o enviado.
+  assert.match(sql, /create policy lancamentos_pessoais_leitura[\s\S]{0,160}perfil_id = \(select auth\.uid\(\)\)[\s\S]{0,200}enviado_em is not null\s*and \(select public\.current_has_permission\('financeiro'\)\)/);
+  // M4: o lançamento do grupo só com o financeiro do grupo, e sem exclusão.
+  assert.match(sql, /create policy lancamentos_do_grupo_financeiro[\s\S]{0,200}current_has_permission\('financeiro'\)/);
+  assert.doesNotMatch(sql, /on public\.lancamentos_do_grupo for delete/);
+  // M3: o médico não muda aprovação, devolução, recebimento pelo grupo nem repasse.
+  assert.match(sql, /raise exception 'Aprovação, devolução, recebimento pelo grupo e repasse mudam pelo financeiro do grupo\.'/);
+  assert.match(sql, /raise exception 'Escreva o motivo da devolução\.'/);
+  // A avaliação à mão não vai ao grupo (as do grupo entram sozinhas): sem receita em dobro.
+  assert.match(sql, /envio_status in \('nao_enviado', 'devolvido'\) and tipo <> 'avaliacao' and situacao <> 'cancelado'/);
+  // O envio do mês não reenvia o devolvido, e o "desfazer" não retira o aprovado.
+  assert.match(sql, /and enviado_em is null\s+and envio_status <> 'devolvido';/);
+  assert.match(sql, /and enviado_em is not null\s+and envio_status = 'enviado';/);
+  for (const acao of ["enviado_ao_grupo", "envio_retirado"]) assert.match(sql, new RegExp(`'${acao}'`));
+  assert.match(sql, /'grupo_' \|\| p_acao/);
+  // O que já existia: a produção enviada antes continua enviada, preenchida antes da proteção.
+  assert.ok(sql.indexOf("update public.producao_do_dia set envio_status = 'enviado'") < sql.indexOf("create or replace function public.envio_ao_grupo_coerente"));
+});
+
+test("receita do grupo: lançamentos do grupo e pessoais enviados, sem cancelado e sem repetir chave", async () => {
+  const { deLancamento } = await import("./receitas.ts");
+  const g = deLancamento({ id: "1", fonte: "grupo", tipo: "sobreaviso", data: "2026-12-02", valor: 500, situacao: "recebido", recebido: true, dono: "m1" });
+  assert.deepEqual([g?.id, g?.origem, g?.valor, g?.recebido, g?.donoId], ["grupo:1", "outros", 500, 500, "m1"]);
+  const p = deLancamento({ id: "1", fonte: "pessoal", tipo: "honorario", data: "2026-12-02", valor: 300, situacao: "a_receber", recebido: false, dono: "m2" });
+  assert.equal(p?.id, "pessoal:1");
+  assert.equal(p?.recebido, 0);
+  assert.equal(deLancamento({ id: "2", fonte: "grupo", tipo: "anestesia", data: "2026-12-02", valor: 1, situacao: "a_receber", recebido: false, dono: null })?.origem, "producao");
+  assert.equal(deLancamento({ id: "3", fonte: "grupo", tipo: "consulta", data: "2026-12-02", valor: 1, situacao: "cancelado", recebido: false, dono: null }), null);
+  const pagina = ler("app/dashboard/page.tsx");
+  assert.match(pagina, /from\("lancamentos_pessoais"\)\.select\("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em"\)\s*\.not\("enviado_em", "is", null\)/);
+});
+
+test("telas: o médico escolhe o que enviar; o grupo aprova, devolve com motivo, recebe e repassa", () => {
+  const pessoal = ler("components/financeiro/paineis-pessoais.tsx");
+  assert.match(pessoal, /rpc\(funcao, \{\s*p_producao:/);
+  assert.match(pessoal, /"enviar_ao_grupo" \| "retirar_do_grupo"/);
+  assert.match(pessoal, /Motivo: \{i\.motivo\}/);
+  const equipe = ler("components/producao-do-dia.tsx");
+  assert.match(equipe, /rpc\("conferir_no_grupo", \{\s*p_producao: lista\.map/);
+  for (const r of ["Aprovar (", "Devolver", "Recebido pelo grupo", "Repassado ao médico"]) assert.ok(equipe.includes(r), r);
+  const grupo = ler("components/financeiro/paineis-do-grupo.tsx");
+  assert.match(grupo, /from\("lancamentos_pessoais"\)[\s\S]{0,260}\.not\("enviado_em", "is", null\)/);
+  assert.match(grupo, /from\("lancamentos_do_grupo"\)\.insert/);
 });
