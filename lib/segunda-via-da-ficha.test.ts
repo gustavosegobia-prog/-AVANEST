@@ -39,3 +39,31 @@ test("segunda via: a impressão aceita a recepção e registra na auditoria", ()
   assert.equal(rotuloDaAcao({ entidade: "evolucao_anestesica", acao: "segunda_via_impressa" }), "Segunda via da ficha anestésica impressa");
   assert.ok(GRUPOS_DE_ACAO.find((g) => g.id === "clinico")?.entidades.includes("evolucao_anestesica"));
 });
+
+// 09/12/2026: "coloque divisão por data, não precisa aparecer a lista de todos
+// os pacientes". Botões de dia; a lista só do dia escolhido ou do nome buscado.
+test("segunda via por dia: botões de data e lista só do dia escolhido", async () => {
+  const { diasComFichas, intervaloDoDia, rotuloDoDia, diaPorExtenso, porDia } = await import("./segunda-via-por-dia.ts");
+  // 23:45 de 06/12 em Brasília é 02:45 de 07/12 em UTC: conta no dia 06.
+  const linhas = [
+    { inicio_em: "2026-12-08T18:06:00Z" }, { inicio_em: "2026-12-07T18:17:00Z" },
+    { inicio_em: "2026-12-07T13:43:00Z" }, { inicio_em: "2026-12-07T02:45:00Z" },
+  ];
+  assert.deepEqual(diasComFichas(linhas), [{ dia: "2026-12-08", n: 1 }, { dia: "2026-12-07", n: 2 }, { dia: "2026-12-06", n: 1 }]);
+  assert.equal(diasComFichas(linhas, 2).length, 2);
+  assert.deepEqual(intervaloDoDia("2026-12-31"), { de: "2026-12-31T00:00:00-03:00", ate: "2027-01-01T00:00:00-03:00" });
+  assert.equal(rotuloDoDia("2026-12-09", "2026-12-09"), "Hoje");
+  assert.equal(rotuloDoDia("2026-12-08", "2026-12-09"), "Ontem");
+  assert.match(rotuloDoDia("2026-12-07", "2026-12-09"), /^seg 07\/12$/);
+  assert.equal(diaPorExtenso("2026-12-07"), "Segunda-feira, 7 de dezembro");
+  assert.deepEqual(porDia(linhas).map((g) => [g.dia, g.fichas.length]), [["2026-12-08", 1], ["2026-12-07", 2], ["2026-12-06", 1]]);
+
+  const painel = ler("components/segunda-via-da-ficha.tsx");
+  // Sem nome e sem dia, lista nenhuma.
+  assert.match(painel, /\} else \{\n\s+if \(ativo\) \{ setFichas\(null\); setErro\(""\); \}\n\s+return;/);
+  assert.match(painel, /consulta = consulta\.gte\("inicio_em", de\)\.lt\("inicio_em", ate\)\.limit\(100\);/);
+  // Os botões só trazem a data de cada ficha, sem nome de paciente.
+  assert.match(painel, /from\("evolucoes_anestesicas"\)\.select\("inicio_em"\)/);
+  assert.match(painel, /<button key=\{d\.dia\} type="button" aria-pressed=\{dia === d\.dia\}/);
+  assert.match(painel, /<input type="date" max=\{diaDeHoje\}/);
+});

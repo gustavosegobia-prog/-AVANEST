@@ -5967,6 +5967,24 @@ td[data-rotulo="Acesso"] .admTextoFraco{display:block;margin-top:3px;font-size:1
   padding:0 12px;background:var(--cor-superficie);color:var(--cor-tinta-fraca)}
 .recSegundaVia{display:grid;gap:10px}
 .recSegundaViaDica{font-size:13px;color:var(--cor-tinta-fraca)}
+/* Segunda via por dia (09/12/2026): os dias com ficha encerrada em botões; a
+   lista aparece só para o dia escolhido. No celular os botões correm de lado. */
+.recDias{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.recDias button,.recOutraData{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid var(--cor-borda);
+  border-radius:999px;background:var(--cor-superficie);font:inherit;font-size:14px;font-weight:600;color:var(--cor-tinta);white-space:nowrap;
+  cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.recDias button span{font-size:12px;font-weight:700;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.recDias button:hover,.recOutraData:hover{border-color:var(--cor-marca)}
+.recDias button[aria-pressed="true"]{background:var(--cor-marca);border-color:var(--cor-marca);color:#fff}
+.recDias button[aria-pressed="true"] span{color:rgba(255,255,255,.8)}
+.recOutraData{padding:0 6px 0 12px;color:var(--cor-tinta-fraca)}
+.recOutraData input{border:0;background:transparent;font:inherit;font-size:14px;color:var(--cor-tinta);min-height:38px;padding:0 4px;color-scheme:light dark}
+.recOutraData input:focus{outline:none}
+.recOutraData:focus-within{border-color:var(--cor-marca);box-shadow:0 0 0 3px color-mix(in srgb,var(--cor-marca) 22%,transparent)}
+.recDiaDaFicha{display:grid;gap:8px}
+.recDiaTitulo{display:flex;align-items:baseline;gap:10px;margin:6px 0 0;font-size:15px;font-weight:700;color:var(--cor-tinta-forte)}
+.recDiaTitulo span{font-size:13px;font-weight:600;color:var(--cor-tinta-fraca)}
+@media(max-width:680px){.recDias{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:0 2px 2px}.recDias::-webkit-scrollbar{display:none}}
 div.fcLinha:hover{background:none}
 .recBuscaCampo:focus-within{border-color:var(--cor-marca);box-shadow:var(--foco)}
 .recBuscaCampo input{border:0;outline:0;flex:1;min-width:0;height:44px;font-size:15px;background:transparent;color:var(--cor-tinta)}
