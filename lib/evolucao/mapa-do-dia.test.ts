@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { cabecalhoInicial } from "./importar.ts";
 import {
-  cadastroDoMapa, comparacaoDoParecido, doMapaParaAFicha, idadeDoCadastro, ordenarMapaDaFicha, type CasoDoMapaNaFicha,
+  cadastroDoMapa, comparacaoDoParecido, doMapaParaAFicha, faixaNoMapa, idadeDoCadastro, ordenarMapaDaFicha, type CasoDoMapaNaFicha,
 } from "./mapa-do-dia.ts";
 
 const ler = (c: string) => fs.readFileSync(new URL(`../../${c}`, import.meta.url), "utf8");
@@ -37,6 +37,20 @@ test("mapa na ficha: o que já foi realizado desce para o fim do grupo, na ordem
   ]);
   // Os do anestesista logado continuam primeiro; em cada grupo, o que falta em cima.
   assert.deepEqual(lista.map((c) => c.id), ["meuFalta", "meuFeito", "aberta", "rpa", "falta", "feito1", "feito2"]);
+});
+
+test("mapa na ficha: em sala (ficha aberta) em cima, depois quem vai entrar, finalizadas no fim (10/12/2026)", () => {
+  const lista = ordenarMapaDaFicha([
+    caso({ id: "proximo1", ordem: 1, horario: "07:00" }),
+    caso({ id: "encerrada", ordem: 2, horario: "07:30", ficha: { id: "f2", status: "encerrada" } }),
+    caso({ id: "proximo2", ordem: 3, horario: null }),
+    caso({ id: "emSala", ordem: 4, horario: null, ficha: { id: "f4", status: "aberta" } }),
+    // Concluída pelo centro cirúrgico, mas a ficha ainda está aberta: continua em sala, em cima.
+    caso({ id: "faltaEncerrar", ordem: 5, horario: "06:00", etapa: "concluido", ficha: { id: "f5", status: "aberta" } }),
+    caso({ id: "concluida", ordem: 6, horario: "06:30", etapa: "concluido" }),
+  ]);
+  assert.deepEqual(lista.map((c) => c.id), ["emSala", "faltaEncerrar", "proximo1", "proximo2", "encerrada", "concluida"]);
+  assert.deepEqual(lista.map((c) => faixaNoMapa(c)), [0, 0, 1, 1, 2, 2]);
 });
 
 test("mapa na ficha: o que é do dia vem do mapa; o resto, da avaliação", () => {

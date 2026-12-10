@@ -116,17 +116,28 @@ export const jaRealizada = (c: Pick<CasoDoMapaNaFicha, "ficha" | "etapa">) =>
   c.ficha?.status === "encerrada" || c.etapa === "concluido";
 
 /**
- * A ordem da lista: os do anestesista logado primeiro, e dentro de cada grupo
- * a ordem do mapa — o horário, e o "a seguir" (sem horário) logo depois de
- * quem vem antes dele na mesma ordem do papel. Cancelados não chegam aqui.
- *
- * O que já foi realizado desce para o fim do grupo (26/11/2026): no meio do
- * dia, o que falta fazer fica em cima, sem rolar por cima do que acabou.
+ * Em que faixa da lista o paciente fica (10/12/2026, pedido do dono: "as que
+ * estão em sala, verdinhas, em cima; as que vão entrar depois, sem cor; e as
+ * finalizadas por último"):
+ *   0 — em sala: a ficha está aberta (a linha verde). Vale mesmo que o centro
+ *       cirúrgico já tenha marcado a cirurgia como concluída: falta encerrar.
+ *   1 — vão entrar: ainda sem ficha.
+ *   2 — finalizadas: ficha encerrada, ou cirurgia concluída sem ficha aberta.
+ */
+export const faixaNoMapa = (c: Pick<CasoDoMapaNaFicha, "ficha" | "etapa">): 0 | 1 | 2 =>
+  c.ficha?.status === "aberta" ? 0 : jaRealizada(c) ? 2 : 1;
+
+/**
+ * A ordem da lista: os do anestesista logado primeiro; dentro de cada grupo,
+ * as faixas de faixaNoMapa (em sala, vão entrar, finalizadas) e, em cada
+ * faixa, a ordem do mapa — o horário, e o "a seguir" (sem horário) logo
+ * depois de quem vem antes dele na mesma ordem do papel. Cancelados não
+ * chegam aqui.
  */
 export function ordenarMapaDaFicha<T extends CasoDoMapaNaFicha>(casos: T[]): T[] {
-  // A anestesia local (do cirurgião) vai para o fim: está no mapa, mas raramente é do anestesista.
+  // A anestesia local (do cirurgião) vai para o fim da faixa: está no mapa, mas raramente é do anestesista.
   const chave = (c: CasoDoMapaNaFicha) =>
-    [c.meu ? 0 : 1, jaRealizada(c) ? 1 : 0, c.soLocal ? 1 : 0, c.ordem ?? Number.MAX_SAFE_INTEGER, minutos(c.horario) ?? 24 * 60] as const;
+    [c.meu ? 0 : 1, faixaNoMapa(c), c.soLocal ? 1 : 0, c.ordem ?? Number.MAX_SAFE_INTEGER, minutos(c.horario) ?? 24 * 60] as const;
   return casos
     .filter((c) => c.etapa !== "cancelado")
     .sort((a, b) => {
