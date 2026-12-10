@@ -93,6 +93,12 @@ describe("busca por nome, CPF ou telefone", () => {
     assert.deepEqual(buscarPacientes(pac, "123.456").map((p) => p.id), ["1"]);
     assert.deepEqual(buscarPacientes(pac, "(44) 3322").map((p) => p.id), ["2"]);
     assert.deepEqual(buscarPacientes(pac, "j"), [], "uma letra não busca");
+    // Palavra por palavra (10/12/2026): o "de" do meio e a ordem não impedem achar.
+    const nomes = [{ id: "a", nome: "Aline Oliveira Martins", cpf: null, telefone: null }, { id: "b", nome: "Alice de Souza", cpf: null, telefone: null }];
+    assert.deepEqual(buscarPacientes(nomes, "ALINE DE OLIVEIRA").map((p) => p.id), ["a"]);
+    assert.deepEqual(buscarPacientes(nomes, "oliveira aline").map((p) => p.id), ["a"]);
+    assert.deepEqual(buscarPacientes(nomes, "aline souza"), [], "toda palavra precisa estar no nome");
+    assert.deepEqual(buscarPacientes(nomes, "de souza").map((p) => p.id), ["b"]);
   });
 });
 

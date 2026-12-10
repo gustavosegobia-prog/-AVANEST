@@ -180,15 +180,30 @@ export type PacienteBuscavel = { id: string; nome: string; cpf: string | null; t
  * qualquer formato). Três dígitos ou mais contam como número; menos que isso
  * procuraria "1" em todo CPF.
  */
+/** As ligações do nome que não ajudam a achar ninguém. */
+const CONECTIVOS = new Set(["de", "da", "do", "das", "dos", "e"]);
+
+/**
+ * Busca por nome, CPF ou telefone.
+ *
+ * PALAVRA POR PALAVRA (10/12/2026): "ALINE DE OLIVEIRA" não achava "Aline
+ * Oliveira M." — a busca exigia o texto inteiro, com o "de" no meio. Agora
+ * cada palavra digitada precisa estar no nome, em qualquer ordem, e os
+ * conectivos (de, da, do, das, dos, e) não contam.
+ */
 export function buscarPacientes<T extends PacienteBuscavel>(pacientes: T[], termo: string, limite = 8): T[] {
   const t = termo.trim();
   if (t.length < 2) return [];
   const num = digitos(t);
-  const texto = semAcento(t);
   const porNumero = num.length >= 3 && num.length === t.replace(/[\s.\-()/]/g, "").length;
-  return pacientes.filter((p) => porNumero
-    ? digitos(p.cpf).includes(num) || digitos(p.telefone).includes(num)
-    : semAcento(p.nome).includes(texto)).slice(0, limite);
+  if (porNumero) return pacientes.filter((p) => digitos(p.cpf).includes(num) || digitos(p.telefone).includes(num)).slice(0, limite);
+  const todas = semAcento(t).split(/\s+/).filter(Boolean);
+  const palavras = todas.filter((x) => !CONECTIVOS.has(x));
+  const procurar = palavras.length ? palavras : todas;
+  return pacientes.filter((p) => {
+    const nome = semAcento(p.nome);
+    return procurar.every((x) => nome.includes(x));
+  }).slice(0, limite);
 }
 
 export const formatarCPF = (cpf: string | null) => {

@@ -74,6 +74,7 @@ import { LancamentosDoGrupo, LancamentosEnviados } from "@/components/financeiro
 import { FilaDeConferencia, ProducaoPorMedicoEHospital, RepassesDoMes, type LinhaDaProducao } from "@/components/financeiro/grupo/paineis";
 import { GavetaDoGrupoAberta, GraficosDoGrupo, KpisDoGrupo, ProximosVencimentosDoGrupo, useRepassesDoMes, type GavetaDoGrupo, type Kpi } from "@/components/financeiro/grupo/graficos";
 import { carteiraPorFaixa, entradasDoGrupo, semPacienteNasReceitas, type LinhaDeRepasse } from "@/lib/graficos-do-grupo";
+import { buscarCep, cepCompleto, enderecoEscrito } from "@/lib/cep";
 import { SeletorDeMes } from "@/components/financeiro/seletor-de-mes";
 import { Dialogo } from "@/components/financeiro/dialogo";
 import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
@@ -3680,10 +3681,12 @@ function PatientModal({ busy, error, duplicado = null, onAgendarDuplicado, onCpf
           <div className="patientFormGrid">
             <Field name="telefone" label="Telefone / WhatsApp" mask="telefone" inputMode="numeric" span2/>
             <Field name="email" label="E-mail" type="email" span2/>
+            {/* O CEP vem antes do endereço: com os 8 números, ele mesmo
+                preenche rua, bairro, cidade e UF (10/12/2026). */}
+            <CampoCep/>
             <Field name="endereco" label="Endereço" wide/>
             <Field name="cidade" label="Cidade" span2/>
             <Field name="uf" label="UF"/>
-            <Field name="cep" label="CEP" mask="cep" inputMode="numeric"/>
           </div>
         </fieldset>
 
@@ -3842,6 +3845,60 @@ function Field({name,label,type="text",wide=false,span2=false,required=false,def
           aria-invalid={cpfErrado||undefined} aria-describedby={cpfErrado?`${name}-aviso`:undefined}/>
       : <input {...comum} defaultValue={defaultValue}/>}
     {cpfErrado&&<small id={`${name}-aviso`} className="fieldError" role="alert">Esse CPF não confere. Verifique os números.</small>}
+  </label>;
+}
+/**
+ * O CEP que preenche o endereço (10/12/2026, pedido da recepção). Com os 8
+ * números, busca rua, bairro, cidade e UF (lib/cep.ts) e preenche os campos
+ * vazios — ou os que o próprio CEP tinha preenchido, se a pessoa trocar o CEP.
+ * O que já foi digitado à mão não é apagado. O cursor vai para o fim do
+ * Endereço, onde falta o número da casa. Sem internet, avisa e segue à mão.
+ */
+function CampoCep(){
+  const [valor,setValor]=useState("");
+  const [aviso,setAviso]=useState<{tipo:"buscando"|"ok"|"atencao";texto:string}|null>(null);
+  const campo=useRef<HTMLInputElement>(null);
+  const controle=useRef<AbortController|null>(null);
+  const doCep=useRef<Record<string,string>>({});
+  async function procurar(cep:string){
+    controle.current?.abort();
+    const c=new AbortController(); controle.current=c;
+    setAviso({tipo:"buscando",texto:"Buscando o endereço…"});
+    try{
+      const e=await buscarCep(cep,fetch,c.signal);
+      if(c.signal.aborted)return;
+      if(!e){setAviso({tipo:"atencao",texto:"CEP não encontrado. Confira os números ou preencha o endereço à mão."});return;}
+      const form=campo.current?.form;
+      if(!form)return;
+      const por=(nome:string,v:string)=>{
+        const alvo=form.elements.namedItem(nome) as HTMLInputElement|null;
+        if(!alvo||!v)return;
+        if(!alvo.value.trim()||alvo.value===doCep.current[nome]){alvo.value=v;doCep.current[nome]=v;}
+      };
+      const rua=enderecoEscrito(e);
+      por("endereco",rua); por("cidade",e.cidade); por("uf",e.uf);
+      setAviso({tipo:"ok",texto:e.logradouro
+        ?"Preenchido pelo CEP. Complete o número."
+        :`CEP de ${[e.cidade,e.uf].filter(Boolean).join(" – ")}, sem rua definida: escreva a rua e o número.`});
+      const endereco=form.elements.namedItem("endereco") as HTMLInputElement|null;
+      if(endereco){endereco.focus();const fim=endereco.value.length;endereco.setSelectionRange(fim,fim);}
+    }catch{
+      if(!c.signal.aborted)setAviso({tipo:"atencao",texto:"Não deu para buscar o CEP agora. Preencha o endereço à mão."});
+    }
+  }
+  return <label className="clinicalField">
+    <span>CEP</span>
+    <input ref={campo} name="cep" inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" value={valor}
+      aria-describedby="cep-aviso"
+      onChange={(evento)=>{
+        const novo=MASCARAS.cep(evento.target.value);
+        const antes=cepCompleto(valor);
+        setValor(novo);
+        const cep=cepCompleto(novo);
+        if(cep&&cep!==antes)void procurar(cep);
+        if(!cep){controle.current?.abort();setAviso(null);}
+      }}/>
+    <small id="cep-aviso" className={`cepAviso${aviso?` ${aviso.tipo}`:""}`} role="status">{aviso?.texto??""}</small>
   </label>;
 }
 function SelectField({name,label,options,required=false,placeholder,value,onChange,span2=false}:{name:string;label:string;options:string[];required?:boolean;placeholder?:string;value?:string;onChange?:(value:string)=>void;span2?:boolean}) {
