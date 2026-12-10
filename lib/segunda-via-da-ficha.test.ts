@@ -17,6 +17,15 @@ test("segunda via: a recepção acha a encerrada pelo nome e só imprime", () =>
   assert.doesNotMatch(painel, /href=|<Link|router\.push/);
   const recepcao = ler("components/recepcao.tsx");
   assert.match(recepcao, /<SegundaViaDaFicha institutionId=\{institutionId\} pacientes=\{pacientes\} \/>/);
+  // No topo (10/12/2026): o botão "Histórico" fica à direita de "+ Nova
+  // avaliação pré-anestésica", e não mais no pé da tela.
+  const topo = recepcao.slice(recepcao.indexOf('<div className="recTopoAcoes">'), recepcao.indexOf("</section>", recepcao.indexOf('<div className="recTopoAcoes">')));
+  assert.ok(topo.indexOf("+ Nova avaliação pré-anestésica") < topo.indexOf("<SegundaViaDaFicha"), "o Histórico fica à direita da ação principal");
+  assert.equal((recepcao.match(/<SegundaViaDaFicha /g) ?? []).length, 1, "um lugar só");
+  assert.match(painel, /className="recHistoricoBotao"[\s\S]{0,240}Histórico\n\s*<\/button>/);
+  assert.match(painel, /<h2 id="rec-historico">Histórico de fichas anestésicas<\/h2>/);
+  // Busca só com o painel aberto: abrir a Recepção não consulta fichas.
+  assert.match(painel, /if \(!pode \|\| !aberto\) return;/);
   assert.match(recepcao, /Da parte clínica, só a segunda via da ficha anestésica encerrada\./);
 });
 

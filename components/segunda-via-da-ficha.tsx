@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { createClient } from "@/utils/supabase/client";
 import { Icone } from "@/components/icone";
-import { PainelRecolhivel } from "@/components/painel-recolhivel";
+import { useFocoPreso, useTravaDeRolagem } from "@/components/admin-ui";
 import { ImprimirFicha } from "@/components/evolucao/imprimir-ficha";
 import { buscarPacientes, type PacienteBuscavel } from "@/lib/recepcao";
 import { hoje, somarDias } from "@/lib/data-local";
@@ -20,6 +21,11 @@ import { diaPorExtenso, diasComFichas, intervaloDoDia, porDia, rotuloDoDia } fro
 // lista de todos os pacientes". O painel mostra os dias que tiveram ficha
 // encerrada, em botões, e a lista só do dia escolhido. A busca pelo nome
 // continua achando a ficha de qualquer dia, separada por data.
+//
+// NO TOPO (10/12/2026, pedido da recepção): o painel ficava no pé da tela.
+// Agora é o botão "Histórico", menor e de outra cor, à direita de "+ Nova
+// avaliação pré-anestésica", e abre num painel lateral (tela inteira no
+// celular). Só aparece para quem pode, como antes.
 
 type Linha = { id: string; patient_id: string; inicio_em: string; encerrada_em: string | null; procedimento: string | null };
 
@@ -27,6 +33,7 @@ const HORA = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digi
 
 export function SegundaViaDaFicha({ institutionId, pacientes }: { institutionId: string; pacientes: PacienteBuscavel[] }) {
   const [pode, setPode] = useState(false);
+  const [aberto, setAberto] = useState(false);
   const [termo, setTermo] = useState("");
   const [fichas, setFichas] = useState<Linha[] | null>(null);
   const [erro, setErro] = useState("");
@@ -46,7 +53,7 @@ export function SegundaViaDaFicha({ institutionId, pacientes }: { institutionId:
 
   // Os dias que viram botão: só a data de cada ficha, sem nome nenhum.
   useEffect(() => {
-    if (!pode) return;
+    if (!pode || !aberto) return;
     let ativo = true;
     createClient().from("evolucoes_anestesicas").select("inicio_em")
       .eq("status", "encerrada").gte("inicio_em", intervaloDoDia(somarDias(hoje(), -60)).de)
@@ -56,12 +63,12 @@ export function SegundaViaDaFicha({ institutionId, pacientes }: { institutionId:
         setDias(error ? [] : diasComFichas((data ?? []) as { inicio_em: string }[]));
       });
     return () => { ativo = false; };
-  }, [pode]);
+  }, [pode, aberto]);
 
   // Com um nome, as fichas dele (de qualquer dia); sem nome, só as do dia
   // escolhido; sem nome e sem dia, lista nenhuma.
   useEffect(() => {
-    if (!pode) return;
+    if (!pode || !aberto) return;
     let ativo = true;
     const espera = setTimeout(async () => {
       const t = termo.trim();
@@ -86,7 +93,7 @@ export function SegundaViaDaFicha({ institutionId, pacientes }: { institutionId:
       setFichas((data ?? []) as Linha[]);
     }, 250);
     return () => { ativo = false; clearTimeout(espera); };
-  }, [pode, termo, pacientes, dia]);
+  }, [pode, aberto, termo, pacientes, dia]);
 
   if (!pode) return null;
   const buscando = termo.trim().length >= 2;
@@ -94,14 +101,17 @@ export function SegundaViaDaFicha({ institutionId, pacientes }: { institutionId:
   const grupos = fichas ? (buscando ? porDia(fichas) : dia ? [{ dia, fichas }] : []) : [];
 
   return (
-    <PainelRecolhivel chave="recepcao-segunda-via" abrePadrao={false}
-      titulo="Segunda via da ficha anestésica"
-      legenda="fichas encerradas, para imprimir de novo">
+    <>
+      <button type="button" className="recHistoricoBotao" data-acao="historico-fichas" onClick={() => setAberto(true)}
+        title="Fichas anestésicas encerradas, para imprimir a segunda via" aria-haspopup="dialog">
+        <Icone nome="relogio" tamanho={17} /> Histórico
+      </button>
+      {aberto && <GavetaDoHistorico onFechar={() => setAberto(false)}>
       <div className="recSegundaVia">
         <label className="recBuscaCampo">
           <span className="sr-only">Nome do paciente</span>
           <Icone nome="busca" tamanho={18} />
-          <input value={termo} onChange={(e) => setTermo(e.target.value)} placeholder="Nome do paciente" autoComplete="off" />
+          <input data-foco-inicial value={termo} onChange={(e) => setTermo(e.target.value)} placeholder="Nome do paciente" autoComplete="off" />
         </label>
         {!buscando && (
           <div className="recDias" role="group" aria-label="Dia da cirurgia">
@@ -158,6 +168,35 @@ export function SegundaViaDaFicha({ institutionId, pacientes }: { institutionId:
           </section>
         ))}
       </div>
-    </PainelRecolhivel>
+      </GavetaDoHistorico>}
+    </>
+  );
+}
+
+/**
+ * O painel lateral do Histórico (tela inteira no celular), com Esc e foco
+ * presos. Vai direto para o <body>: o botão mora no cabeçalho da Recepção, e
+ * dentro dele o painel herdava o layout do cabeçalho.
+ */
+function GavetaDoHistorico({ onFechar, children }: { onFechar: () => void; children: React.ReactNode }) {
+  const caixa = useRef<HTMLElement>(null);
+  useFocoPreso(true, caixa, onFechar);
+  useTravaDeRolagem(true);
+  // O tema escuro mora na classe do <main>: o painel leva a mesma classe.
+  const escuro = typeof document !== "undefined" && Boolean(document.querySelector(".clinicalDark"));
+  return createPortal(
+    <div className={`pfGaveta${escuro ? " clinicalDark" : ""}`} role="presentation" onClick={onFechar}>
+      <aside ref={caixa} className="pfGavetaPainel recHistoricoFichas" role="dialog" aria-modal="true" aria-labelledby="rec-historico" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <div>
+            <h2 id="rec-historico">Histórico de fichas anestésicas</h2>
+            <p>Fichas encerradas, para imprimir a segunda via.</p>
+          </div>
+          <button type="button" className="pfGavetaFechar" onClick={onFechar} aria-label="Fechar"><Icone nome="fechar" tamanho={18} /></button>
+        </header>
+        <div className="pfGavetaCorpo">{children}</div>
+      </aside>
+    </div>,
+    document.body,
   );
 }
