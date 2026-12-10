@@ -9973,15 +9973,18 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .finEntradaCartao>small{font-size:13px;color:var(--cor-tinta-fraca)}
 
 /* A ENTRADA COM AS CORES DO INÍCIO DO SITE (10/12/2026, pedido do dono: "tinha
-   que pôr uma cor, pode deixar igual à do início do site"). O mesmo fundo de
-   /locais (.localFundo) num palco arredondado dentro do painel, e os cartões
-   como os de lá: superfície erguida do fundo, ícone num anel redondo e o
-   destaque verde-água no toque. As cores vão escritas, como em /locais: o
-   palco é escuro nos dois temas. */
-.finEntradaPalco{display:grid;align-content:center;gap:28px;min-height:min(480px,calc(100dvh - 210px));margin-top:4px;
-  padding:clamp(28px,5vw,56px);border-radius:20px;color:#eaf2f8;
-  background:radial-gradient(1000px 520px at 18% -10%,#0d2c47 0%,transparent 60%),
-             linear-gradient(160deg,#0a2238 0%,#071a2b 58%,#06131f 100%)}
+   que pôr uma cor, pode deixar igual à do início do site"; e depois: "não
+   deveria ser toda a página azul?"). Enquanto a escolha está na tela, a página
+   inteira abaixo do menu ganha o fundo de /locais (.localFundo), e os cartões
+   são como os de lá: superfície erguida do fundo, ícone num anel redondo e o
+   destaque verde-água no toque. As cores vão escritas, como em /locais: fica
+   escuro nos dois temas. O html também, para a puxada da rolagem no iPhone
+   não mostrar uma faixa clara. */
+html:has(.finEntradaPalco){background-color:#07131f}
+.clinicalShell:has(.finEntradaPalco){background-color:#07131f;
+  background-image:radial-gradient(1200px 620px at 18% -10%,#0d2c47 0%,transparent 60%),
+                   linear-gradient(160deg,#0a2238 0%,#071a2b 58%,#06131f 100%)}
+.finEntradaPalco{display:grid;align-content:center;gap:28px;min-height:min(520px,calc(100dvh - 230px));padding:8px 0;color:#eaf2f8}
 /* Seletor longo de propósito: o palco é o primeiro filho, e a regra antiga
    .financeMain>section:first-child h1/p (0,2,2) apagava o título e o subtítulo. */
 .financeMain .finEntradaPalco .finEntradaCabecalho h1{margin:0 0 8px;font-size:clamp(28px,3.6vw,40px);line-height:1.1;color:#fff}
@@ -10009,7 +10012,7 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 /* No celular, o "Abrir" desce para baixo do texto: ao lado, ele espremia a
    descrição numa coluna de uma palavra por linha. */
 @media(max-width:680px){
-  .finEntradaPalco{min-height:0;border-radius:16px;padding:24px 18px;gap:20px}
+  .finEntradaPalco{min-height:0;padding:4px 6px;gap:20px}
   .finEntradaPalco .finEntradaCartao{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:start;gap:10px 14px;padding:18px}
   .finEntradaPalco .finEntradaIcone{width:52px;height:52px}
   .finEntradaPalco .finEntradaAbrir{grid-column:2;justify-self:start}
