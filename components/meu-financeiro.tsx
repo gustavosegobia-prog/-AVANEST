@@ -12,6 +12,8 @@ import {
 import { mesEmMaiusculas, plantoesEscrito } from "@/lib/escala";
 import { folhaDaNota, nomeDaFolhaDaNota } from "@/lib/nota-do-contador";
 import { baixarXLSX } from "@/lib/xlsx";
+import { diasEmAberto } from "@/lib/financeiro-pessoal";
+import { realizadoHa } from "@/lib/meu-financeiro-itens";
 
 // A conta de UMA pessoa, mesmo dentro de um grupo.
 //
@@ -64,17 +66,17 @@ const FAIXAS = [
      num mês passado é um plantão que aconteceu e ninguém confirmou, e a tela
      dizia que estava por vir. Apareceu num julho aberto em setembro: um
      plantão do dia 31/07 anunciado como futuro.
-     "Escalado, a confirmar" é verdade nos dois casos — e, no mês passado, diz
-     o que falta fazer em vez de esconder. */
-  { classe: "mfPrevisto", rotulo: "Escalado, a confirmar",
+     "Escalado, a confirmar" era verdade nos dois casos; desde 09/12/2026 o
+     nome é "Plantões previstos", o mesmo do Resumo, pedido do dono. */
+  { classe: "mfPrevisto", rotulo: "Plantões previstos",
     valor: (m: { previsto: number }) => m.previsto },
-  { classe: "mfAReceber", rotulo: "Feito, a receber",
+  { classe: "mfAReceber", rotulo: "Realizado — a receber",
     valor: (m: { noPrazo: number }) => m.noPrazo },
   /* "+ de 60 dias", e não "Parado há mais de 60 dias": o rótulo longo era a
      linha mais comprida do balão e estourava a caixa pela direita. Curto, ele
      cabe — e o vermelho ao lado já diz que é problema, sem a palavra "parado"
      ter de dizer de novo. */
-  { classe: "mfAtrasado", rotulo: "+ de 60 dias",
+  { classe: "mfAtrasado", rotulo: "Em atraso",
     valor: (m: { atrasado: number }) => m.atrasado },
   { classe: "mfRecebido", rotulo: "Recebido",
     valor: (m: { recebido: number }) => m.recebido },
@@ -85,8 +87,14 @@ const MES_LONGO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
   "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 export function MeuFinanceiro({
-  perfilId, institutionId, mes, nomeMes, ano, onEscolherMes, nomeDoLocalPeloId, soPlantoes = false,
+  perfilId, institutionId, mes, nomeMes, ano, onEscolherMes, nomeDoLocalPeloId, soPlantoes = false, parte = "tudo",
 }: {
+  /**
+   * No Meu financeiro redesenhado (09/12/2026) cada pedaço mora numa seção:
+   * o gráfico do ano embaixo do Resumo, as despesas em Despesas. "tudo" é a
+   * tela inteira, como antes.
+   */
+  parte?: "tudo" | "grafico" | "despesas";
   /**
    * Conta individual, aberta no Financeiro → Contas a receber → Plantões
    * (07/12/2026): só os plantões por hospital, com a baixa. O resumo do mês e
@@ -150,9 +158,11 @@ export function MeuFinanceiro({
       cliente.from("plantoes")
         .select("id,perfil_id,data,valor,horas,situacao,local_id,local_texto,faturado_em,hora_inicio,hora_fim")
         .eq("perfil_id", perfilId).gte("data", de).lte("data", ate).order("data"),
+      // Só a da pessoa: quem tem o financeiro do grupo também lê a produção
+      // que os colegas ENVIARAM, e ela não pode entrar na conta pessoal.
       cliente.from("producao_do_dia")
         .select("id,perfil_id,data,paciente,convenio,procedimento,valor,situacao")
-        .gte("data", de).lte("data", ate).order("data"),
+        .eq("perfil_id", perfilId).gte("data", de).lte("data", ate).order("data"),
       // As despesas vêm de doze meses PARA TRÁS, e não do ano: o lembrete do
       // que se repete precisa enxergar dezembro passado quando se está em
       // janeiro, senão toda conta fixa pareceria nova no começo do ano.
@@ -212,12 +222,16 @@ export function MeuFinanceiro({
      chega: o hospital deposita o mês inteiro numa transferência só, e marcar
      treze plantões um a um seria treze toques para um evento só. */
   const [baixaDe, setBaixaDe] = useState<string | null>(null);
+  // Duas portas, uma para cada ação (09/12/2026): "Nota fiscal" e
+  // "Registrar recebimento". O painel é o mesmo; muda o botão principal.
+  const [modoDaBaixa, setModoDaBaixa] = useState<"nota" | "receber">("receber");
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [dataDaBaixa, setDataDaBaixa] = useState(() => new Date().toISOString().slice(0, 10));
   const [salvandoBaixa, setSalvandoBaixa] = useState(false);
 
-  function abrirBaixa(nome: string, pendentes: PlantaoMeu[]) {
-    if (baixaDe === nome) { setBaixaDe(null); return; }
+  function abrirBaixa(nome: string, pendentes: PlantaoMeu[], modo: "nota" | "receber") {
+    if (baixaDe === nome && modoDaBaixa === modo) { setBaixaDe(null); return; }
+    setModoDaBaixa(modo);
     setBaixaDe(nome);
     // Tudo marcado ao abrir: o caso comum é "caiu o mês inteiro deste
     // hospital". Quem recebeu só uma parte desmarca o que não veio, que é o
@@ -425,7 +439,9 @@ export function MeuFinanceiro({
   const despesasMes = despesas.filter((d) => d.data.slice(0, 7) === mes);
   const gasto = somarDespesas(despesasMes);
   const categorias = porCategoria(despesasMes);
-  const resultado = resultadoDoMes(total.valor, gasto);
+  // O que SOBRA é dinheiro que caiu: dinheiro ainda a receber não paga
+  // despesa nenhuma (pedido do dono, 09/12/2026).
+  const resultado = resultadoDoMes(total.recebido, gasto);
   const faltando = recorrentesFaltando(despesas, mes);
 
   const dinheiro = (v: number) =>
@@ -461,19 +477,19 @@ export function MeuFinanceiro({
       {erro && <p className="clinicalError">{erro}</p>}
       {aviso && <p className="financeSuccess" role="status">{aviso}</p>}
 
-      {!soPlantoes && <>
+      {!soPlantoes && parte !== "despesas" && <>
       {/* O cartão do mês e o ano inteiro na mesma caixa: o número de agosto só
           quer dizer alguma coisa ao lado dos outros onze. */}
       <section className="mfResumo">
         <header className="mfResumoTopo">
           <div>
-            <strong>{mesEmMaiusculas(nomeMes)} de {ano}</strong>
-            <small>seus plantões e suas anestesias</small>
+            <strong>{parte === "grafico" ? `O ano de ${ano}` : `${mesEmMaiusculas(nomeMes)} de ${ano}`}</strong>
+            <small>{parte === "grafico" ? "seus plantões e suas anestesias, mês a mês · toque num mês para abri-lo" : "seus plantões e suas anestesias"}</small>
           </div>
           <OlhoValores oculto={oculto} onAlternar={alternar} />
         </header>
 
-        <div className="mfNumeros">
+        {parte === "tudo" && <div className="mfNumeros">
           <div className="mfTotal">
             {/* O total grande é tudo do mês, escalado incluído: é a resposta de
                 "quanto vou fazer em agosto". As três parcelas embaixo dizem em
@@ -482,16 +498,16 @@ export function MeuFinanceiro({
             <span>Total do mês</span>
           </div>
           <div><b className="mfVerde">{dinheiro(total.recebido)}</b><span>Recebido</span></div>
-          <div><b className={total.noPrazo > 0 ? "mfAmbar" : ""}>{dinheiro(total.noPrazo)}</b><span>Feito, a receber</span></div>
+          <div><b className={total.noPrazo > 0 ? "mfAmbar" : ""}>{dinheiro(total.noPrazo)}</b><span>Realizado — a receber</span></div>
           {/* O ATRASO SÓ APARECE QUANDO EXISTE. Um "R$ 0,00 atrasado" fixo na
               tela é um alarme que nunca toca — e alarme que nunca toca é o que
               se aprende a não olhar. */}
           {total.atrasado > 0 && <div>
             <b className="mfVermelho">{dinheiro(total.atrasado)}</b>
-            <span>+ de 60 dias</span>
+            <span>Em atraso</span>
           </div>}
-          {previsto > 0 && <div><b className="mfCinza">{dinheiro(previsto)}</b><span>Escalado, a confirmar</span></div>}
-        </div>
+          {previsto > 0 && <div><b className="mfCinza">{dinheiro(previsto)}</b><span>Plantões previstos</span></div>}
+        </div>}
 
         {horas > 0 && <p className="mfHora">
           {horasBR(horas)} de plantão · {dinheiro(porHora ?? 0)}/h em média
@@ -606,7 +622,7 @@ export function MeuFinanceiro({
         <div className="emptyClinical">Nenhum plantão em {nomeMes} de {ano}. Os plantões entram pela Escala.</div>
       )}
 
-      {locais.length > 0 && (
+      {parte === "tudo" && locais.length > 0 && (
         <section className="mfLocais">
           <h3>Plantões por local</h3>
           {locais.map((l) => (
@@ -633,20 +649,22 @@ export function MeuFinanceiro({
                   <span>Com nota <em className="mfComNota">{dinheiro(l.comNota)}</em></span>
                 )}
                 {l.horas > 0 && <span>{dinheiro(l.valor / l.horas)}/h</span>}
-                {l.pendentes.length > 0 && (
+                {l.pendentes.length > 0 && <span className="mfBaixaPortas">
                   <button type="button" className="mfBaixaAbrir"
-                    aria-expanded={baixaDe === l.nome}
-                    onClick={() => abrirBaixa(l.nome, l.pendentes)}>
-                    {/* "Nota e baixa", e não só "Dar baixa".
-                        O painel passou a fazer duas coisas — marcar a nota
-                        emitida e marcar o recebimento —, mas a porta continuou
-                        com o nome de uma só. Quem chega querendo marcar nota
-                        não abre um botão escrito "Dar baixa", e conclui que o
-                        sistema não tem onde fazer isso. Tinha; estava atrás de
-                        uma placa errada. */}
-                    {baixaDe === l.nome ? "Fechar" : "Nota e baixa"}
+                    aria-expanded={baixaDe === l.nome && modoDaBaixa === "nota"}
+                    onClick={() => abrirBaixa(l.nome, l.pendentes, "nota")}>
+                    {baixaDe === l.nome && modoDaBaixa === "nota" ? "Fechar" : "Nota fiscal"}
                   </button>
-                )}
+                  <button type="button" className="mfBaixaAbrir"
+                    aria-expanded={baixaDe === l.nome && modoDaBaixa === "receber"}
+                    onClick={() => abrirBaixa(l.nome, l.pendentes, "receber")}>
+                    {/* UMA PORTA POR AÇÃO (09/12/2026). O painel faz duas
+                        coisas — marcar a nota emitida e marcar o recebimento —,
+                        e uma porta só, com o nome de uma delas ou das duas
+                        juntas, fazia quem vinha marcar nota não achar onde. */}
+                    {baixaDe === l.nome && modoDaBaixa === "receber" ? "Fechar" : "Registrar recebimento"}
+                  </button>
+                </span>}
               </div>
 
               {baixaDe === l.nome && (
@@ -655,8 +673,9 @@ export function MeuFinanceiro({
                       numa data e numa lista de caixinhas, e nada ali diz que
                       existem dois destinos possíveis para o que se marca. */}
                   <p className="mfBaixaComo">
-                    Marque os plantões e diga o que aconteceu com eles:
-                    <b> a nota saiu</b>, ou <b>o dinheiro caiu</b>.
+                    {modoDaBaixa === "nota"
+                      ? <>Marque os plantões que entraram na <b>nota fiscal</b> e o dia em que ela saiu.</>
+                      : <>Marque os plantões <b>pagos</b> e o dia em que o dinheiro caiu.</>}
                   </p>
                   {/* A data primeiro: ela vale para todos os que forem marcados,
                       e descobrir isso depois de escolher os plantões faria
@@ -670,7 +689,7 @@ export function MeuFinanceiro({
                     <span>Data</span>
                     <input type="date" value={dataDaBaixa}
                       onChange={(e) => setDataDaBaixa(e.target.value)} />
-                    <small>o dia da nota, ou o dia em que o dinheiro caiu</small>
+                    <small>{modoDaBaixa === "nota" ? "o dia em que a nota saiu" : "o dia em que o dinheiro caiu"}</small>
                   </label>
 
                   <ul className="mfBaixaLista">
@@ -681,6 +700,13 @@ export function MeuFinanceiro({
                             onChange={() => alternarMarcado(p.id)} />
                           <span>{dataBR(p.data)}</span>
                           <small>{horasBR(Number(p.horas || 0))}</small>
+                          {/* O lembrete pedido pelo dono (10/12/2026): quanto
+                              tempo faz que o plantão aconteceu e não caiu. */}
+                          {p.data <= hojeISO && (
+                            <small className={`mfDias${diasEmAberto(p.data, hojeISO) > 60 ? " atraso" : ""}`}>
+                              {realizadoHa(p.data, hojeISO)}
+                            </small>
+                          )}
                           {/* O que já tem nota diz desde quando. Sem a data, a
                               marca só responde "já emiti"; com ela responde
                               "emiti e faz dois meses", que é a pergunta cuja
@@ -707,11 +733,11 @@ export function MeuFinanceiro({
                         nota, depois cai o dinheiro. "Emiti a nota" fica em
                         segundo plano de propósito — é o passo do meio, e o
                         botão cheio pertence ao que fecha a conta. */}
-                    <button type="button" className="outlineClinical"
+                    {modoDaBaixa === "nota" && <button type="button" className="primaryClinical"
                       disabled={salvandoBaixa || marcados.size === 0}
                       onClick={() => void marcarPlantoes([...marcados], "faturado")}>
                       {salvandoBaixa ? "Salvando…" : "Emiti a nota"}
-                    </button>
+                    </button>}
                     {/* A FOLHA DO CONTADOR fica junto do botão que marca a
                         nota, e não numa tela de relatórios: é o mesmo gesto,
                         no mesmo minuto — marcou os plantões, emitiu, manda a
@@ -722,18 +748,18 @@ export function MeuFinanceiro({
                         Não desabilita sem seleção: sem nada marcado ele leva o
                         que já tem nota, que é justamente o estado em que a
                         pessoa está depois de apertar "Emiti a nota". */}
-                    <button type="button" className="outlineClinical"
+                    {modoDaBaixa === "nota" && <button type="button" className="outlineClinical"
                       disabled={salvandoBaixa}
                       onClick={() => void folhaParaOContador(l.nome, l.pendentes)}>
                       Relatório de plantões
-                    </button>
-                    <button type="button" className="primaryClinical"
+                    </button>}
+                    {modoDaBaixa === "receber" && <button type="button" className="primaryClinical"
                       disabled={salvandoBaixa || marcados.size === 0}
                       onClick={() => void marcarPlantoes([...marcados], "pago")}>
-                      {salvandoBaixa ? "Salvando…" : `Recebi ${dinheiro(
+                      {salvandoBaixa ? "Salvando…" : `Registrar recebimento de ${dinheiro(
                         l.pendentes.filter((p) => marcados.has(p.id))
                           .reduce((s, p) => s + Number(p.valor || 0), 0))}`}
-                    </button>
+                    </button>}
                   </div>
 
                   {/* Desfazer fica ao lado do que foi feito, e não escondido:
@@ -772,7 +798,7 @@ export function MeuFinanceiro({
           Uma faixa de texto para explicar o que já se lê de relance é ruído
           entre a pessoa e o que ela veio fazer. */}
 
-      {!soPlantoes && <>
+      {!soPlantoes && parte !== "grafico" && <>
       {/* As despesas ficam depois: o plantonista abre esta tela para ver quanto
           fez, e é isso que aparece primeiro. O que ele gasta vem em seguida, e
           o "sobrou" fecha a conta. */}
@@ -781,7 +807,7 @@ export function MeuFinanceiro({
           <span>Suas despesas em {nomeMes}</span></div>
         <div className="metricCard">
           <strong className={resultado.resultado < 0 ? "red" : "green"}>{dinheiro(resultado.resultado)}</strong>
-          <span>{resultado.margem === null ? "Sobrou" : `Sobrou — ${resultado.margem.toFixed(0)}% do que faturou`}</span>
+          <span>{resultado.margem === null ? "Recebido menos despesas" : `Recebido menos despesas — ${resultado.margem.toFixed(0)}% do que recebeu`}</span>
         </div>
       </section>
 

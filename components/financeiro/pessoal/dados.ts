@@ -1,0 +1,198 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { createClient } from "@/utils/supabase/client";
+import { hoje as hojeLocal, somarDias, ultimoDiaDoMes } from "@/lib/data-local";
+import { camposDaBaixa } from "@/lib/baixa-da-producao";
+import { folhaDaNota, nomeDaFolhaDaNota } from "@/lib/nota-do-contador";
+import { baixarXLSX } from "@/lib/xlsx";
+import {
+  itemDeLancamento, itemDePlantao, itemDeProducao,
+  type ItemPessoal, type LancamentoCru, type PlantaoCru, type ProducaoCru,
+} from "@/lib/meu-financeiro-itens";
+
+// Os dados do Meu financeiro: só os da própria pessoa. O banco já devolve só
+// o dela (RLS); o `.eq("perfil_id")` deixa isso escrito aqui também.
+
+const COLUNAS_DO_PLANTAO = "id,data,valor,horas,situacao,local_id,local_texto,privado,faturado_em,hora_inicio,hora_fim,valor_informado";
+const COLUNAS_DA_PRODUCAO = "id,data,paciente,convenio,procedimento,valor,situacao,local_id,honorario_situacao,valor_recebido,faturado_em,recebido_em,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
+const COLUNAS_DO_LANCAMENTO = "id,data,tipo,descricao,convenio,valor,vencimento,situacao,local_id,local_texto,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
+
+type Resposta<T> = { data: T[] | null; error: { message: string; code?: string } | null };
+
+/** Busca de 1000 em 1000: o servidor corta cada resposta em mil linhas. */
+async function todas<T>(pagina: (de: number, ate: number) => PromiseLike<Resposta<T>>): Promise<Resposta<T>> {
+  const juntas: T[] = [];
+  for (let de = 0; ; de += 1000) {
+    const r = await pagina(de, de + 999);
+    if (r.error) return { data: null, error: r.error };
+    juntas.push(...(r.data ?? []));
+    if (!r.data || r.data.length < 1000) break;
+  }
+  return { data: juntas, error: null };
+}
+
+/**
+ * O que a pessoa fez nos últimos 12 meses e no mês de referência (que pode ser
+ * um mês adiante, com os plantões escalados). O atraso precisa do histórico;
+ * o resumo, do mês.
+ */
+export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id: string | null) => string) {
+  const [estado, setEstado] = useState<{ chave: string; itens: ItemPessoal[]; erro: string } | null>(null);
+  const [versao, setVersao] = useState(0);
+  const hoje = hojeLocal();
+  const de = [`${mes}-01`, somarDias(hoje, -365)].sort()[0];
+  const ate = [ultimoDiaDoMes(mes), hoje].sort()[1];
+  const chave = `${perfilId}|${de}|${ate}|${versao}`;
+
+  useEffect(() => {
+    let vivo = true;
+    const sb = createClient();
+    void Promise.all([
+      todas<PlantaoCru>((a, b) => sb.from("plantoes").select(COLUNAS_DO_PLANTAO).eq("perfil_id", perfilId)
+        .gte("data", de).lte("data", ate).neq("situacao", "cancelado").order("data").range(a, b) as never),
+      todas<ProducaoCru>((a, b) => sb.from("producao_do_dia").select(COLUNAS_DA_PRODUCAO).eq("perfil_id", perfilId)
+        .gte("data", de).lte("data", ate).order("data").range(a, b) as never),
+      todas<LancamentoCru>((a, b) => sb.from("lancamentos_pessoais").select(COLUNAS_DO_LANCAMENTO).eq("perfil_id", perfilId)
+        .gte("data", de).lte("data", ate).neq("situacao", "cancelado").order("data").range(a, b) as never),
+    ]).then(([p, q, l]) => {
+      if (!vivo) return;
+      const falha = p.error ?? q.error ?? (l.error?.code === "42P01" ? null : l.error);
+      const itens = [
+        ...(p.data ?? []).map((x) => itemDePlantao(x, nomeDoLocal)),
+        ...(q.data ?? []).map((x) => itemDeProducao(x, nomeDoLocal)),
+        ...(l.data ?? []).map((x) => itemDeLancamento(x, nomeDoLocal)),
+      ].filter((i): i is ItemPessoal => i !== null);
+      setEstado({ chave, itens, erro: falha ? "Não foi possível carregar os seus números agora." : "" });
+    });
+    return () => { vivo = false; };
+  }, [perfilId, de, ate, chave, nomeDoLocal]);
+
+  const recarregar = useCallback(() => setVersao((v) => v + 1), []);
+  const pronto = estado?.chave === chave;
+  return {
+    // Enquanto o novo período carrega, a tela mantém os itens antigos fora:
+    // números de um mês embaixo do título de outro confundem.
+    itens: pronto ? estado.itens : null,
+    erro: pronto ? estado.erro : "",
+    hoje,
+    recarregar,
+  };
+}
+
+const plantoes = (lista: ItemPessoal[]) => lista.filter((i) => i.origem === "plantao");
+const producao = (lista: ItemPessoal[]) => lista.filter((i) => i.origem === "producao");
+const lancamentos = (lista: ItemPessoal[]) => lista.filter((i) => i.origem === "lancamento");
+
+async function cadaUm(lista: ItemPessoal[], gravar: (i: ItemPessoal) => PromiseLike<{ error: { message: string } | null }>) {
+  const erros = await Promise.all(lista.map(async (i) => (await gravar(i)).error));
+  return erros.find(Boolean)?.message ?? "";
+}
+
+/** O dinheiro caiu: plantão pago, anestesia recebida, lançamento recebido. */
+export async function registrarRecebimento(lista: ItemPessoal[], dia: string) {
+  const sb = createClient();
+  const agora = new Date().toISOString();
+  const erros = await Promise.all([
+    plantoes(lista).length
+      ? sb.from("plantoes").update({ situacao: "pago", pago_em: dia, updated_at: agora }).in("id", plantoes(lista).map((i) => i.id)).then((r) => r.error?.message ?? "")
+      : "",
+    cadaUm(producao(lista), (i) => sb.from("producao_do_dia")
+      .update(camposDaBaixa("recebido", { faturado_em: i.faturadoEm ?? null }, dia)).eq("id", i.id)),
+    lancamentos(lista).length
+      ? sb.from("lancamentos_pessoais").update({ situacao: "recebido", recebido_em: dia }).in("id", lancamentos(lista).map((i) => i.id)).then((r) => r.error?.message ?? "")
+      : "",
+  ]);
+  return erros.find(Boolean) ?? "";
+}
+
+/** Volta ao "a receber", guardando a nota que já tinha saído. */
+export async function desfazerRecebimento(i: ItemPessoal) {
+  const sb = createClient();
+  if (i.origem === "plantao") {
+    const { error } = await sb.from("plantoes").update({
+      situacao: i.faturadoEm ? "faturado" : "realizado", pago_em: null, updated_at: new Date().toISOString(),
+    }).eq("id", i.id);
+    return error?.message ?? "";
+  }
+  if (i.origem === "producao") {
+    const { error } = await sb.from("producao_do_dia")
+      .update(camposDaBaixa(i.faturadoEm ? "faturado" : "a_cobrar", { faturado_em: i.faturadoEm ?? null }, i.faturadoEm ?? hojeLocal())).eq("id", i.id);
+    return error?.message ?? "";
+  }
+  const { error } = await sb.from("lancamentos_pessoais").update({ situacao: "a_receber", recebido_em: null }).eq("id", i.id);
+  return error?.message ?? "";
+}
+
+/** A nota fiscal saiu: plantão e anestesia passam a "faturado", com a data. */
+export async function registrarNotaFiscal(lista: ItemPessoal[], dia: string) {
+  const sb = createClient();
+  const erros = await Promise.all([
+    plantoes(lista).length
+      ? sb.from("plantoes").update({ situacao: "faturado", faturado_em: dia, pago_em: null, updated_at: new Date().toISOString() })
+        .in("id", plantoes(lista).map((i) => i.id)).then((r) => r.error?.message ?? "")
+      : "",
+    cadaUm(producao(lista), (i) => sb.from("producao_do_dia").update(camposDaBaixa("faturado", { faturado_em: null }, dia)).eq("id", i.id)),
+  ]);
+  return erros.find(Boolean) ?? "";
+}
+
+/** O valor que faltava. No plantão, marca que alguém informou o valor. */
+export async function informarValor(i: ItemPessoal, valor: number) {
+  const sb = createClient();
+  const { error } = i.origem === "plantao"
+    ? await sb.from("plantoes").update({ valor, valor_informado: true, updated_at: new Date().toISOString() }).eq("id", i.id)
+    : i.origem === "producao"
+      ? await sb.from("producao_do_dia").update({ valor }).eq("id", i.id)
+      : await sb.from("lancamentos_pessoais").update({ valor }).eq("id", i.id);
+  return error?.message ?? "";
+}
+
+/** Envio e retirada passam pelas funções do banco, que registram na auditoria. */
+export async function enviarOuRetirar(funcao: "enviar_ao_grupo" | "retirar_do_grupo", lista: ItemPessoal[]) {
+  const { data, error } = await createClient().rpc(funcao, {
+    p_producao: producao(lista).map((i) => i.id),
+    p_lancamentos: lancamentos(lista).map((i) => i.id),
+  });
+  return { n: Number(data) || 0, erro: error?.message ?? "" };
+}
+
+/** Lançamento à mão: apaga se nunca foi ao grupo; senão, cancela. */
+export async function apagarOuCancelar(i: ItemPessoal) {
+  const sb = createClient();
+  const nunca = i.envio === null || i.envio === "nao_enviado";
+  const { error } = nunca
+    ? await sb.from("lancamentos_pessoais").delete().eq("id", i.id)
+    : await sb.from("lancamentos_pessoais").update({ situacao: "cancelado" }).eq("id", i.id);
+  return error?.message ?? "";
+}
+
+/**
+ * A folha para a nota do hospital: os plantões escolhidos, com prestador,
+ * profissional e tomador. CNPJ e CRM são buscados na hora, só neste clique.
+ */
+export async function baixarFolhaDaNota({ perfilId, institutionId, hospital, mes, lista }: {
+  perfilId: string; institutionId: string; hospital: string; mes: string; lista: ItemPessoal[];
+}) {
+  const daFolha = plantoes(lista);
+  if (!daFolha.length) return "Escolha ao menos um plantão para a folha da nota.";
+  const sb = createClient();
+  const localId = daFolha.find((p) => p.localId)?.localId ?? null;
+  const [{ data: perfil }, { data: instituicao }, { data: cadastro }] = await Promise.all([
+    sb.from("perfis").select("nome, crm").eq("id", perfilId).maybeSingle(),
+    sb.from("instituicoes").select("nome, cnpj").eq("id", institutionId).maybeSingle(),
+    localId
+      ? sb.from("locais_atendimento").select("nome, nome_fantasia, cnpj").eq("id", localId).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const linhas = folhaDaNota({
+    prestador: { nome: instituicao?.nome ?? "", cnpj: instituicao?.cnpj },
+    profissional: { nome: perfil?.nome ?? "", crm: perfil?.crm },
+    tomador: { nome: cadastro?.nome || cadastro?.nome_fantasia || hospital, cnpj: cadastro?.cnpj },
+    competencia: mes,
+    emitidaEm: daFolha.find((p) => p.faturadoEm)?.faturadoEm ?? null,
+    plantoes: daFolha.map((p) => ({ data: p.data, turno: (p.turno ?? "").replace("–", " às "), horas: p.horas ?? 0, valor: p.valor })),
+  });
+  baixarXLSX(nomeDaFolhaDaNota(hospital, mes), linhas, "Nota fiscal");
+  return "";
+}

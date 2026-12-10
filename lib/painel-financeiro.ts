@@ -41,7 +41,7 @@ function fimDaCompetencia(competencia: string) {
 
 // ── Composição: o que está dentro de cada número ──────────────────────────
 
-export type TipoDeComposicao = "recebido" | "aReceber" | "vencido" | "faturado";
+export type TipoDeComposicao = "recebido" | "aReceber" | "aReceberMes" | "vencido" | "faturado";
 
 export type LinhaDeComposicao = {
   id: string;
@@ -94,6 +94,11 @@ export function composicao(
   } else if (tipo === "recebido") {
     escolhidas = doMes(receitas, competencia).filter((r) => r.recebido > 0);
     parteDe = (r) => r.recebido;
+  } else if (tipo === "aReceberMes") {
+    // O saldo da competência (09/12/2026): o que foi faturado neste mês e
+    // ainda não entrou. O "aReceber" continua sendo o acumulado.
+    escolhidas = doMes(receitas, competencia).filter((r) => saldoDe(r) > 0);
+    parteDe = saldoDe;
   } else {
     const porId = new Map(receitas.map((r) => [r.id, r]));
     const recebiveis = receitas.map(paraRecebivel);
@@ -441,10 +446,10 @@ export function montarAtencao(e: EntradaDaAtencao): Pendencia[] {
   });
   if ((e.enviosAguardando ?? 0) > 0) fila.push({
     chave: "envios", prioridade: "media",
-    titulo: `${plural(e.enviosAguardando!, "envio dos médicos aguarda", "envios dos médicos aguardam")} aprovação`,
+    titulo: `${plural(e.enviosAguardando!, "lançamento enviado aguarda", "lançamentos enviados aguardam")} conferência`,
     detalhe: "Confira, aprove ou devolva para correção com o motivo.",
     impacto: { valor: null, texto: "fora da conferência do grupo" },
-    acao: "Conferir os envios", tarefa: "producao",
+    acao: "Conferir", tarefa: "conferir",
   });
   if (e.aguardandoLancamento > 0) fila.push({
     chave: "lancamentos", prioridade: "media",

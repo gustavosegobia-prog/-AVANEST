@@ -28,27 +28,29 @@ const IDS_DE_SEMPRE = [
   "fechamento", "extrato", "valores",
 ];
 
-// 09/12/2026 (docs/financeiro-dois-ambientes.md): o menu do grupo segue o
-// pedido do dono — Visão geral, Produção da equipe, Faturamento, Contas a
-// receber, Contas a pagar, Repasses médicos, Relatórios e fechamento e
-// Configurações —, e nenhuma aba antiga some.
-test("a navegação do grupo tem os oito grupos do pedido, sem perder nenhuma aba antiga", () => {
+// 09/12/2026 (redesenho, docs/financeiro-dois-ambientes.md): o menu do grupo
+// tem as cinco seções do pedido do dono — Resumo do grupo, Produção por médico
+// e hospital, Cobranças e recebimentos, Produção recebida para conferir e
+// Despesas e repasses — mais Configurações, e nenhuma aba antiga some.
+test("a navegação do grupo tem as cinco seções do pedido, sem perder nenhuma aba antiga", () => {
   const tela = ler("app/dashboard/dashboard-client.tsx");
   const i = tela.indexOf('aria-label="Seções do Financeiro"');
   assert.notEqual(i, -1, "não achei a navegação do Financeiro");
-  const nav = tela.slice(i, i + 4200);
+  const nav = tela.slice(i, i + 5200);
   for (const grupo of [
-    "Visão geral", "Produção da equipe", "Faturamento", "Contas a receber",
-    "Contas a pagar", "Repasses médicos", "Relatórios e fechamento", "Configurações",
+    "Resumo do grupo", "Produção por médico e hospital", "Cobranças e recebimentos",
+    "Produção recebida para conferir", "Despesas e repasses", "Configurações",
   ]) {
-    assert.match(nav, new RegExp(`\\{rotulo:"${grupo}",icone:"`),
+    assert.match(nav, new RegExp(`\\{rotulo:"${grupo}",icone:`),
       `sumiu o grupo "${grupo}" da navegação`);
   }
+  // As abas novas: a fila de conferência e o recebimento e repasse da produção.
+  for (const id of ["conferir", "producao-enviada", "lancamentosgrupo"]) assert.match(nav, new RegExp(`\\["${id}",`));
   for (const id of IDS_DE_SEMPRE) {
     assert.match(nav, new RegExp(`\\["${id}",`),
       `a aba "${id}" sumiu da navegação — algo que apontava para ela quebrou`);
   }
-  assert.match(nav, /\["visao-geral","Visão geral"\]/, "sumiu a aba da Visão geral");
+  assert.match(nav, /\["visao-geral","Resumo do grupo"\]/, "sumiu a aba do Resumo do grupo");
 });
 
 test("o Financeiro abre em Visão geral, não mais em Lançamentos", () => {

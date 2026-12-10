@@ -42,9 +42,11 @@ const HORA = new Intl.DateTimeFormat("pt-BR", {
  * do navegador saírem iguais.
  */
 export function ContextoDaCompetencia({
-  organizacao, competencia, estado, carregadoEm, onAtualizar,
+  organizacao, competencia, estado, carregadoEm, onAtualizar, hospital = null,
 }: {
   organizacao: string | null;
+  /** O hospital do filtro do cabeçalho (09/12/2026); sem filtro, "Todos". */
+  hospital?: string | null;
   competencia: string;
   estado: EstadoDoFechamento;
   carregadoEm: string | null;
@@ -60,8 +62,8 @@ export function ContextoDaCompetencia({
   return (
     <div className="pfContexto" aria-label="Contexto dos números">
       {organizacao && <span className="pfContextoItem"><small>Organização</small><b>{organizacao}</b></span>}
-      <span className="pfContextoItem"><small>Hospitais</small><b>Todos</b></span>
-      <span className="pfContextoItem"><small>Competência</small><b>{nomeDaCompetencia(competencia)}</b></span>
+      <span className="pfContextoItem"><small>{hospital ? "Hospital" : "Hospitais"}</small><b>{hospital || "Todos"}</b></span>
+      <span className="pfContextoItem"><small>Mês de referência</small><b>{nomeDaCompetencia(competencia)}</b></span>
       <span className={`pfSituacao ${situacao.classe}`}>{situacao.texto}</span>
       {carregadoEm && (
         <span className="pfAtualizado">
@@ -301,19 +303,22 @@ export function AreaInferior({
 
 const TITULO_COMPOSICAO: Record<TipoDeComposicao, (t: string) => string> = {
   recebido: (t) => `Composição dos ${t} recebidos`,
-  aReceber: (t) => `Composição dos ${t} a receber`,
+  aReceber: (t) => `Composição do saldo acumulado de ${t}`,
+  aReceberMes: (t) => `Composição dos ${t} a receber do mês`,
   vencido: (t) => `Composição dos ${t} vencidos`,
   faturado: (t) => `Composição dos ${t} faturados`,
 };
 const ESCOPO_COMPOSICAO: Record<TipoDeComposicao, string> = {
   recebido: "O que já entrou dos lançamentos desta competência.",
-  aReceber: "Saldo em aberto de todos os meses, não só desta competência.",
+  aReceber: "Saldo em aberto de todos os meses, não só deste mês de referência.",
+  aReceberMes: "Faturado neste mês de referência e ainda não recebido.",
   vencido: "Saldo cujo vencimento declarado já passou, de todos os meses.",
   faturado: "Consultas e produção lançadas nesta competência.",
 };
 const ACAO_COMPOSICAO: Record<TipoDeComposicao, [string, string]> = {
   recebido: ["Ver recebimentos", "recebimentos"],
   aReceber: ["Ver recebimentos em aberto", "recebimentos"],
+  aReceberMes: ["Registrar recebimento", "recebimentos"],
   vencido: ["Ver cobranças em atraso", "idade"],
   faturado: ["Ver lançamentos", "lancamentos"],
 };

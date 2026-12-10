@@ -4689,16 +4689,54 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
    financeiro: indicadores clicáveis, envios ao grupo e o que falta receber. */
 /* Com o seletor dos ambientes em cima, o título deixa de ser o primeiro filho
    e perdia o tamanho de .financeMain>section:first-child h1. */
-.finFiltroStatus{padding:14px 25px 0}
 .finSelo-enviado{background:color-mix(in srgb,var(--cor-marca) 14%,transparent);color:var(--cor-marca)}
 .finSelo-em_conferencia{background:color-mix(in srgb,var(--cor-atencao) 18%,transparent);color:var(--cor-atencao)}
 .finSelo-aprovado,.finSelo-pago{background:color-mix(in srgb,var(--cor-sucesso) 16%,transparent);color:var(--cor-sucesso)}
 .finSelo-glosado{background:color-mix(in srgb,var(--cor-perigo) 14%,transparent);color:var(--cor-perigo)}
-@media(max-width:680px){
-  .finFiltroStatus{padding-left:16px;padding-right:16px}
-}
 /* Produção da equipe por médico e por hospital (09/12/2026). */
 /* Envio ao grupo, conferência e lançamentos (09/12/2026, 202612090002). */
 .finSelo-devolvido{background:color-mix(in srgb,var(--cor-perigo) 14%,transparent);color:var(--cor-perigo)}
 .finSelo-recebido_grupo{background:color-mix(in srgb,var(--cor-sucesso) 12%,transparent);color:var(--cor-sucesso)}
 .finSelo-repassado{background:var(--cor-sucesso);color:#fff}
+/* ── Financeiro redesenhado (09/12/2026) ───────────────────────────────────
+   Três perguntas: quanto tenho para receber, de onde vem e o que fazer agora.
+   Verde é recebido, âmbar é pendente, vermelho é atraso ou erro; a cor sempre
+   acompanha um rótulo. Valores em colunas, à direita, em algarismos tabulares. */
+.num{text-align:right;font-variant-numeric:tabular-nums}
+
+/* Cabeçalho: o ambiente, o título, e as ações do mês num bloco só. */
+
+/* O mês de referência: setas de um toque e a grade do ano. */
+
+/* Pendências: só o que pede ação, com o número e o botão. */
+
+/* Os quatro números pessoais usam os cartões do grupo (.pfKpi). */
+/* O escopo ("neste mês", "todo o histórico") embaixo do nome, sem espremer o rótulo. */
+
+/* As listas: topo com filtros, tabela por hospital, itens. */
+
+/* Selos: a situação do dinheiro e o passo do envio, nunca a mesma etiqueta. */
+.finSelo-fin-previsto{background:color-mix(in srgb,var(--cor-tinta-fraca) 12%,transparent);color:var(--cor-tinta-fraca)}
+.finSelo-fin-a_receber{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
+.finSelo-fin-parcial{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
+.finSelo-fin-recebido{background:var(--cor-sucesso-suave);color:var(--cor-sucesso)}
+.finSelo-fin-sem_cobranca{background:transparent;border:1px solid var(--cor-borda-forte);color:var(--cor-tinta-fraca)}
+.finSelo-fin-glosado,.finSelo-fin-atraso{background:var(--cor-perigo-suave);color:var(--cor-perigo)}
+.finSelo-envio-nao_enviado{background:transparent;border:1px solid var(--cor-borda);color:var(--cor-tinta-fraca)}
+.finSelo-envio-em_conferencia{background:var(--cor-marca-suave);color:var(--cor-marca-forte)}
+.finSelo-envio-aprovado{background:transparent;border:1px solid color-mix(in srgb,var(--cor-sucesso) 45%,transparent);color:var(--cor-sucesso)}
+.finSelo-envio-devolvido{background:var(--cor-perigo-suave);color:var(--cor-perigo)}
+
+/* A barra que só aparece depois de escolher. */
+
+/* Janelas (o <dialog> do navegador). */
+
+/* O que fica recolhido até ser pedido. */
+
+/* Grupo: a fila de conferência, as fontes e os repasses. */
+/* No celular: cada hospital vira um cartão que abre ao toque, as ações do
+   cabeçalho ocupam a linha toda e a barra de seleção fica presa embaixo. */
+@media(max-width:680px){
+  /* A barra presa embaixo não pode cobrir os últimos itens da lista. */
+}
+/* "realizado há N dias" (10/12/2026): âmbar enquanto espera, vermelho no atraso. */

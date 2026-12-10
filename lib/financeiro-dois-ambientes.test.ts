@@ -46,7 +46,7 @@ test("a receber por hospital: o atraso é a mesma régua de 60 dias do grupo", (
     [["Santa Casa", 1300, 1000, 1, 1, "2026-09-01"], ["FUNDHOSPAR", 5000, 0, 1, 0, "2026-12-05"]]);
 });
 
-test("entrada com dois cartões, troca pelo alto, e nunca para quem não tem os dois", () => {
+test("entrada com dois cartões, Trocar ambiente no cabeçalho, e nunca para quem não tem os dois", () => {
   const painel = ler("app/dashboard/dashboard-client.tsx");
   assert.match(painel, /view==="financeiro" && temFinanceiroPessoal && !contaIndividual && ambiente===null \? \(\s*<EntradaDoFinanceiro nomeDoGrupo=\{nomeDoGrupo\}/);
   assert.match(painel, /troca=\{veFinanceiroDaClinica \? <TrocaDeAmbiente ambiente="meu"/);
@@ -56,19 +56,29 @@ test("entrada com dois cartões, troca pelo alto, e nunca para quem não tem os 
   assert.match(painel, /setPedidoDoFinanceiro\(\{ tarefa: "minhaproducao", token: Date\.now\(\) \}\);\s*setAmbiente\("meu"\);/);
   const entrada = ler("components/financeiro/entrada.tsx");
   assert.match(entrada, /<strong>Meu financeiro<\/strong>/);
-  assert.match(entrada, /<strong>\{nomeDoGrupo\}<\/strong>/);
+  assert.match(entrada, /Controle seus plantões, procedimentos e recebimentos\./);
+  assert.match(entrada, /<strong>Financeiro do grupo — \{curto\}<\/strong>/);
+  assert.match(entrada, /Acompanhe a produção da equipe, cobranças e repasses\./);
+  // "Trocar ambiente" volta à escolha; o nome do grupo vem da organização.
+  assert.match(entrada, /onClick=\{\(\) => onTrocar\(null\)\}/);
+  assert.match(entrada, /Trocar ambiente/);
 });
 
-test("Meu financeiro: o menu do pedido, e cada painel busca só o da pessoa", () => {
+test("Meu financeiro: o menu do redesenho, e cada consulta busca só o da pessoa", () => {
   const pessoal = ler("components/financeiro-pessoal.tsx");
-  for (const item of ["Visão geral", "Minha produção", "Plantões", "Recebimentos", "Envios ao grupo", "Relatórios"]) {
+  for (const item of ["Resumo", "Minha produção", "Recebimentos", "Envios ao grupo", "Despesas"]) {
     assert.match(pessoal, new RegExp(`"${item}"`), `falta "${item}" no menu do Meu financeiro`);
   }
-  const paineis = ler("components/financeiro/paineis-pessoais.tsx");
-  // Cada consulta vai até a próxima (ou até o primeiro ";").
-  const consultas = paineis.match(/from\("(plantoes|producao_do_dia)"\)(?:(?!from\(")[^;])*/g) ?? [];
-  assert.ok(consultas.length >= 5);
-  for (const c of consultas) assert.match(c, /\.eq\("perfil_id", perfilId\)/, `consulta sem o filtro do dono: ${c.slice(0, 60)}`);
+  // Relatórios viraram um botão, e o lançamento novo é a ação principal.
+  assert.match(pessoal, /Exportar relatório/);
+  assert.match(pessoal, /\+ Novo lançamento/);
+  assert.doesNotMatch(pessoal, /\["relatorios", "Relatórios"/);
+  const dados = ler("components/financeiro/pessoal/dados.ts");
+  // As três fontes, cada uma presa ao dono.
+  const consultas = dados.match(/from\("(plantoes|producao_do_dia|lancamentos_pessoais)"\)\.select\([^)]*\)\.eq\("perfil_id", perfilId\)/g) ?? [];
+  assert.equal(consultas.length, 3, "toda leitura do Meu financeiro filtra pelo dono");
+  // O gráfico do ano também: quem tem o financeiro do grupo lê a produção enviada dos colegas.
+  assert.match(ler("components/meu-financeiro.tsx"), /\.eq\("perfil_id", perfilId\)\.gte\("data", de\)/);
   // Minha produção é a lista; Relatórios, as folhas.
   const producao = ler("components/producao-do-dia.tsx");
   assert.match(producao, /\{parte !== "lista" && <>\n\s*\{\/\* Tudo o que se imprime/);
@@ -128,18 +138,118 @@ test("receita do grupo: lançamentos do grupo e pessoais enviados, sem cancelado
   assert.equal(deLancamento({ id: "2", fonte: "grupo", tipo: "anestesia", data: "2026-12-02", valor: 1, situacao: "a_receber", recebido: false, dono: null })?.origem, "producao");
   assert.equal(deLancamento({ id: "3", fonte: "grupo", tipo: "consulta", data: "2026-12-02", valor: 1, situacao: "cancelado", recebido: false, dono: null }), null);
   const pagina = ler("app/dashboard/page.tsx");
-  assert.match(pagina, /from\("lancamentos_pessoais"\)\.select\("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em"\)\s*\.not\("enviado_em", "is", null\)/);
+  assert.match(pagina, /from\("lancamentos_pessoais"\)\.select\("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto"\)\s*\.not\("enviado_em", "is", null\)/);
 });
 
 test("telas: o médico escolhe o que enviar; o grupo aprova, devolve com motivo, recebe e repassa", () => {
-  const pessoal = ler("components/financeiro/paineis-pessoais.tsx");
+  const pessoal = ler("components/financeiro/pessoal/dados.ts");
   assert.match(pessoal, /rpc\(funcao, \{\s*p_producao:/);
   assert.match(pessoal, /"enviar_ao_grupo" \| "retirar_do_grupo"/);
-  assert.match(pessoal, /Motivo: \{i\.motivo\}/);
+  const lista = ler("components/financeiro/pessoal/lista.tsx");
+  assert.match(lista, /Devolvido: \{i\.motivo\}/);
+  // A barra só aparece depois de escolher, e o envio passa por uma confirmação com o destino.
+  assert.match(lista, /\{escolhidos\.length > 0 && \(\s*<div className="finBarra"/);
+  assert.match(lista, /Destino: <strong>Financeiro do grupo — \{nomeDoGrupo\}<\/strong>/);
+  // A fila do grupo aprova e devolve pela função, com motivo obrigatório.
+  const fila = ler("components/financeiro/grupo/paineis.tsx");
+  assert.match(fila, /rpc\("conferir_no_grupo", \{/);
+  assert.match(fila, /disabled=\{ocupado \|\| motivo\.trim\(\)\.length < 3\}/);
   const equipe = ler("components/producao-do-dia.tsx");
   assert.match(equipe, /rpc\("conferir_no_grupo", \{\s*p_producao: lista\.map/);
   for (const r of ["Aprovar (", "Devolver", "Recebido pelo grupo", "Repassado ao médico"]) assert.ok(equipe.includes(r), r);
   const grupo = ler("components/financeiro/paineis-do-grupo.tsx");
   assert.match(grupo, /from\("lancamentos_pessoais"\)[\s\S]{0,260}\.not\("enviado_em", "is", null\)/);
   assert.match(grupo, /from\("lancamentos_do_grupo"\)\.insert/);
+});
+
+// ── Redesenho (09/12/2026): os itens do Meu financeiro ─────────────────────
+test("cada indicador do Resumo é exatamente a soma da lista que ele abre", async () => {
+  const m = await import("./meu-financeiro-itens.ts");
+  const local = (id: string | null) => (id === "sc" ? "Santa Casa" : id === "fh" ? "FUNDHOSPAR" : "");
+  const itens = [
+    m.itemDePlantao({ id: "p1", data: "2026-12-02", valor: 1400, situacao: "realizado", local_id: "sc", privado: false }, local),
+    m.itemDePlantao({ id: "p2", data: "2026-12-03", valor: 1400, situacao: "pago", local_id: "sc" }, local),
+    m.itemDePlantao({ id: "p3", data: "2026-12-28", valor: 1800, situacao: "escalado", local_id: "fh" }, local),
+    m.itemDePlantao({ id: "p4", data: "2026-12-05", valor: 999, situacao: "cancelado", local_id: "fh" }, local),
+    m.itemDePlantao({ id: "p5", data: "2026-09-20", valor: 1000, situacao: "faturado", local_id: "fh" }, local),
+    m.itemDeProducao({ id: "a1", data: "2026-12-04", valor: 620, situacao: "a_cobrar", local_id: "sc", enviado_em: null, envio_status: "nao_enviado" }, local),
+    m.itemDeProducao({ id: "a2", data: "2026-12-04", valor: 480, situacao: "a_cobrar", local_id: "fh", enviado_em: "x", envio_status: "aprovado", repassado_em: "2026-12-08" }, local),
+    m.itemDeProducao({ id: "a3", data: "2026-12-06", valor: 0, situacao: "a_cobrar", local_id: "sc" }, local),
+    m.itemDeLancamento({ id: "l1", data: "2026-11-01", tipo: "sobreaviso", valor: 900, situacao: "a_receber", vencimento: "2026-11-20" }, local),
+  ].filter((i): i is NonNullable<typeof i> => i !== null);
+  assert.equal(itens.length, 8, "o cancelado não entra");
+  const k = m.indicadoresPessoais(itens, "2026-12", "2026-12-10");
+  for (const t of ["recebido", "aReceber", "previsto", "atraso"] as const) {
+    assert.equal(k[t].valor, k[t].itens.reduce((s, i) => s + k[t].parte(i), 0), `${t} não fecha com a lista`);
+  }
+  assert.deepEqual([k.recebido.valor, k.aReceber.valor, k.previsto.valor, k.atraso.valor], [1880, 2020, 1800, 1900]);
+  // O atraso olha o histórico: o plantão de setembro (60 dias) e o sobreaviso vencido.
+  assert.deepEqual(k.atraso.itens.map((i) => i.id).sort(), ["l1", "p5"]);
+  // Repassado pelo grupo é dinheiro recebido pelo médico; aprovado, sozinho, não seria.
+  assert.equal(itens.find((i) => i.id === "a2")!.situacao, "recebido");
+  // Sem valor pede revisão; valor zero informado de propósito é "sem cobrança".
+  const p = m.pendenciasPessoais(itens, "2026-12", "2026-12-10");
+  assert.deepEqual(p.semValor.map((i) => i.id), ["a3"]);
+  const zero = m.itemDePlantao({ id: "z", data: "2026-12-01", valor: 0, situacao: "realizado", local_id: null, valor_informado: true }, local);
+  assert.equal(zero?.situacao, "sem_cobranca");
+  assert.equal(zero?.semValor, false);
+});
+
+test("situação do envio separada do dinheiro, e o que cada item deixa fazer", async () => {
+  const m = await import("./meu-financeiro-itens.ts");
+  assert.equal(m.passoDoEnvio("recebido_grupo"), "aprovado");
+  assert.equal(m.passoDoEnvio("repassado"), "aprovado");
+  assert.equal(m.passoDoEnvio("devolvido"), "devolvido");
+  const local = () => "Santa Casa";
+  const plantao = m.itemDePlantao({ id: "p", data: "2026-12-01", valor: 1400, situacao: "realizado", local_id: "x", privado: false }, local)!;
+  // Plantão da escala do grupo: não vai ao grupo (já está lá), mas recebe nota e recebimento.
+  assert.equal(m.vaiAoGrupo(plantao), false);
+  assert.equal(plantao.daEscalaDoGrupo, true);
+  assert.ok(m.podeReceber(plantao) && m.podeEmitirNota(plantao));
+  const anestesia = m.itemDeProducao({ id: "a", data: "2026-12-01", valor: 620, situacao: "a_cobrar", enviado_em: null, envio_status: "nao_enviado" }, local)!;
+  assert.ok(m.vaiAoGrupo(anestesia) && m.podeReceber(anestesia));
+  // Depois de enviada, o recebimento é do grupo, e dá para retirar até a aprovação.
+  const enviada = m.itemDeProducao({ id: "b", data: "2026-12-01", valor: 620, situacao: "a_cobrar", enviado_em: "x", envio_status: "enviado" }, local)!;
+  assert.ok(!m.vaiAoGrupo(enviada) && m.saiDoGrupo(enviada) && !m.podeReceber(enviada));
+  // A avaliação à mão nunca vai ao grupo (as do grupo entram sozinhas).
+  const avaliacao = m.itemDeLancamento({ id: "c", data: "2026-12-01", tipo: "avaliacao", valor: 200, situacao: "a_receber" }, local)!;
+  assert.equal(avaliacao.envio, null);
+  assert.equal(m.vaiAoGrupo(avaliacao), false);
+  // Os filtros de Minha produção: Plantões traz o sobreaviso; Procedimentos, a anestesia.
+  const sobreaviso = m.itemDeLancamento({ id: "d", data: "2026-12-01", tipo: "sobreaviso", valor: 900, situacao: "a_receber" }, local)!;
+  assert.deepEqual(m.filtrarItens([plantao, anestesia, sobreaviso], { categoria: "plantao" }).map((i) => i.id), ["p", "d"]);
+  assert.deepEqual(m.filtrarItens([plantao, anestesia, sobreaviso], { categoria: "procedimento" }).map((i) => i.id), ["a"]);
+});
+
+test("por hospital: realizado a receber, previsto e recebido, e o lembrete de dias", async () => {
+  const m = await import("./meu-financeiro-itens.ts");
+  const local = (id: string | null) => (id === "sc" ? "Santa Casa" : "FUNDHOSPAR");
+  const itens = [
+    m.itemDePlantao({ id: "1", data: "2026-12-01", valor: 1000, situacao: "realizado", local_id: "sc" }, local)!,
+    m.itemDePlantao({ id: "2", data: "2026-12-20", valor: 1500, situacao: "escalado", local_id: "sc" }, local)!,
+    m.itemDePlantao({ id: "3", data: "2026-12-02", valor: 700, situacao: "pago", local_id: "fh" }, local)!,
+  ];
+  assert.deepEqual(m.porHospital(itens, "2026-12-10").map((l) => [l.hospital, l.aReceber, l.previsto, l.recebido]),
+    [["Santa Casa", 1000, 1500, 0], ["FUNDHOSPAR", 0, 0, 700]]);
+  assert.equal(m.realizadoHa("2026-09-26", "2026-12-10"), "realizado há 75 dias");
+  assert.equal(m.realizadoHa("2026-12-09", "2026-12-10"), "realizado há 1 dia");
+  assert.equal(m.realizadoHa("2026-12-10", "2026-12-10"), "realizado hoje");
+  assert.equal(m.realizadoHa("2026-12-20", "2026-12-10"), null);
+});
+
+test("redesenho: mês fácil de trocar, nomes simples e o dinheiro não recebido não é 'sobra'", () => {
+  const seletor = ler("components/financeiro/seletor-de-mes.tsx");
+  assert.match(seletor, /aria-label=\{`Mês anterior: /);
+  assert.match(seletor, /aria-label=\{`Próximo mês: /);
+  assert.match(seletor, /Mês atual/);
+  for (const tela of ["components/financeiro-pessoal.tsx", "app/dashboard/dashboard-client.tsx"]) {
+    assert.match(ler(tela), /<SeletorDeMes mes=/, `${tela} sem o seletor de mês`);
+  }
+  const meu = ler("components/meu-financeiro.tsx");
+  assert.doesNotMatch(meu, /"Sobrou"|Nota e baixa"|"Feito, a receber"/);
+  assert.match(meu, /resultadoDoMes\(total\.recebido, gasto\)/);
+  assert.match(meu, /"Nota fiscal"/);
+  assert.match(meu, /"Registrar recebimento"/);
+  // O <dialog> e a gaveta não usam <footer>: a regra global é o rodapé preto do site.
+  for (const c of ["components/financeiro/dialogo.tsx", "components/financeiro/pessoal/resumo.tsx"]) assert.doesNotMatch(ler(c), /<footer/);
 });

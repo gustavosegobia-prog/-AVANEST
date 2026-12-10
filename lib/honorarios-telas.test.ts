@@ -110,7 +110,7 @@ describe("tabelas e honorários: pendências", () => {
     assert.ok(!inativo.some((x) => x.chave.startsWith("sem-contrato")));
   });
 
-  it("produção enviada com honorário pendente é grave e leva à Produção da equipe, no Financeiro", () => {
+  it("produção enviada com honorário pendente é grave e leva à produção enviada, no Financeiro", () => {
     const p = pendenciasDasTabelas(estado({ producaoPendente: 2 }));
     assert.equal(p[0].chave, "producao-pendente");
     assert.match(p[0].titulo, /2 anestesias enviadas/);

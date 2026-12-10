@@ -250,7 +250,7 @@ export function pendenciasDasTabelas(e: EstadoDasTabelas): PendenciaDaTabela[] {
       chave: "producao-pendente", gravidade: "alta", area: "pendencias",
       titulo: `${e.producaoPendente} ${e.producaoPendente === 1 ? "anestesia enviada" : "anestesias enviadas"} com honorário pendente`,
       detalhe: "O valor não é presumido: resolva a tabela ou o código e calcule de novo.",
-      acao: { rotulo: "Ver na Produção da equipe", href: "/dashboard?area=financeiro&aba=producao" },
+      acao: { rotulo: "Ver a produção enviada", href: "/dashboard?area=financeiro&aba=producao" },
     });
   }
 
