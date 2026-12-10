@@ -200,6 +200,7 @@ export function RecepcaoView({
   const proxima = proximaDataComConsultas(consultas, dia);
   const totais = totaisDoMes(consultas, mesDoDia);
   const resultados = buscarPacientes(pacientes, busca);
+  const semNinguemNaBusca = busca.trim().length >= 2 && resultados.length === 0;
 
   function irPara(novo: string) {
     setDia(novo); setMenu(""); setAviso(""); setErro("");
@@ -280,7 +281,12 @@ export function RecepcaoView({
             cadastrado (outra cirurgia), "Agendar consulta" fica no resultado
             da busca, ao lado do nome. */}
         <div className="recTopoAcoes">
-          <button type="button" className="primaryClinical recAgendar" data-acao="novo-paciente" onClick={() => onNovoPaciente()}>
+          {/* Com um nome na busca que não achou ninguém, este botão também
+              leva o nome para o cadastro (10/12/2026): é por aqui que a
+              secretária costuma seguir. Se a busca achou alguém, ou está
+              vazia, abre em branco. */}
+          <button type="button" className="primaryClinical recAgendar" data-acao="novo-paciente"
+            onClick={() => onNovoPaciente(semNinguemNaBusca ? busca : undefined)}>
             + Nova avaliação pré-anestésica
           </button>
           {/* A segunda via da avaliação pré-anestésica concluída, à direita da

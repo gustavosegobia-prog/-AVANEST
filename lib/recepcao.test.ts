@@ -137,12 +137,14 @@ describe("cadastro novo a partir da busca sem resultado (10/12/2026)", () => {
     assert.deepEqual(cadastroDaBusca(undefined), {});
     assert.deepEqual(cadastroDaBusca("--"), {});
   });
-  it("a tela leva o texto da busca para o cadastro, e o botão do topo abre em branco", () => {
+  it("a tela leva o texto da busca para o cadastro, pelos dois botões", () => {
     const tela = readFileSync(new URL("../components/recepcao.tsx", import.meta.url), "utf8");
     assert.match(tela, /onClick=\{\(\) => onNovoPaciente\(busca\)\}>Cadastrar novo paciente/);
     assert.match(tela, /onClick=\{\(\) => onNovoPaciente\(termo\)\}>Cadastrar novo paciente/);
-    assert.match(tela, /data-acao="novo-paciente" onClick=\{\(\) => onNovoPaciente\(\)\}/,
-      "o botão do topo não pode passar o clique como se fosse o texto da busca");
+    // O botão azul do topo também leva o nome, mas só quando a busca não
+    // achou ninguém; e nunca passa o clique como se fosse o texto da busca.
+    assert.match(tela, /const semNinguemNaBusca = busca\.trim\(\)\.length >= 2 && resultados\.length === 0;/);
+    assert.match(tela, /data-acao="novo-paciente"\s+onClick=\{\(\) => onNovoPaciente\(semNinguemNaBusca \? busca : undefined\)\}/);
     const painel = readFileSync(new URL("../app/dashboard/dashboard-client.tsx", import.meta.url), "utf8");
     assert.match(painel, /onNovoPaciente=\{\(busca\)=>\{ setDoCadastro\(cadastroDaBusca\(busca\)\); setOpen\(true\); \}\}/);
     assert.match(painel, /onNovaAvaliacao=\{\(\)=>\{ setDoCadastro\(\{\}\); setOpen\(true\); \}\}/);
