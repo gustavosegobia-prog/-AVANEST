@@ -1697,9 +1697,12 @@ button:disabled{cursor:not-allowed}
    Fica por cima de tudo, mas abaixo dos modais: um diálogo que exige resposta
    não pode ser tapado por um balão de recado. Daí z-index 60, entre a barra
    do topo (40) e o fundo escuro dos modais (80). */
+/* Um quadrado arredondado grande, e não a bolinha de 56px (10/12/2026, pedido
+   do dono: "esse ícone das mensagens maior, com um quadradão, mais
+   imponente"). */
 /* O contador some quando o painel está aberto: com a conversa à vista, o
    número deixa de informar e passa a ser só um enfeite que pisca. */
-@keyframes chatPulsa{0%,100%{box-shadow:0 8px 22px rgba(9,42,71,.28)}50%{box-shadow:0 8px 22px rgba(9,42,71,.28),0 0 0 8px rgba(211,47,47,.16)}}
+@keyframes chatPulsa{0%,100%{box-shadow:0 10px 26px rgba(9,42,71,.34)}50%{box-shadow:0 10px 26px rgba(9,42,71,.34),0 0 0 8px rgba(211,47,47,.16)}}
 
 /* min-height:0 é o que faz a rolagem existir: sem ele o filho cresce e empurra
    a caixa de escrever para fora do painel, em vez de rolar por dentro. */
@@ -4708,6 +4711,7 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
 .finPessoalLegenda{margin:6px 0 0;color:var(--cor-tinta-fraca);font-size:15px}
 /* Com o seletor dos ambientes em cima, o título deixa de ser o primeiro filho
    e perdia o tamanho de .financeMain>section:first-child h1. */
+.finEntradaAbrir{display:inline-flex;align-items:center;gap:6px;margin-top:auto;font-size:14px;font-weight:700;color:var(--cor-marca)}
 .finSelo-enviado{background:color-mix(in srgb,var(--cor-marca) 14%,transparent);color:var(--cor-marca)}
 .finSelo-em_conferencia{background:color-mix(in srgb,var(--cor-atencao) 18%,transparent);color:var(--cor-atencao)}
 .finSelo-aprovado,.finSelo-pago{background:color-mix(in srgb,var(--cor-sucesso) 16%,transparent);color:var(--cor-sucesso)}
@@ -4813,23 +4817,23 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
 
 /* A entrada: dois blocos discretos. */
 
-/* A ENTRADA COM AS CORES DO INÍCIO DO SITE (10/12/2026, pedido do dono: "tinha
-   que pôr uma cor, pode deixar igual à do início do site"; e depois: "não
-   deveria ser toda a página azul?"). Enquanto a escolha está na tela, a página
-   inteira abaixo do menu ganha o fundo de /locais (.localFundo), e os cartões
-   são como os de lá: superfície erguida do fundo, ícone num anel redondo e o
-   destaque verde-água no toque. As cores vão escritas, como em /locais: fica
-   escuro nos dois temas. O html também, para a puxada da rolagem no iPhone
-   não mostrar uma faixa clara. */
-html:has(.finEntradaPalco){background-color:#07131f}
+/* A ENTRADA COM AS CORES DO INÍCIO DO SITE (10/12/2026, pedidos do dono:
+   "tinha que pôr uma cor, pode deixar igual à do início do site"; "do jeito
+   que era a foto, tinha as bordas em branco"; "descer mais até chegar um pouco
+   no pé da página"; "aumentar o meu financeiro e o financeiro do grupo, para o
+   cliente clicar"; "não precisa do escrito abrir, ele é clicável").
+
+   Um palco arredondado com o fundo de /locais (.localFundo), com a margem
+   clara do painel em volta, que desce até perto do pé da tela: a altura vem
+   de --palco-topo, medido pela tela (components/financeiro/entrada.tsx),
+   porque a barra de cima muda de altura entre computador, tablet e celular.
+   Os cartões são blocos grandes, inteiros clicáveis, como os de /locais:
+   superfície erguida do fundo, ícone num anel redondo e o destaque
+   verde-água no toque. As cores vão escritas: o palco é escuro nos dois temas. */
 /* Seletor longo de propósito: o palco é o primeiro filho, e a regra antiga
    .financeMain>section:first-child h1/p (0,2,2) apagava o título e o subtítulo. */
 /* Vence a regra antiga dos filhos do cartão (span:not(...)), que limitava a 42ch. */
-/* Abaixo de 1100px os dois cartões vão um embaixo do outro: lado a lado, com o
-   ícone e o "Abrir" na mesma linha, sobravam uns 60px para o texto em 700px, e
-   "procedimentos" passava por cima do "Abrir" (revisão automática do PR #225). */
-/* No celular, o "Abrir" desce para baixo do texto: ao lado, ele espremia a
-   descrição numa coluna de uma palavra por linha. */
+/* Um embaixo do outro só onde lado a lado não cabe bem. */
 @media(max-width:680px){
   /* Celular: o que foi e o valor na primeira linha; a data e a situação
      embaixo; o menu "⋯" à direita. */

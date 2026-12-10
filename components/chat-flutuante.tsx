@@ -360,7 +360,7 @@ export function ChatFlutuante({ perfil, abrirEm = null }: {
         aria-expanded={aberto}
         aria-label={total > 0 ? `Conversas — ${total} não lida(s)` : "Conversas"}
       >
-        <Icone nome={aberto ? "fechar" : "conversa"} tamanho={22} />
+        <Icone nome={aberto ? "fechar" : "conversa"} tamanho={30} />
         {total > 0 && !aberto && <span className="chatContador">{total > 99 ? "99+" : total}</span>}
       </button>
 

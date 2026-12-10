@@ -2510,17 +2510,20 @@ button:disabled{cursor:not-allowed}
    Fica por cima de tudo, mas abaixo dos modais: um diálogo que exige resposta
    não pode ser tapado por um balão de recado. Daí z-index 60, entre a barra
    do topo (40) e o fundo escuro dos modais (80). */
-.chatBolha{position:fixed;right:20px;bottom:20px;z-index:60;width:56px;height:56px;border:0;border-radius:50%;background:var(--cor-marca);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 22px rgba(9,42,71,.28)}
+/* Um quadrado arredondado grande, e não a bolinha de 56px (10/12/2026, pedido
+   do dono: "esse ícone das mensagens maior, com um quadradão, mais
+   imponente"). */
+.chatBolha{position:fixed;right:22px;bottom:22px;z-index:60;width:68px;height:68px;border:2px solid #ffffff40;border-radius:20px;background:var(--cor-marca);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 10px 26px rgba(9,42,71,.34)}
 .chatBolha:hover{filter:brightness(1.07)}
 .chatBolha:focus-visible{outline:3px solid var(--cor-marca-forte);outline-offset:3px}
 /* O contador some quando o painel está aberto: com a conversa à vista, o
    número deixa de informar e passa a ser só um enfeite que pisca. */
 .chatContador{position:absolute;top:-3px;right:-3px;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:var(--cor-perigo);color:#fff;font-size:11px;font-weight:850;display:grid;place-items:center;border:2px solid var(--cor-fundo)}
-@keyframes chatPulsa{0%,100%{box-shadow:0 8px 22px rgba(9,42,71,.28)}50%{box-shadow:0 8px 22px rgba(9,42,71,.28),0 0 0 8px rgba(211,47,47,.16)}}
+@keyframes chatPulsa{0%,100%{box-shadow:0 10px 26px rgba(9,42,71,.34)}50%{box-shadow:0 10px 26px rgba(9,42,71,.34),0 0 0 8px rgba(211,47,47,.16)}}
 .chatBolha.temNovidade{animation:chatPulsa 2.4s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.chatBolha.temNovidade{animation:none}}
 
-.chatPainel{position:fixed;right:20px;bottom:88px;z-index:60;width:min(390px,calc(100vw - 40px));height:min(560px,calc(100vh - 130px));background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:16px;box-shadow:0 18px 48px rgba(9,42,71,.22);display:flex;flex-direction:column;overflow:hidden}
+.chatPainel{position:fixed;right:20px;bottom:104px;z-index:60;width:min(390px,calc(100vw - 40px));height:min(560px,calc(100vh - 130px));background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:16px;box-shadow:0 18px 48px rgba(9,42,71,.22);display:flex;flex-direction:column;overflow:hidden}
 
 .chatAbas{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--cor-borda);flex:none}
 .chatAbas button{position:relative;border:0;border-bottom:2px solid transparent;background:none;color:var(--cor-tinta-fraca);font:inherit;font-size:13px;font-weight:700;padding:13px 8px;cursor:pointer}
@@ -2586,8 +2589,8 @@ button:disabled{cursor:not-allowed}
 /* No celular o painel toma a tela toda menos uma faixa: uma janelinha de 390px
    num aparelho de 390px é a tela toda com bordas tortas. */
 @media(max-width:520px){
-  .chatBolha{right:14px;bottom:14px;width:50px;height:50px}
-  .chatPainel{right:8px;left:8px;bottom:74px;width:auto;height:min(74vh,calc(100vh - 110px))}
+  .chatBolha{right:14px;bottom:14px;width:60px;height:60px;border-radius:18px}
+  .chatPainel{right:8px;left:8px;bottom:86px;width:auto;height:min(74vh,calc(100vh - 110px))}
 }
 
 /* Descendo a tela, o balão recolhe para baixo da borda e não tapa o que está
@@ -9972,50 +9975,52 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .finEntradaIcone{width:auto;height:auto;background:none;color:var(--cor-marca)}
 .finEntradaCartao>small{font-size:13px;color:var(--cor-tinta-fraca)}
 
-/* A ENTRADA COM AS CORES DO INÍCIO DO SITE (10/12/2026, pedido do dono: "tinha
-   que pôr uma cor, pode deixar igual à do início do site"; e depois: "não
-   deveria ser toda a página azul?"). Enquanto a escolha está na tela, a página
-   inteira abaixo do menu ganha o fundo de /locais (.localFundo), e os cartões
-   são como os de lá: superfície erguida do fundo, ícone num anel redondo e o
-   destaque verde-água no toque. As cores vão escritas, como em /locais: fica
-   escuro nos dois temas. O html também, para a puxada da rolagem no iPhone
-   não mostrar uma faixa clara. */
-html:has(.finEntradaPalco){background-color:#07131f}
-.clinicalShell:has(.finEntradaPalco){background-color:#07131f;
-  background-image:radial-gradient(1200px 620px at 18% -10%,#0d2c47 0%,transparent 60%),
-                   linear-gradient(160deg,#0a2238 0%,#071a2b 58%,#06131f 100%)}
-.finEntradaPalco{display:grid;align-content:center;gap:28px;min-height:min(520px,calc(100dvh - 230px));padding:8px 0;color:#eaf2f8}
+/* A ENTRADA COM AS CORES DO INÍCIO DO SITE (10/12/2026, pedidos do dono:
+   "tinha que pôr uma cor, pode deixar igual à do início do site"; "do jeito
+   que era a foto, tinha as bordas em branco"; "descer mais até chegar um pouco
+   no pé da página"; "aumentar o meu financeiro e o financeiro do grupo, para o
+   cliente clicar"; "não precisa do escrito abrir, ele é clicável").
+
+   Um palco arredondado com o fundo de /locais (.localFundo), com a margem
+   clara do painel em volta, que desce até perto do pé da tela: a altura vem
+   de --palco-topo, medido pela tela (components/financeiro/entrada.tsx),
+   porque a barra de cima muda de altura entre computador, tablet e celular.
+   Os cartões são blocos grandes, inteiros clicáveis, como os de /locais:
+   superfície erguida do fundo, ícone num anel redondo e o destaque
+   verde-água no toque. As cores vão escritas: o palco é escuro nos dois temas. */
+.financeMain:has(.finEntradaPalco){padding-bottom:24px}
+.finEntradaPalco{display:grid;align-content:center;gap:clamp(22px,3vw,34px);margin-top:4px;
+  min-height:max(420px,calc(100dvh - var(--palco-topo,150px) - 24px));
+  padding:clamp(24px,5vw,60px);border-radius:22px;color:#eaf2f8;
+  background:radial-gradient(1100px 560px at 18% -10%,#0d2c47 0%,transparent 60%),
+             linear-gradient(160deg,#0a2238 0%,#071a2b 58%,#06131f 100%)}
 /* Seletor longo de propósito: o palco é o primeiro filho, e a regra antiga
    .financeMain>section:first-child h1/p (0,2,2) apagava o título e o subtítulo. */
-.financeMain .finEntradaPalco .finEntradaCabecalho h1{margin:0 0 8px;font-size:clamp(28px,3.6vw,40px);line-height:1.1;color:#fff}
-.financeMain .finEntradaPalco .finEntradaCabecalho p{margin:0;font-size:18px;color:#9dbbd2}
-.finEntradaPalco .finEntrada{margin-top:0;gap:16px}
-.finEntradaPalco .finEntradaCartao{display:flex;align-items:center;gap:19px;min-height:120px;padding:22px 24px;border-radius:16px;
-  background:#ffffff0a;border:1px solid #ffffff1f;color:#eaf2f8;
+.financeMain .finEntradaPalco .finEntradaCabecalho h1{margin:0 0 8px;font-size:clamp(30px,3.8vw,44px);line-height:1.1;color:#fff}
+.financeMain .finEntradaPalco .finEntradaCabecalho p{margin:0;font-size:clamp(17px,1.6vw,20px);color:#9dbbd2}
+.finEntradaPalco .finEntrada{margin-top:0;gap:20px}
+.finEntradaPalco .finEntradaCartao{display:grid;align-content:center;justify-items:start;gap:16px;
+  min-height:clamp(200px,32vh,300px);padding:clamp(24px,3vw,40px);border-radius:20px;
+  background:#ffffff0a;border:1px solid #ffffff24;color:#eaf2f8;cursor:pointer;
   transition:border-color var(--transicao),background-color var(--transicao)}
 .finEntradaPalco .finEntradaCartao:hover{border-color:var(--avn-teal);background:#ffffff14}
 .finEntradaPalco .finEntradaCartao:active{transform:scale(.99)!important}
 .finEntradaPalco .finEntradaCartao:focus-visible{outline:2px solid var(--avn-teal);outline-offset:2px}
-.finEntradaPalco .finEntradaIcone{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;
+.finEntradaPalco .finEntradaIcone{flex:none;width:clamp(60px,6vw,80px);height:clamp(60px,6vw,80px);border-radius:50%;display:grid;place-items:center;
   background:#43c8b81a;box-shadow:0 0 0 1px #ffffff2e;color:var(--avn-teal)}
-.finEntradaTexto{display:grid;gap:5px;min-width:0;flex:1}
+.finEntradaPalco .finEntradaIcone svg{width:48%;height:48%}
+.finEntradaTexto{display:grid;gap:8px;min-width:0}
 /* Vence a regra antiga dos filhos do cartão (span:not(...)), que limitava a 42ch. */
 .finEntradaPalco .finEntradaCartao>span.finEntradaTexto{max-width:none;font-size:inherit;color:inherit}
-.finEntradaPalco .finEntradaCartao strong{font-size:20px;font-weight:700;line-height:1.25;color:#fff}
-.finEntradaTexto>span{font-size:15px;line-height:1.45;color:#b9cfdf}
-.finEntradaPalco .finEntradaTexto>small{font-size:13.5px;font-weight:700;color:var(--avn-teal)}
-.finEntradaPalco .finEntradaAbrir{flex:none;align-self:center;margin-top:0;color:var(--avn-teal)}
-/* Abaixo de 1100px os dois cartões vão um embaixo do outro: lado a lado, com o
-   ícone e o "Abrir" na mesma linha, sobravam uns 60px para o texto em 700px, e
-   "procedimentos" passava por cima do "Abrir" (revisão automática do PR #225). */
-@media(max-width:1100px){.finEntradaPalco .finEntrada{grid-template-columns:minmax(0,1fr)}}
-/* No celular, o "Abrir" desce para baixo do texto: ao lado, ele espremia a
-   descrição numa coluna de uma palavra por linha. */
+.finEntradaPalco .finEntradaCartao strong{font-size:clamp(22px,2.3vw,30px);font-weight:700;line-height:1.2;color:#fff}
+.finEntradaTexto>span{font-size:clamp(15px,1.3vw,17.5px);line-height:1.45;color:#b9cfdf}
+.finEntradaPalco .finEntradaTexto>small{font-size:clamp(13.5px,1.1vw,15px);font-weight:700;color:var(--avn-teal)}
+/* Um embaixo do outro só onde lado a lado não cabe bem. */
+@media(max-width:760px){.finEntradaPalco .finEntrada{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:680px){
-  .finEntradaPalco{min-height:0;padding:4px 6px;gap:20px}
-  .finEntradaPalco .finEntradaCartao{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:start;gap:10px 14px;padding:18px}
-  .finEntradaPalco .finEntradaIcone{width:52px;height:52px}
-  .finEntradaPalco .finEntradaAbrir{grid-column:2;justify-self:start}
+  .finEntradaPalco{border-radius:18px;gap:20px}
+  .finEntradaPalco .finEntrada{gap:14px}
+  .finEntradaPalco .finEntradaCartao{min-height:180px;gap:14px;border-radius:16px}
 }
 
 @media(max-width:1100px){
