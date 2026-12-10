@@ -282,3 +282,12 @@ test("mapa na ficha: a anestesia local (do cirurgião) vai para o fim da lista, 
   assert.match(tela, /<span className="fcDiaLocal">Local<\/span> anestesia do cirurgião; abra se pedirem sedação/);
   assert.match(ler("app/evolucao/mapa-do-dia-servidor.ts"), /anestesia: NOME_DA_ANESTESIA\[l\.tipo_anestesia\] \?\? "", soLocal: soLocal\(l\)/);
 });
+
+test("ficha aberta: a linha inteira do mapa fica verde (10/12/2026)", () => {
+  const tela = ler("app/evolucao/mapa-do-dia.tsx");
+  assert.match(tela, /className=\{`fcDiaLinha \$\{c\.ficha\.status === "encerrada" \? "encerrada" : "aberta"\}`\}/);
+  const css = ler("app/globals.css");
+  assert.match(css, /\.fcDiaLinha\.aberta,\.fcAchado\.aberta\{background:var\(--cor-sucesso-suave\);box-shadow:inset 4px 0 0 var\(--cor-sucesso\)\}/);
+  assert.match(ler("app/evolucao/nova-folha.tsx"), /className="fcAchado aberta"/, "na busca, a ficha aberta também fica verde");
+  assert.match(css, /\.fcDiaLinha\.aberta \.fcJaAberta,\.fcAchado\.aberta \.fcJaAberta\{background:var\(--cor-sucesso\)/, "a etiqueta não pode sumir no fundo verde");
+});

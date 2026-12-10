@@ -4220,6 +4220,10 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* A linha: hora e sala num trilho à esquerda (a leitura do mapa de papel),
    quem é no meio, o toque à direita. */
 /* O toque que já abre a ficha: um alvo cheio, no tom da marca, sem gritar. */
+/* FICHA ABERTA: a linha inteira em verde, com o trilho verde à esquerda
+   (10/12/2026, pedido do dono: "deixar todo esse quadrado dele verde"). A
+   etiqueta vira cheia para não sumir no fundo verde. Vale também para a mesma
+   pessoa achada pela busca (.fcAchado.aberta). */
 /* O que é raro (paciente sem cadastro, outro dia ou horário) numa linha
    discreta logo abaixo da busca, fora do caminho do toque. */
 /* Botão e link na mesma letra: `.evoInicio button{font:inherit}` vencia a
