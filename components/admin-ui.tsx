@@ -92,7 +92,6 @@ export function Gaveta({
 /** Confirmação com o texto do que vai acontecer. */
 export function Dialogo({
   titulo, children, confirmar, confirmando = "Salvando…", cancelar = "Voltar", perigo = false, ocupado = false, erro, onConfirmar, onCancelar,
-  confirmarDesligado = false, semConfirmar = false,
 }: {
   titulo: string;
   children: React.ReactNode;
@@ -105,10 +104,6 @@ export function Dialogo({
   erro?: string;
   onConfirmar: () => void;
   onCancelar: () => void;
-  /** O botão de confirmar espera uma condição (ex.: "Entendo que não tem volta"). */
-  confirmarDesligado?: boolean;
-  /** Só o botão de voltar: a ação não é possível. */
-  semConfirmar?: boolean;
 }) {
   const caixa = useRef<HTMLElement>(null);
   const id = useId();
@@ -126,10 +121,10 @@ export function Dialogo({
         </div>
         <div className="admDialogoAcoes">
           <button type="button" className="outlineClinical" onClick={onCancelar} disabled={ocupado} data-foco-inicial>{cancelar}</button>
-          {!semConfirmar && <button type="button" className={perigo ? "primaryClinical compact admPerigo" : "primaryClinical compact"}
-            onClick={onConfirmar} disabled={ocupado || confirmarDesligado}>
+          <button type="button" className={perigo ? "primaryClinical compact admPerigo" : "primaryClinical compact"}
+            onClick={onConfirmar} disabled={ocupado}>
             {ocupado ? confirmando : confirmar}
-          </button>}
+          </button>
         </div>
       </section>
     </div>

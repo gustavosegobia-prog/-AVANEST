@@ -58,9 +58,8 @@ test("mudança de acesso mostra o resumo antes de gravar; sair com alteração p
 
 test("desativar e excluir ficam separados das ações comuns, e excluir obedece ao banco", () => {
   assert.match(pessoa, /<div className="admZonaDeCuidado">/);
-  // Excluir de vez (10/12/2026): o banco decide e apaga tudo numa operação só.
-  assert.match(pessoa, /rpc\("excluir_pessoa", \{ p_perfil_id: pessoa\.id \}\)/);
-  assert.match(pessoa, /Não vale para quem tem prontuário, produção, consultas ou faturamento: aí, desative\./);
+  assert.match(pessoa, /rpc\("excluir_usuario", \{ p_perfil_id: pessoa\.id \}\)/);
+  assert.match(pessoa, /Com registros, o sistema recusa: use desativar\./);
 });
 
 test("cadastro novo: três passos, prévia das permissões e duplicidade sem mescla", () => {
