@@ -177,6 +177,9 @@ export default async function DashboardPage({
     ? areasNoTeste(areasLiberadas(doPapel, modulos))
     : areasLiberadas(doPapel, modulos);
   const canManage = allowedViews.includes("admin");
+  // Quem é médico pelo papel ou pela permissão — o mesmo critério da regra de
+  // leitura das avaliações no banco.
+  const leAvaliacoes = hasLegacyFullAccess || doPapel.includes("medico");
   const canFinance = allowedViews.includes("financeiro");
   const requestedView = ["recepcao", "medico", "plantoes", "financeiro", "admin"].includes(area ?? "")
     ? area as DashboardView
@@ -288,7 +291,11 @@ export default async function DashboardPage({
       : needsClinicalData || needsFinanceData
         ? supabase.from("pacientes").select("*").order("created_at", { ascending: false })
         : Promise.resolve({ data: [] }),
-    needsClinicalData || needsFinanceData
+    // Só quem é médico (ou administra) carrega as avaliações (10/12/2026): a
+    // recepção pode LER a concluída para a segunda via (202612100002), mas o
+    // conteúdo clínico só chega ao navegador dela quando ela abre uma para
+    // imprimir — nunca a lista inteira na tela inicial.
+    (needsClinicalData || needsFinanceData) && leAvaliacoes
       ? supabase.from("avaliacoes").select("id,patient_id,created_by,status,versao,updated_at,created_at,concluida_at,dados,local_atendimento_id").order("updated_at", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
     needsClinicalData
