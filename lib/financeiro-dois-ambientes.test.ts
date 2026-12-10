@@ -68,10 +68,14 @@ test("entrada com dois cartões, UM seletor de ambiente no cabeçalho, e nunca p
   assert.match(entrada, /aria-pressed=\{ambiente === "grupo"\} onClick=\{\(\) => ambiente !== "grupo" && onTrocar\("grupo"\)\}/);
   assert.doesNotMatch(entrada, /Trocar ambiente/);
   // As cores do início do site (10/12/2026): a página inteira com o fundo de /locais, nos dois temas.
-  assert.match(entrada, /<section className="finEntradaPalco" aria-labelledby="fin-entrada-titulo">/);
+  assert.match(entrada, /<section ref=\{palco\} className="finEntradaPalco" aria-labelledby="fin-entrada-titulo">/);
   const css = ler("app/globals.css");
-  assert.match(css, /\.clinicalShell:has\(\.finEntradaPalco\)\{[^}]*linear-gradient\(160deg,#0a2238 0%,#071a2b 58%,#06131f 100%\)\}/);
-  assert.match(css, /html:has\(\.finEntradaPalco\)\{background-color:#07131f\}/);
+  // O palco com a margem clara em volta ("do jeito que era a foto"), descendo
+  // até perto do pé da tela; o cartão inteiro clica, sem o "Abrir".
+  assert.match(css, /\.finEntradaPalco\{[^}]*min-height:max\(420px,calc\(100dvh - var\(--palco-topo,150px\) - 24px\)\)[^}]*linear-gradient\(160deg,#0a2238 0%,#071a2b 58%,#06131f 100%\)\}/);
+  assert.doesNotMatch(css, /\.clinicalShell:has\(\.finEntradaPalco\)/);
+  assert.match(entrada, /el\.style\.setProperty\("--palco-topo"/);
+  assert.doesNotMatch(entrada, /finEntradaAbrir/);
   assert.match(css, /\.finEntradaPalco \.finEntradaCartao:hover\{border-color:var\(--avn-teal\)/);
 });
 

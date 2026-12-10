@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Icone } from "@/components/icone";
 
 // A ENTRADA DO FINANCEIRO (09/12/2026, docs/financeiro-dois-ambientes.md).
@@ -23,34 +24,46 @@ export function EntradaDoFinanceiro({ nomeDoGrupo, onEscolher }: {
   nomeDoGrupo: string; onEscolher: (ambiente: Ambiente) => void;
 }) {
   const curto = nomeCurtoDoGrupo(nomeDoGrupo);
+  // O palco desce até perto do pé da tela (pedido do dono, 10/12/2026). A
+  // barra de cima muda de altura entre computador, tablet e celular, então a
+  // tela mede onde o palco começa e o CSS (--palco-topo) faz a conta.
+  const palco = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const medir = () => {
+      const el = palco.current;
+      if (el) el.style.setProperty("--palco-topo", `${Math.round(el.getBoundingClientRect().top + window.scrollY)}px`);
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, []);
   // As cores da tela de entrada do site (/locais, "Onde você vai atender
   // hoje?"), a pedido do dono em 10/12/2026: o fundo azul-escuro e os cartões
   // erguidos com o destaque verde-água. Fica escuro nos dois temas, como lá.
+  // O cartão inteiro é o botão: sem o "Abrir", que repetia o que o toque faz.
   return (
     <div className="clinicalMain financeMain">
-      <section className="finEntradaPalco" aria-labelledby="fin-entrada-titulo">
+      <section ref={palco} className="finEntradaPalco" aria-labelledby="fin-entrada-titulo">
         <div className="finEntradaCabecalho">
           <h1 id="fin-entrada-titulo">Financeiro</h1>
           <p>Escolha o ambiente.</p>
         </div>
         <div className="finEntrada">
           <button type="button" className="finEntradaCartao" onClick={() => onEscolher("meu")}>
-            <span className="finEntradaIcone" aria-hidden="true"><Icone nome="pessoa" tamanho={28} /></span>
+            <span className="finEntradaIcone" aria-hidden="true"><Icone nome="pessoa" tamanho={36} /></span>
             <span className="finEntradaTexto">
               <strong>Meu financeiro</strong>
               <span>Controle seus plantões, procedimentos e recebimentos.</span>
               <small>Só você vê.</small>
             </span>
-            <span className="finEntradaAbrir">Abrir <Icone nome="avancar" tamanho={16} /></span>
           </button>
           <button type="button" className="finEntradaCartao" onClick={() => onEscolher("grupo")}>
-            <span className="finEntradaIcone" aria-hidden="true"><Icone nome="grupo" tamanho={28} /></span>
+            <span className="finEntradaIcone" aria-hidden="true"><Icone nome="grupo" tamanho={36} /></span>
             <span className="finEntradaTexto">
               <strong>Financeiro do grupo — {curto}</strong>
               <span>Acompanhe a produção da equipe, cobranças e repasses.</span>
               {curto !== nomeDoGrupo && <small>{nomeDoGrupo}</small>}
             </span>
-            <span className="finEntradaAbrir">Abrir <Icone nome="avancar" tamanho={16} /></span>
           </button>
         </div>
       </section>
