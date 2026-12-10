@@ -23,25 +23,37 @@ export function EntradaDoFinanceiro({ nomeDoGrupo, onEscolher }: {
   nomeDoGrupo: string; onEscolher: (ambiente: Ambiente) => void;
 }) {
   const curto = nomeCurtoDoGrupo(nomeDoGrupo);
+  // As cores da tela de entrada do site (/locais, "Onde você vai atender
+  // hoje?"), a pedido do dono em 10/12/2026: o fundo azul-escuro e os cartões
+  // erguidos com o destaque verde-água. Fica escuro nos dois temas, como lá.
   return (
     <div className="clinicalMain financeMain">
-      <section className="financeHeading"><div><h1>Financeiro</h1><p className="finPessoalLegenda">Escolha o ambiente.</p></div></section>
-      <div className="finEntrada">
-        <button type="button" className="finEntradaCartao" onClick={() => onEscolher("meu")}>
-          <span className="finEntradaIcone" aria-hidden="true"><Icone nome="pessoa" tamanho={26} /></span>
-          <strong>Meu financeiro</strong>
-          <span>Controle seus plantões, procedimentos e recebimentos.</span>
-          <small>Só você vê.</small>
-          <span className="finEntradaAbrir">Abrir <Icone nome="avancar" tamanho={16} /></span>
-        </button>
-        <button type="button" className="finEntradaCartao" onClick={() => onEscolher("grupo")}>
-          <span className="finEntradaIcone" aria-hidden="true"><Icone nome="grupo" tamanho={26} /></span>
-          <strong>Financeiro do grupo — {curto}</strong>
-          <span>Acompanhe a produção da equipe, cobranças e repasses.</span>
-          {curto !== nomeDoGrupo && <small>{nomeDoGrupo}</small>}
-          <span className="finEntradaAbrir">Abrir <Icone nome="avancar" tamanho={16} /></span>
-        </button>
-      </div>
+      <section className="finEntradaPalco" aria-labelledby="fin-entrada-titulo">
+        <div className="finEntradaCabecalho">
+          <h1 id="fin-entrada-titulo">Financeiro</h1>
+          <p>Escolha o ambiente.</p>
+        </div>
+        <div className="finEntrada">
+          <button type="button" className="finEntradaCartao" onClick={() => onEscolher("meu")}>
+            <span className="finEntradaIcone" aria-hidden="true"><Icone nome="pessoa" tamanho={28} /></span>
+            <span className="finEntradaTexto">
+              <strong>Meu financeiro</strong>
+              <span>Controle seus plantões, procedimentos e recebimentos.</span>
+              <small>Só você vê.</small>
+            </span>
+            <span className="finEntradaAbrir">Abrir <Icone nome="avancar" tamanho={16} /></span>
+          </button>
+          <button type="button" className="finEntradaCartao" onClick={() => onEscolher("grupo")}>
+            <span className="finEntradaIcone" aria-hidden="true"><Icone nome="grupo" tamanho={28} /></span>
+            <span className="finEntradaTexto">
+              <strong>Financeiro do grupo — {curto}</strong>
+              <span>Acompanhe a produção da equipe, cobranças e repasses.</span>
+              {curto !== nomeDoGrupo && <small>{nomeDoGrupo}</small>}
+            </span>
+            <span className="finEntradaAbrir">Abrir <Icone nome="avancar" tamanho={16} /></span>
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

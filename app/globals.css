@@ -9972,6 +9972,49 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .finEntradaIcone{width:auto;height:auto;background:none;color:var(--cor-marca)}
 .finEntradaCartao>small{font-size:13px;color:var(--cor-tinta-fraca)}
 
+/* A ENTRADA COM AS CORES DO INÍCIO DO SITE (10/12/2026, pedido do dono: "tinha
+   que pôr uma cor, pode deixar igual à do início do site"). O mesmo fundo de
+   /locais (.localFundo) num palco arredondado dentro do painel, e os cartões
+   como os de lá: superfície erguida do fundo, ícone num anel redondo e o
+   destaque verde-água no toque. As cores vão escritas, como em /locais: o
+   palco é escuro nos dois temas. */
+.finEntradaPalco{display:grid;align-content:center;gap:28px;min-height:min(480px,calc(100dvh - 210px));margin-top:4px;
+  padding:clamp(28px,5vw,56px);border-radius:20px;color:#eaf2f8;
+  background:radial-gradient(1000px 520px at 18% -10%,#0d2c47 0%,transparent 60%),
+             linear-gradient(160deg,#0a2238 0%,#071a2b 58%,#06131f 100%)}
+/* Seletor longo de propósito: o palco é o primeiro filho, e a regra antiga
+   .financeMain>section:first-child h1/p (0,2,2) apagava o título e o subtítulo. */
+.financeMain .finEntradaPalco .finEntradaCabecalho h1{margin:0 0 8px;font-size:clamp(28px,3.6vw,40px);line-height:1.1;color:#fff}
+.financeMain .finEntradaPalco .finEntradaCabecalho p{margin:0;font-size:18px;color:#9dbbd2}
+.finEntradaPalco .finEntrada{margin-top:0;gap:16px}
+.finEntradaPalco .finEntradaCartao{display:flex;align-items:center;gap:19px;min-height:120px;padding:22px 24px;border-radius:16px;
+  background:#ffffff0a;border:1px solid #ffffff1f;color:#eaf2f8;
+  transition:border-color var(--transicao),background-color var(--transicao)}
+.finEntradaPalco .finEntradaCartao:hover{border-color:var(--avn-teal);background:#ffffff14}
+.finEntradaPalco .finEntradaCartao:active{transform:scale(.99)!important}
+.finEntradaPalco .finEntradaCartao:focus-visible{outline:2px solid var(--avn-teal);outline-offset:2px}
+.finEntradaPalco .finEntradaIcone{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;
+  background:#43c8b81a;box-shadow:0 0 0 1px #ffffff2e;color:var(--avn-teal)}
+.finEntradaTexto{display:grid;gap:5px;min-width:0;flex:1}
+/* Vence a regra antiga dos filhos do cartão (span:not(...)), que limitava a 42ch. */
+.finEntradaPalco .finEntradaCartao>span.finEntradaTexto{max-width:none;font-size:inherit;color:inherit}
+.finEntradaPalco .finEntradaCartao strong{font-size:20px;font-weight:700;line-height:1.25;color:#fff}
+.finEntradaTexto>span{font-size:15px;line-height:1.45;color:#b9cfdf}
+.finEntradaPalco .finEntradaTexto>small{font-size:13.5px;font-weight:700;color:var(--avn-teal)}
+.finEntradaPalco .finEntradaAbrir{flex:none;align-self:center;margin-top:0;color:var(--avn-teal)}
+/* Abaixo de 1100px os dois cartões vão um embaixo do outro: lado a lado, com o
+   ícone e o "Abrir" na mesma linha, sobravam uns 60px para o texto em 700px, e
+   "procedimentos" passava por cima do "Abrir" (revisão automática do PR #225). */
+@media(max-width:1100px){.finEntradaPalco .finEntrada{grid-template-columns:minmax(0,1fr)}}
+/* No celular, o "Abrir" desce para baixo do texto: ao lado, ele espremia a
+   descrição numa coluna de uma palavra por linha. */
+@media(max-width:680px){
+  .finEntradaPalco{min-height:0;border-radius:16px;padding:24px 18px;gap:20px}
+  .finEntradaPalco .finEntradaCartao{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:start;gap:10px 14px;padding:18px}
+  .finEntradaPalco .finEntradaIcone{width:52px;height:52px}
+  .finEntradaPalco .finEntradaAbrir{grid-column:2;justify-self:start}
+}
+
 @media(max-width:1100px){
   .financeMain .financeLayout,.financeMain .financeLayout:has(> .menuLateral){grid-template-columns:1fr;gap:14px}
   .financeMain .financeTarefas{flex-direction:row;overflow-x:auto;position:static;max-height:none;border-bottom:1px solid var(--cor-borda);padding-bottom:6px}

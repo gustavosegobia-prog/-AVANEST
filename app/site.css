@@ -487,6 +487,7 @@ a,button,input,select,textarea,label,summary,[role=button]{touch-action:manipula
    dentro de .queueAcoes, junto com "Desmarcar" e "Excluir" — seis filhos
    soltos numa grade de cinco colunas devolveriam a fila em escada. */
 .alertItem{width:100%;border-top:0;border-left:0;background:#fff;text-align:left;font:inherit;cursor:pointer}.alertItem:disabled{cursor:default}.alertItem:not(:disabled):hover{background:#f6f9fb}.alertItem:focus-visible{outline:3px solid var(--cor-marca);outline-offset:-3px}
+.financeHeading{display:flex;align-items:end;justify-content:space-between;gap:20px;flex-wrap:wrap}.financeHeading>div:first-child{flex:1 1 320px;min-width:0}.financeHeading label{display:grid;gap:6px;color:var(--cor-tinta-fraca);font-size:12px;font-weight:750}.financeHeading input{height:44px;border:1px solid var(--cor-borda);background:#fff;border-radius:9px;padding:0 12px;font:inherit}
 .financeHeadingActions{display:flex;align-items:flex-end;gap:12px;flex-wrap:nowrap;flex:0 0 auto}.financeHeadingActions button{height:44px}
 /* Mesma regra da barra da Produção: o mês sai do navegador, e quem o põe em
    maiúsculo é o CSS. */
@@ -508,7 +509,7 @@ a,button,input,select,textarea,label,summary,[role=button]{touch-action:manipula
    `grid-column:2` de lá, que tem 0,2,0, e o "✓ Presente" voltava para a coluna
    da hora, espremido em 62px e cortado. Medido entre 900 e 700px. */}
 @media(max-width:1120px){.adminInvite form{grid-template-columns:1fr 1fr}.adminUserRow{grid-template-columns:1fr 1fr 1fr}.adminUserRow>button{height:44px}}
-@media(max-width:700px){.financeHeadingActions{width:100%}.adminInvite form,.adminUserRow{grid-template-columns:1fr}}
+@media(max-width:700px){.financeHeading{align-items:flex-start;flex-direction:column}.financeHeadingActions{width:100%}.adminInvite form,.adminUserRow{grid-template-columns:1fr}}
 
 /* O buraco entre o título e a Competência. `flex:1 1 320px` foi escrito para
    a barra em linha, onde 320px é a largura mínima do bloco de texto. Quando a
@@ -520,6 +521,7 @@ a,button,input,select,textarea,label,summary,[role=button]{touch-action:manipula
    "Configurar valores das consultas" numa linha só saíam pela direita da
    tela. */
 @media(max-width:700px){
+  .financeHeading>div:first-child{flex:0 0 auto}
   .financeHeadingActions{flex-wrap:wrap}
   .financeHeadingActions>label{flex:1 1 100%}
   .financeHeadingActions>button{flex:1 1 auto}
@@ -4703,6 +4705,7 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
 /* ── Financeiro em dois ambientes (09/12/2026, docs/financeiro-dois-ambientes.md) ──
    A entrada com os dois cartões, o seletor do alto e os painéis novos do Meu
    financeiro: indicadores clicáveis, envios ao grupo e o que falta receber. */
+.finPessoalLegenda{margin:6px 0 0;color:var(--cor-tinta-fraca);font-size:15px}
 /* Com o seletor dos ambientes em cima, o título deixa de ser o primeiro filho
    e perdia o tamanho de .financeMain>section:first-child h1. */
 .finSelo-enviado{background:color-mix(in srgb,var(--cor-marca) 14%,transparent);color:var(--cor-marca)}
@@ -4809,6 +4812,21 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
 /* Pendências e análises: abaixo da tabela, discretas. */
 
 /* A entrada: dois blocos discretos. */
+
+/* A ENTRADA COM AS CORES DO INÍCIO DO SITE (10/12/2026, pedido do dono: "tinha
+   que pôr uma cor, pode deixar igual à do início do site"). O mesmo fundo de
+   /locais (.localFundo) num palco arredondado dentro do painel, e os cartões
+   como os de lá: superfície erguida do fundo, ícone num anel redondo e o
+   destaque verde-água no toque. As cores vão escritas, como em /locais: o
+   palco é escuro nos dois temas. */
+/* Seletor longo de propósito: o palco é o primeiro filho, e a regra antiga
+   .financeMain>section:first-child h1/p (0,2,2) apagava o título e o subtítulo. */
+/* Vence a regra antiga dos filhos do cartão (span:not(...)), que limitava a 42ch. */
+/* Abaixo de 1100px os dois cartões vão um embaixo do outro: lado a lado, com o
+   ícone e o "Abrir" na mesma linha, sobravam uns 60px para o texto em 700px, e
+   "procedimentos" passava por cima do "Abrir" (revisão automática do PR #225). */
+/* No celular, o "Abrir" desce para baixo do texto: ao lado, ele espremia a
+   descrição numa coluna de uma palavra por linha. */
 @media(max-width:680px){
   /* Celular: o que foi e o valor na primeira linha; a data e a situação
      embaixo; o menu "⋯" à direita. */
