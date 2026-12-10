@@ -75,7 +75,8 @@ export function RecepcaoView({
   institutionId: string;
   pacientes: PacienteDaRecepcao[];
   agendamentos: ConsultaDaRecepcao[];
-  onNovoPaciente: () => void;
+  /** O texto da busca que não achou ninguém vai junto: o cadastro já abre com ele. */
+  onNovoPaciente: (busca?: string) => void;
   onAtualizar: () => void;
 }) {
   const hoje = hojeNoBrasil();
@@ -279,7 +280,7 @@ export function RecepcaoView({
             cadastrado (outra cirurgia), "Agendar consulta" fica no resultado
             da busca, ao lado do nome. */}
         <div className="recTopoAcoes">
-          <button type="button" className="primaryClinical recAgendar" data-acao="novo-paciente" onClick={onNovoPaciente}>
+          <button type="button" className="primaryClinical recAgendar" data-acao="novo-paciente" onClick={() => onNovoPaciente()}>
             + Nova avaliação pré-anestésica
           </button>
           {/* A segunda via da avaliação pré-anestésica concluída, à direita da
@@ -306,7 +307,7 @@ export function RecepcaoView({
             {resultados.length === 0 ? (
               <div className="recSemResultado">
                 <span>Nenhum paciente encontrado para “{busca.trim()}”.</span>
-                <button type="button" className="outlineClinical" onClick={onNovoPaciente}>Cadastrar novo paciente</button>
+                <button type="button" className="outlineClinical" onClick={() => onNovoPaciente(busca)}>Cadastrar novo paciente</button>
               </div>
             ) : (
               <ul>
@@ -550,7 +551,7 @@ export function RecepcaoView({
         <AgendarConsulta
           pacienteInicial={agendando.paciente} pacientes={pacientes} consultas={consultas} medicos={medicos}
           diaSugerido={dia >= hoje ? dia : hoje} hoje={hoje} institutionId={institutionId} perfilId={perfilId}
-          onNovoPaciente={() => { setAgendando(null); onNovoPaciente(); }}
+          onNovoPaciente={(termo) => { setAgendando(null); onNovoPaciente(termo); }}
           onFechar={() => setAgendando(null)}
           onAgendou={(data, nome, horario) => {
             setAgendando(null); setBusca(""); irPara(data);
@@ -646,7 +647,7 @@ function AgendarConsulta({
 }: {
   pacienteInicial: PacienteDaRecepcao | null; pacientes: PacienteDaRecepcao[]; consultas: ConsultaDaRecepcao[];
   medicos: Medico[]; diaSugerido: string; hoje: string; institutionId: string; perfilId: string;
-  onNovoPaciente: () => void; onFechar: () => void; onAgendou: (data: string, nome: string, horario: string) => void;
+  onNovoPaciente: (termo: string) => void; onFechar: () => void; onAgendou: (data: string, nome: string, horario: string) => void;
 }) {
   const [paciente, setPaciente] = useState(pacienteInicial);
   const [termo, setTermo] = useState("");
@@ -725,7 +726,7 @@ function AgendarConsulta({
           ) : (
             <p className="recSemResultado">
               Nenhum paciente com este nome, CPF ou telefone.{" "}
-              <button type="button" className="outlineClinical" onClick={onNovoPaciente}>Cadastrar novo paciente</button>
+              <button type="button" className="outlineClinical" onClick={() => onNovoPaciente(termo)}>Cadastrar novo paciente</button>
             </p>
           ))}
           <p className="campoDica">Paciente novo? O cadastro já marca a primeira consulta, e confere o CPF antes de salvar.</p>

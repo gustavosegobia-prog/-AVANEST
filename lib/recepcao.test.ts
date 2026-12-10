@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  acoesDaConsulta, buscarPacientes, confirmacaoDaConsulta, etapaDaConsulta, indicadoresDoDia, motivoParaRecusar,
+  acoesDaConsulta, buscarPacientes, cadastroDaBusca, confirmacaoDaConsulta, etapaDaConsulta, indicadoresDoDia, motivoParaRecusar,
   proximaDataComConsultas, proximoHorarioLivre, horarioOcupado, totaisDoMes, somarDiasIso, dataPorExtenso,
   type ConsultaDaAgenda,
 } from "./recepcao.ts";
@@ -117,5 +117,37 @@ describe("datas e horários", () => {
     assert.equal(somarDiasIso("2026-12-31", 1), "2027-01-01");
     assert.equal(somarDiasIso("2026-03-01", -1), "2026-02-28");
     assert.equal(dataPorExtenso("2026-09-30"), "quarta-feira, 30/09/2026");
+  });
+});
+
+describe("cadastro novo a partir da busca sem resultado (10/12/2026)", () => {
+  it("o nome digitado vai para o Nome completo, sem espaços sobrando", () => {
+    assert.deepEqual(cadastroDaBusca("  MARIA   DE SOUZA "), { nome: "MARIA DE SOUZA" });
+    assert.deepEqual(cadastroDaBusca("joão silva"), { nome: "joão silva" });
+  });
+  it("CPF válido vai para o CPF; dez ou onze números que não são CPF, para o telefone", () => {
+    assert.deepEqual(cadastroDaBusca("529.982.247-25"), { cpf: "52998224725" });
+    assert.deepEqual(cadastroDaBusca("(44) 99988-7766"), { telefone: "44999887766" });
+    assert.deepEqual(cadastroDaBusca("4433221100"), { telefone: "4433221100" });
+  });
+  it("pedaço de número, uma letra ou nada não preenchem campo nenhum", () => {
+    assert.deepEqual(cadastroDaBusca("529.982"), {});
+    assert.deepEqual(cadastroDaBusca("a"), {});
+    assert.deepEqual(cadastroDaBusca(""), {});
+    assert.deepEqual(cadastroDaBusca(undefined), {});
+    assert.deepEqual(cadastroDaBusca("--"), {});
+  });
+  it("a tela leva o texto da busca para o cadastro, e o botão do topo abre em branco", () => {
+    const tela = readFileSync(new URL("../components/recepcao.tsx", import.meta.url), "utf8");
+    assert.match(tela, /onClick=\{\(\) => onNovoPaciente\(busca\)\}>Cadastrar novo paciente/);
+    assert.match(tela, /onClick=\{\(\) => onNovoPaciente\(termo\)\}>Cadastrar novo paciente/);
+    assert.match(tela, /data-acao="novo-paciente" onClick=\{\(\) => onNovoPaciente\(\)\}/,
+      "o botão do topo não pode passar o clique como se fosse o texto da busca");
+    const painel = readFileSync(new URL("../app/dashboard/dashboard-client.tsx", import.meta.url), "utf8");
+    assert.match(painel, /onNovoPaciente=\{\(busca\)=>\{ setDoCadastro\(cadastroDaBusca\(busca\)\); setOpen\(true\); \}\}/);
+    assert.match(painel, /onNovaAvaliacao=\{\(\)=>\{ setDoCadastro\(\{\}\); setOpen\(true\); \}\}/);
+    assert.match(painel, /name="nome" label="Nome completo" wide required autoFocus=\{!inicial\.nome\} defaultValue=\{inicial\.nome\}/);
+    assert.match(painel, /name="cpf" label="CPF"[^\n]*defaultValue=\{inicial\.cpf\}/);
+    assert.match(painel, /name="telefone"[^\n]*defaultValue=\{inicial\.telefone\}/);
   });
 });
