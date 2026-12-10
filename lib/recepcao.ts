@@ -18,6 +18,7 @@
 // separadas: confirmação é um detalhe do Agendado (o paciente disse que vem);
 // falta e cancelamento tiram a consulta do fluxo, cada um com o seu nome.
 
+import { cpfValido } from "./cpf.ts";
 import { dataLocal } from "./data-local.ts";
 
 export type StatusDaAgenda = "agendado" | "confirmado" | "presente" | "faltou" | "cancelado" | "reagendado";
@@ -204,6 +205,29 @@ export function buscarPacientes<T extends PacienteBuscavel>(pacientes: T[], term
     const nome = semAcento(p.nome);
     return procurar.every((x) => nome.includes(x));
   }).slice(0, limite);
+}
+
+export type CadastroDaBusca = { nome?: string; cpf?: string; telefone?: string };
+
+/**
+ * O que a busca sem resultado já sabe do paciente novo (10/12/2026, pedido da
+ * recepção): quem digitou "GUSTAVO SEGOBIA", não achou e tocou "Cadastrar novo
+ * paciente" não precisa digitar o nome de novo. Texto com letras vira o nome
+ * (como foi digitado, só sem espaços sobrando); um CPF válido vira o CPF; dez
+ * ou onze números que não são CPF viram o telefone. Pedaço de número (os 3
+ * primeiros do CPF, por exemplo) não preenche nada: seria um campo errado.
+ */
+export function cadastroDaBusca(termo: string | null | undefined): CadastroDaBusca {
+  const t = String(termo ?? "").replace(/\s+/g, " ").trim();
+  if (t.length < 2) return {};
+  const num = digitos(t);
+  const soNumeros = num.length > 0 && num.length === t.replace(/[\s.\-()/]/g, "").length;
+  if (soNumeros) {
+    if (cpfValido(num)) return { cpf: num };
+    if (num.length === 10 || num.length === 11) return { telefone: num };
+    return {};
+  }
+  return /\p{L}/u.test(t) ? { nome: t } : {};
 }
 
 export const formatarCPF = (cpf: string | null) => {

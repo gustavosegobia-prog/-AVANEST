@@ -125,6 +125,7 @@ import { AreaMedica } from "@/components/area-medica";
 import { Janela, useTravaDeRolagem } from "@/components/janela";
 import { ehJaExiste, mesmoPacienteSemCpf } from "@/lib/fluxo-sem-duplicado";
 import { avisoDoCpf, cpfValido } from "@/lib/cpf";
+import { cadastroDaBusca, type CadastroDaBusca } from "@/lib/recepcao";
 import { lancamentosQueOPrecoPreenche, mesmaRegra, repasseDoValor, type LancamentoSemPreco } from "@/lib/precos-do-convenio";
 import { apagarTodas } from "@/lib/evolucao/guardadas";
 import { GuardarEscalaSemInternet } from "@/components/guardar-escala-sem-internet";
@@ -482,6 +483,9 @@ export function DashboardClient({
   // A área tocada fica marcada NA HORA; a página dela chega em seguida.
   const [areaPedida, setAreaPedida] = useState<DashboardView | null>(null);
   const [open, setOpen] = useState(initialNewPatient);
+  // O que a recepção digitou na busca que não achou ninguém: o cadastro novo
+  // já abre com o nome (ou o CPF, ou o telefone) preenchido (10/12/2026).
+  const [doCadastro, setDoCadastro] = useState<CadastroDaBusca>({});
   // O tema escuro vem do aparelho (lib/tema.ts) e volta para ele a cada troca.
   const [dark, setDark] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- o localStorage só existe depois de montar
@@ -1246,7 +1250,7 @@ export function DashboardClient({
           pacientes={pacientes} avaliacoes={avaliacoes.map(a=>({...a,created_by:a.created_by??null,concluida_at:a.concluida_at??null,local_atendimento_id:a.local_atendimento_id??null}))}
           agendamentos={agendamentos} locais={locais} localAtivo={localAtivo}
           ocupado={busy} erro={error} falhasDeCarga={falhasDeCarga}
-          onNovaAvaliacao={()=>setOpen(true)}
+          onNovaAvaliacao={()=>{ setDoCadastro({}); setOpen(true); }}
           onAbrirAvaliacao={(pac,ag,av)=>void openAssessment(pac,ag,av)}
           onRecarregar={()=>router.refresh()} edicaoNova={edicaoNaoLida} />
       ) : view === "plantoes" ? (
@@ -1310,7 +1314,7 @@ export function DashboardClient({
         <RecepcaoView perfilId={perfil.id} institutionId={perfil.institution_id}
           podeReceber={(()=>{ const m=modulosDaOrganizacao(organizacao?.modulos); return m===null||m.includes("financeiro"); })()}
           pacientes={pacientes} agendamentos={agendamentos} erroExterno={open ? "" : error}
-          onNovoPaciente={()=>setOpen(true)} onAtualizar={()=>router.refresh()} />
+          onNovoPaciente={(busca)=>{ setDoCadastro(cadastroDaBusca(busca)); setOpen(true); }} onAtualizar={()=>router.refresh()} />
       ) : view==="financeiro" && (!veFinanceiroDaClinica || (!contaIndividual && ambiente==="meu")) ? (
         // Meu financeiro: o único de quem não administra o do grupo, ou o que
         // quem administra escolheu na entrada.
@@ -1446,7 +1450,7 @@ export function DashboardClient({
       {/* A lista sem preço junta com a de preços: quem tem Financeiro recebe as
           duas, a recepção recebe só a primeira — e as duas dizem o mesmo sobre
           quais convênios existem e quais estão desativados. */}
-      {open && <PatientModal busy={busy} error={error}
+      {open && <PatientModal busy={busy} error={error} inicial={doCadastro}
         duplicado={duplicadoNoCadastro ? { nome: duplicadoNoCadastro.nome } : null}
         onAgendarDuplicado={()=>void agendarParaCadastrado()}
         onCpfMudou={()=>{ setDuplicadoNoCadastro(null); setError(""); }}
@@ -3635,7 +3639,9 @@ function Variacao({atual,anterior,oculto}:{atual:number;anterior:number;oculto:b
     {subiu?"▲":"▼"} {Math.abs(pct).toFixed(0)}% vs. mês anterior
   </em>;
 }
-function PatientModal({ busy, error, duplicado = null, onAgendarDuplicado, onCpfMudou, medicoPadrao = null, convenios, onClose, onSubmit }: { busy:boolean; error:string; duplicado?:{nome:string}|null; onAgendarDuplicado?:()=>void; onCpfMudou?:()=>void; medicoPadrao?:string|null; convenios:string[]; onClose:()=>void; onSubmit:(e:FormEvent<HTMLFormElement>)=>void }) {
+/** `inicial`: o que a busca da recepção já sabia (nome, CPF ou telefone). */
+type PropsDoCadastro = { busy:boolean; error:string; inicial?:CadastroDaBusca; duplicado?:{nome:string}|null; onAgendarDuplicado?:()=>void; onCpfMudou?:()=>void; medicoPadrao?:string|null; convenios:string[]; onClose:()=>void; onSubmit:(e:FormEvent<HTMLFormElement>)=>void };
+function PatientModal({ busy, error, inicial = {}, duplicado = null, onAgendarDuplicado, onCpfMudou, medicoPadrao = null, convenios, onClose, onSubmit }: PropsDoCadastro) {
   const [convenio,setConvenio]=useState<string>(PRIVATE_PAY_CONVENIO);
   // PIX primeiro porque é o que mais se usa no balcão hoje.
   const [metodoParticular,setMetodoParticular]=useState("PIX");
@@ -3668,8 +3674,10 @@ function PatientModal({ busy, error, duplicado = null, onAgendarDuplicado, onCpf
         <fieldset className="modalGrupo">
           <legend>Dados do paciente</legend>
           <div className="patientFormGrid">
-            <Field name="nome" label="Nome completo" wide required autoFocus/>
-            <Field name="cpf" label="CPF" required mask="cpf" inputMode="numeric"/>
+            {/* Com o nome vindo da busca, o cursor já vai para o CPF, o
+                próximo obrigatório. */}
+            <Field name="nome" label="Nome completo" wide required autoFocus={!inicial.nome} defaultValue={inicial.nome}/>
+            <Field name="cpf" label="CPF" required mask="cpf" inputMode="numeric" autoFocus={Boolean(inicial.nome)} defaultValue={inicial.cpf}/>
             <Field name="rg" label="RG"/>
             <CamposIdade/>
             <SelectField name="sexo" label="Sexo" options={["Feminino","Masculino","Outro","Não informado"]}/>
@@ -3679,7 +3687,7 @@ function PatientModal({ busy, error, duplicado = null, onAgendarDuplicado, onCpf
         <fieldset className="modalGrupo">
           <legend>Contato e endereço</legend>
           <div className="patientFormGrid">
-            <Field name="telefone" label="Telefone / WhatsApp" mask="telefone" inputMode="numeric" span2/>
+            <Field name="telefone" label="Telefone / WhatsApp" mask="telefone" inputMode="numeric" span2 defaultValue={inicial.telefone}/>
             <Field name="email" label="E-mail" type="email" span2/>
             {/* O CEP vem antes do endereço: com os 8 números, ele mesmo
                 preenche rua, bairro, cidade e UF (10/12/2026). */}
@@ -3833,7 +3841,7 @@ function CamposIdade({nascimento:inicial="",idade:idadeInicial=""}:{nascimento?:
 function Field({name,label,type="text",wide=false,span2=false,required=false,defaultValue,autoComplete,mask,inputMode,autoFocus,placeholder}:{name:string;label:string;type?:string;wide?:boolean;span2?:boolean;required?:boolean;defaultValue?:string;autoComplete?:string;mask?:keyof typeof MASCARAS;inputMode?:"numeric"|"text";autoFocus?:boolean;placeholder?:string}) {
   // Campo com máscara é controlado: o valor exibido é sempre o formatado,
   // sem depender de reescrever o valor dentro do evento.
-  const [valor,setValor]=useState(defaultValue??"");
+  const [valor,setValor]=useState(()=>mask&&defaultValue?MASCARAS[mask](defaultValue):(defaultValue??""));
   const comum={name,type,required,autoComplete,inputMode,autoFocus,placeholder};
   // CPF com os 11 números e os dígitos que não conferem: o aviso aparece na
   // hora, embaixo do campo, antes de salvar (28/11/2026).
