@@ -50,7 +50,7 @@ test("os gráficos na Visão geral só aparecem com alguma configuração ou mov
   const bloco = tela.slice(i, fim > i ? fim : i + 2500);
   assert.match(
     bloco,
-    /\(convenioValores\.length>0\|\|financeiro\.length>0\|\|despesas\.length>0\|\|\(producaoDaReceita\?\.length\?\?0\)>0\)&&<>\s*\n\s*<GraficosFinanceiro/,
+    /\(convenioValores\.length>0\|\|financeiro\.length>0\|\|despesas\.length>0\|\|\(producaoDaReceita\?\.length\?\?0\)>0\)&&\s*<details className="finRecolhido">[\s\S]{0,200}<GraficosFinanceiro/,
     "os gráficos deixaram de checar se há configuração ou movimento antes de aparecer",
   );
 });

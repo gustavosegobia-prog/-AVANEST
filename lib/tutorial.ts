@@ -115,15 +115,9 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
   ] : [
     {
       area: "financeiro",
-      alvo: '[data-secao="minhaproducao"]',
-      titulo: "Minha produção",
-      texto: "Financeiro → Meu financeiro → Minha produção. Seus plantões e procedimentos por hospital: toque no hospital para ver cada um. Para anotar uma anestesia, use + Novo lançamento. Tudo é só seu até você marcar os itens e tocar em Enviar ao grupo; o grupo confere e aprova ou devolve com o motivo. Quando o dinheiro cair, marque e toque em Registrar recebimento: o item passa a Recebido. Exportar relatório baixa a planilha do mês em Excel.",
-    },
-    {
-      area: "financeiro",
       alvo: '[data-secao="meufinanceiro"]',
       titulo: "Meu financeiro",
-      texto: "Financeiro → Meu financeiro → Resumo. O que fazer agora, quanto você recebeu, quanto falta receber, o que está previsto na escala e o que está em atraso. Toque num número para ver os itens que o somam. Os plantões não precisam ser enviados: quem monta a escala já sabe de quem é cada um.",
+      texto: "Financeiro → Meu financeiro → Resumo. No alto, quanto você recebeu, quanto falta receber, o previsto na escala e o que está em atraso; toque num número para ver os itens que o somam. No centro, a produção do mês por hospital: toque no hospital para ver cada item. Para anotar uma anestesia, use + Novo lançamento. Tudo é só seu até você marcar os itens e tocar em Enviar ao grupo; o grupo confere e aprova ou devolve com o motivo. Quando o dinheiro cair, marque e toque em Registrar recebimento: o item passa a Recebido. Exportar relatório baixa a planilha do mês em Excel. Os plantões não precisam ser enviados: quem monta a escala já sabe de quem é cada um.",
     },
   ];
 

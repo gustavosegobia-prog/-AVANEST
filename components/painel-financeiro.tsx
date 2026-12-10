@@ -42,8 +42,10 @@ const HORA = new Intl.DateTimeFormat("pt-BR", {
  * do navegador saírem iguais.
  */
 export function ContextoDaCompetencia({
-  organizacao, competencia, estado, carregadoEm, onAtualizar, hospital = null,
+  organizacao, competencia, estado, carregadoEm, onAtualizar, hospital = null, mostrarMes = true,
 }: {
+  /** Com o seletor de mês ao lado, o mês não se repete aqui (10/12/2026). */
+  mostrarMes?: boolean;
   organizacao: string | null;
   /** O hospital do filtro do cabeçalho (09/12/2026); sem filtro, "Todos". */
   hospital?: string | null;
@@ -63,7 +65,7 @@ export function ContextoDaCompetencia({
     <div className="pfContexto" aria-label="Contexto dos números">
       {organizacao && <span className="pfContextoItem"><small>Organização</small><b>{organizacao}</b></span>}
       <span className="pfContextoItem"><small>{hospital ? "Hospital" : "Hospitais"}</small><b>{hospital || "Todos"}</b></span>
-      <span className="pfContextoItem"><small>Mês de referência</small><b>{nomeDaCompetencia(competencia)}</b></span>
+      {mostrarMes && <span className="pfContextoItem"><small>Mês de referência</small><b>{nomeDaCompetencia(competencia)}</b></span>}
       <span className={`pfSituacao ${situacao.classe}`}>{situacao.texto}</span>
       {carregadoEm && (
         <span className="pfAtualizado">
@@ -138,7 +140,7 @@ export function AtencaoHoje({
     return (
       <section className="pfCartao pfAtencaoVazia" aria-label="Atenção hoje">
         <Icone nome="confirmado" tamanho={18} />
-        <span><strong>Tudo em dia.</strong> Nenhuma pendência nas contas, notas ou fechamento.</span>
+        <span><strong>Nenhuma pendência</strong> nas contas, notas ou fechamento.</span>
       </section>
     );
   }

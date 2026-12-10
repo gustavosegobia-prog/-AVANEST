@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icone } from "@/components/icone";
 import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
@@ -87,6 +87,66 @@ export function TabelaPorHospital({ linhas, colunas, aberto, onAlternar, conteud
   );
 }
 
+export type AcaoDoMenu = { rotulo: string; onClick: () => void; perigo?: boolean };
+
+/**
+ * O menu "⋯" de cada lançamento: as ações menos usadas ficam aqui, e não
+ * espalhadas pela linha. Posição fixa, calculada do botão, para escapar do
+ * painel que corta o que passa da borda.
+ */
+export function MenuDoItem({ rotulo, acoes }: { rotulo: string; acoes: AcaoDoMenu[] }) {
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pos) return;
+    const fechar = () => setPos(null);
+    const fora = (e: PointerEvent) => {
+      if (!menu.current?.contains(e.target as Node) && !botao.current?.contains(e.target as Node)) fechar();
+    };
+    const teclas = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { fechar(); botao.current?.focus(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const itens = [...(menu.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+      const i = itens.indexOf(document.activeElement as HTMLButtonElement);
+      itens[(i + (e.key === "ArrowDown" ? 1 : -1) + itens.length) % itens.length]?.focus();
+      e.preventDefault();
+    };
+    document.addEventListener("pointerdown", fora);
+    document.addEventListener("keydown", teclas);
+    window.addEventListener("scroll", fechar, true);
+    window.addEventListener("resize", fechar);
+    menu.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    return () => {
+      document.removeEventListener("pointerdown", fora);
+      document.removeEventListener("keydown", teclas);
+      window.removeEventListener("scroll", fechar, true);
+      window.removeEventListener("resize", fechar);
+    };
+  }, [pos]);
+  if (!acoes.length) return <span className="finMenuVazio" aria-hidden="true" />;
+  return (
+    <>
+      <button ref={botao} type="button" className="finMenuBotao" aria-haspopup="menu" aria-expanded={Boolean(pos)} aria-label={rotulo}
+        onClick={() => {
+          if (pos) { setPos(null); return; }
+          const r = botao.current!.getBoundingClientRect();
+          setPos({ top: Math.min(r.bottom + 4, window.innerHeight - 48 * acoes.length - 16), right: Math.max(8, window.innerWidth - r.right) });
+        }}>
+        <Icone nome="pontos" tamanho={18} />
+      </button>
+      {pos && (
+        <div ref={menu} className="finMenuLista" role="menu" style={{ top: pos.top, right: pos.right }}>
+          {acoes.map((a) => (
+            <button key={a.rotulo} type="button" role="menuitem" className={a.perigo ? "perigo" : undefined}
+              onClick={() => { setPos(null); a.onClick(); }}>{a.rotulo}</button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Uma linha de item: marca, data, o que foi, quanto e em que pé está. */
 function LinhaDoItem({ i, hoje, marcado, onMarcar, selecionavel, acoes }: {
   i: ItemPessoal; hoje: string; marcado: boolean; onMarcar: () => void; selecionavel: boolean; acoes?: ReactNode;
@@ -111,13 +171,13 @@ function LinhaDoItem({ i, hoje, marcado, onMarcar, selecionavel, acoes }: {
       </span>
       <span className="finItemSelos"><SeloFinanceiro i={i} hoje={hoje} /><SeloDoEnvio i={i} /></span>
       <span className="finItemValor num">{i.valor > 0 ? mascara(dinheiro(i.valor)) : "—"}</span>
-      {acoes && <span className="finItemAcoes">{acoes}</span>}
+      {acoes !== undefined && <span className="finItemAcoes">{acoes}</span>}
     </li>
   );
 }
 
 /** Valor que faltava, direto na linha. */
-function InformarValor({ i, onFeito }: { i: ItemPessoal; onFeito: (erro: string) => void }) {
+function InformarValor({ i, onFeito, onCancelar }: { i: ItemPessoal; onFeito: (erro: string) => void; onCancelar: () => void }) {
   const [texto, setTexto] = useState("");
   const [ocupado, setOcupado] = useState(false);
   return (
@@ -129,9 +189,10 @@ function InformarValor({ i, onFeito }: { i: ItemPessoal; onFeito: (erro: string)
       onFeito(await informarValor(i, v));
       setOcupado(false);
     }}>
-      <input inputMode="decimal" placeholder="R$ 0,00" value={texto} onChange={(e) => setTexto(e.target.value)}
+      <input inputMode="decimal" placeholder="R$ 0,00" value={texto} onChange={(e) => setTexto(e.target.value)} autoFocus
         aria-label={`Valor de ${i.titulo} de ${dataCurta(i.data)}`} />
       <button type="submit" className="outlineClinical compacto" disabled={ocupado || !texto.trim()}>Salvar</button>
+      <button type="button" className="finLink" onClick={onCancelar}>Cancelar</button>
     </form>
   );
 }
@@ -150,8 +211,10 @@ export type FiltroInicial = { situacao?: SituacaoFinanceira | "sem_valor" | ""; 
  * Minha produção e Recebimentos: a mesma lista por hospital, com caixas de
  * seleção. A barra de ações só aparece depois de escolher.
  */
-export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, institutionId, onMudou, onIrEnvios, filtroInicial }: {
+export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, institutionId, onMudou, onIrEnvios, filtroInicial, titulo }: {
   modo: ModoDaLista;
+  /** O título da tabela, no alto do painel. */
+  titulo?: string;
   itens: ItemPessoal[];
   mes: string;
   hoje: string;
@@ -168,7 +231,10 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
   const [situacao, setSituacao] = useState<SituacaoFinanceira | "sem_valor" | "">(filtroInicial?.situacao ?? "");
   const [envio, setEnvio] = useState<PassoDoEnvio | "">("");
   const [vista, setVista] = useState<"aberto" | "atraso" | "recebidos">(filtroInicial?.vista ?? "aberto");
-  const [maisFiltros, setMaisFiltros] = useState(Boolean(filtroInicial?.situacao));
+  const [maisFiltros, setMaisFiltros] = useState(false);
+  // O lançamento escolhido pelo menu "⋯": a janela age só nele, sem mexer na seleção.
+  const [unico, setUnico] = useState<ItemPessoal | null>(null);
+  const [editandoValor, setEditandoValor] = useState<string | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [recado, setRecado] = useState<{ texto: string; erro?: boolean; envios?: boolean } | null>(null);
@@ -188,11 +254,14 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
   const linhas = porHospital(visiveis, hoje);
   // A seleção vale só para o que está na tela: trocar de filtro não deixa
   // escolhido o que sumiu dela.
-  const escolhidos = visiveis.filter((i) => marcados.has(i.chave));
+  const marcadosNaTela = visiveis.filter((i) => marcados.has(i.chave));
+  const escolhidos = unico ? [unico] : marcadosNaTela;
   const paraEnviar = escolhidos.filter(vaiAoGrupo);
   const paraRetirar = escolhidos.filter(saiDoGrupo);
   const paraReceber = escolhidos.filter(podeReceber);
   const paraNota = escolhidos.filter(podeEmitirNota);
+  const abrirParaUm = (i: ItemPessoal, acao: "enviar" | "retirar" | "receber" | "nota") => { setUnico(i); setDia(hoje); setConfirmar(acao); };
+  const fecharJanela = () => { setConfirmar(null); setUnico(null); };
   const alternar = (chave: string) => setMarcados((m) => { const n = new Set(m); if (n.has(chave)) n.delete(chave); else n.add(chave); return n; });
   const marcarTodos = (lista: ItemPessoal[], sim: boolean) => setMarcados((m) => {
     const n = new Set(m);
@@ -220,7 +289,7 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
     }
     setOcupado(false);
     setRecado(erro ? { texto: `Não foi possível agora: ${erro}`, erro: true } : { texto, envios: confirmar === "enviar" });
-    if (!erro) { setMarcados(new Set()); setConfirmar(null); onMudou(); }
+    if (!erro) { if (!unico) setMarcados(new Set()); fecharJanela(); onMudou(); }
   }
 
   async function acaoNaLinha(feito: Promise<string>, ok: string) {
@@ -231,22 +300,38 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
 
   const colunas: Coluna[] = modo === "producao"
     ? [
-      { rotulo: "Realizado — a receber", valor: (l) => l.aReceber, classe: "finAmbar" },
-      { rotulo: "Previsto", valor: (l) => l.previsto },
-      { rotulo: "Recebido", valor: (l) => l.recebido, classe: "finVerde" },
+      { rotulo: "Realizado — a receber", valor: (l) => l.aReceber },
+      // O previsto se distingue pelo nome da coluna e pelo traço mais leve, não só pela cor.
+      { rotulo: "Previsto", valor: (l) => l.previsto, classe: "finPrevisto" },
+      { rotulo: "Recebido", valor: (l) => l.recebido },
     ]
     : vista === "recebidos"
-      ? [{ rotulo: "Recebido no mês", valor: (l) => l.recebido, classe: "finVerde" }]
+      ? [{ rotulo: "Recebido no mês", valor: (l) => l.recebido }]
       : [
-        { rotulo: "A receber", valor: (l) => l.aReceber, classe: "finAmbar" },
+        { rotulo: "A receber", valor: (l) => l.aReceber },
         { rotulo: "Em atraso", valor: (l) => l.atrasado, classe: "finVermelho" },
       ];
 
-  const totalEscolhido = somar(escolhidos);
+  const totalEscolhido = somar(marcadosNaTela);
   const filtrosAtivos = [situacao, envio].filter(Boolean).length;
+  const totalVisivel = modo === "producao" || vista === "recebidos" ? somar(visiveis, (i) => (vista === "recebidos" ? i.recebido : i.valor)) : somar(visiveis, saldoDe);
+  const acoesDo = (i: ItemPessoal): AcaoDoMenu[] => [
+    ...(i.semValor && i.doMedico && i.situacao !== "sem_cobranca" && i.situacao !== "glosado" ? [{ rotulo: "Informar valor", onClick: () => setEditandoValor(i.chave) }] : []),
+    ...(podeReceber(i) ? [{ rotulo: "Registrar recebimento", onClick: () => abrirParaUm(i, "receber") }] : []),
+    ...(podeEmitirNota(i) ? [{ rotulo: "Registrar nota fiscal", onClick: () => abrirParaUm(i, "nota") }] : []),
+    ...(vaiAoGrupo(i) && nomeDoGrupo ? [{ rotulo: "Enviar ao grupo", onClick: () => abrirParaUm(i, "enviar") }] : []),
+    ...(saiDoGrupo(i) ? [{ rotulo: "Retirar do grupo", onClick: () => abrirParaUm(i, "retirar") }] : []),
+    ...(i.situacao === "recebido" && i.doMedico ? [{ rotulo: "Desfazer recebimento", onClick: () => void acaoNaLinha(desfazerRecebimento(i), "Recebimento desfeito.") }] : []),
+    ...(i.origem === "lancamento" && i.situacao !== "recebido" && (i.envio === null || i.envio === "nao_enviado" || i.envio === "devolvido")
+      ? [{ rotulo: i.envio === null || i.envio === "nao_enviado" ? "Apagar lançamento" : "Cancelar lançamento", perigo: true, onClick: () => {
+        const nunca = i.envio === null || i.envio === "nao_enviado";
+        if (window.confirm(nunca ? "Apagar este lançamento? Ele nunca foi ao grupo." : "Cancelar este lançamento?")) void acaoNaLinha(apagarOuCancelar(i), nunca ? "Lançamento apagado." : "Lançamento cancelado.");
+      } }] : []),
+  ];
 
   return (
-    <section className="clinicalPanel finLista" aria-label={modo === "producao" ? "Minha produção por hospital" : "Recebimentos por hospital"}>
+    <section className="clinicalPanel finLista" aria-label={titulo ?? (modo === "producao" ? "Minha produção por hospital" : "Recebimentos por hospital")}>
+      {titulo && <div className="panelTitle finListaCab"><h2>{titulo}</h2></div>}
       <div className="finListaTopo">
         {modo === "recebimentos" ? (
           <div className="finSegmento" role="group" aria-label="O que mostrar">
@@ -268,19 +353,20 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
                 <option value="">Todos</option>{hospitais.map((h) => <option key={h} value={h}>{h}</option>)}
               </select></label>
           )}
-          {modo === "producao" && (
-            <button type="button" className="outlineClinical compacto" aria-expanded={maisFiltros} onClick={() => setMaisFiltros((m) => !m)}>
-              Mais filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
+          {modo === "producao" && <>
+            <label className="finFiltroCampo"><span>Situação</span>
+              <select value={situacao} onChange={(e) => setSituacao(e.target.value as typeof situacao)}>
+                <option value="">Todas</option>{SITUACOES.map(([id, r]) => <option key={id} value={id}>{r}</option>)}
+              </select></label>
+            <button type="button" className="finLink finMaisFiltrosBotao" aria-expanded={maisFiltros} onClick={() => setMaisFiltros((m) => !m)}>
+              Mais filtros{envio ? " (1)" : ""}
             </button>
-          )}
+          </>}
         </div>
+        <span className="finListaTotal" aria-live="polite">{visiveis.length} {visiveis.length === 1 ? "item" : "itens"} · {mascara(dinheiro(totalVisivel))}</span>
       </div>
       {modo === "producao" && maisFiltros && (
         <div className="finListaFiltros finMaisFiltros">
-          <label className="finFiltroCampo"><span>Situação</span>
-            <select value={situacao} onChange={(e) => setSituacao(e.target.value as typeof situacao)}>
-              <option value="">Todas</option>{SITUACOES.map(([id, r]) => <option key={id} value={id}>{r}</option>)}
-            </select></label>
           <label className="finFiltroCampo"><span>Envio ao grupo</span>
             <select value={envio} onChange={(e) => setEnvio(e.target.value as typeof envio)}>
               <option value="">Todos</option>{PASSOS.map((p) => <option key={p} value={p}>{ROTULO_DO_PASSO[p]}</option>)}
@@ -321,29 +407,19 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
             <ul className="finItens">
               {l.itens.map((i) => (
                 <LinhaDoItem key={i.chave} i={i} hoje={hoje} selecionavel marcado={marcados.has(i.chave)} onMarcar={() => alternar(i.chave)}
-                  acoes={<>
-                    {i.semValor && i.doMedico && i.situacao !== "sem_cobranca" && i.situacao !== "glosado" && (
-                      <InformarValor i={i} onFeito={(e) => { if (e) setRecado({ texto: e, erro: true }); else { setRecado({ texto: "Valor salvo." }); onMudou(); } }} />
-                    )}
-                    {i.situacao === "recebido" && i.doMedico && (
-                      <button type="button" className="finLink" onClick={() => void acaoNaLinha(desfazerRecebimento(i), "Recebimento desfeito.")}>Desfazer recebimento</button>
-                    )}
-                    {i.origem === "lancamento" && i.situacao !== "recebido" && (i.envio === null || i.envio === "nao_enviado" || i.envio === "devolvido") && (
-                      <button type="button" className="finLink perigo" onClick={() => {
-                        const nunca = i.envio === null || i.envio === "nao_enviado";
-                        if (window.confirm(nunca ? "Apagar este lançamento? Ele nunca foi ao grupo." : "Cancelar este lançamento?")) void acaoNaLinha(apagarOuCancelar(i), nunca ? "Lançamento apagado." : "Lançamento cancelado.");
-                      }}>{i.envio === null || i.envio === "nao_enviado" ? "Apagar" : "Cancelar"}</button>
-                    )}
-                  </>} />
+                  acoes={editandoValor === i.chave
+                    ? <InformarValor i={i} onCancelar={() => setEditandoValor(null)}
+                      onFeito={(e) => { if (e) setRecado({ texto: e, erro: true }); else { setEditandoValor(null); setRecado({ texto: "Valor salvo." }); onMudou(); } }} />
+                    : <MenuDoItem rotulo={`Ações de ${i.titulo} de ${dataCurta(i.data)}`} acoes={acoesDo(i)} />} />
               ))}
             </ul>
           </>;
         }} />
 
-      {escolhidos.length > 0 && (
+      {marcadosNaTela.length > 0 && (
         <div className="finBarra" role="region" aria-label="Itens selecionados">
           <span className="finBarraResumo">
-            <strong>{escolhidos.length} {escolhidos.length === 1 ? "lançamento selecionado" : "lançamentos selecionados"}</strong>
+            <strong>{marcadosNaTela.length} {marcadosNaTela.length === 1 ? "lançamento selecionado" : "lançamentos selecionados"}</strong>
             <span>{mascara(dinheiro(totalEscolhido))}</span>
             <button type="button" className="finLink finBarraLimpar" onClick={() => setMarcados(new Set())}>Limpar</button>
           </span>
@@ -356,13 +432,14 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
               </button>
             )}
             {paraEnviar.length > 0 && nomeDoGrupo && (
-              <button type="button" className="primaryClinical" onClick={() => setConfirmar("enviar")}>Enviar ao grupo ({paraEnviar.length})</button>
+              // Uma ação principal por tela: enviar em Minha produção, receber em Recebimentos.
+              <button type="button" className={modo === "producao" ? "primaryClinical" : "outlineClinical"} onClick={() => setConfirmar("enviar")}>Enviar ao grupo ({paraEnviar.length})</button>
             )}
           </span>
         </div>
       )}
 
-      <Dialogo aberto={confirmar !== null} onFechar={() => setConfirmar(null)}
+      <Dialogo aberto={confirmar !== null} onFechar={fecharJanela}
         titulo={confirmar === "enviar" ? "Enviar ao grupo" : confirmar === "retirar" ? "Retirar do grupo"
           : confirmar === "receber" ? "Registrar recebimento" : "Registrar nota fiscal"}
         descricao={confirmar === "enviar" ? <>Destino: <strong>Financeiro do grupo — {nomeDoGrupo}</strong>. O grupo confere e aprova ou devolve com o motivo.</>
@@ -370,7 +447,7 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
             : confirmar === "receber" ? "Marque o dia em que o dinheiro caiu na conta."
               : "Marque o dia em que a nota saiu. O valor continua a receber até você registrar o recebimento."}
         rodape={<>
-          <button type="button" className="outlineClinical" onClick={() => setConfirmar(null)}>Voltar</button>
+          <button type="button" className="outlineClinical" onClick={fecharJanela}>Voltar</button>
           <button type="button" className="primaryClinical" disabled={ocupado} onClick={() => void executar()}>
             {ocupado ? "Salvando…" : confirmar === "enviar" ? `Enviar ${paraEnviar.length}` : confirmar === "retirar" ? `Retirar ${paraRetirar.length}`
               : confirmar === "receber" ? "Registrar recebimento" : "Registrar nota fiscal"}

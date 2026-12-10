@@ -487,8 +487,10 @@ a,button,input,select,textarea,label,summary,[role=button]{touch-action:manipula
    dentro de .queueAcoes, junto com "Desmarcar" e "Excluir" — seis filhos
    soltos numa grade de cinco colunas devolveriam a fila em escada. */
 .alertItem{width:100%;border-top:0;border-left:0;background:#fff;text-align:left;font:inherit;cursor:pointer}.alertItem:disabled{cursor:default}.alertItem:not(:disabled):hover{background:#f6f9fb}.alertItem:focus-visible{outline:3px solid var(--cor-marca);outline-offset:-3px}
+.financeHeadingActions{display:flex;align-items:flex-end;gap:12px;flex-wrap:nowrap;flex:0 0 auto}.financeHeadingActions button{height:44px}
 /* Mesma regra da barra da Produção: o mês sai do navegador, e quem o põe em
    maiúsculo é o CSS. */
+.financeHeadingActions input[type=month]{text-transform:uppercase}
 /* A rolagem desce para a caixa de dentro. A de fora só tem o raio e o corte —
    é ela que apara a barra de rolagem no canto.
    E a caixa que rola não pode ter recuo próprio. O cabeçalho é `sticky` com
@@ -506,7 +508,7 @@ a,button,input,select,textarea,label,summary,[role=button]{touch-action:manipula
    `grid-column:2` de lá, que tem 0,2,0, e o "✓ Presente" voltava para a coluna
    da hora, espremido em 62px e cortado. Medido entre 900 e 700px. */}
 @media(max-width:1120px){.adminInvite form{grid-template-columns:1fr 1fr}.adminUserRow{grid-template-columns:1fr 1fr 1fr}.adminUserRow>button{height:44px}}
-@media(max-width:700px){.adminInvite form,.adminUserRow{grid-template-columns:1fr}}
+@media(max-width:700px){.financeHeadingActions{width:100%}.adminInvite form,.adminUserRow{grid-template-columns:1fr}}
 
 /* O buraco entre o título e a Competência. `flex:1 1 320px` foi escrito para
    a barra em linha, onde 320px é a largura mínima do bloco de texto. Quando a
@@ -517,6 +519,11 @@ a,button,input,select,textarea,label,summary,[role=button]{touch-action:manipula
    E as ações passam a quebrar: em 360px, "Competência", "Exportar CSV" e
    "Configurar valores das consultas" numa linha só saíam pela direita da
    tela. */
+@media(max-width:700px){
+  .financeHeadingActions{flex-wrap:wrap}
+  .financeHeadingActions>label{flex:1 1 100%}
+  .financeHeadingActions>button{flex:1 1 auto}
+}
 
 /* Identidade AVANEST: monograma A aberto em azul e verde */
 .avnMark{width:58px;height:58px;border:0;border-radius:0;display:grid;place-items:center;flex:0 0 auto}
@@ -3157,6 +3164,10 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* No celular, o olho de esconder números vai para a mesma linha da
    competência, em vez de ocupar uma linha sozinho antes dos números; e os
    quatro cartões ficam mais baixos, para "Atenção hoje" aparecer antes. */
+@media(max-width:700px){
+  .financeHeadingActions>label{order:0;flex:1 1 calc(100% - 56px)}
+  .financeHeadingActions>button:not(.plantaoOlho){order:2}
+}
 /* Entre celular e tela larga a análise cabe em duas colunas: o terceiro
    cartão (Situação dos atendimentos) ocupa a linha inteira, em vez de ficar
    sozinho ao lado de meio cartão vazio. */
@@ -4359,6 +4370,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 
 /* Financeiro: as ações do topo (competência, exportar, configurar, olho)
    quebram linha quando não cabem — no tablet o olho passava da margem. */
+.financeHeadingActions{flex-wrap:wrap;flex:0 1 auto;justify-content:flex-end}
 /* No celular, os quatro números em 2×2: metade da altura, e o resto do
    financeiro aparece antes. Só abaixo de 340px voltam a um por linha. */
 
@@ -4703,15 +4715,28 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
    Verde é recebido, âmbar é pendente, vermelho é atraso ou erro; a cor sempre
    acompanha um rótulo. Valores em colunas, à direita, em algarismos tabulares. */
 .num{text-align:right;font-variant-numeric:tabular-nums}
+.finVerde{color:var(--cor-sucesso)!important}
 
 /* Cabeçalho: o ambiente, o título, e as ações do mês num bloco só. */
+.finCabecalho{align-items:flex-end;row-gap:16px}
+.finTituloAmbiente{display:grid;gap:4px;min-width:0}
+.finAmbienteEtiqueta{display:inline-flex;align-items:center;gap:6px;justify-self:start;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--cor-marca)}
+.finCabecalhoAcoes{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.finCabecalhoBotoes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.finCabecalhoBotoes button{display:inline-flex;align-items:center;gap:7px;height:44px}
 
 /* O mês de referência: setas de um toque e a grade do ano. */
 
 /* Pendências: só o que pede ação, com o número e o botão. */
+.finPendenciasObj{display:grid;gap:8px;margin:20px 0 0}
+.finPendencia{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:10px 14px 10px 10px;
+  border:1px solid var(--cor-borda);border-left:4px solid var(--cor-atencao);border-radius:var(--raio-2);background:var(--cor-superficie)}
+.finPendencia.perigo{border-left-color:var(--cor-perigo)}
 
 /* Os quatro números pessoais usam os cartões do grupo (.pfKpi). */
 /* O escopo ("neste mês", "todo o histórico") embaixo do nome, sem espremer o rótulo. */
+.finEscopo{font-style:normal;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.04em;color:var(--cor-tinta-fraca);white-space:nowrap}
+.finKpiConta{margin-top:4px;font-weight:700;color:var(--cor-marca)!important}
 
 /* As listas: topo com filtros, tabela por hospital, itens. */
 
@@ -4734,9 +4759,50 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
 /* O que fica recolhido até ser pedido. */
 
 /* Grupo: a fila de conferência, as fontes e os repasses. */
+
+@media(max-width:980px){
+  .finCabecalhoAcoes{justify-content:flex-start}
+}
 /* No celular: cada hospital vira um cartão que abre ao toque, as ações do
    cabeçalho ocupam a linha toda e a barra de seleção fica presa embaixo. */
 @media(max-width:680px){
+  .finCabecalhoAcoes,.finCabecalhoBotoes{width:100%}
+  .finCabecalhoBotoes .primaryClinical{flex:1 1 100%;justify-content:center;order:-1}
+  .finPendencia{gap:10px;padding:8px 8px 8px 8px}
   /* A barra presa embaixo não pode cobrir os últimos itens da lista. */
 }
 /* "realizado há N dias" (10/12/2026): âmbar enquanto espera, vermelho no atraso. */
+
+/* ── Financeiro sóbrio (10/12/2026, pedido do dono) ─────────────────────────
+   Aparência de software de gestão: fundo neutro, bordas finas, cantos de
+   10px, uma família (Outfit) com três pesos, cor forte só na ação principal e
+   no que pede atenção. Ordem de cada ambiente: cabeçalho compacto, a linha dos
+   números, os filtros, a tabela no centro, pendências e análises embaixo. */
+
+/* Cabeçalho compacto: título, mês e uma ação principal. */
+/* A linha de contexto do grupo: texto pequeno, sem etiquetas em caixa alta. */
+
+/* Menu lateral compacto, sem caixa em volta. */
+
+/* Painéis: bordas finas, sem sombra. */
+
+/* A linha dos números: quatro valores lado a lado, uma borda só. */
+
+/* A barra de filtros, numa linha acima da tabela. */
+
+/* A tabela: linhas confortáveis, divisórias finas, valores à direita. */
+
+/* Situações: um ponto e o rótulo, sem pílulas coloridas. Cheio é realizado;
+   vazado é previsto ou sem cobrança — a diferença não depende só da cor. */
+
+/* O menu "⋯" de cada lançamento. */
+
+/* A barra de seleção: clara, presa embaixo, com a ação principal à direita. */
+
+/* Pendências e análises: abaixo da tabela, discretas. */
+
+/* A entrada: dois blocos discretos. */
+@media(max-width:680px){
+  /* Celular: o que foi e o valor na primeira linha; a data e a situação
+     embaixo; o menu "⋯" à direita. */
+}

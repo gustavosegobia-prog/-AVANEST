@@ -143,8 +143,9 @@ test("etapa que manda ir a outro lugar diz o CAMINHO", () => {
   // silêncio e a etapa vira um texto solto. Quando não dá para apontar, o
   // texto tem de escrever o caminho — "Financeiro → Valores por convênio" —
   // em vez de só nomear a área.
+  // "Minha produção" virou a tabela do Resumo do Meu financeiro (10/12/2026).
   const comCaminho = ["Convites", "Locais de atendimento",
-    "Trocas de plantão", "Minha produção", "Meu financeiro"];
+    "Trocas de plantão", "Meu financeiro"];
   const etapas = passosDoTutorial(tudo);
   for (const titulo of comCaminho) {
     const etapa = etapas.find((e) => e.titulo === titulo);

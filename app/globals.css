@@ -9774,3 +9774,231 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .finDias,.mfDias{font-size:12px!important;font-weight:700;color:var(--cor-atencao)!important;white-space:nowrap}
 .finDias.atraso,.mfDias.atraso{color:var(--cor-perigo)!important}
 .finBarraLimpar{margin-left:4px;font-size:13px!important}
+
+/* ── Financeiro sóbrio (10/12/2026, pedido do dono) ─────────────────────────
+   Aparência de software de gestão: fundo neutro, bordas finas, cantos de
+   10px, uma família (Outfit) com três pesos, cor forte só na ação principal e
+   no que pede atenção. Ordem de cada ambiente: cabeçalho compacto, a linha dos
+   números, os filtros, a tabela no centro, pendências e análises embaixo. */
+.financeMain{--fin-raio:10px}
+.financeMain strong,.financeMain b{font-weight:650}
+
+/* Cabeçalho compacto: título, mês e uma ação principal. */
+.finTopo{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;
+  padding:0 0 16px;margin:0 0 20px;border-bottom:1px solid var(--cor-borda)}
+.finTopoTitulo{display:grid;gap:4px;min-width:0;flex:1 1 320px}
+.financeMain .finTopo h1{margin:0;font-size:24px;line-height:1.2;font-weight:650;letter-spacing:-.01em;color:var(--cor-tinta-forte)}
+.finTopoTitulo>p{margin:0;font-size:14px;color:var(--cor-tinta-fraca)}
+.finTopoAcoes{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.finTopoDiscretas{display:inline-flex;align-items:center;gap:2px}
+.finDiscreto{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;
+  font:inherit;font-size:14px;font-weight:600;color:var(--cor-tinta-fraca);cursor:pointer;white-space:nowrap}
+.finDiscreto:hover{background:var(--cor-superficie-suave);color:var(--cor-tinta)}
+.finDiscreto:focus-visible{outline:0;box-shadow:var(--foco)}
+.finTrocar{height:36px!important}
+.finTopo .plantaoOlho{position:static;width:36px;height:36px;display:inline-grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--cor-tinta-fraca)}
+.finTopo .plantaoOlho:hover{background:var(--cor-superficie-suave);color:var(--cor-tinta)}
+.finAcaoPrincipal{height:36px!important;padding:0 16px!important;font-size:14px;font-weight:650;white-space:nowrap}
+.finMes.compacto{display:flex;align-items:center;gap:10px}
+.finMes.compacto .finMesControle{height:36px}
+.finMes.compacto .finMesSeta{width:34px}
+.finMes.compacto .finMesNome{min-width:156px;font-size:14px;font-weight:600}
+.finMes.compacto .finMesHoje{position:static;font-size:13px}
+.finMes.compacto .finMesGrade{top:calc(100% + 6px)}
+/* A linha de contexto do grupo: texto pequeno, sem etiquetas em caixa alta. */
+.finTopo .pfContexto{gap:2px 14px;margin:2px 0 0}
+.finTopo .pfContextoItem{display:inline-flex;align-items:baseline;gap:5px}
+.finTopo .pfContextoItem small{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--cor-tinta-fraca)}
+.finTopo .pfContextoItem small::after{content:":"}
+.finTopo .pfContextoItem b{font-size:13px;font-weight:600}
+.finTopo .pfSituacao{display:inline-flex;align-items:center;gap:6px;padding:0;background:transparent!important;font-size:13px;font-weight:600;color:var(--cor-tinta)}
+.finTopo .pfSituacao::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cor-marca)}
+.finTopo .pfSituacao.ok::before{background:var(--cor-sucesso)}
+.finTopo .pfSituacao.atencao::before{background:var(--cor-atencao)}
+.finTopo .pfSituacao.perigo{color:var(--cor-perigo)}
+.finTopo .pfSituacao.perigo::before{background:var(--cor-perigo)}
+.finTopo .pfSituacao.neutro::before{background:var(--cor-tinta-fraca)}
+.finTopo .pfAtualizado{font-size:13px}
+
+/* Menu lateral compacto, sem caixa em volta. */
+.financeMain .financeLayout,.financeMain .financeLayout:has(> .menuLateral){grid-template-columns:236px minmax(0,1fr);gap:28px;margin-top:0}
+.financeMain .financeTarefas{background:transparent;border:0;box-shadow:none;padding:0;gap:1px}
+.financeMain .menuLateral button.finMenuDireto,.financeMain .menuLateral button.financeTarefaGrupo{padding:7px 10px;gap:9px;font-size:14px;font-weight:600;border-radius:8px}
+.financeMain .menuLateral button.financeTarefaGrupo{color:var(--cor-tinta)}
+.financeMain .menuLateral button.finMenuItem{font-size:13.5px;font-weight:500;padding:6px 10px 6px 14px;margin-left:18px;width:calc(100% - 18px);color:var(--cor-tinta-fraca)}
+.financeMain .financeTarefas button.active{background:var(--cor-marca-suave);color:var(--cor-marca-forte);font-weight:650}
+.financeMain .menuLateral button.finMenuItem.active{font-weight:650}
+.financeMain .menuLateral svg{width:16px;height:16px}
+.financeMain .menuLateral a.finMenuLink{padding:7px 10px;font-size:14px;font-weight:600;margin-top:6px;border-top:1px solid var(--cor-borda);border-radius:0;padding-top:12px}
+.financeMain .financeTarefaContador{padding:1px 7px;font-size:11.5px;font-weight:650}
+
+/* Painéis: bordas finas, sem sombra. */
+.financeMain .clinicalPanel,.financeMain .pfCartao{border-radius:var(--fin-raio);box-shadow:none;margin:0 0 16px}
+.financeMain .panelTitle{padding:14px 20px;gap:12px}
+.financeMain .panelTitle strong,.financeMain .panelTitle h2{margin:0;font-size:15px;font-weight:650;color:var(--cor-tinta-forte)}
+.financeMain .pfCartaoTopo h2{font-size:15px;font-weight:650}
+
+/* A linha dos números: quatro valores lado a lado, uma borda só. */
+.finNumeros,.financeMain .pfKpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0 0 16px;
+  border:1px solid var(--cor-borda);border-radius:var(--fin-raio);background:var(--cor-superficie);overflow:hidden}
+.finNumero,.financeMain .pfKpi{display:grid;align-content:start;gap:3px;min-width:0;padding:14px 18px;border:0;border-left:1px solid var(--cor-borda);
+  border-radius:0;background:transparent;box-shadow:none!important;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background var(--transicao)}
+.finNumero:first-child,.financeMain .pfKpi:first-child{border-left:0}
+.finNumero:hover,.financeMain .pfKpi:hover{background:var(--cor-superficie-suave);border-color:var(--cor-borda)}
+.finNumero:focus-visible,.financeMain .pfKpi:focus-visible{outline:0;box-shadow:inset 0 0 0 2px var(--cor-marca)!important}
+.finNumeroRotulo,.financeMain .pfKpiTopo{font-size:13px;font-weight:500;color:var(--cor-tinta-fraca)}
+.finNumero strong,.financeMain .pfKpi strong{font-size:20px;line-height:1.25;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+.finNumeroMeta,.financeMain .pfKpi small{font-size:12.5px;color:var(--cor-tinta-fraca);line-height:1.35}
+.finNumero.perigo strong,.financeMain .pfKpi.perigo strong{color:var(--cor-perigo)}
+.finNumero.previsto strong{font-weight:500;color:var(--cor-tinta)}
+.finNumero.previsto .finNumeroRotulo::after{content:" (ainda não realizado)";font-size:12px}
+.financeMain .pfKpi .pfSelo:not(.perigo){display:none}
+.financeMain .pfKpi .pfSelo.perigo{background:transparent;padding:0;color:var(--cor-perigo);font-weight:600}
+.financeMain .pfKpi .metricVariacao{font-size:12px;font-weight:500}
+
+/* A barra de filtros, numa linha acima da tabela. */
+.financeMain .finListaCab{border-bottom:0;padding-bottom:4px}
+.financeMain .finListaTopo{padding:10px 20px 12px;align-items:center;gap:10px 16px;border-bottom:1px solid var(--cor-borda)}
+.financeMain .finListaFiltros{align-items:center;gap:8px 14px;flex:1 1 auto}
+.financeMain .finListaTopo .finFiltroCampo,.finFiltrosGrupo .finFiltroCampo{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500}
+.financeMain .finFiltroCampo select{min-height:34px;border-radius:8px;font-size:14px;border-color:var(--cor-borda-forte)}
+.financeMain .finMaisFiltros{padding:0 20px 12px;border-bottom:1px solid var(--cor-borda)}
+.finMaisFiltrosBotao{font-size:13.5px}
+.finListaTotal{margin-left:auto;font-size:13px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums;white-space:nowrap}
+.financeMain .finSegmento{padding:3px;border-radius:9px;gap:2px}
+.financeMain .finSegmento button{min-height:30px;padding:0 12px;font-size:13.5px;font-weight:600;border-radius:7px}
+.finFiltrosGrupo{margin:0 0 12px;padding:0 2px}
+
+/* A tabela: linhas confortáveis, divisórias finas, valores à direita. */
+.financeMain .finHosp{margin:0;border-top:0}
+.financeMain .finHospCab{min-height:36px;padding:0 20px;font-size:12.5px;font-weight:600;background:var(--cor-superficie-suave)}
+.financeMain .finHospLinha{min-height:54px;padding:0 20px}
+.financeMain .finHospLinha .num{font-size:14.5px;font-weight:600;color:var(--cor-tinta)}
+.financeMain .finHosp .finPrevisto{font-weight:500;color:var(--cor-tinta-fraca)!important}
+.financeMain .finHospCab .finPrevisto{color:inherit!important}
+.financeMain .finHospNome strong{font-size:15px;font-weight:600}
+.financeMain .finHospLinha.aberta{background:var(--cor-superficie-suave)}
+.financeMain .finGrupoTopo{background:transparent}
+.financeMain .finGrupoTopo .finHospNome strong{font-size:15px;font-weight:650}
+.financeMain .finHospItens{background:var(--cor-superficie)}
+.financeMain .finHospAcoes{padding:10px 20px 4px}
+.financeMain .finItem{padding:10px 20px;gap:14px}
+.financeMain .finItem.marcado{background:color-mix(in srgb,var(--cor-marca) 6%,transparent)}
+.financeMain .finItemQuem strong{font-size:14.5px;font-weight:600}
+.financeMain .finItemValor{font-weight:600;font-size:14.5px}
+.finItemAcoes{min-width:32px}
+.finDias,.mfDias{color:var(--cor-tinta-fraca)!important;font-weight:500}
+
+/* Situações: um ponto e o rótulo, sem pílulas coloridas. Cheio é realizado;
+   vazado é previsto ou sem cobrança — a diferença não depende só da cor. */
+.financeMain .finSelo{min-height:0;padding:0;border:0!important;border-radius:0;background:transparent!important;
+  display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--cor-tinta)}
+.financeMain .finSelo::before{content:"";width:7px;height:7px;border-radius:50%;flex:none;background:var(--cor-tinta-fraca)}
+.financeMain .finSelo-fin-a_receber::before,.financeMain .finSelo-fin-parcial::before,.financeMain .finSelo-semvalor::before{background:var(--cor-atencao)}
+.financeMain .finSelo-fin-recebido::before{background:var(--cor-sucesso)}
+.financeMain .finSelo-fin-atraso,.financeMain .finSelo-fin-glosado,.financeMain .finSelo-envio-devolvido{color:var(--cor-perigo)}
+.financeMain .finSelo-fin-atraso::before,.financeMain .finSelo-fin-glosado::before,.financeMain .finSelo-envio-devolvido::before{background:var(--cor-perigo)}
+.financeMain .finSelo-fin-previsto::before,.financeMain .finSelo-fin-sem_cobranca::before{background:transparent;border:1.5px solid var(--cor-tinta-fraca);width:5px;height:5px}
+.financeMain .finSelo-fin-previsto,.financeMain .finSelo-fin-sem_cobranca,.financeMain .finSelo-escala,.financeMain .finSelo-envio-nao_enviado{color:var(--cor-tinta-fraca);font-weight:500}
+.financeMain .finSelo-escala::before,.financeMain .finSelo-envio-nao_enviado::before{display:none}
+.financeMain .finSelo-envio-enviado::before,.financeMain .finSelo-envio-em_conferencia::before{background:var(--cor-marca)}
+.financeMain .finSelo-envio-aprovado::before{background:var(--cor-sucesso)}
+.financeMain .finItemSelos{gap:6px 14px}
+
+/* O menu "⋯" de cada lançamento. */
+.finMenuBotao{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:7px;background:transparent;color:var(--cor-tinta-fraca);cursor:pointer}
+.finMenuBotao:hover,.finMenuBotao[aria-expanded="true"]{background:var(--cor-superficie-suave);color:var(--cor-tinta)}
+.finMenuBotao:focus-visible{outline:0;box-shadow:var(--foco)}
+.finMenuVazio{display:block;width:32px}
+.finMenuLista{position:fixed;z-index:1200;min-width:210px;padding:4px;border:1px solid var(--cor-borda);border-radius:9px;
+  background:var(--cor-superficie);box-shadow:var(--sombra-2);display:grid}
+.finMenuLista button{min-height:36px;padding:0 12px;border:0;border-radius:6px;background:transparent;font:inherit;font-size:14px;font-weight:500;
+  color:var(--cor-tinta);text-align:left;cursor:pointer}
+.finMenuLista button:hover,.finMenuLista button:focus-visible{outline:0;background:var(--cor-superficie-suave)}
+.finMenuLista button.perigo{color:var(--cor-perigo)}
+.finInformarValor{align-items:center}
+.finInformarValor .finLink{font-size:13px}
+
+/* A barra de seleção: clara, presa embaixo, com a ação principal à direita. */
+.financeMain .finBarra{background:var(--cor-superficie);color:var(--cor-tinta);border:1px solid var(--cor-borda-forte);box-shadow:var(--sombra-2);margin:12px 16px 14px}
+.financeMain .finBarraResumo strong,.financeMain .finBarraResumo span{color:var(--cor-tinta)!important}
+.financeMain .finBarraResumo strong{font-weight:600}
+.financeMain .finBarra .finLink{color:var(--cor-marca)}
+.financeMain .finBarra .outlineClinical{background:var(--cor-superficie);color:var(--cor-tinta);border-color:var(--cor-borda-forte)}
+.financeMain .finBarra .outlineClinical:hover{background:var(--cor-superficie-suave)}
+.financeMain .finBarra .primaryClinical{background:var(--cor-marca);color:var(--cor-marca-contraste)}
+.financeMain .finBarra .primaryClinical:hover:not(:disabled){background:var(--cor-marca-forte)}
+.financeMain .finBarra .outlineClinical,.financeMain .finBarra .primaryClinical{height:36px;padding:0 14px;font-size:14px;font-weight:600}
+
+/* Pendências e análises: abaixo da tabela, discretas. */
+.finSecao{margin:4px 0 16px}
+.finSecaoTitulo{margin:0 0 8px;font-size:15px;font-weight:650;color:var(--cor-tinta-forte)}
+.finPendencias{list-style:none;margin:0;padding:0;border:1px solid var(--cor-borda);border-radius:var(--fin-raio);background:var(--cor-superficie)}
+.finPendencias li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:11px 16px}
+.finPendencias li+li{border-top:1px solid var(--cor-borda)}
+.finPendencias .finPendenciaN{display:inline-flex;align-items:center;gap:8px;min-width:0;height:auto;padding:0;background:transparent!important;
+  font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--cor-tinta)!important}
+.finPendencias .finPendenciaN::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cor-atencao)}
+.finPendencias li.perigo .finPendenciaN::before{background:var(--cor-perigo)}
+.finPendencias .finPendenciaTexto{font-size:14px;font-weight:500}
+.financeMain .finRecolhido{border-radius:var(--fin-raio);margin:0 0 12px}
+.financeMain .finRecolhido>summary{padding:13px 20px;font-size:14.5px;font-weight:600}
+.financeMain .finRepasses{border-radius:var(--fin-raio);padding:14px 20px;margin:0 0 16px}
+.financeMain .finRepasses strong{font-size:17px;font-weight:650}
+.financeMain .pfAtencaoVazia svg{color:var(--cor-tinta-fraca)}
+.financeMain .pfAtencaoVazia strong{color:var(--cor-tinta)}
+.financeMain .pfPrioridade{font-size:11px;font-weight:650}
+.financeMain .finPacotes>li{padding:12px 20px}
+.financeMain .finPacotes .num{font-weight:600}
+.financeMain .finGrupoFila h3{padding:14px 20px 6px;font-size:15px;font-weight:650}
+.financeMain .finFilaRodape{padding:10px 20px}
+.financeMain .mfSaldo .metricCard{border-radius:var(--fin-raio);box-shadow:none;padding:16px 18px;min-height:0}
+.financeMain .mfSaldo .metricCard strong{font-size:22px;font-weight:650}
+
+/* A entrada: dois blocos discretos. */
+.finEntrada{gap:14px}
+.finEntradaCartao{min-height:0;padding:22px 24px;gap:8px;border-radius:var(--fin-raio);box-shadow:none;transform:none!important;transition:border-color var(--transicao)}
+.finEntradaCartao:hover{box-shadow:none;transform:none}
+.finEntradaCartao strong{font-size:20px;font-weight:650}
+.finEntradaIcone{width:auto;height:auto;background:none;color:var(--cor-marca)}
+.finEntradaCartao>small{font-size:13px;color:var(--cor-tinta-fraca)}
+
+@media(max-width:1100px){
+  .financeMain .financeLayout,.financeMain .financeLayout:has(> .menuLateral){grid-template-columns:1fr;gap:14px}
+  .financeMain .financeTarefas{flex-direction:row;overflow-x:auto;position:static;max-height:none;border-bottom:1px solid var(--cor-borda);padding-bottom:6px}
+  .financeMain .menuLateral button.finMenuDireto,.financeMain .menuLateral button.finMenuItem{white-space:nowrap;margin-left:0;width:auto}
+}
+@media(max-width:680px){
+  .finTopo{align-items:stretch;padding-bottom:12px;margin-bottom:14px}
+  .financeMain .finTopo h1{font-size:21px}
+  .finTopoAcoes{width:100%;display:grid;grid-template-columns:1fr auto;gap:8px}
+  .finMes.compacto{grid-column:1/-1;flex-wrap:wrap}
+  .finMes.compacto .finMesControle{flex:1}
+  .finMes.compacto .finMesNome{flex:1;min-width:0}
+  .finAcaoPrincipal{grid-column:1/-1;grid-row:2;height:42px!important;justify-content:center}
+  .finTopoDiscretas{grid-column:1/-1;flex-wrap:wrap}
+  .finNumeros,.financeMain .pfKpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .finNumero:nth-child(odd),.financeMain .pfKpi:nth-child(odd){border-left:0}
+  .finNumero:nth-child(n+3),.financeMain .pfKpi:nth-child(n+3){border-top:1px solid var(--cor-borda)}
+  .finNumero,.financeMain .pfKpi{padding:12px 14px}
+  .finNumero strong,.financeMain .pfKpi strong{font-size:18px}
+  .finNumero.previsto .finNumeroRotulo::after{content:""}
+  .financeMain .finListaTopo{padding:10px 14px 12px}
+  .finListaTotal{margin-left:0;width:100%}
+  .financeMain .finHospLinha{padding:12px 14px}
+  .financeMain .finItem,.financeMain .finItem:not(:has(input[type=checkbox])){padding:12px 14px}
+  /* Celular: o que foi e o valor na primeira linha; a data e a situação
+     embaixo; o menu "⋯" à direita. */
+  .financeMain .finItem:has(input[type=checkbox]){grid-template-columns:auto minmax(0,1fr) auto auto;row-gap:3px;align-items:start}
+  .financeMain .finItem:has(input[type=checkbox]) input[type=checkbox]{grid-column:1;grid-row:1/4;align-self:center}
+  .financeMain .finItem:has(input[type=checkbox]) .finItemData{grid-column:2;grid-row:1;font-size:12.5px}
+  .financeMain .finItem:has(input[type=checkbox]) .finItemQuem{grid-column:2;grid-row:2}
+  .financeMain .finItem:has(input[type=checkbox]) .finItemValor{grid-column:3;grid-row:1/3;align-self:center}
+  .financeMain .finItem:has(input[type=checkbox]) .finItemAcoes{grid-column:4;grid-row:1/4;align-self:center}
+  .financeMain .finItem:has(input[type=checkbox]) .finItemSelos{grid-column:2/4;grid-row:3;justify-content:flex-start}
+  .finTopoDiscretas .finTrocar{width:auto!important}
+  .finTopoDiscretas{justify-content:flex-start;gap:4px}
+  .finPendencias li{grid-template-columns:auto minmax(0,1fr);padding:11px 14px}
+  .finPendencias li .finLink{grid-column:2;justify-self:start}
+  .financeMain .finBarra{margin:0}
+}

@@ -66,9 +66,12 @@ test("entrada com dois cartões, Trocar ambiente no cabeçalho, e nunca para que
 
 test("Meu financeiro: o menu do redesenho, e cada consulta busca só o da pessoa", () => {
   const pessoal = ler("components/financeiro-pessoal.tsx");
-  for (const item of ["Resumo", "Minha produção", "Recebimentos", "Envios ao grupo", "Despesas"]) {
+  for (const item of ["Resumo", "Recebimentos", "Envios ao grupo", "Despesas"]) {
     assert.match(pessoal, new RegExp(`"${item}"`), `falta "${item}" no menu do Meu financeiro`);
   }
+  // A produção é a tabela central do Resumo (10/12/2026): números, tabela, pendências e análises, nesta ordem.
+  const ordem = ["<NumerosDoMes", "<ListaDoMedico key={`p", "<PendenciasDoMes", 'conteudo("grafico"'].map((t) => pessoal.indexOf(t));
+  assert.ok(ordem.every((x, k) => x > 0 && (k === 0 || x > ordem[k - 1])), `ordem do Resumo: ${ordem}`);
   // Relatórios viraram um botão, e o lançamento novo é a ação principal.
   assert.match(pessoal, /Exportar relatório/);
   assert.match(pessoal, /\+ Novo lançamento/);
@@ -148,7 +151,9 @@ test("telas: o médico escolhe o que enviar; o grupo aprova, devolve com motivo,
   const lista = ler("components/financeiro/pessoal/lista.tsx");
   assert.match(lista, /Devolvido: \{i\.motivo\}/);
   // A barra só aparece depois de escolher, e o envio passa por uma confirmação com o destino.
-  assert.match(lista, /\{escolhidos\.length > 0 && \(\s*<div className="finBarra"/);
+  assert.match(lista, /\{marcadosNaTela\.length > 0 && \(\s*<div className="finBarra"/);
+  // As ações menos usadas ficam no menu "⋯" de cada lançamento.
+  assert.match(lista, /<MenuDoItem rotulo=\{`Ações de /);
   assert.match(lista, /Destino: <strong>Financeiro do grupo — \{nomeDoGrupo\}<\/strong>/);
   // A fila do grupo aprova e devolve pela função, com motivo obrigatório.
   const fila = ler("components/financeiro/grupo/paineis.tsx");

@@ -23,7 +23,7 @@ const ler = (caminho: string) =>
   readFileSync(new URL(`../${caminho}`, import.meta.url), "utf8");
 
 const IDS_DE_SEMPRE = [
-  "lancamentos", "recebimentos", "notas", "despesas", "lotes", "producao",
+  "lancamentos", "recebimentos", "notas", "despesas", "lotes",
   "repasses", "resultado", "origem", "idade", "faturamento",
   "fechamento", "extrato", "valores",
 ];
@@ -38,7 +38,7 @@ test("a navegação do grupo tem as cinco seções do pedido, sem perder nenhuma
   assert.notEqual(i, -1, "não achei a navegação do Financeiro");
   const nav = tela.slice(i, i + 5200);
   for (const grupo of [
-    "Resumo do grupo", "Produção por médico e hospital", "Cobranças e recebimentos",
+    "Resumo do grupo", "Cobranças e recebimentos",
     "Produção recebida para conferir", "Despesas e repasses", "Configurações",
   ]) {
     assert.match(nav, new RegExp(`\\{rotulo:"${grupo}",icone:`),
@@ -46,6 +46,8 @@ test("a navegação do grupo tem as cinco seções do pedido, sem perder nenhuma
   }
   // As abas novas: a fila de conferência e o recebimento e repasse da produção.
   for (const id of ["conferir", "producao-enviada", "lancamentosgrupo"]) assert.match(nav, new RegExp(`\\["${id}",`));
+  // A antiga aba "producao" virou a tabela do Resumo do grupo, e quem chega por ela cai no Resumo.
+  assert.match(tela, /useState\(tarefaInicial==="producao"\?"visao-geral":tarefaInicial\?\?"visao-geral"\)/);
   for (const id of IDS_DE_SEMPRE) {
     assert.match(nav, new RegExp(`\\["${id}",`),
       `a aba "${id}" sumiu da navegação — algo que apontava para ela quebrou`);
@@ -56,7 +58,7 @@ test("a navegação do grupo tem as cinco seções do pedido, sem perder nenhuma
 test("o Financeiro abre em Visão geral, não mais em Lançamentos", () => {
   const tela = ler("app/dashboard/dashboard-client.tsx");
   // Só o endereço que pede outra tarefa (?area=financeiro&aba=producao) muda a porta de entrada.
-  assert.match(tela, /const \[tarefa,setTarefa\]=useState\(tarefaInicial\?\?"visao-geral"\);/,
+  assert.match(tela, /const \[tarefa,setTarefa\]=useState\(tarefaInicial==="producao"\?"visao-geral":tarefaInicial\?\?"visao-geral"\);/,
     "o Financeiro voltou a abrir direto em Lançamentos");
 });
 
@@ -73,7 +75,7 @@ test("VisaoGeral não inventa dado — a fila vem pronta de montarAtencao, com n
     "sumiu a distinção entre primeira vez e tudo em dia");
   assert.match(componente, /Comece configurando os valores por convênio/,
     "sumiu o convite de primeira vez");
-  assert.match(ler("components/painel-financeiro.tsx"), /Tudo em dia\.<\/strong> Nenhuma pendência/,
+  assert.match(ler("components/painel-financeiro.tsx"), /<strong>Nenhuma pendência<\/strong> nas contas/,
     "sumiu a mensagem de fila vazia");
   // A fila não é montada no componente: ele recebe `pendencias` pronto.
   assert.match(componente, /pendencias:Pendencia\[\];/, "VisaoGeral deixou de receber a fila pronta");
