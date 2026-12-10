@@ -10203,3 +10203,5 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .cepAviso:empty{display:none}
 .cepAviso.ok{color:var(--cor-sucesso)}
 .cepAviso.atencao{color:var(--cor-atencao)}
+/* O que sai junto ao excluir alguém de vez (10/12/2026). */
+.admListaExclusao{margin:4px 0 10px;padding-left:20px;display:grid;gap:4px;font-size:14px;line-height:1.45}
