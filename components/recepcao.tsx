@@ -280,8 +280,8 @@ export function RecepcaoView({
           <button type="button" className="primaryClinical recAgendar" data-acao="novo-paciente" onClick={onNovoPaciente}>
             + Nova avaliação pré-anestésica
           </button>
-          {/* O Histórico (segunda via da ficha anestésica encerrada), à direita
-              da ação principal, menor e de outra cor (10/12/2026). */}
+          {/* A segunda via da ficha anestésica encerrada, à direita da ação
+              principal, menor e de outra cor (10/12/2026). */}
           <SegundaViaDaFicha institutionId={institutionId} pacientes={pacientes} />
         </div>
       </section>
