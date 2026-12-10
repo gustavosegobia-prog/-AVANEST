@@ -61,7 +61,9 @@ test("cada um tem o seu Financeiro; o do grupo continua com a permissão", () =>
 
 test("conta individual: um Financeiro só, com Minha produção e Plantões; o grupo, com Produção por médico e hospital", () => {
   assert.match(painel, /escalaNoFinanceiro=\{faturamentoNoFinanceiro && contaIndividual \? \(aba, mes, onMes\) =>/);
-  assert.match(painel, /escalaNoFinanceiro\s*\? \{rotulo:"Minha produção",icone:"nota",itens:\[\["minhaproducao","Minha produção"\]\]\}\s*: \{rotulo:"Produção por médico e hospital",icone:"grupo",itens:\[\s*\["producao","Produção por médico e hospital"\],/);
+  assert.match(painel, /\.\.\.\(escalaNoFinanceiro\?\[\{rotulo:"Minha produção",icone:"nota" as NomeDoIcone,itens:\[\["minhaproducao","Minha produção"\]\]/);
+  // No grupo, a produção por médico e hospital é a tabela do Resumo (10/12/2026).
+  assert.match(painel, /\{!escalaNoFinanceiro&&<ProducaoPorMedicoEHospital mes=\{period\}/);
   // A fila de conferência é do grupo; na conta individual não há o que conferir.
   assert.match(painel, /\.\.\.\(escalaNoFinanceiro\?\[\]:\[\{rotulo:"Produção recebida para conferir",icone:"confirmado" as NomeDoIcone,itens:\[\["conferir","Produção recebida para conferir",enviosAguardando\]\]/);
   assert.match(painel, /\.\.\.\(escalaNoFinanceiro&&contaIndividual\s*\? \[\["meusplantoes","Plantões",plantoesDaReceita\.filter\(p=>p\.situacao==="realizado"\|\|p\.situacao==="faturado"\)\.length\]\]/);
@@ -115,16 +117,16 @@ test("o tutorial ensina a produção no Financeiro; a conta individual sem Troca
   // compartilhar; e a Escala sem a produção.
   const medico = passosDoTutorial({ role: "medico", nome: "Ana", areas: ["medico", "plantoes"] });
   assert.ok(!medico.some((e) => e.alvo === '[data-secao="producao"]'));
+  // Desde 10/12/2026 a produção é a tabela do Resumo: um passo só para o Meu financeiro.
   assert.deepEqual(medico.filter((e) => e.area === "financeiro").map((e) => e.titulo),
-    ["Financeiro: o seu", "Minha produção", "Meu financeiro"]);
-  assert.match(medico.find((e) => e.titulo === "Minha produção")!.texto, /Enviar ao grupo/);
+    ["Financeiro: o seu", "Meu financeiro"]);
+  assert.match(medico.find((e) => e.titulo === "Meu financeiro")!.texto, /Enviar ao grupo/);
   assert.ok(medico.some((e) => e.alvo === '[data-secao="trocas"]'));
 
   // O administrador do grupo: o da clínica e o seu.
   const grupo = passosDoTutorial({ role: "owner", nome: "Ana", areas });
   assert.ok(grupo.some((e) => e.alvo === '[data-secao="trocas"]'));
   assert.ok(!grupo.some((e) => e.alvo === '[data-secao="producao"]' && e.area === "plantoes"));
-  assert.ok(grupo.some((e) => e.alvo === '[data-secao="minhaproducao"]' && e.area === "financeiro"));
   assert.ok(grupo.some((e) => e.alvo === '[data-secao="meufinanceiro"]' && e.area === "financeiro"));
 });
 

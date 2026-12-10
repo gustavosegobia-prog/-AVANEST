@@ -52,9 +52,9 @@ export function TrocaDeAmbiente({ ambiente, nomeDoGrupo, onTrocar }: {
 }) {
   const outro = ambiente === "meu" ? `Financeiro do grupo — ${nomeCurtoDoGrupo(nomeDoGrupo)}` : "Meu financeiro";
   return (
-    <button type="button" className="outlineClinical finTrocar" onClick={() => onTrocar(null)}
+    <button type="button" className="finDiscreto finTrocar" onClick={() => onTrocar(null)}
       title={`Ir para a escolha entre Meu financeiro e ${outro}`}>
-      <Icone nome="troca" tamanho={16} /> Trocar ambiente
+      <Icone nome="troca" tamanho={15} /> Trocar ambiente
     </button>
   );
 }

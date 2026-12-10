@@ -1,15 +1,15 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { Icone } from "@/components/icone";
 import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { useFocoPreso, useTravaDeRolagem } from "@/components/admin-ui";
 import {
-  indicadoresPessoais, pendenciasPessoais, porHospital, somar,
+  indicadoresPessoais, pendenciasPessoais, somar,
   type ItemPessoal, type TipoDeIndicador, type ValorComItens,
 } from "@/lib/meu-financeiro-itens";
-import { SeloDoEnvio, SeloFinanceiro, TabelaPorHospital, dataCurta } from "@/components/financeiro/pessoal/lista";
+import { SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 
 export type DestinoDoResumo =
@@ -17,118 +17,92 @@ export type DestinoDoResumo =
   | { tarefa: "recebimentos"; vista?: "aberto" | "atraso" | "recebidos" }
   | { tarefa: "envios"; passo?: "devolvido" };
 
-const INDICADORES: { tipo: TipoDeIndicador; rotulo: string; frase: string; escopo: "mes" | "historico"; estado: string }[] = [
-  { tipo: "recebido", rotulo: "Recebido", frase: "Dinheiro que já caiu, do trabalho deste mês.", escopo: "mes", estado: "ok" },
-  { tipo: "aReceber", rotulo: "A receber", frase: "Trabalho realizado neste mês e ainda não pago.", escopo: "mes", estado: "info" },
-  { tipo: "previsto", rotulo: "Previsto na escala", frase: "Plantões da escala ainda não realizados.", escopo: "mes", estado: "neutro" },
-  { tipo: "atraso", rotulo: "Em atraso", frase: "Não pago depois do vencimento (ou 60 dias após o trabalho, sem vencimento).", escopo: "historico", estado: "perigo" },
+const INDICADORES: { tipo: TipoDeIndicador; rotulo: string; frase: string; escopo: "mes" | "historico" }[] = [
+  { tipo: "recebido", rotulo: "Recebido", frase: "Dinheiro que já caiu, do trabalho deste mês.", escopo: "mes" },
+  { tipo: "aReceber", rotulo: "A receber", frase: "Trabalho realizado neste mês e ainda não pago.", escopo: "mes" },
+  { tipo: "previsto", rotulo: "Previsto na escala", frase: "Plantões da escala ainda não realizados.", escopo: "mes" },
+  { tipo: "atraso", rotulo: "Em atraso", frase: "Não pago depois do vencimento (ou 60 dias após o trabalho, sem vencimento).", escopo: "historico" },
 ];
 
+const MES_CURTO = (mes: string) => nomeDoMes(mes).split(" de ")[0].replace(/^./, (c) => c.toUpperCase());
+
 /**
- * O Resumo responde três perguntas, nesta ordem: o que preciso fazer agora
- * (pendências), quanto tenho para receber (os quatro números) e de onde vem
- * (os hospitais). O gráfico do ano fica embaixo, porque é análise.
+ * A linha dos quatro números: rótulo, valor e o recorte, sem caixas.
+ * Tocar num número abre a lista exata que o soma.
  */
-export function ResumoPessoal({ itens, mes, hoje, onIr, grafico }: {
-  itens: ItemPessoal[]; mes: string; hoje: string; onIr: (d: DestinoDoResumo) => void; grafico?: ReactNode;
+export function NumerosDoMes({ itens, mes, hoje, onIr }: {
+  itens: ItemPessoal[]; mes: string; hoje: string; onIr: (d: DestinoDoResumo) => void;
 }) {
   const { mascara } = useValoresOcultos();
   const [aberto, setAberto] = useState<TipoDeIndicador | null>(null);
-  const [hospital, setHospital] = useState<string | null>(null);
   const numeros = indicadoresPessoais(itens, mes, hoje);
-  const p = pendenciasPessoais(itens, mes, hoje);
-  const doMes = itens.filter((i) => i.data.startsWith(mes));
-  const linhas = porHospital(doMes, hoje);
-
-  const pendencias: { n: number; texto: string; acao: string; destino: DestinoDoResumo; tom: "atencao" | "perigo" }[] = [];
-  if (p.devolvidos.length) pendencias.push({ n: p.devolvidos.length, tom: "perigo",
-    texto: p.devolvidos.length === 1 ? "lançamento devolvido pelo grupo" : "lançamentos devolvidos pelo grupo",
-    acao: "Corrigir", destino: { tarefa: "envios", passo: "devolvido" } });
-  if (p.atrasados.length) pendencias.push({ n: p.atrasados.length, tom: "perigo",
-    texto: `${p.atrasados.length === 1 ? "valor em atraso" : "valores em atraso"} · ${mascara(dinheiro(numeros.atraso.valor))}`,
-    acao: "Cobrar", destino: { tarefa: "recebimentos", vista: "atraso" } });
-  if (p.semValor.length) pendencias.push({ n: p.semValor.length, tom: "atencao",
-    texto: `${p.semValor.length === 1 ? "lançamento sem valor" : "lançamentos sem valor"} em ${nomeDoMes(mes).split(" de ")[0]}`,
-    acao: "Revisar valores", destino: { tarefa: "producao", situacao: "sem_valor" } });
-
+  const atual = INDICADORES.find((k) => k.tipo === aberto);
   return (
     <>
-      {pendencias.length > 0 && (
-        <section className="finPendenciasObj" aria-label="O que fazer agora">
-          {pendencias.map((x) => (
-            <div key={x.texto} className={`finPendencia ${x.tom}`}>
-              <span className="finPendenciaN">{x.n}</span>
-              <span className="finPendenciaTexto">{x.texto}</span>
-              <button type="button" className="outlineClinical compacto" onClick={() => onIr(x.destino)}>{x.acao}</button>
-            </div>
-          ))}
-        </section>
-      )}
-
-      <section className="pfKpis finKpisPessoais" aria-label={`Números de ${nomeDoMes(mes)}`}>
+      <section className="finNumeros" aria-label={`Números de ${nomeDoMes(mes)}`}>
         {INDICADORES.map((k) => {
           const v = numeros[k.tipo];
-          const estado = k.tipo === "atraso" && v.valor === 0 ? "ok" : k.estado;
+          const tom = k.tipo === "atraso" && v.valor > 0 ? " perigo" : k.tipo === "previsto" ? " previsto" : "";
           return (
-            <button type="button" key={k.tipo} className={`pfKpi ${estado}`} onClick={() => setAberto(k.tipo)}
+            <button type="button" key={k.tipo} className={`finNumero${tom}`} onClick={() => setAberto(k.tipo)} title={k.frase}
               aria-label={`${k.rotulo}: ${mascara(dinheiro(v.valor))}. ${k.frase} Abrir a lista.`}>
-              <span className="pfKpiTopo">
-                <span>{k.rotulo}</span>
-                <i className="finEscopo">{k.escopo === "mes" ? "neste mês" : "todo o histórico"}</i>
-              </span>
+              <span className="finNumeroRotulo">{k.rotulo}</span>
               <strong>{mascara(dinheiro(v.valor))}</strong>
-              <small>{k.frase}</small>
-              <small className="finKpiConta">{v.itens.length} {v.itens.length === 1 ? "item" : "itens"} · ver a lista</small>
+              <span className="finNumeroMeta">
+                {k.escopo === "mes" ? MES_CURTO(mes) : "Últimos 12 meses"} · {v.itens.length} {v.itens.length === 1 ? "item" : "itens"}
+              </span>
             </button>
           );
         })}
       </section>
-
-      <section className="clinicalPanel finLista" aria-labelledby="fin-de-onde">
-        <div className="panelTitle">
-          <strong id="fin-de-onde">De onde vem · {nomeDoMes(mes)}</strong>
-          <button type="button" className="finLink" onClick={() => onIr({ tarefa: "producao" })}>Abrir Minha produção</button>
-        </div>
-        <TabelaPorHospital linhas={linhas} aberto={hospital} onAlternar={(h) => setHospital((a) => (a === h ? null : h))}
-          vazio="Nada neste mês. Os plantões entram pela Escala; o resto, por + Novo lançamento."
-          colunas={[
-            { rotulo: "Realizado — a receber", valor: (l) => l.aReceber, classe: "finAmbar" },
-            { rotulo: "Previsto", valor: (l) => l.previsto },
-            { rotulo: "Recebido", valor: (l) => l.recebido, classe: "finVerde" },
-          ]}
-          conteudo={(l) => <ListaSimples itens={l.itens} hoje={hoje} />} />
-      </section>
-
-      {grafico}
-
-      {aberto && (
-        <ComposicaoPessoal rotulo={INDICADORES.find((k) => k.tipo === aberto)!.rotulo}
-          frase={INDICADORES.find((k) => k.tipo === aberto)!.frase}
-          escopo={aberto === "atraso" ? "Todo o histórico (últimos 12 meses)" : nomeDoMes(mes)}
+      {aberto && atual && (
+        <ComposicaoPessoal rotulo={atual.rotulo} frase={atual.frase}
+          escopo={aberto === "atraso" ? "Últimos 12 meses" : nomeDoMes(mes)}
           numero={numeros[aberto]} hoje={hoje} onFechar={() => setAberto(null)}
           acao={aberto === "atraso" ? ["Abrir Recebimentos", { tarefa: "recebimentos", vista: "atraso" }]
             : aberto === "aReceber" ? ["Registrar recebimento", { tarefa: "recebimentos", vista: "aberto" }]
               : aberto === "recebido" ? ["Ver recebidos", { tarefa: "recebimentos", vista: "recebidos" }]
-                : ["Abrir Minha produção", { tarefa: "producao" }]}
+                : ["Ver na tabela", { tarefa: "producao" }]}
           onIr={(d) => { setAberto(null); onIr(d); }} />
       )}
     </>
   );
 }
 
-function ListaSimples({ itens, hoje }: { itens: ItemPessoal[]; hoje: string }) {
+/**
+ * Pendências: só o que pede ação, em linhas discretas, abaixo da tabela.
+ * Sem pendência, a seção não aparece.
+ */
+export function PendenciasDoMes({ itens, mes, hoje, onIr }: {
+  itens: ItemPessoal[]; mes: string; hoje: string; onIr: (d: DestinoDoResumo) => void;
+}) {
   const { mascara } = useValoresOcultos();
+  const p = pendenciasPessoais(itens, mes, hoje);
+  const atraso = somar(p.atrasados, (i) => Math.max(0, i.valor - i.recebido));
+  const linhas: { n: number; texto: string; acao: string; destino: DestinoDoResumo; tom: "atencao" | "perigo" }[] = [];
+  if (p.devolvidos.length) linhas.push({ n: p.devolvidos.length, tom: "perigo",
+    texto: p.devolvidos.length === 1 ? "lançamento devolvido pelo grupo" : "lançamentos devolvidos pelo grupo",
+    acao: "Corrigir", destino: { tarefa: "envios", passo: "devolvido" } });
+  if (p.atrasados.length) linhas.push({ n: p.atrasados.length, tom: "perigo",
+    texto: `${p.atrasados.length === 1 ? "valor em atraso" : "valores em atraso"}, ${mascara(dinheiro(atraso))}`,
+    acao: "Ver em Recebimentos", destino: { tarefa: "recebimentos", vista: "atraso" } });
+  if (p.semValor.length) linhas.push({ n: p.semValor.length, tom: "atencao",
+    texto: `${p.semValor.length === 1 ? "lançamento sem valor" : "lançamentos sem valor"} em ${nomeDoMes(mes).split(" de ")[0]}`,
+    acao: "Revisar valores", destino: { tarefa: "producao", situacao: "sem_valor" } });
+  if (!linhas.length) return null;
   return (
-    <ul className="finItens">
-      {itens.map((i) => (
-        <li key={i.chave} className="finItem">
-          <span className="finItemData">{dataCurta(i.data)}</span>
-          <span className="finItemQuem"><strong>{i.titulo}</strong><small>{i.detalhe}</small></span>
-          <span className="finItemSelos"><SeloFinanceiro i={i} hoje={hoje} /><SeloDoEnvio i={i} /></span>
-          <span className="finItemValor num">{i.valor > 0 ? mascara(dinheiro(i.valor)) : "—"}</span>
-        </li>
-      ))}
-    </ul>
+    <section className="finSecao" aria-labelledby="fin-pendencias">
+      <h2 id="fin-pendencias" className="finSecaoTitulo">Pendências</h2>
+      <ul className="finPendencias">
+        {linhas.map((x) => (
+          <li key={x.texto} className={x.tom}>
+            <span className="finPendenciaN">{x.n}</span>
+            <span className="finPendenciaTexto">{x.texto}</span>
+            <button type="button" className="finLink" onClick={() => onIr(x.destino)}>{x.acao}</button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

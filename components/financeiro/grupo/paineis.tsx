@@ -155,13 +155,13 @@ export function FilaDeConferencia({ nomeDoMedico, nomeDoLocal, filtroHospital = 
                 <span className="finPacoteQuem"><strong>{p.medico}</strong><small>{p.hospital}</small></span>
                 <span className="finPacoteN">{p.itens.length} {p.itens.length === 1 ? "lançamento" : "lançamentos"}</span>
                 <span className="num">{mascara(dinheiro(p.valor))}</span>
-                <span className="finSelo finSelo-envio-enviado">Aguardando · desde {dataCurta(p.desde)}</span>
+                <span className="finSelo finSelo-envio-enviado">Aguardando desde {dataCurta(p.desde)}</span>
               </li>
             ))}
           </ul>
         )}
         {pacotes.length > 0 && onAbrirFila && (
-          <div className="finFilaRodape"><button type="button" className="primaryClinical" onClick={onAbrirFila}>
+          <div className="finFilaRodape"><button type="button" className="outlineClinical" onClick={onAbrirFila}>
             Conferir{pacotes.length > 5 ? ` todos os ${pacotes.length} envios` : ""}</button></div>
         )}
       </section>
@@ -191,7 +191,7 @@ export function FilaDeConferencia({ nomeDoMedico, nomeDoLocal, filtroHospital = 
                     <small>esperando desde {dataCurta(p.desde)}</small></span>
                   <span className="finPacoteN">{p.itens.length} {p.itens.length === 1 ? "lançamento" : "lançamentos"}</span>
                   <span className="num">{mascara(dinheiro(p.valor))}</span>
-                  <button type="button" className={estaAberto ? "outlineClinical" : "primaryClinical"} aria-expanded={estaAberto}
+                  <button type="button" className="outlineClinical" aria-expanded={estaAberto}
                     onClick={() => { setAberto(estaAberto ? null : p.chave); setMarcados(new Set(estaAberto ? [] : p.itens.map((e) => e.chave))); }}>
                     {estaAberto ? "Fechar" : "Conferir"}
                   </button>
@@ -337,7 +337,7 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
         <strong id="fin-prod-grupo">Produção por médico e hospital</strong>
         <span className="finFilaTotal">{linhas.length} itens · {mascara(dinheiro(geral.valor))}</span>
       </div>
-      <p className="finNotaPainel">Avaliações pré-anestésicas do grupo (entram sozinhas), produção enviada pelos médicos e lançamentos do grupo. Cada item conta uma vez.</p>
+      <p className="finNotaPainel">Avaliações do grupo, produção enviada pelos médicos e lançamentos do grupo. Cada item conta uma vez.</p>
       <div className="finListaTopo">
         <AlternarAgrupamento valor={agrupar} onMudar={setAgrupar} />
         <div className="finFontes">{porFonte(linhas).map(([f, q]) => <span key={f} className="finFonte">{ROTULO_DA_FONTE[f]} <b>{q}</b></span>)}</div>
@@ -361,8 +361,8 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
                   <span role="cell" className="finHospNome"><strong>{g.nome}</strong>
                     <small>{g.partes.length} {agrupar === "medico" ? (g.partes.length === 1 ? "hospital" : "hospitais") : (g.partes.length === 1 ? "médico" : "médicos")}</small></span>
                   <span role="cell" className="num" data-rotulo="Faturado">{mascara(dinheiro(t.valor))}</span>
-                  <span role="cell" className="num finVerde" data-rotulo="Recebido pelo grupo">{t.recebido ? mascara(dinheiro(t.recebido)) : "—"}</span>
-                  <span role="cell" className="num finAmbar" data-rotulo="A receber">{t.valor - t.recebido > 0 ? mascara(dinheiro(t.valor - t.recebido)) : "—"}</span>
+                  <span role="cell" className="num" data-rotulo="Recebido pelo grupo">{t.recebido ? mascara(dinheiro(t.recebido)) : "—"}</span>
+                  <span role="cell" className="num" data-rotulo="A receber">{t.valor - t.recebido > 0 ? mascara(dinheiro(t.valor - t.recebido)) : "—"}</span>
                   <span aria-hidden="true" />
                 </div>
                 {g.partes.map((p) => {
@@ -376,8 +376,8 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
                         <span role="cell" className="finHospNome"><strong>{p.nome}</strong>
                           <small>{porFonte(p.linhas).map(([f, q]) => `${q} ${ROTULO_DA_FONTE[f].toLowerCase()}`).join(" · ")}</small></span>
                         <span role="cell" className="num" data-rotulo="Faturado">{mascara(dinheiro(tp.valor))}</span>
-                        <span role="cell" className="num finVerde" data-rotulo="Recebido pelo grupo">{tp.recebido ? mascara(dinheiro(tp.recebido)) : "—"}</span>
-                        <span role="cell" className="num finAmbar" data-rotulo="A receber">{tp.valor - tp.recebido > 0 ? mascara(dinheiro(tp.valor - tp.recebido)) : "—"}</span>
+                        <span role="cell" className="num" data-rotulo="Recebido pelo grupo">{tp.recebido ? mascara(dinheiro(tp.recebido)) : "—"}</span>
+                        <span role="cell" className="num" data-rotulo="A receber">{tp.valor - tp.recebido > 0 ? mascara(dinheiro(tp.valor - tp.recebido)) : "—"}</span>
                         <span role="cell" className="finHospSeta" aria-hidden="true"><Icone nome="seta" tamanho={16} className={estaAberto ? "aberta" : undefined} /></span>
                       </button>
                       {estaAberto && (
@@ -459,7 +459,7 @@ export function RepassesDoMes({ mes, consultas, onIr }: {
       </div>
       <div>
         <span>Repassado aos médicos</span>
-        <strong className="finVerde">{mascara(dinheiro(repassado))}</strong>
+        <strong>{mascara(dinheiro(repassado))}</strong>
         <small>saiu do caixa para os médicos</small>
       </div>
       <div>

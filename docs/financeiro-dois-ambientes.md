@@ -46,3 +46,10 @@ Pedido do dono (09/12/2026): transformar o Financeiro em dois ambientes independ
 - Financeiro do grupo: título "Financeiro do grupo — {nome}", filtros de hospital e médico, quatro números (faturamento do mês, recebido, a receber do mês, saldo acumulado com o vencido), a fila "Produções para conferir" por médico e hospital, e os repasses separados do recebimento. Menu: Resumo do grupo, Produção por médico e hospital, Cobranças e recebimentos, Produção recebida para conferir, Despesas e repasses (submenus recolhidos).
 - Mês de referência com setas de um toque e a grade do ano.
 
+
+**Acabamento sóbrio (10/12/2026, pedido do dono)**
+- Aparência de software de gestão: fundo neutro, bordas finas, cantos de 10px, uma família (Outfit) em três pesos, cor forte só na ação principal e no que pede atenção. Sem etiqueta acima do título, sem bordas coloridas grossas, sem sombras de cartão.
+- Cada ambiente: cabeçalho compacto (título, mês, uma ação principal; trocar ambiente, exportar e o olho discretos), a linha dos quatro números, a barra de filtros acima da tabela, a tabela no centro, pendências e análises embaixo (gráficos recolhidos).
+- Meu financeiro: a produção por hospital virou o centro do Resumo; o menu ficou Resumo, Recebimentos, Envios ao grupo e Despesas. As ações menos usadas de cada lançamento foram para o menu "⋯" da linha.
+- Financeiro do grupo: o Resumo traz a produção por médico e hospital no centro; recebimento e repasse da produção e os lançamentos do grupo foram para Cobranças e recebimentos. A ação principal é "Conferir envios (N)" quando há envios esperando.
+- Situações com um ponto e o rótulo; previsto e sem cobrança com o ponto vazado, para não depender só da cor.

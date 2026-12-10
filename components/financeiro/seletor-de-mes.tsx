@@ -25,8 +25,10 @@ export function nomeDoMes(mes: string) {
  * ou quatro toques para andar um mês, e no celular abria uma roda difícil de
  * acertar.
  */
-export function SeletorDeMes({ mes, onMudar, rotulo = "Mês de referência" }: {
+export function SeletorDeMes({ mes, onMudar, rotulo = "Mês de referência", compacto = false }: {
   mes: string; onMudar: (mes: string) => void; rotulo?: string;
+  /** No cabeçalho compacto o rótulo fica só para o leitor de tela. */
+  compacto?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const [ano, setAno] = useState(Number(mes.slice(0, 4)));
@@ -44,8 +46,8 @@ export function SeletorDeMes({ mes, onMudar, rotulo = "Mês de referência" }: {
 
   const escolher = (novo: string) => { onMudar(novo); setAberto(false); };
   return (
-    <div className="finMes" ref={caixa}>
-      <span className="finMesRotulo">{rotulo}</span>
+    <div className={`finMes${compacto ? " compacto" : ""}`} ref={caixa} role="group" aria-label={rotulo}>
+      <span className={compacto ? "sr-only" : "finMesRotulo"}>{rotulo}</span>
       <div className="finMesControle">
         <button type="button" className="finMesSeta" aria-label={`Mês anterior: ${nomeDoMes(somarMeses(mes, -1))}`} onClick={() => onMudar(somarMeses(mes, -1))}>
           <Icone nome="voltar" tamanho={18} />

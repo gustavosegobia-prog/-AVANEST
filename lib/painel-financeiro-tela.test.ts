@@ -35,7 +35,8 @@ test("Faturado e Situação dos atendimentos contam do mesmo jeito", () => {
 
 test("todo número clicável abre a composição calculada pela lib", () => {
   // Só no Resumo do grupo, e com o mesmo recorte (hospital e médico) dos números.
-  assert.match(tela, /\{tarefa==="visao-geral"&&<IndicadoresPrincipais indicadores=\{indicadores\} valor=\{valorVisivel\} onAbrir=\{setComposicaoAberta\}\/>\}/);
+  const resumo = tela.slice(tela.indexOf('{tarefa==="visao-geral"&&<>'), tela.indexOf('{tarefa==="lancamentos"&&<>'));
+  assert.match(resumo, /<IndicadoresPrincipais indicadores=\{indicadores\} valor=\{valorVisivel\} onAbrir=\{setComposicaoAberta\}\/>/);
   assert.match(tela, /composicaoAberta\?composicao\(composicaoAberta,receitasDoPainel,period,hojeIso\):null/);
 });
 
