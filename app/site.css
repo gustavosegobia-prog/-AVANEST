@@ -4851,3 +4851,4 @@ html[data-tema=escuro]:has(.temaApp){
    competir com a ação principal (10/12/2026). */
 /* O campo de busca da recepção já acende a borda inteira no foco: o anel do
    próprio input, por dentro, era um segundo contorno. */
+/* O aviso do CEP no cadastro: some quando não há nada a dizer. */

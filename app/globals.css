@@ -10198,3 +10198,8 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 /* O campo de busca da recepção já acende a borda inteira no foco: o anel do
    próprio input, por dentro, era um segundo contorno. */
 .recBuscaCampo input:focus-visible{box-shadow:none;border-radius:0}
+/* O aviso do CEP no cadastro: some quando não há nada a dizer. */
+.cepAviso{display:block;min-height:0;font-size:12px;line-height:1.4;color:var(--cor-tinta-fraca)}
+.cepAviso:empty{display:none}
+.cepAviso.ok{color:var(--cor-sucesso)}
+.cepAviso.atencao{color:var(--cor-atencao)}
