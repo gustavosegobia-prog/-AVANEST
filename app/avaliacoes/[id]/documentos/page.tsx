@@ -10,7 +10,7 @@ export default async function DocumentsPage({params,searchParams}:{params:Promis
   const {data:{user}}=await supabase.auth.getUser();
   if(!user)redirect("/login");
   const [{data:avaliacao},{data:perfil}]=await Promise.all([
-    supabase.from("avaliacoes").select("id,institution_id,patient_id,status,versao,dados,snapshot_conclusao,created_at,updated_at,concluida_at").eq("id",id).single(),
+    supabase.from("avaliacoes").select("id,institution_id,patient_id,created_by,status,versao,dados,snapshot_conclusao,created_at,updated_at,concluida_at").eq("id",id).single(),
     supabase.from("perfis").select("id,nome,crm,rqe,role,permissoes").eq("id",user.id).single(),
   ]);
   if(!avaliacao)notFound();
@@ -59,5 +59,16 @@ export default async function DocumentsPage({params,searchParams}:{params:Promis
     .order("criado_em",{ascending:false});
   if(erroDoTermo)console.error("[documentos] termo",erroDoTermo);
 
-  return <PrintDocuments avaliacao={{...avaliacao,local_snapshot:comLocal?.local_snapshot??null}} paciente={paciente} perfil={perfil} organizacao={organizacao??null} versoesDoTermo={versoesDoTermo??[]} docInicial={docInicial}/>;
+  // SEGUNDA VIA PELA RECEPÇÃO (10/12/2026, 202612100002): quem não é médico
+  // só chega aqui pela regra da segunda via (concluída e vigente). A tela fica
+  // só de impressão, e a assinatura de reserva é a de quem fez a avaliação.
+  const permissoes=Array.isArray(perfil.permissoes)?perfil.permissoes:[];
+  const clinico=["medico","admin","owner"].includes(perfil.role)||permissoes.includes("medico")||permissoes.includes("todos");
+  const segundaVia=!clinico;
+  const {data:assinante}=segundaVia&&avaliacao.created_by
+    ?await supabase.from("perfis").select("nome,crm,rqe").eq("id",avaliacao.created_by).maybeSingle()
+    :{data:null};
+
+  return <PrintDocuments avaliacao={{...avaliacao,local_snapshot:comLocal?.local_snapshot??null}} paciente={paciente} perfil={perfil} organizacao={organizacao??null} versoesDoTermo={versoesDoTermo??[]} docInicial={docInicial}
+    segundaVia={segundaVia} assinante={assinante??null}/>;
 }

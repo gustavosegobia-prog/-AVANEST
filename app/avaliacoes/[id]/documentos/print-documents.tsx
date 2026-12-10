@@ -29,6 +29,14 @@ type Props={
   avaliacao:{id:string;institution_id:string;patient_id:string;status:string;versao:number;dados:Data|null;snapshot_conclusao:Data|null;created_at:string;updated_at:string;concluida_at:string|null;local_snapshot?:LocalCongelado|null};
   paciente:{id:string;nome:string;cpf:string|null;data_nascimento:string|null;idade_anos?:number|null;sexo:string|null;telefone:string|null;email:string|null;hospital:string|null;cirurgia:string|null;procedimento:string|null;convenio:string|null};
   perfil:{id:string;nome:string;crm:string|null;rqe:string|null;role:string;permissoes?:string[]|null};
+  /**
+   * SEGUNDA VIA PELA RECEPÇÃO (10/12/2026): quem imprime não é médico. A tela
+   * só imprime (sem corrigir, excluir, enviar ao prontuário nem mandar
+   * orientações), e o nome, CRM e RQE de reserva vêm de quem fez a avaliação
+   * (`assinante`), nunca de quem está imprimindo.
+   */
+  segundaVia?:boolean;
+  assinante?:{nome:string;crm:string|null;rqe:string|null}|null;
   organizacao:{nome:string;tipo:string|null;telefone:string|null}|null;
   /**
    * As versões do termo desta organização, da mais nova para a mais velha.
@@ -239,7 +247,10 @@ function CabecalhoInstitucional({
   );
 }
 
-export function PrintDocuments({avaliacao,paciente,perfil,organizacao,versoesDoTermo,docInicial=null}:Props){
+export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizacao,versoesDoTermo,docInicial=null,segundaVia=false,assinante=null}:Props){
+  // Na segunda via, a assinatura de reserva é de quem fez a avaliação; as
+  // permissões continuam sendo de quem imprime.
+  const perfil=segundaVia&&assinante?{...quemImprime,nome:assinante.nome,crm:assinante.crm,rqe:assinante.rqe}:quemImprime;
   const dados=avaliacao.snapshot_conclusao||avaliacao.dados||{};
   // O papel que chega na mão do paciente leva o nome de quem atende, não o da
   // plataforma. Para o anestesiologista sozinho, o nome da organização é
@@ -445,8 +456,8 @@ export function PrintDocuments({avaliacao,paciente,perfil,organizacao,versoesDoT
     setNotice("");
     const entry={at:new Date().toISOString(),documents:Object.entries(selected).filter(([,v])=>v).map(([k])=>k)};
     await createClient().from("auditoria").insert({
-      institution_id:avaliacao.institution_id,actor_id:perfil.id,entidade:"avaliacao",entidade_id:avaliacao.id,
-      acao:"documentos_impressos",detalhes:entry,
+      institution_id:avaliacao.institution_id,actor_id:quemImprime.id,entidade:"avaliacao",entidade_id:avaliacao.id,
+      acao:segundaVia?"segunda_via_avaliacao_impressa":"documentos_impressos",detalhes:entry,
     });
     window.print();
     setHasPrinted(true);
@@ -471,9 +482,11 @@ export function PrintDocuments({avaliacao,paciente,perfil,organizacao,versoesDoT
   return <main className="documentsShell">
     <header className="clinicalTopbar documentsTopbar"><a className="clinicalBrand" href="/dashboard"><BrandMark className="clinicalBrandMark"/><NomeDaMarca /></a>{avaliacao.status==="concluida"?<span className="docSaved">● Avaliação concluída</span>:<span className="docSaved rascunho">● Rascunho — avaliação não concluída</span>}<nav className="roleNav" aria-label="Áreas do sistema">{canReception&&<a href="/dashboard?area=recepcao">Recepção</a>}{canMedical&&<a href="/dashboard?area=medico">Médico</a>}{canFinance&&<a href="/dashboard?area=financeiro">Financeiro</a>}{canManage&&<a href="/dashboard?area=admin">Admin</a>}</nav></header>
     <div className="documentsMain">
-      <div className="documentsHeading"><h1>Documentos para impressão</h1><div><a className="outlineClinical" href={`/avaliacoes/${avaliacao.id}?editar=1`}>← Voltar e corrigir avaliação</a>{/* A concluída só abre nesta tela, então excluir precisa existir aqui —
+      <div className="documentsHeading"><h1>{segundaVia?"Segunda via da avaliação pré-anestésica":"Documentos para impressão"}</h1><div>{segundaVia
+        ?<a className="outlineClinical" href="/dashboard?area=recepcao">← Voltar à recepção</a>
+        :<a className="outlineClinical" href={`/avaliacoes/${avaliacao.id}?editar=1`}>← Voltar e corrigir avaliação</a>}{/* A concluída só abre nesta tela, então excluir precisa existir aqui —
         era por isso que a opção "sumia" depois da conclusão. */}
-      {["medico","admin","owner"].includes(perfil.role)&&!confirmDelete&&<button type="button" className="deleteAssessmentButton" onClick={()=>setConfirmDelete(true)}>Excluir avaliação</button>}</div></div>
+      {!segundaVia&&["medico","admin","owner"].includes(perfil.role)&&!confirmDelete&&<button type="button" className="deleteAssessmentButton" onClick={()=>setConfirmDelete(true)}>Excluir avaliação</button>}</div></div>
       {confirmDelete&&<div className="deleteConfirmStrip" role="alertdialog" aria-label="Confirmar exclusão da avaliação">
         <p><b>Tem certeza de que deseja excluir esta avaliação?</b> Esta ação não poderá ser desfeita. O cadastro do paciente será mantido.</p>
         <div>
@@ -661,8 +674,8 @@ export function PrintDocuments({avaliacao,paciente,perfil,organizacao,versoesDoT
       </div>
       <aside className="documentsSidebar"><section><h3>Selecionar documentos</h3><DocChoice checked={selected.assessment} onChange={v=>setSelected(s=>({...s,assessment:v}))} title="Ficha de Avaliação Pré-Anestésica" detail="1 cópia — prontuário"/><DocChoice checked={selected.consent} onChange={v=>setSelected(s=>({...s,consent:v}))} title="Termo de Consentimento Anestésico" detail="1 cópia — assinatura e prontuário"/><DocChoice checked={selected.guidance} onChange={v=>setSelected(s=>({...s,guidance:v}))} title="Orientações Pré-Anestésicas" detail="1 cópia — entrega ao paciente"/></section>
         <section><h3>Verificação antes da impressão</h3><div className="documentChecks">{checks.map(([label,ok])=><span className={ok?"ok":"pending"} key={label}>{ok?"✓":"⚠"} {label}{!ok?" — pendente":""}</span>)}</div>{pending.length>0&&<div className="pendingNotice">Pendências não bloqueantes: {pending.join("; ")}. O documento exibirá “a definir” quando necessário.</div>}</section>
-        <section><button className="printButton" disabled={!Object.values(selected).some(Boolean)} onClick={printDocuments}>▣ Imprimir PDF ({Object.values(selected).filter(Boolean).length} documentos)</button><p>Na janela que abrir, escolha “Salvar como PDF”. Cada documento selecionado será impresso em folha própria.</p>{hasPrinted&&<div className="postPrintActions"><a className="nextPatientButton" href="/dashboard?area=medico&novo=1&iniciar=1">Próximo paciente</a><a className="postPrintMenuButton" href="/dashboard?area=medico">Menu de avaliações</a></div>}<hr/><h4>Enviar orientações ao paciente</h4><button className="channelButton whatsapp" onClick={()=>openChannel("whatsapp")}>WhatsApp</button><button className="channelButton" onClick={()=>openChannel("email")}>E-mail</button><button className="channelButton sms" onClick={()=>openChannel("sms")}>SMS</button><p>Os atalhos abrem o aplicativo escolhido. Revise a mensagem e anexe o PDF antes de enviar.</p>{notice&&<div className="pendingNotice">{notice}</div>}</section>
-        <EnvioAoProntuario avaliacaoId={avaliacao.id}/>
+        <section><button className="printButton" disabled={!Object.values(selected).some(Boolean)} onClick={printDocuments}>▣ Imprimir PDF ({Object.values(selected).filter(Boolean).length} documentos)</button><p>Na janela que abrir, escolha “Salvar como PDF”. Cada documento selecionado será impresso em folha própria.</p>{hasPrinted&&!segundaVia&&<div className="postPrintActions"><a className="nextPatientButton" href="/dashboard?area=medico&novo=1&iniciar=1">Próximo paciente</a><a className="postPrintMenuButton" href="/dashboard?area=medico">Menu de avaliações</a></div>}{!segundaVia&&<><hr/><h4>Enviar orientações ao paciente</h4><button className="channelButton whatsapp" onClick={()=>openChannel("whatsapp")}>WhatsApp</button><button className="channelButton" onClick={()=>openChannel("email")}>E-mail</button><button className="channelButton sms" onClick={()=>openChannel("sms")}>SMS</button><p>Os atalhos abrem o aplicativo escolhido. Revise a mensagem e anexe o PDF antes de enviar.</p></>}{notice&&<div className="pendingNotice">{notice}</div>}</section>
+        {!segundaVia&&<EnvioAoProntuario avaliacaoId={avaliacao.id}/>}
       </aside></div>
     </div>
   </main>;

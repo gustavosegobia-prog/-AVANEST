@@ -5,7 +5,7 @@ import { createClient } from "@/utils/supabase/client";
 import { Icone } from "@/components/icone";
 import { Dialogo, Gaveta } from "@/components/admin-ui";
 import { PainelRecolhivel } from "@/components/painel-recolhivel";
-import { SegundaViaDaFicha } from "@/components/segunda-via-da-ficha";
+import { SegundaViaDaAvaliacao } from "@/components/segunda-via-da-avaliacao";
 import { AvisoFlutuante } from "@/components/aviso-flutuante";
 import { dataLocal, hoje as hojeNoBrasil } from "@/lib/data-local";
 import { EnviarQuestionario, rotuloDoEnvio, SeloDoQuestionario, useQuestionarios } from "@/components/questionario/na-recepcao";
@@ -25,8 +25,10 @@ import {
 // esta tela — nem pelo que ela pede ao banco: o andamento do atendimento vem
 // de andamento_da_agenda, que devolve só a etapa (em atendimento, concluído),
 // e as avaliações continuam fechadas para a recepção pelas regras da tabela.
-// A exceção, desde 27/11/2026: a segunda via da ficha anestésica ENCERRADA,
-// só para imprimir (components/segunda-via-da-ficha.tsx).
+// A exceção, desde 10/12/2026: a segunda via da avaliação pré-anestésica
+// CONCLUÍDA, só para imprimir (components/segunda-via-da-avaliacao.tsx; a
+// regra 202612100002 deixa ler só a concluída e vigente). A segunda via da
+// ficha anestésica da cirurgia, que ficava aqui desde 27/11/2026, saiu.
 
 export type PacienteDaRecepcao = {
   id: string; nome: string; cpf: string | null; telefone: string | null;
@@ -269,7 +271,7 @@ export function RecepcaoView({
       <section className="clinicalWelcome recTopo">
         <div>
           <h1>Recepção</h1>
-          <p>Agenda, chegada e cadastro. Da parte clínica, só a segunda via da ficha anestésica encerrada.</p>
+          <p>Agenda, chegada e cadastro. Da parte clínica, só a segunda via da avaliação pré-anestésica concluída.</p>
         </div>
         {/* UMA AÇÃO SÓ NO TOPO, e ela faz tudo de uma vez: cadastra o paciente
             e marca a consulta. Se o CPF já existe, a própria janela oferece
@@ -280,9 +282,9 @@ export function RecepcaoView({
           <button type="button" className="primaryClinical recAgendar" data-acao="novo-paciente" onClick={onNovoPaciente}>
             + Nova avaliação pré-anestésica
           </button>
-          {/* A segunda via da ficha anestésica encerrada, à direita da ação
-              principal, menor e de outra cor (10/12/2026). */}
-          <SegundaViaDaFicha institutionId={institutionId} pacientes={pacientes} />
+          {/* A segunda via da avaliação pré-anestésica concluída, à direita da
+              ação principal, menor e de outra cor (10/12/2026). */}
+          <SegundaViaDaAvaliacao institutionId={institutionId} pacientes={pacientes} />
         </div>
       </section>
 

@@ -45,6 +45,7 @@ const ROTULOS: Record<string, string> = {
   concluida: "Avaliação concluída",
   documentos_impressos: "Documentos impressos",
   segunda_via_impressa: "Segunda via da ficha anestésica impressa",
+  segunda_via_avaliacao_impressa: "Segunda via da avaliação pré-anestésica impressa",
   // A ficha anestésica (28/11/2026): antes saía o nome técnico, "cabecalho".
   "evolucao_anestesica:cabecalho": "Ficha anestésica alterada",
   "evolucao_anestesica:encerrar": "Ficha anestésica encerrada",
