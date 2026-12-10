@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { COOKIE_LOCAL, COOKIE_LOCAL_MAX_AGE } from "./local-ativo.ts";
-import { CHAVE_DO_TEMA, CHAVE_DO_TEMA_DA_TV } from "./tema.ts";
+import { CHAVE_DA_APARENCIA, CHAVE_DO_TEMA, CHAVE_DO_TEMA_DA_TV } from "./tema.ts";
 import { CHAVE_DO_CONSENTIMENTO, rotaAceitaAnuncios } from "./anuncios.ts";
 
 // A Política de Cookies é um inventário: cada promessa dela tem de bater com o
@@ -18,6 +18,7 @@ test("a política de cookies lista o que o sistema grava, com os nomes do códig
   assert.ok(politica.includes(`cookie: "${COOKIE_LOCAL}"`), COOKIE_LOCAL);
   assert.equal(COOKIE_LOCAL_MAX_AGE, 60 * 60 * 24 * 30, "a política diz 30 dias para o cookie do local");
   assert.ok(tem(CHAVE_DO_TEMA), CHAVE_DO_TEMA);
+  assert.ok(tem(CHAVE_DA_APARENCIA), CHAVE_DA_APARENCIA);
   assert.ok(tem(CHAVE_DO_TEMA_DA_TV), CHAVE_DO_TEMA_DA_TV);
   for (const chave of ler("components/centro/painel-tv.tsx").matchAll(/const CHAVE_[A-Z_]+ = "(avanest:[^"]+)"/g)) {
     assert.ok(tem(chave[1]), `a TV do centro cirúrgico: ${chave[1]}`);
