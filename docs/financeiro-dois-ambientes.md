@@ -36,3 +36,13 @@ Pedido do dono (09/12/2026): transformar o Financeiro em dois ambientes independ
 
 **Etapa 3** (em andamento)
 - Recebimentos unificados, filtros globais, relatórios e central de pendências do Meu financeiro.
+
+**Redesenho (09–10/12/2026, pedido do dono)**
+- Três perguntas guiam as telas: quanto tenho para receber, de onde vem e o que preciso fazer agora.
+- Meu financeiro: Resumo, Minha produção, Recebimentos, Envios ao grupo e Despesas. Relatórios viraram o botão "Exportar relatório"; "+ Novo lançamento" é a ação principal.
+- Resumo: pendências só com ação (devolvidos, em atraso, sem valor), quatro números (Recebido, A receber, Previsto na escala, Em atraso) que abrem a lista exata que os soma (`lib/meu-financeiro-itens.ts`), e a lista por hospital.
+- Minha produção: Todos, Plantões e Procedimentos; hospital, situação e envio; caixas de seleção e a barra que só aparece depois de escolher (nota fiscal, registrar recebimento, enviar ou retirar do grupo), com confirmação que mostra o destino. Cada item a receber diz há quantos dias foi realizado.
+- A situação do envio (não enviado, enviado, em conferência, aprovado, devolvido) fica separada da situação do dinheiro (previsto, a receber, parcialmente recebido, recebido, sem cobrança, glosado).
+- Financeiro do grupo: título "Financeiro do grupo — {nome}", filtros de hospital e médico, quatro números (faturamento do mês, recebido, a receber do mês, saldo acumulado com o vencido), a fila "Produções para conferir" por médico e hospital, e os repasses separados do recebimento. Menu: Resumo do grupo, Produção por médico e hospital, Cobranças e recebimentos, Produção recebida para conferir, Despesas e repasses (submenus recolhidos).
+- Mês de referência com setas de um toque e a grade do ano.
+

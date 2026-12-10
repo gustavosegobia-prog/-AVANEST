@@ -208,11 +208,12 @@ export default async function DashboardPage({
   const abaDaEscala = !producaoNoFinanceiro && ["escala", "producao", "trocas"].includes(aba ?? "")
     ? aba as "escala" | "producao" | "trocas"
     : undefined;
-  // No Financeiro, "producao" é a Produção da equipe: o aviso de honorário
-  // pendente em Tabelas e honorários leva direto à lista que se confere.
+  // No Financeiro, "producao" leva à produção enviada pela equipe, onde mora o
+  // Conferir códigos: o aviso de honorário pendente em Tabelas e honorários
+  // cai direto na lista que se confere (09/12/2026: "producao-enviada").
   // Vinda da notificação, é a produção da própria pessoa ("Minha produção").
   const tarefaDoFinanceiro = producaoNoFinanceiro ? "minhaproducao" as const
-    : initialView === "financeiro" && aba === "producao" ? "producao" as const : undefined;
+    : initialView === "financeiro" && aba === "producao" ? "producao-enviada" as const : undefined;
   // O PLANTÃO QUE A NOTIFICAÇÃO PEDIU PARA ABRIR.
   //
   // "Ao tocar numa notificação de plantão, abrir diretamente o plantão
@@ -279,6 +280,7 @@ export default async function DashboardPage({
     { data: lancamentosEnviados },
     { count: producaoAguardando },
     { count: lancamentosAguardando },
+    { data: locaisDaProducao },
     { data: conveniosDaOrganizacao },
   ] = await Promise.all([
     needsFinanceData && perfil.role === "financeiro"
@@ -438,11 +440,11 @@ export default async function DashboardPage({
     // regra do banco também devolve os do próprio administrador, enviados ou
     // não. E quantos envios esperam aprovação, para a Atenção hoje.
     needsFinanceData
-      ? supabase.from("lancamentos_do_grupo").select("id,tipo,data,valor,situacao,medico_id,descricao,convenio")
+      ? supabase.from("lancamentos_do_grupo").select("id,tipo,data,valor,situacao,medico_id,descricao,convenio,local_id,local_texto")
           .gte("data", dozeMesesAtras)
       : Promise.resolve({ data: [] }),
     needsFinanceData
-      ? supabase.from("lancamentos_pessoais").select("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em")
+      ? supabase.from("lancamentos_pessoais").select("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto")
           .not("enviado_em", "is", null).gte("data", dozeMesesAtras)
       : Promise.resolve({ data: [] }),
     needsFinanceData
@@ -453,6 +455,11 @@ export default async function DashboardPage({
       ? supabase.from("lancamentos_pessoais").select("id", { count: "exact", head: true })
           .not("enviado_em", "is", null).eq("envio_status", "enviado")
       : Promise.resolve({ count: 0 }),
+    // O hospital de cada anestesia enviada, para o filtro por hospital do
+    // Financeiro do grupo (a função producao_do_periodo não devolve o local).
+    needsFinanceData
+      ? supabase.from("producao_do_dia").select("id,local_id").not("enviado_em", "is", null).gte("data", dozeMesesAtras)
+      : Promise.resolve({ data: [] }),
 
     // Os convênios da organização para o cadastro de paciente. A tabela de
     // preços acima só é legível para quem tem Financeiro; a recepção recebia
@@ -596,13 +603,16 @@ export default async function DashboardPage({
         ...((lancamentosDoGrupo ?? []) as Array<Record<string, string | number | null>>).map((l) => ({
           id: String(l.id), fonte: "grupo" as const, tipo: String(l.tipo), data: String(l.data), valor: Number(l.valor) || 0,
           situacao: String(l.situacao), recebido: l.situacao === "recebido", dono: (l.medico_id as string) ?? null,
-          descricao: (l.descricao as string) ?? null, convenio: (l.convenio as string) ?? null })),
+          descricao: (l.descricao as string) ?? null, convenio: (l.convenio as string) ?? null,
+          local_id: (l.local_id as string) ?? null, local_texto: (l.local_texto as string) ?? null })),
         ...((lancamentosEnviados ?? []) as Array<Record<string, string | number | null>>).map((l) => ({
           id: String(l.id), fonte: "pessoal" as const, tipo: String(l.tipo), data: String(l.data), valor: Number(l.valor) || 0,
           situacao: String(l.situacao), recebido: Boolean(l.grupo_recebido_em), dono: (l.perfil_id as string) ?? null,
-          descricao: (l.descricao as string) ?? null, convenio: (l.convenio as string) ?? null })),
+          descricao: (l.descricao as string) ?? null, convenio: (l.convenio as string) ?? null,
+          local_id: (l.local_id as string) ?? null, local_texto: (l.local_texto as string) ?? null })),
       ]}
       enviosAguardando={(producaoAguardando ?? 0) + (lancamentosAguardando ?? 0)}
+      localDaProducao={Object.fromEntries(((locaisDaProducao ?? []) as { id: string; local_id: string | null }[]).map((x) => [x.id, x.local_id]))}
       // O "atualizado em" do Financeiro: o momento em que ESTA leitura do
       // banco aconteceu. Um router.refresh() refaz a leitura e o carimbo.
       carregadoEm={new Date().toISOString()}

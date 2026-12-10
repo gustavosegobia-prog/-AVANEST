@@ -14,15 +14,16 @@ const tela = ler("app/dashboard/dashboard-client.tsx");
 const painel = ler("components/painel-financeiro.tsx");
 const css = ler("app/globals.css");
 
-test("os quatro números, nesta ordem: Recebido, A receber, Vencido, Faturado", () => {
-  const ordem = [...tela.matchAll(/\{tipo:"(recebido|aReceber|vencido|faturado)",rotulo:/g)].map((m) => m[1]);
-  assert.deepEqual(ordem, ["recebido", "aReceber", "vencido", "faturado"]);
+test("os quatro números do Resumo do grupo, nesta ordem: faturamento, recebido, a receber do mês, saldo acumulado", () => {
+  // Pedido do dono (09/12/2026). O vencido continua: é a linha de baixo do saldo acumulado.
+  const ordem = [...tela.matchAll(/\{tipo:"(recebido|aReceber|aReceberMes|vencido|faturado)",rotulo:"([^"]+)"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(ordem, [["faturado", "Faturamento do mês"], ["recebido", "Recebido pelo grupo"], ["aReceberMes", "A receber do mês"], ["aReceber", "Saldo acumulado"]]);
 });
 
-test("A receber e Vencido dizem que são de todos os meses; Vencido não promete 'nenhum atraso'", () => {
-  assert.match(tela, /· todos os meses`/, "o A receber deixou de dizer que olha todos os meses");
-  assert.match(tela, /"Nenhuma nota vencida"/,
-    "o vencido só conta vencimento declarado — 'nenhum atraso' seria mais do que ele sabe");
+test("o saldo acumulado diz que é de todos os meses e mostra o vencido; o do mês diz que é do mês", () => {
+  assert.match(tela, /`todos os meses · \$\{valorVisivel\(vencidoDoPainel\)\} vencido`/);
+  assert.match(tela, /"todos os meses · nada vencido"/);
+  assert.match(tela, /"faturado neste mês e ainda não recebido"/);
 });
 
 test("Faturado e Situação dos atendimentos contam do mesmo jeito", () => {
@@ -33,8 +34,9 @@ test("Faturado e Situação dos atendimentos contam do mesmo jeito", () => {
 });
 
 test("todo número clicável abre a composição calculada pela lib", () => {
-  assert.match(tela, /<IndicadoresPrincipais indicadores=\{indicadores\} valor=\{valorVisivel\} onAbrir=\{setComposicaoAberta\}\/>/);
-  assert.match(tela, /composicaoAberta\?composicao\(composicaoAberta,receitas,period,hojeIso\):null/);
+  // Só no Resumo do grupo, e com o mesmo recorte (hospital e médico) dos números.
+  assert.match(tela, /\{tarefa==="visao-geral"&&<IndicadoresPrincipais indicadores=\{indicadores\} valor=\{valorVisivel\} onAbrir=\{setComposicaoAberta\}\/>\}/);
+  assert.match(tela, /composicaoAberta\?composicao\(composicaoAberta,receitasDoPainel,period,hojeIso\):null/);
 });
 
 test("todo valor do painel passa pelo olho de esconder números", () => {
@@ -46,7 +48,7 @@ test("todo valor do painel passa pelo olho de esconder números", () => {
 test("o cabeçalho diz o escopo verdadeiro — todos os hospitais", () => {
   // O Financeiro soma a organização inteira; escrever o hospital do local
   // ativo poria um rótulo de hospital em números que não são dele.
-  assert.match(painel, /<small>Hospitais<\/small><b>Todos<\/b>/);
+  assert.match(painel, /<small>\{hospital \? "Hospital" : "Hospitais"\}<\/small><b>\{hospital \|\| "Todos"\}<\/b>/);
 });
 
 test("a gaveta não usa <footer>: a regra global de footer é o rodapé preto do site", () => {

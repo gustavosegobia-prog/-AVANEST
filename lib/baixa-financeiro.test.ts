@@ -73,10 +73,9 @@ test("a porta do painel diz as duas coisas que há atrás dela", () => {
   // e conclui que o sistema não tem onde fazer isso — que foi exatamente o que
   // aconteceu. Tinha; estava atrás de uma placa errada.
   const financeiro = ler("components/meu-financeiro.tsx");
-  const porta = financeiro.match(/baixaDe === l\.nome \? "Fechar" : "([^"]+)"/);
-  assert.ok(porta, "sumiu o botão que abre o painel");
-  assert.match(porta![1], /[Nn]ota/,
-    `"${porta![1]}" não menciona a nota: quem vem marcar nota não vai clicar aqui`);
+  // Desde 09/12/2026 são DUAS portas, uma por ação: "Nota fiscal" e "Registrar recebimento".
+  const portas = [...financeiro.matchAll(/baixaDe === l\.nome && modoDaBaixa === "(nota|receber)" \? "Fechar" : "([^"]+)"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(portas, [["nota", "Nota fiscal"], ["receber", "Registrar recebimento"]]);
   // E, aberto, o painel explica os dois destinos antes da lista de caixinhas.
   assert.ok(/mfBaixaComo/.test(financeiro), "sumiu o modo de usar do painel");
 });
@@ -169,10 +168,11 @@ test("a faixa cinza não promete futuro em mês que já passou", () => {
   assert.ok(lista, "sumiu a lista das faixas");
   assert.ok(!/rotulo: "Ainda vai acontecer"/.test(lista![1]),
     "a faixa voltou a prometer futuro em mês que já passou");
-  assert.match(lista![1], /classe: "mfPrevisto", rotulo: "Escalado, a confirmar"/);
+  // "Plantões previstos" desde 09/12/2026, o mesmo nome do Resumo.
+  assert.match(lista![1], /classe: "mfPrevisto", rotulo: "Plantões previstos"/);
   // E o número lá em cima diz a mesma coisa que a faixa: dois nomes para o
   // mesmo valor é o começo de duas contas diferentes.
-  const rotulos = [...financeiro.matchAll(/Escalado, a confirmar/g)].length;
+  const rotulos = [...financeiro.matchAll(/Plantões previstos/g)].length;
   assert.ok(rotulos >= 2, "o resumo e a faixa têm de usar o mesmo nome");
 });
 

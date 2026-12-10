@@ -23,6 +23,7 @@ import { Icone } from "@/components/icone";
  * ficam à vista, que é o estado de sempre.
  */
 const CHAVE = "avanest_esconder_valores";
+const EVENTO = "avanest:valores-ocultos";
 
 export function useValoresOcultos() {
   const [oculto, setOculto] = useState(false);
@@ -33,11 +34,17 @@ export function useValoresOcultos() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- estado do aparelho, só existe depois de montar
     try { setOculto(localStorage.getItem(CHAVE) === "1"); } catch { /* segue à vista */ }
+    // O olho de um painel vale para a tela inteira: quem esconde no cabeçalho
+    // não pode ver os números continuarem à vista na lista logo abaixo.
+    const ouvir = (e: Event) => setOculto(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener(EVENTO, ouvir);
+    return () => window.removeEventListener(EVENTO, ouvir);
   }, []);
 
   const alternar = useCallback((esconder: boolean) => {
     setOculto(esconder);
     try { localStorage.setItem(CHAVE, esconder ? "1" : "0"); } catch { /* só nesta sessão */ }
+    window.dispatchEvent(new CustomEvent(EVENTO, { detail: esconder }));
   }, []);
 
   /** O valor, ou os pontinhos. */

@@ -117,13 +117,13 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       area: "financeiro",
       alvo: '[data-secao="minhaproducao"]',
       titulo: "Minha produção",
-      texto: "Financeiro → Minha produção. Anote quem você anestesiou: paciente, convênio e cirurgia numa linha, ou fotografe a ficha de internação. A lista é só sua até você tocar em Compartilhar com a clínica; aí quem administra a clínica passa a ver. Quando o dinheiro cair, mude a linha para Recebido. Os botões Planilha baixam o Excel para quem emite a nota.",
+      texto: "Financeiro → Meu financeiro → Minha produção. Seus plantões e procedimentos por hospital: toque no hospital para ver cada um. Para anotar uma anestesia, use + Novo lançamento. Tudo é só seu até você marcar os itens e tocar em Enviar ao grupo; o grupo confere e aprova ou devolve com o motivo. Quando o dinheiro cair, marque e toque em Registrar recebimento: o item passa a Recebido. Exportar relatório baixa a planilha do mês em Excel.",
     },
     {
       area: "financeiro",
       alvo: '[data-secao="meufinanceiro"]',
       titulo: "Meu financeiro",
-      texto: "Financeiro → Meu financeiro → Visão geral. Quanto entrou dos seus plantões e anestesias, quanto falta receber, o gráfico do ano, o valor por hora de cada hospital e as suas despesas. Os plantões não vão para a clínica: quem monta a escala já sabe de quem é cada um.",
+      texto: "Financeiro → Meu financeiro → Resumo. O que fazer agora, quanto você recebeu, quanto falta receber, o que está previsto na escala e o que está em atraso. Toque num número para ver os itens que o somam. Os plantões não precisam ser enviados: quem monta a escala já sabe de quem é cada um.",
     },
   ];
 
@@ -281,13 +281,13 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       area: "financeiro",
       alvo: '[data-secao="lancamentos"]',
       titulo: "Operação: o dia a dia",
-      texto: "Lançamentos traz o que veio da recepção, agrupado por convênio. Recebimentos mostra o que ainda falta receber e registra a baixa. Notas fiscais avisa quando uma nota passa de quinze dias sem pagamento.",
+      texto: "Em Cobranças e recebimentos: Avaliações a cobrar traz o que veio da recepção, agrupado por convênio. Recebimentos mostra o que ainda falta receber e registra a baixa. Notas fiscais avisa quando uma nota passa de quinze dias sem pagamento.",
     });
     etapas.push({
       area: "financeiro",
       alvo: '[data-secao="despesas"]',
       titulo: "Despesas, lotes e repasses",
-      texto: `Despesas é o outro lado do caixa: aluguel, material, imposto — sem elas não é fluxo de caixa, é faturamento. Lotes de cobrança agrupa por convênio para enviar.${solo ? "" : " Produção da equipe reúne o que os colegas anotaram, e Repasses divide o que cabe a cada um."}`,
+      texto: `Despesas é o outro lado do caixa: aluguel, material, imposto — sem elas não é fluxo de caixa, é faturamento. Lotes de cobrança agrupa por convênio para enviar.${solo ? "" : " Produção recebida para conferir é a fila do que os colegas enviaram, para aprovar ou devolver; Produção por médico e hospital junta avaliações, produção e lançamentos; e Repasses aos médicos divide o que cabe a cada um."}`,
     });
     etapas.push({
       area: "financeiro",
@@ -305,7 +305,7 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       area: "financeiro",
       alvo: '[data-secao="honorarios"]',
       titulo: "Tabelas e honorários",
-      texto: `Financeiro → Tabelas e honorários. Importe a tabela de cada plano — código TUSS, porte anestésico e valor. Em Códigos e marcas, cadastre as marcas e o código de cada procedimento; ${solo ? "em Minha produção, Calcular honorário mostra o valor pela tabela do plano" : "na Produção da equipe, Conferir códigos calcula o honorário do que a equipe enviou"}. Confira o valor com o contrato antes de cobrar.`,
+      texto: `Financeiro → Tabelas e honorários. Importe a tabela de cada plano — código TUSS, porte anestésico e valor. Em Códigos e marcas, cadastre as marcas e o código de cada procedimento; ${solo ? "em Minha produção, Calcular honorário mostra o valor pela tabela do plano" : "em Recebimento e repasse da produção, Conferir códigos calcula o honorário do que a equipe enviou"}. Confira o valor com o contrato antes de cobrar.`,
     });
     etapas.push({
       area: "financeiro",

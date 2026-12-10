@@ -892,7 +892,7 @@ export function Plantoes({
    * sem o título da Escala, sem os cartões e sem o menu dela. "plantoes" é o
    * Meu financeiro reduzido aos plantões por hospital (conta individual).
    */
-  faturamento?: "producao" | "meufinanceiro" | "plantoes" | "relatorios" | null;
+  faturamento?: "producao" | "meufinanceiro" | "plantoes" | "relatorios" | "grafico" | "despesas" | null;
   /** Só a lista ou só os relatórios da produção (o Meu financeiro, 09/12/2026). */
   parteDaProducao?: "lista" | "relatorios";
   perfilId: string;
@@ -996,7 +996,7 @@ export function Plantoes({
   useEffect(() => { onMesDoFinanceiro?.(mes); }, [mes, onMesDoFinanceiro]);
   // "plantoes" é o Meu financeiro só com os plantões por hospital (a conta
   // individual, onde os totais já estão no Financeiro da clínica).
-  const abaDoFaturamento = faturamento === "plantoes" ? "meufinanceiro"
+  const abaDoFaturamento = faturamento === "plantoes" || faturamento === "grafico" || faturamento === "despesas" ? "meufinanceiro"
     : faturamento === "relatorios" ? "producao" : faturamento;
   const [aba, setAba] = useState<"escala" | "producao" | "modelos" | "trocas" | "meufinanceiro">(abaDoFaturamento ?? "escala");
   // Dentro do Financeiro, a tela pedida manda: trocar de item lá troca aqui.
@@ -3399,6 +3399,8 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
           // No Financeiro da conta individual, só os plantões por hospital: os
           // totais e as despesas já estão nos números gerais e em Contas a pagar.
           soPlantoes={faturamento === "plantoes"}
+          // O Meu financeiro redesenhado (09/12/2026) pede só um pedaço.
+          parte={faturamento === "grafico" || faturamento === "despesas" ? faturamento : "tudo"}
           perfilId={perfilId} institutionId={institutionId}
           mes={mes} nomeMes={MESES[m - 1]} ano={ano}
           // Ela busca o ANO inteiro por conta própria: a Escala só carrega o mês

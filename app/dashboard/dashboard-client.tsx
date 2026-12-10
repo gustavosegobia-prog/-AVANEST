@@ -69,8 +69,11 @@ import { DIAS_ADIADO, DIAS_VISTO, chaveDeVisto, chaveDoAviso, type Aviso } from 
 import { PainelRecolhivel } from "@/components/painel-recolhivel";
 import { nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
 import { FinanceiroPessoal } from "@/components/financeiro-pessoal";
-import { EntradaDoFinanceiro, TrocaDeAmbiente, type Ambiente } from "@/components/financeiro/entrada";
+import { EntradaDoFinanceiro, TrocaDeAmbiente, nomeCurtoDoGrupo, type Ambiente } from "@/components/financeiro/entrada";
 import { LancamentosDoGrupo, LancamentosEnviados } from "@/components/financeiro/paineis-do-grupo";
+import { FilaDeConferencia, ProducaoPorMedicoEHospital, RepassesDoMes, type LinhaDaProducao } from "@/components/financeiro/grupo/paineis";
+import { SeletorDeMes } from "@/components/financeiro/seletor-de-mes";
+import { Dialogo } from "@/components/financeiro/dialogo";
 import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
 import { EquipeEAcessos, FILTROS_LIMPOS, useDadosDaEquipe, type Filtros } from "@/components/admin-equipe";
 import { NovaPessoa, PainelDaPessoa } from "@/components/admin-pessoa";
@@ -80,7 +83,7 @@ import { EtiquetaDeEscopo } from "@/components/admin-ui";
 import { indicadores as indicadoresDaEquipe, pendencias as pendenciasDaEquipe } from "@/lib/equipe";
 import { ENTIDADES_ADMINISTRATIVAS, type EventoDeAuditoria } from "@/lib/auditoria";
 import {
-  FAIXAS_DE_IDADE, envelhecimento, glosa, itensAReceber, itensVencidos, mesAnterior,
+  FAIXAS_DE_IDADE, envelhecimento, glosa, mesAnterior,
   prazoMedioPorConvenio, projecaoPorPrazoHistorico, saldoAReceber, saldoVencido,
   totaisDoEnvelhecimento, variacao,
 } from "@/lib/financeiro-indicadores";
@@ -350,7 +353,7 @@ export function DashboardClient({
   avisos = [],
   ultimaEdicao = null,
   chavePush = "",
-  producaoDaReceita = [], despesas = [], plantoesDaReceita = [], outrosDaReceita = [], enviosAguardando = 0,
+  producaoDaReceita = [], despesas = [], plantoesDaReceita = [], outrosDaReceita = [], enviosAguardando = 0, localDaProducao = {},
   carregadoEm = null,
   falhasDeCarga = [],
 }: {
@@ -379,6 +382,8 @@ export function DashboardClient({
   outrosDaReceita?: LancamentoBruto[];
   /** Envios dos médicos esperando aprovação. */
   enviosAguardando?: number;
+  /** O hospital (local_id) de cada anestesia enviada, para o filtro por hospital. */
+  localDaProducao?: Record<string, string | null>;
   /** A chave pública do VAPID. Vazia = push não configurado, e o convite some. */
   chavePush?: string;
   /** Onde a pessoa está atendendo agora. Null quando a organização ainda não cadastrou nenhum local. */
@@ -409,7 +414,7 @@ export function DashboardClient({
   /** Aba em que a Escala abre quando o endereço pede — ver app/dashboard/page.tsx. */
   abaDaEscala?: "escala" | "producao" | "trocas";
   /** Tarefa em que o Financeiro abre quando o endereço pede. */
-  tarefaDoFinanceiro?: "producao" | "minhaproducao";
+  tarefaDoFinanceiro?: "producao-enviada" | "minhaproducao";
   /** O plantão que a notificação tocada pediu para abrir. */
   plantaoEmFoco?: string;
   /** Janela de conversa a abrir quando o endereço pede. Mesma razão. */
@@ -504,10 +509,10 @@ export function DashboardClient({
   // tem o financeiro do grupo escolhe na entrada (nulo = a entrada) e troca
   // pelo seletor do alto. Sair do Financeiro volta para a entrada.
   const [ambiente, setAmbiente] = useState<Ambiente | null>(
-    tarefaDoFinanceiro === "minhaproducao" ? "meu" : tarefaDoFinanceiro === "producao" ? "grupo" : null);
+    tarefaDoFinanceiro === "minhaproducao" ? "meu" : tarefaDoFinanceiro === "producao-enviada" ? "grupo" : null);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- a área vem da URL; sair dela zera a escolha
   useEffect(() => { if (view !== "financeiro") setAmbiente(null); }, [view]);
-  const nomeDoGrupo = organizacao?.nome?.trim() || "Financeiro do grupo";
+  const nomeDoGrupo = organizacao?.nome?.trim() || "Grupo";
   const locaisComNome = useMemo(() => locais.map((l) => ({ id: l.id, nome: nomeDoLocal(l) })), [locais]);
   const nomeDoLocalPorId = useCallback((id: string | null) => {
     const l = id ? locais.find((x) => x.id === id) : null;
@@ -1307,7 +1312,7 @@ export function DashboardClient({
         <FinanceiroPessoal key={pedidoDoFinanceiro?.token ?? "meu"} perfilId={perfil.id}
           institutionId={perfil.institution_id} locais={locaisComNome}
           tarefaInicial={pedidoDoFinanceiro?.tarefa ?? tarefaDoFinanceiro}
-          nomeDoLocal={nomeDoLocalPorId}
+          nomeDoLocal={nomeDoLocalPorId} nomeDoGrupo={contaIndividual ? null : nomeCurtoDoGrupo(nomeDoGrupo)}
           troca={veFinanceiroDaClinica ? <TrocaDeAmbiente ambiente="meu" nomeDoGrupo={nomeDoGrupo} onTrocar={setAmbiente} /> : undefined}
           conteudo={(parte, mes, onMes) => (
             <Plantoes key={parte} perfilId={perfil.id} institutionId={perfil.institution_id}
@@ -1323,7 +1328,8 @@ export function DashboardClient({
       ) : view==="financeiro" && temFinanceiroPessoal && !contaIndividual && ambiente===null ? (
         <EntradaDoFinanceiro nomeDoGrupo={nomeDoGrupo} onEscolher={setAmbiente} />
       ) : view==="financeiro" ? <FinanceView perfil={perfil} pacientes={pacientes} avaliacoes={avaliacoes} financeiro={financeiro} pagamentos={pagamentos} periodos={periodos} convenioValores={convenioValores} producaoDaReceita={producaoDaReceita} despesas={despesas} perfis={perfis} ehGrupo={organizacao?.tipo==="grupo"} contaIndividual={contaIndividual} nomeDoLocal={nomeDoLocalPorId}
-        locais={locaisComNome} outrosDaReceita={outrosDaReceita} enviosAguardando={enviosAguardando}
+        locais={locaisComNome} outrosDaReceita={outrosDaReceita} enviosAguardando={enviosAguardando} localDaProducao={localDaProducao}
+        nomeDoGrupo={contaIndividual ? null : nomeCurtoDoGrupo(nomeDoGrupo)}
         // Sem a Escala não há Meu financeiro: quem só cuida do financeiro do
         // grupo entra direto nele, sem a escolha.
         troca={contaIndividual || !temFinanceiroPessoal ? undefined : <TrocaDeAmbiente ambiente="grupo" nomeDoGrupo={nomeDoGrupo} onTrocar={setAmbiente} />}
@@ -1463,7 +1469,7 @@ export function DashboardClient({
   );
 }
 
-function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial,escalaNoFinanceiro,plantoesDaReceita=[],contaIndividual=false,troca,nomeDoLocal,locais=[],outrosDaReceita=[],enviosAguardando=0}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
+function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos,convenioValores,producaoDaReceita=[],despesas=[],perfis=[],ehGrupo=false,onRefresh,nomeDaOrganizacao=null,carregadoEm=null,tarefaInicial,escalaNoFinanceiro,plantoesDaReceita=[],contaIndividual=false,troca,nomeDoLocal,locais=[],outrosDaReceita=[],enviosAguardando=0,localDaProducao={},nomeDoGrupo=null}:{perfil:Perfil;pacientes:Paciente[];avaliacoes:Avaliacao[];financeiro:Financeiro[];pagamentos:Pagamento[];periodos:Periodo[];convenioValores:ConvenioValor[];producaoDaReceita?:ProducaoBruta[];despesas?:Despesa[];perfis?:PerfilGerenciado[];ehGrupo?:boolean;onRefresh:()=>void;nomeDaOrganizacao?:string|null;
   /** Quando o servidor leu estes dados (ISO) — o "atualizado em" do cabeçalho. */
   carregadoEm?:string|null;tarefaInicial?:string;
   /** Conta individual (07/12/2026): a pessoa é o serviço, e o plantão dela é receita dele. */
@@ -1482,7 +1488,11 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   nomeDoLocal?:(id:string|null)=>string;
   locais?:{id:string;nome:string}[];
   outrosDaReceita?:LancamentoBruto[];
-  enviosAguardando?:number}) {
+  enviosAguardando?:number;
+  /** O local de cada anestesia enviada (id → local_id), para o filtro por hospital. */
+  localDaProducao?:Record<string,string|null>;
+  /** O nome curto do grupo, para o título "Financeiro do grupo — INOVANEST". Nulo na conta individual. */
+  nomeDoGrupo?:string|null}) {
   const [busy,setBusy]=useState("");
   const [message,setMessage]=useState("");
   const [configOpen,setConfigOpen]=useState(false);
@@ -1526,17 +1536,24 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   // GRUPOS RECOLHÍVEIS no menu do Financeiro. Lembrados por aparelho — é
   // conveniência de quem usa, não dado do serviço. Lidos depois de montar,
   // porque o servidor não tem localStorage e o primeiro render precisa bater.
-  const [gruposRecolhidos,setGruposRecolhidos]=useState<Set<string>>(()=>new Set());
+  // RECOLHIDOS POR PADRÃO (09/12/2026, pedido do dono): o menu mostra as
+  // cinco seções e, de cada grupo fechado, só o item aberto. Quem abre um
+  // grupo o encontra aberto da próxima vez neste aparelho.
+  const [gruposAbertos,setGruposAbertos]=useState<Set<string>>(()=>new Set());
   useEffect(()=>{
     // eslint-disable-next-line react-hooks/set-state-in-effect -- estado do aparelho, só existe depois de montar
-    try{const salvo:unknown=JSON.parse(localStorage.getItem("avanest_fin_grupos")??"[]");if(Array.isArray(salvo))setGruposRecolhidos(new Set(salvo.filter((x):x is string=>typeof x==="string")))}catch{/* segue tudo aberto */}
+    try{const salvo:unknown=JSON.parse(localStorage.getItem("avanest_fin_grupos_abertos")??"[]");if(Array.isArray(salvo))setGruposAbertos(new Set(salvo.filter((x):x is string=>typeof x==="string")))}catch{/* segue tudo recolhido */}
   },[]);
-  const alternarGrupo=(grupo:string)=>setGruposRecolhidos(atual=>{
+  const alternarGrupo=(grupo:string)=>setGruposAbertos(atual=>{
     const novo=new Set(atual);
     if(novo.has(grupo))novo.delete(grupo);else novo.add(grupo);
-    try{localStorage.setItem("avanest_fin_grupos",JSON.stringify([...novo]))}catch{/* só nesta sessão */}
+    try{localStorage.setItem("avanest_fin_grupos_abertos",JSON.stringify([...novo]))}catch{/* só nesta sessão */}
     return novo;
   });
+  // Filtros do Resumo do grupo, da produção e da conferência (09/12/2026).
+  const [filtroHospital,setFiltroHospital]=useState("");
+  const [filtroMedico,setFiltroMedico]=useState("");
+  const [exportando,setExportando]=useState(false);
   const patientMap=new Map(pacientes.map(p=>[p.id,p]));
   const perfilMap=new Map(perfis.map(p=>[p.id,p]));
   const evaluationMap=new Map<string,Avaliacao>();
@@ -1593,20 +1610,21 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   const receitas=useMemo(()=>{
     const lista:Receita[]=[];
     for(const item of financeiro){
-      const r=deConsulta(item,patientMap.get(item.patient_id)?.nome);
+      const paciente=patientMap.get(item.patient_id);
+      const r=deConsulta({...item,hospital:item.hospital||paciente?.hospital||null},paciente?.nome);
       if(r) lista.push(r);
     }
-    for(const item of producaoDaReceita){ const r=deProducao(item); if(r) lista.push(r); }
+    for(const item of producaoDaReceita){ const r=deProducao({...item,local_nome:nomeDoLocal?.(localDaProducao[item.id]??null)||null}); if(r) lista.push(r); }
     // Só na conta individual: lá não há "dinheiro de cada um" a separar.
     for(const item of plantoesDaReceita){ const r=dePlantao(item); if(r) lista.push(r); }
     // O lançamento do grupo e o pessoal ENVIADO (09/12/2026): cada um com a sua
     // chave; a avaliação pessoal nunca chega aqui (lib/receitas.ts, deLancamento).
-    for(const item of outrosDaReceita){ const r=deLancamento(item); if(r) lista.push(r); }
+    for(const item of outrosDaReceita){ const r=deLancamento({...item,local_nome:nomeDoLocal?.(item.local_id??null)||item.local_texto||null}); if(r) lista.push(r); }
     // O convênio gratuito (o SUS no InovaNest) conta pela quantidade, e não
     // como "sem valor" — ver marcarSemCobranca.
     return marcarSemCobranca(lista,convenioValores);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[financeiro,producaoDaReceita,plantoesDaReceita,outrosDaReceita,pacientes,convenioValores]);
+  },[financeiro,producaoDaReceita,plantoesDaReceita,outrosDaReceita,pacientes,convenioValores,localDaProducao,nomeDoLocal]);
 
   const receitasDoMes=doMes(receitas,period);
   const receitaTotal=somar(receitasDoMes);
@@ -1623,8 +1641,6 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   // sabiam ler — duplicar as funções para um segundo tipo é onde nasce a
   // divergência silenciosa entre duas contas que deveriam ser a mesma.
   const recebiveis=useMemo(()=>receitas.map(paraRecebivel),[receitas]);
-  const aReceber=saldoAReceber(recebiveis);
-  const vencido=saldoVencido(recebiveis,hojeIso);
   const linhasIdade=envelhecimento(recebiveis,hojeIso);
   const totaisIdade=totaisDoEnvelhecimento(linhasIdade);
   // O prazo médio segue lendo só as consultas: ele conta da EMISSÃO da nota até
@@ -1748,30 +1764,40 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   // lançamentos em R$ 0,00, que não são faturamento.
   const aguardandoNoMes=pendingPatients.filter(p=>(p.data_consulta??"").startsWith(period)).length;
   const situacaoDoMes=situacaoDosAtendimentos(receitasDoMes,aguardandoNoMes);
-  const pctRecebido=receitaTotal.valor>0?Math.floor(Math.min(1,receitaTotal.recebido/receitaTotal.valor)*100):null;
-  const quantosAReceber=itensAReceber(recebiveis).length;
-  const quantosVencidos=itensVencidos(recebiveis,hojeIso).length;
+  // OS QUATRO NÚMEROS DO RESUMO (09/12/2026): faturamento do mês, recebido,
+  // a receber do mês e saldo acumulado. Os filtros de hospital e médico do
+  // cabeçalho recortam estes números e a composição de cada um, e nada mais.
+  const receitasDoPainel=filtroHospital||filtroMedico
+    ?receitas.filter(r=>(!filtroHospital||r.hospital===filtroHospital)&&(!filtroMedico||r.donoId===filtroMedico))
+    :receitas;
+  const totalDoPainel=somar(doMes(receitasDoPainel,period));
+  const recebiveisDoPainel=receitasDoPainel.map(paraRecebivel);
+  const aReceberDoMes=doMes(receitasDoPainel,period).reduce((s,r)=>s+Math.max(0,r.valor-r.recebido),0);
+  const saldoAcumulado=saldoAReceber(recebiveisDoPainel);
+  const vencidoDoPainel=saldoVencido(recebiveisDoPainel,hojeIso);
+  const pctDoPainel=totalDoPainel.valor>0?Math.floor(Math.min(1,totalDoPainel.recebido/totalDoPainel.valor)*100):null;
+  const filtrando=Boolean(filtroHospital||filtroMedico);
   const indicadores:Indicador[]=[
-    {tipo:"recebido",rotulo:"Recebido",valor:receitaTotal.recebido,
-      secundaria:pctRecebido===null?"Sem faturamento na competência":`${pctRecebido}% do faturado`,
-      estado:pctRecebido===100?"ok":"neutro",selo:pctRecebido===100?"Completo":undefined,
-      extra:<Variacao atual={receitaTotal.recebido} anterior={recebidoAnterior} oculto={oculto}/>},
-    {tipo:"aReceber",rotulo:"A receber",valor:aReceber,
-      secundaria:aReceber>0?`${plural(quantosAReceber,"lançamento","lançamentos")} · todos os meses`:"Nada pendente",
-      estado:aReceber>0?"info":"ok"},
-    // "Nenhuma nota vencida", e não "nenhum atraso": o vencido só conta o que
-    // tem vencimento declarado. Dinheiro velho sem vencimento aparece em
-    // Atenção hoje (mais de 90 dias) e em Próximos vencimentos (sem data).
-    {tipo:"vencido",rotulo:"Vencido",valor:vencido,
-      secundaria:vencido>0?`${plural(quantosVencidos,"lançamento","lançamentos")} com vencimento passado`:"Nenhuma nota vencida",
-      estado:vencido>0?"perigo":"ok",selo:vencido>0?"Em atraso":undefined},
-    {tipo:"faturado",rotulo:"Faturado",valor:receitaTotal.valor,
-      secundaria:receitaTotal.linhas===0?"Nenhum lançamento na competência"
+    {tipo:"faturado",rotulo:"Faturamento do mês",valor:totalDoPainel.valor,
+      secundaria:totalDoPainel.linhas===0?"Nenhum lançamento no mês"
         :`${plural(situacaoDoMes.faturados,"atendimento","atendimentos")}${situacaoDoMes.semValor>0?` · ${situacaoDoMes.semValor} sem valor`:""}`,
       // Âmbar quando há lançamento sem preço: o faturado está menor do que devia.
-      estado:situacaoDoMes.semValor>0?"atencao":"info",extra:<Variacao atual={receitaTotal.valor} anterior={totalAnterior} oculto={oculto}/>},
+      estado:situacaoDoMes.semValor>0&&!filtrando?"atencao":"info",
+      extra:filtrando?undefined:<Variacao atual={receitaTotal.valor} anterior={totalAnterior} oculto={oculto}/>},
+    {tipo:"recebido",rotulo:"Recebido pelo grupo",valor:totalDoPainel.recebido,
+      secundaria:pctDoPainel===null?"Sem faturamento no mês":`${pctDoPainel}% do faturamento do mês`,
+      estado:pctDoPainel===100?"ok":"neutro",selo:pctDoPainel===100?"Completo":undefined,
+      extra:filtrando?undefined:<Variacao atual={receitaTotal.recebido} anterior={recebidoAnterior} oculto={oculto}/>},
+    {tipo:"aReceberMes",rotulo:"A receber do mês",valor:aReceberDoMes,
+      secundaria:aReceberDoMes>0?"faturado neste mês e ainda não recebido":"Nada pendente deste mês",
+      estado:aReceberDoMes>0?"info":"ok"},
+    // O VENCIDO não some: é a segunda linha do saldo acumulado, em vermelho e
+    // com selo, e tem a tela própria em Cobranças em atraso.
+    {tipo:"aReceber",rotulo:"Saldo acumulado",valor:saldoAcumulado,
+      secundaria:vencidoDoPainel>0?`todos os meses · ${valorVisivel(vencidoDoPainel)} vencido`:saldoAcumulado>0?"todos os meses · nada vencido":"Nada em aberto",
+      estado:vencidoDoPainel>0?"perigo":saldoAcumulado>0?"info":"ok",selo:vencidoDoPainel>0?"Com atraso":undefined},
   ];
-  const composicaoAtual=composicaoAberta?composicao(composicaoAberta,receitas,period,hojeIso):null;
+  const composicaoAtual=composicaoAberta?composicao(composicaoAberta,receitasDoPainel,period,hojeIso):null;
   // Formas de pagamento das linhas do Recebido. CONSULTA-ONLY: só o pagamento
   // de consulta passa pelo registro com método; ver lib/receitas.ts:deProducao.
   const recebimentosDaComposicao=composicaoAtual?.tipo==="recebido"?(()=>{
@@ -1788,6 +1814,17 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   })():null;
   const vencimentosProximos=proximosVencimentos(receitas,hojeIso);
   const irPara=(tarefa:string,mes?:string)=>{if(mes)setPeriod(mes);setTarefa(tarefa);setComposicaoAberta(null)};
+  // Para os painéis do grupo (09/12/2026). Estáveis, para não refazer as buscas a cada render.
+  const nomeDoMedico=useCallback((id:string)=>perfis.find(p=>p.id===id)?.nome??"Médico",[perfis]);
+  const semLocal=useCallback(()=>"",[]);
+  // As avaliações do mês, por médico e hospital, para a Produção por médico e hospital.
+  const avaliacoesDoMes:LinhaDaProducao[]=useMemo(()=>periodItems.filter(i=>i.status!=="cancelado").map(i=>{
+    const paciente=patientMap.get(i.patient_id);
+    return {chave:`consulta:${i.id}`,fonte:"avaliacao" as const,medicoId:i.medico_id,hospital:i.hospital||paciente?.hospital||"Sem hospital",
+      data:paciente?.data_consulta||i.created_at.slice(0,10),titulo:paciente?.nome||"Avaliação pré-anestésica",detalhe:i.convenio||"Particular",
+      valor:Number(i.valor)||0,recebido:Number(i.recebido)||0};
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- patientMap é refeito a cada render a partir de pacientes
+  }),[periodItems,pacientes]);
 
   /**
    * Lança uma despesa.
@@ -2063,14 +2100,47 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
 
   return <div className="clinicalMain financeMain">
     {troca}
-    <section className="financeHeading"><div><h1>Financeiro</h1><ContextoDaCompetencia organizacao={nomeDaOrganizacao} competencia={period} estado={estadoFechamento} carregadoEm={carregadoEm} onAtualizar={onRefresh}/></div><div className="financeHeadingActions"><label><span>Competência</span><input type="month" value={period} onChange={e=>setPeriod(e.target.value)}/></label><button className="outlineClinical" disabled={!periodItems.length} title={periodItems.length?undefined:"Sem lançamentos na competência selecionada"} onClick={exportCsv}><Icone nome="imprimir" tamanho={15}/> Exportar CSV</button>{(perfil.role==="admin"||perfil.role==="owner")&&<button className="outlineClinical" onClick={openPriceConfig}>Configurar valores das consultas</button>}<OlhoValores oculto={oculto} onAlternar={alternar}/></div></section>
+    <section className="financeHeading finCabecalho">
+      <div className="finTituloAmbiente">
+        {nomeDoGrupo&&<span className="finAmbienteEtiqueta"><Icone nome="grupo" tamanho={14}/> Ambiente do grupo</span>}
+        <h1>{nomeDoGrupo?`Financeiro do grupo — ${nomeDoGrupo}`:"Financeiro"}</h1>
+        <ContextoDaCompetencia organizacao={nomeDaOrganizacao} competencia={period} estado={estadoFechamento} carregadoEm={carregadoEm} onAtualizar={onRefresh} hospital={filtroHospital||null}/>
+      </div>
+      <div className="financeHeadingActions finCabecalhoAcoes">
+        {troca}
+        <SeletorDeMes mes={period} onMudar={setPeriod}/>
+        <span className="finCabecalhoBotoes">
+          <OlhoValores oculto={oculto} onAlternar={alternar}/>
+          <button type="button" className="outlineClinical" onClick={()=>setExportando(true)}><Icone nome="imprimir" tamanho={16}/> Exportar relatório</button>
+        </span>
+      </div>
+    </section>
+    {/* Hospital e médico recortam o Resumo, a produção e a conferência — e só
+        aparecem onde valem, para ninguém achar que filtram uma nota fiscal. */}
+    {(tarefa==="visao-geral"||tarefa==="producao"||tarefa==="conferir")&&!escalaNoFinanceiro&&(()=>{
+      const hospitais=[...new Set(receitas.map(r=>r.hospital).filter((h):h is string=>Boolean(h)))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+      const medicos=perfis.filter(p=>receitas.some(r=>r.donoId===p.id)).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
+      return <div className="finFiltrosGrupo" role="group" aria-label="Filtros">
+        <label className="finFiltroCampo"><span>Hospital</span><select value={filtroHospital} onChange={e=>setFiltroHospital(e.target.value)}><option value="">Todos</option>{hospitais.map(h=><option key={h} value={h}>{h}</option>)}</select></label>
+        <label className="finFiltroCampo"><span>Médico</span><select value={filtroMedico} onChange={e=>setFiltroMedico(e.target.value)}><option value="">Todos</option>{medicos.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
+        {(filtroHospital||filtroMedico)&&<button type="button" className="finLimpar" onClick={()=>{setFiltroHospital("");setFiltroMedico("")}}>Limpar filtros</button>}
+      </div>;
+    })()}
+    <Dialogo aberto={exportando} onFechar={()=>setExportando(false)} titulo="Exportar relatório" descricao={`Mês de referência: ${NOMES_MES[Number(period.slice(5,7))-1]??""} de ${period.slice(0,4)}.`}>
+      <div className="finExportar">
+        <div className="finExportarLinha"><span><strong>Lançamentos do mês (CSV)</strong><small>Avaliações com convênio, hospital, valor, recebido, nota e lote. Abre no Excel.</small></span>
+          <button type="button" className="primaryClinical" disabled={!periodItems.length} onClick={exportCsv}>Baixar CSV</button></div>
+        <div className="finExportarLinha"><span><strong>Relatório de fechamento</strong><small>Faturado, recebido, pendente, glosas, despesas, resultado e repasses do mês.</small></span>
+          <button type="button" className="outlineClinical" onClick={exportarFechamento}>Baixar fechamento</button></div>
+      </div>
+    </Dialogo>
     {message&&<p className={message.includes("não foi")?"clinicalError":"financeSuccess"}>{message}</p>}
     {/* OS QUATRO NÚMEROS DO TOPO, em todas as abas: Recebido | A receber |
         Vencido | Faturado. Cada cartão abre a composição do próprio número —
         as linhas exatas que o somam (lib/painel-financeiro.ts:composicao).
         A glosa, que era o quinto cartão, desceu para o bloco "Glosas" do
         Resumo; a variação contra o mês anterior ficou no Faturado. */}
-    <IndicadoresPrincipais indicadores={indicadores} valor={valorVisivel} onAbrir={setComposicaoAberta}/>
+    {tarefa==="visao-geral"&&<IndicadoresPrincipais indicadores={indicadores} valor={valorVisivel} onAbrir={setComposicaoAberta}/>}
     {composicaoAtual&&<DetalheDaComposicao composicao={composicaoAtual} valor={valorVisivel}
       recebimentos={recebimentosDaComposicao}
       recebidoSemMetodo={composicaoAtual.tipo==="recebido"?composicaoAtual.linhas.filter(l=>l.id.startsWith("producao:")).reduce((s,l)=>s+l.parte,0):0}
@@ -2099,25 +2169,32 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
           // "Repasses", e a pessoa clicava duas vezes para chegar no mesmo
           // lugar — o mesmo em Visão geral, Contas a pagar e Configurações.
           const grupos:{rotulo:string;icone:NomeDoIcone;itens:[string,string,number?][]}[]=[
-            {rotulo:"Visão geral",icone:"painel",itens:[["visao-geral","Visão geral"]]},
-            // MENU DO GRUPO (09/12/2026, docs/financeiro-dois-ambientes.md):
-            // Visão geral, Produção da equipe, Faturamento, Contas a receber,
-            // Contas a pagar, Repasses médicos, Relatórios e fechamento e
-            // Configurações. O Meu financeiro de quem administra mora no outro
-            // ambiente. Na conta individual não há equipe: a produção é a da
-            // própria pessoa (07/12/2026).
+            // OS CINCO DO PEDIDO (09/12/2026): Resumo do grupo, Produção por
+            // médico e hospital, Cobranças e recebimentos, Produção recebida
+            // para conferir, Despesas e repasses. Relatórios viraram o botão
+            // "Exportar relatório"; as análises ficam no Resumo. OS IDS NÃO
+            // MUDARAM: o resto do arquivo navega por `setTarefa("recebimentos")`.
+            {rotulo:"Resumo do grupo",icone:"painel",itens:[
+              ["visao-geral","Resumo do grupo"],
+              ["resultado","Resultado do mês"],
+              ["origem","Origem da receita"],
+              ["fechamento","Fechamento do mês"],
+            ]},
+            // Na conta individual não há equipe: a produção é a da própria
+            // pessoa (07/12/2026), e não há o que conferir.
             escalaNoFinanceiro
               ? {rotulo:"Minha produção",icone:"nota",itens:[["minhaproducao","Minha produção"]]}
-              : {rotulo:"Produção da equipe",icone:"grupo",itens:[["producao","Produção da equipe",enviosAguardando]]},
-            {rotulo:"Faturamento",icone:"nota",itens:[
-              ["lancamentos","Lançamentos",pendingPatients.length],
-              // M4 (09/12/2026): a receita coletiva cadastrada pelo administrador.
-              ["lancamentosgrupo","Lançamentos do grupo"],
+              : {rotulo:"Produção por médico e hospital",icone:"grupo",itens:[
+                ["producao","Produção por médico e hospital"],
+                ["producao-enviada","Recebimento e repasse da produção"],
+                // M4 (09/12/2026): a receita coletiva cadastrada pelo administrador.
+                ["lancamentosgrupo","Lançamentos do grupo"],
+              ]},
+            {rotulo:"Cobranças e recebimentos",icone:"dinheiro",itens:[
+              ["lancamentos","Avaliações a cobrar",pendingPatients.length],
               ["notas","Notas fiscais",noteAlerts.length],
               ["lotes","Lotes de cobrança"],
               ["faturamento","Faturado por convênio"],
-            ]},
-            {rotulo:"Contas a receber",icone:"dinheiro",itens:[
               ["recebimentos","Recebimentos",financeiro.filter(i=>Number(i.valor)-Number(i.recebido)>0).length],
               // Conta individual: o plantão feito e ainda não pago, por
               // hospital, com a baixa e a folha para o contador.
@@ -2130,12 +2207,10 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
               ["idade","Cobranças em atraso",linhasIdade.filter(l=>l.faixas.acima90>0).length],
               ["extrato","Extrato de pagamentos"],
             ]},
-            {rotulo:"Contas a pagar",icone:"assinatura",itens:[["despesas","Contas a pagar",faltamRecorrentes.length]]},
-            {rotulo:"Repasses médicos",icone:"troca",itens:[["repasses","Repasses médicos"]]},
-            {rotulo:"Relatórios e fechamento",icone:"grafico",itens:[
-              ["resultado","Resultado do mês"],
-              ["origem","Origem da receita"],
-              ["fechamento","Fechamento do mês"],
+            ...(escalaNoFinanceiro?[]:[{rotulo:"Produção recebida para conferir",icone:"confirmado" as NomeDoIcone,itens:[["conferir","Produção recebida para conferir",enviosAguardando]] as [string,string,number?][]}]),
+            {rotulo:"Despesas e repasses",icone:"troca",itens:[
+              ["despesas","Despesas",faltamRecorrentes.length],
+              ["repasses","Repasses aos médicos"],
             ]},
             {rotulo:"Configurações",icone:"ajustes",itens:[["valores","Valores por convênio"]]},
           ];
@@ -2149,7 +2224,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
                 <Icone nome={g.icone} tamanho={18}/><span>{rotulo}</span>{contador(n)}
               </button>;
             }
-            const aberto=!gruposRecolhidos.has(g.rotulo);
+            const aberto=gruposAbertos.has(g.rotulo);
             // Um grupo recolhido ainda avisa: a soma dos contadores dele vai
             // para o título, para "Contas a receber" fechado não esconder que
             // há glosas esperando.
@@ -2189,6 +2264,12 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
           hoje), quanto entrou (Recebimento da competência), onde e desde
           quando (a análise) e o que vem pela frente (vencimentos, glosas,
           repasses, fechamento). */}
+      {/* Logo abaixo dos números: a fila do que os médicos enviaram, e os
+          repasses separados do recebimento (09/12/2026). */}
+      {!escalaNoFinanceiro&&<FilaDeConferencia previa nomeDoMedico={nomeDoMedico} nomeDoLocal={nomeDoLocal??semLocal}
+        filtroHospital={filtroHospital} filtroMedico={filtroMedico} onAbrirFila={()=>setTarefa("conferir")}/>}
+      {!escalaNoFinanceiro&&<RepassesDoMes mes={period} onIr={irPara}
+        consultas={periodItems.filter(i=>Number(i.repasse_valor)>0&&(!filtroMedico||i.medico_id===filtroMedico)).map(i=>({valor:Number(i.repasse_valor),pago:i.repasse_status==="pago"}))}/>}
       <VisaoGeral
         temAlgumaConfiguracao={convenioValores.length>0}
         temAlgumMovimento={financeiro.length>0||despesas.length>0||(producaoDaReceita?.length??0)>0}
@@ -2408,11 +2489,14 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       {tarefa==="notas"&&<>
     <PainelRecolhivel chave="fin-notas" className="noteAlerts" titulo="Notas fiscais para acompanhamento" legenda="Alerta após 15 dias da emissão, até receber baixa financeira." abrePadrao={noteAlerts.length>0}>{noteAlerts.length?noteAlerts.map(item=>{const patient=patientMap.get(item.patient_id);const due=item.nota_vencimento_at||somarDias(item.nota_emitida_at,15);return <div className="noteAlertRow" key={item.id}><span><strong>NF {item.nota_fiscal}</strong><small>{item.convenio} · {patient?.nome||"Paciente"} · verificar pagamento desde {brDate(due)}</small></span><button className="paymentButton" disabled={busy===item.id} onClick={()=>{setTarefa("recebimentos");setMessage("Informe o valor recebido abaixo para confirmar a baixa da nota.");/* o alvo da rolagem vive na seção de Recebimentos: sem trocar de seção antes, getElementById não acha nada e o botão não faz coisa alguma */ requestAnimationFrame(()=>document.getElementById(`recebimento-${item.id}`)?.scrollIntoView({behavior:"smooth",block:"center"}))}}>Dar baixa</button><button className="outlineClinical" disabled={busy===item.id} onClick={()=>reprogramNote(item)}>+15 dias</button></div>}):<div className="emptyClinical compactEmpty">Nenhuma nota vencida para acompanhamento.</div>}</PainelRecolhivel>
       </>}
-      {tarefa==="producao"&&<>
+      {tarefa==="producao"&&<ProducaoPorMedicoEHospital mes={period} nomeDoMedico={nomeDoMedico} nomeDoLocal={nomeDoLocal??semLocal}
+        filtroHospital={filtroHospital} filtroMedico={filtroMedico} avaliacoes={avaliacoesDoMes}/>}
+      {tarefa==="producao-enviada"&&<>
         <ProducaoRecebida mes={period} nomeMes={NOMES_MES[Number(period.slice(5,7))-1]??""} ano={Number(period.slice(0,4))} nomeDoLocal={nomeDoLocal}/>
-        <LancamentosEnviados mes={period} nomeDoLocal={nomeDoLocal??(()=>"")}
-          nomeDoMedico={(id)=>perfis.find(p=>p.id===id)?.nome??"Médico"}/>
+        <LancamentosEnviados mes={period} nomeDoLocal={nomeDoLocal??semLocal} nomeDoMedico={nomeDoMedico}/>
       </>}
+      {tarefa==="conferir"&&<FilaDeConferencia nomeDoMedico={nomeDoMedico} nomeDoLocal={nomeDoLocal??semLocal}
+        filtroHospital={filtroHospital} filtroMedico={filtroMedico} onMudou={onRefresh}/>}
       {tarefa==="lancamentosgrupo"&&<LancamentosDoGrupo institutionId={perfil.institution_id} mes={period} locais={locais}
         medicos={perfis.filter(p=>p.status==="ativo"&&!EQUIPE_DE_APOIO.includes(p.role)).map(p=>({id:p.id,nome:p.nome}))} onMudou={onRefresh}/>}
       {tarefa==="minhaproducao"&&escalaNoFinanceiro?.("producao",period,setPeriod)}
@@ -2761,6 +2845,8 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
     </PainelRecolhivel>
       </>}
       {tarefa==="valores"&&<>
+    {/* Saiu do cabeçalho (09/12/2026): mora com os outros valores. */}
+    {(perfil.role==="admin"||perfil.role==="owner")&&<div className="finAcaoDaSecao"><button type="button" className="outlineClinical" onClick={openPriceConfig}>Configurar valores das consultas</button></div>}
     <ConvenioValoresPanel perfil={perfil} convenioValores={convenioValores} pendentes={convenioPendentes} lancamentos={lancamentosParaPreco} onRefresh={onRefresh}/>
       </>}
       </div>

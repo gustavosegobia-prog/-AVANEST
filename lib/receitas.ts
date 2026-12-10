@@ -56,6 +56,11 @@ export type Receita = {
   emissao?: string | null;
   vencimento?: string | null;
   /**
+   * Onde foi o trabalho, para o filtro por hospital do Financeiro do grupo
+   * (09/12/2026). Ausente quando a fonte não diz.
+   */
+  hospital?: string | null;
+  /**
    * Convênio marcado como gratuito na tabela de preços (22/11/2026: o SUS no
    * InovaNest não paga). O lançamento em R$ 0,00 conta pela quantidade e não
    * é "sem valor": não falta preencher preço nenhum.
@@ -116,12 +121,15 @@ export function deConsulta(item: ConsultaBruta, nomeDoPaciente?: string): Receit
     // campo por causa de um `0` faria `glosasDe` tratar esta linha como as da
     // produção, que não têm a pergunta respondida.
     glosaValor: item.glosa_valor != null ? numero(item.glosa_valor) : undefined,
+    hospital: item.hospital?.trim() || null,
   };
 }
 
 export type ProducaoBruta = {
   id: string; perfil_id: string; data: string; paciente: string;
   convenio: string; procedimento?: string | null; valor: number; situacao: string;
+  /** O nome do hospital, quando quem chama sabe (09/12/2026). */
+  local_nome?: string | null;
 };
 
 /**
@@ -144,6 +152,7 @@ export function deProducao(item: ProducaoBruta): Receita | null {
     pagador: item.convenio || "Particular",
     valor: numero(item.valor),
     recebido: item.situacao === "recebido" ? numero(item.valor) : 0,
+    hospital: item.local_nome?.trim() || null,
   };
 }
 
@@ -158,6 +167,10 @@ export function deProducao(item: ProducaoBruta): Receita | null {
 export type LancamentoBruto = {
   id: string; fonte: "pessoal" | "grupo"; tipo: string; data: string; valor: number | string;
   situacao: string; recebido: boolean; dono: string | null; descricao?: string | null; convenio?: string | null;
+  /** O hospital, para o filtro do Financeiro do grupo. */
+  local_nome?: string | null;
+  local_id?: string | null;
+  local_texto?: string | null;
 };
 
 export function deLancamento(item: LancamentoBruto): Receita | null {
@@ -175,6 +188,7 @@ export function deLancamento(item: LancamentoBruto): Receita | null {
     pagador: item.convenio || "Particular",
     valor,
     recebido: item.recebido ? valor : 0,
+    hospital: item.local_nome?.trim() || null,
   };
 }
 
@@ -218,6 +232,7 @@ export function dePlantao(item: PlantaoBruto): Receita | null {
     pagador: onde,
     valor: numero(item.valor),
     recebido: item.situacao === "pago" ? numero(item.valor) : 0,
+    hospital: onde,
   };
 }
 
