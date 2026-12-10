@@ -10185,16 +10185,16 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .finGraficoArea>svg{position:absolute;left:0;top:0}
 .financeConteudo{min-width:0}
 
-/* RECEPÇÃO: o botão Histórico (segunda via da ficha anestésica), à direita
+/* RECEPÇÃO: o botão Segunda via (da ficha anestésica encerrada), à direita
    de "+ Nova avaliação pré-anestésica" — menor e de outra cor, para não
    competir com a ação principal (10/12/2026). */
-.recHistoricoBotao{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 16px;
+.recSegundaViaBotao{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 16px;
   border:1px solid color-mix(in srgb,var(--cor-marca) 28%,transparent);border-radius:var(--raio-1);
   background:var(--cor-marca-suave);color:var(--cor-marca-forte);font:inherit;font-size:14px;font-weight:650;white-space:nowrap;cursor:pointer;
   transition:background var(--transicao),border-color var(--transicao)}
-.recHistoricoBotao:hover{background:color-mix(in srgb,var(--cor-marca) 16%,var(--cor-superficie));border-color:color-mix(in srgb,var(--cor-marca) 45%,transparent)}
-.recHistoricoBotao:focus-visible{outline:0;box-shadow:var(--foco)}
-.recHistoricoFichas .recSegundaVia{padding:0}
+.recSegundaViaBotao:hover{background:color-mix(in srgb,var(--cor-marca) 16%,var(--cor-superficie));border-color:color-mix(in srgb,var(--cor-marca) 45%,transparent)}
+.recSegundaViaBotao:focus-visible{outline:0;box-shadow:var(--foco)}
+.recSegundaViaPainel .recSegundaVia{padding:0}
 /* O campo de busca da recepção já acende a borda inteira no foco: o anel do
    próprio input, por dentro, era um segundo contorno. */
 .recBuscaCampo input:focus-visible{box-shadow:none;border-radius:0}

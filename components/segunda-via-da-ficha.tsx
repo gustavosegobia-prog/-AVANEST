@@ -23,7 +23,7 @@ import { diaPorExtenso, diasComFichas, intervaloDoDia, porDia, rotuloDoDia } fro
 // continua achando a ficha de qualquer dia, separada por data.
 //
 // NO TOPO (10/12/2026, pedido da recepção): o painel ficava no pé da tela.
-// Agora é o botão "Histórico", menor e de outra cor, à direita de "+ Nova
+// Agora é o botão "Segunda via", menor e de outra cor, à direita de "+ Nova
 // avaliação pré-anestésica", e abre num painel lateral (tela inteira no
 // celular). Só aparece para quem pode, como antes.
 
@@ -102,11 +102,11 @@ export function SegundaViaDaFicha({ institutionId, pacientes }: { institutionId:
 
   return (
     <>
-      <button type="button" className="recHistoricoBotao" data-acao="historico-fichas" onClick={() => setAberto(true)}
-        title="Fichas anestésicas encerradas, para imprimir a segunda via" aria-haspopup="dialog">
-        <Icone nome="relogio" tamanho={17} /> Histórico
+      <button type="button" className="recSegundaViaBotao" data-acao="segunda-via" onClick={() => setAberto(true)}
+        title="Imprimir a segunda via de uma ficha anestésica encerrada" aria-haspopup="dialog">
+        <Icone nome="imprimir" tamanho={17} /> Segunda via
       </button>
-      {aberto && <GavetaDoHistorico onFechar={() => setAberto(false)}>
+      {aberto && <GavetaDaSegundaVia onFechar={() => setAberto(false)}>
       <div className="recSegundaVia">
         <label className="recBuscaCampo">
           <span className="sr-only">Nome do paciente</span>
@@ -168,17 +168,17 @@ export function SegundaViaDaFicha({ institutionId, pacientes }: { institutionId:
           </section>
         ))}
       </div>
-      </GavetaDoHistorico>}
+      </GavetaDaSegundaVia>}
     </>
   );
 }
 
 /**
- * O painel lateral do Histórico (tela inteira no celular), com Esc e foco
+ * O painel lateral da segunda via (tela inteira no celular), com Esc e foco
  * presos. Vai direto para o <body>: o botão mora no cabeçalho da Recepção, e
  * dentro dele o painel herdava o layout do cabeçalho.
  */
-function GavetaDoHistorico({ onFechar, children }: { onFechar: () => void; children: React.ReactNode }) {
+function GavetaDaSegundaVia({ onFechar, children }: { onFechar: () => void; children: React.ReactNode }) {
   const caixa = useRef<HTMLElement>(null);
   useFocoPreso(true, caixa, onFechar);
   useTravaDeRolagem(true);
@@ -186,10 +186,10 @@ function GavetaDoHistorico({ onFechar, children }: { onFechar: () => void; child
   const escuro = typeof document !== "undefined" && Boolean(document.querySelector(".clinicalDark"));
   return createPortal(
     <div className={`pfGaveta${escuro ? " clinicalDark" : ""}`} role="presentation" onClick={onFechar}>
-      <aside ref={caixa} className="pfGavetaPainel recHistoricoFichas" role="dialog" aria-modal="true" aria-labelledby="rec-historico" onClick={(e) => e.stopPropagation()}>
+      <aside ref={caixa} className="pfGavetaPainel recSegundaViaPainel" role="dialog" aria-modal="true" aria-labelledby="rec-segunda-via" onClick={(e) => e.stopPropagation()}>
         <header>
           <div>
-            <h2 id="rec-historico">Histórico de fichas anestésicas</h2>
+            <h2 id="rec-segunda-via">Segunda via da ficha anestésica</h2>
             <p>Fichas encerradas, para imprimir a segunda via.</p>
           </div>
           <button type="button" className="pfGavetaFechar" onClick={onFechar} aria-label="Fechar"><Icone nome="fechar" tamanho={18} /></button>
