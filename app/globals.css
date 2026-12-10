@@ -10002,6 +10002,10 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .finEntradaTexto>span{font-size:15px;line-height:1.45;color:#b9cfdf}
 .finEntradaPalco .finEntradaTexto>small{font-size:13.5px;font-weight:700;color:var(--avn-teal)}
 .finEntradaPalco .finEntradaAbrir{flex:none;align-self:center;margin-top:0;color:var(--avn-teal)}
+/* Abaixo de 1100px os dois cartões vão um embaixo do outro: lado a lado, com o
+   ícone e o "Abrir" na mesma linha, sobravam uns 60px para o texto em 700px, e
+   "procedimentos" passava por cima do "Abrir" (revisão automática do PR #225). */
+@media(max-width:1100px){.finEntradaPalco .finEntrada{grid-template-columns:minmax(0,1fr)}}
 /* No celular, o "Abrir" desce para baixo do texto: ao lado, ele espremia a
    descrição numa coluna de uma palavra por linha. */
 @media(max-width:680px){

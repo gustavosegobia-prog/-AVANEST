@@ -4822,6 +4822,9 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
 /* Seletor longo de propósito: o palco é o primeiro filho, e a regra antiga
    .financeMain>section:first-child h1/p (0,2,2) apagava o título e o subtítulo. */
 /* Vence a regra antiga dos filhos do cartão (span:not(...)), que limitava a 42ch. */
+/* Abaixo de 1100px os dois cartões vão um embaixo do outro: lado a lado, com o
+   ícone e o "Abrir" na mesma linha, sobravam uns 60px para o texto em 700px, e
+   "procedimentos" passava por cima do "Abrir" (revisão automática do PR #225). */
 /* No celular, o "Abrir" desce para baixo do texto: ao lado, ele espremia a
    descrição numa coluna de uma palavra por linha. */
 @media(max-width:680px){
