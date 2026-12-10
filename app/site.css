@@ -4845,3 +4845,9 @@ html[data-tema=escuro]:has(.temaApp){
 @media (max-width:980px){.finGraficos3{grid-template-columns:minmax(0,1fr)}}
 /* O SVG não empurra a largura do cartão: ele é desenhado na largura medida
    do cartão, e se contasse no tamanho dele os dois nunca encolheriam. */
+
+/* RECEPÇÃO: o botão Histórico (segunda via da ficha anestésica), à direita
+   de "+ Nova avaliação pré-anestésica" — menor e de outra cor, para não
+   competir com a ação principal (10/12/2026). */
+/* O campo de busca da recepção já acende a borda inteira no foco: o anel do
+   próprio input, por dentro, era um segundo contorno. */
