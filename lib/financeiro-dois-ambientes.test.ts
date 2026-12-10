@@ -67,6 +67,11 @@ test("entrada com dois cartões, UM seletor de ambiente no cabeçalho, e nunca p
   assert.match(entrada, /aria-pressed=\{ambiente === "meu"\} onClick=\{\(\) => ambiente !== "meu" && onTrocar\("meu"\)\}/);
   assert.match(entrada, /aria-pressed=\{ambiente === "grupo"\} onClick=\{\(\) => ambiente !== "grupo" && onTrocar\("grupo"\)\}/);
   assert.doesNotMatch(entrada, /Trocar ambiente/);
+  // As cores do início do site (10/12/2026): o palco escuro de /locais, nos dois temas.
+  assert.match(entrada, /<section className="finEntradaPalco" aria-labelledby="fin-entrada-titulo">/);
+  const css = ler("app/globals.css");
+  assert.match(css, /\.finEntradaPalco\{[^}]*linear-gradient\(160deg,#0a2238 0%,#071a2b 58%,#06131f 100%\)\}/);
+  assert.match(css, /\.finEntradaPalco \.finEntradaCartao:hover\{border-color:var\(--avn-teal\)/);
 });
 
 test("Meu financeiro: o menu do redesenho, e cada consulta busca só o da pessoa", () => {
