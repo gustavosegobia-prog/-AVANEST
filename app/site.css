@@ -4814,11 +4814,14 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
 /* A entrada: dois blocos discretos. */
 
 /* A ENTRADA COM AS CORES DO INÍCIO DO SITE (10/12/2026, pedido do dono: "tinha
-   que pôr uma cor, pode deixar igual à do início do site"). O mesmo fundo de
-   /locais (.localFundo) num palco arredondado dentro do painel, e os cartões
-   como os de lá: superfície erguida do fundo, ícone num anel redondo e o
-   destaque verde-água no toque. As cores vão escritas, como em /locais: o
-   palco é escuro nos dois temas. */
+   que pôr uma cor, pode deixar igual à do início do site"; e depois: "não
+   deveria ser toda a página azul?"). Enquanto a escolha está na tela, a página
+   inteira abaixo do menu ganha o fundo de /locais (.localFundo), e os cartões
+   são como os de lá: superfície erguida do fundo, ícone num anel redondo e o
+   destaque verde-água no toque. As cores vão escritas, como em /locais: fica
+   escuro nos dois temas. O html também, para a puxada da rolagem no iPhone
+   não mostrar uma faixa clara. */
+html:has(.finEntradaPalco){background-color:#07131f}
 /* Seletor longo de propósito: o palco é o primeiro filho, e a regra antiga
    .financeMain>section:first-child h1/p (0,2,2) apagava o título e o subtítulo. */
 /* Vence a regra antiga dos filhos do cartão (span:not(...)), que limitava a 42ch. */
@@ -4874,3 +4877,4 @@ html[data-tema=escuro]:has(.temaApp){
 /* O campo de busca da recepção já acende a borda inteira no foco: o anel do
    próprio input, por dentro, era um segundo contorno. */
 /* O aviso do CEP no cadastro: some quando não há nada a dizer. */
+/* O que sai junto ao excluir alguém de vez (10/12/2026). */
