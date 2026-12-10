@@ -35,6 +35,12 @@ test("segunda via da avaliação: o banco libera só a concluída e vigente, e a
   assert.match(sql, /status = 'concluida'\s+and versao_vigente is true/);
   assert.match(sql, /current_has_permission\('recepcao'\)/);
   assert.match(sql, /RECUPERAÇÃO/);
+  // A secretária fica SÓ com a avaliação: a ficha anestésica da cirurgia volta
+  // a ser do acesso clínico (o médico continua com as duas).
+  const corpo = sql.replace(/--.*$/gm, "");
+  assert.match(corpo, /alter policy evolucao_le on public\.evolucoes_anestesicas\s+using \(public\.pode_evolucao\(institution_id\)\);/);
+  assert.match(corpo, /alter policy registro_le on public\.evolucao_registros\s+using \(public\.pode_evolucao\(institution_id\)\);/);
+  assert.match(corpo, /function public\.pode_segunda_via\(p_institution_id uuid\)[\s\S]{0,200}select false;/);
   // Só leitura: nenhuma regra de criar, editar ou excluir para a recepção.
   assert.doesNotMatch(sql.replace(/--.*$/gm, ""), /for (insert|update|delete)/i);
   // A tela inicial da recepção não puxa a lista de avaliações (com o conteúdo clínico).
