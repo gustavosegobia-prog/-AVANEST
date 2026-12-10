@@ -8,27 +8,55 @@ const ler = (c: string) => fs.readFileSync(new URL(`../${c}`, import.meta.url), 
 // 27/11/2026: a recepção imprime de novo a ficha anestésica ENCERRADA de quem
 // a perdeu. Só ler e imprimir; cada segunda via vai para a auditoria.
 
-test("segunda via: a recepção acha a encerrada pelo nome e só imprime", () => {
-  const painel = ler("components/segunda-via-da-ficha.tsx");
-  assert.match(painel, /rpc\("pode_segunda_via"/, "só aparece para quem pode");
-  assert.match(painel, /\.eq\("status", "encerrada"\)/);
-  assert.match(painel, /<ImprimirFicha id=\{f\.id\}/);
-  // Não há caminho para abrir a ficha: nem link, nem a tela dela.
-  assert.doesNotMatch(painel, /href=|<Link|router\.push/);
+test("segunda via (10/12/2026): a recepção acha a AVALIAÇÃO pré-anestésica concluída e só imprime", () => {
+  const painel = ler("components/segunda-via-da-avaliacao.tsx");
+  assert.match(painel, /rpc\("pode_segunda_via_da_avaliacao"/, "só aparece para quem pode");
+  assert.match(painel, /\.eq\("status", "concluida"\)\.eq\("versao_vigente", true\)/);
+  // A lista não traz o conteúdo clínico: só id, paciente, data e quem fez.
+  assert.match(painel, /select\("id, patient_id, concluida_at, created_by"\)/);
+  assert.doesNotMatch(painel, /dados/);
+  assert.match(painel, /href=\{`\/avaliacoes\/\$\{f\.id\}\/documentos`\}/);
+  // No topo, à direita da ação principal, com o nome que a recepção usa.
   const recepcao = ler("components/recepcao.tsx");
-  assert.match(recepcao, /<SegundaViaDaFicha institutionId=\{institutionId\} pacientes=\{pacientes\} \/>/);
-  // No topo (10/12/2026): o botão "Segunda via" fica à direita de "+ Nova
-  // avaliação pré-anestésica", e não mais no pé da tela.
   const topo = recepcao.slice(recepcao.indexOf('<div className="recTopoAcoes">'), recepcao.indexOf("</section>", recepcao.indexOf('<div className="recTopoAcoes">')));
-  assert.ok(topo.indexOf("+ Nova avaliação pré-anestésica") < topo.indexOf("<SegundaViaDaFicha"), "a Segunda via fica à direita da ação principal");
-  assert.equal((recepcao.match(/<SegundaViaDaFicha /g) ?? []).length, 1, "um lugar só");
+  assert.ok(topo.indexOf("+ Nova avaliação pré-anestésica") < topo.indexOf("<SegundaViaDaAvaliacao"), "a Segunda via fica à direita da ação principal");
+  assert.equal((recepcao.match(/<SegundaViaDaAvaliacao /g) ?? []).length, 1, "um lugar só");
+  assert.doesNotMatch(recepcao, /SegundaViaDaFicha/, "a segunda via da ficha da cirurgia saiu da recepção");
   assert.match(painel, /className="recSegundaViaBotao"[\s\S]{0,240}Segunda via\n\s*<\/button>/);
-  assert.match(painel, /<h2 id="rec-segunda-via">Segunda via da ficha anestésica<\/h2>/);
-  // O painel do pé da tela saiu: nada de PainelRecolhivel aqui.
-  assert.doesNotMatch(painel, /PainelRecolhivel/);
-  // Busca só com o painel aberto: abrir a Recepção não consulta fichas.
-  assert.match(painel, /if \(!pode \|\| !aberto\) return;/);
-  assert.match(recepcao, /Da parte clínica, só a segunda via da ficha anestésica encerrada\./);
+  assert.match(painel, /<h2 id="rec-segunda-via">Segunda via da avaliação pré-anestésica<\/h2>/);
+  // Busca só com o painel aberto: abrir a Recepção não consulta avaliações.
+  assert.equal((painel.match(/if \(!pode \|\| !aberto\) return;/g) ?? []).length, 2);
+  assert.match(recepcao, /Da parte clínica, só a segunda via da avaliação pré-anestésica concluída\./);
+});
+
+test("segunda via da avaliação: o banco libera só a concluída e vigente, e a tela inicial não carrega avaliações", () => {
+  const sql = ler("supabase/migrations/202612100002_segunda_via_da_avaliacao_pela_recepcao.sql");
+  assert.match(sql, /create policy avaliacoes_segunda_via_recepcao on public\.avaliacoes\s+for select to authenticated/);
+  assert.match(sql, /status = 'concluida'\s+and versao_vigente is true/);
+  assert.match(sql, /current_has_permission\('recepcao'\)/);
+  assert.match(sql, /RECUPERAÇÃO/);
+  // A secretária fica SÓ com a avaliação: a ficha anestésica da cirurgia volta
+  // a ser do acesso clínico (o médico continua com as duas).
+  const corpo = sql.replace(/--.*$/gm, "");
+  assert.match(corpo, /alter policy evolucao_le on public\.evolucoes_anestesicas\s+using \(public\.pode_evolucao\(institution_id\)\);/);
+  assert.match(corpo, /alter policy registro_le on public\.evolucao_registros\s+using \(public\.pode_evolucao\(institution_id\)\);/);
+  assert.match(corpo, /function public\.pode_segunda_via\(p_institution_id uuid\)[\s\S]{0,200}select false;/);
+  // Só leitura: nenhuma regra de criar, editar ou excluir para a recepção.
+  assert.doesNotMatch(sql.replace(/--.*$/gm, ""), /for (insert|update|delete)/i);
+  // A tela inicial da recepção não puxa a lista de avaliações (com o conteúdo clínico).
+  const pagina = ler("app/dashboard/page.tsx");
+  assert.match(pagina, /const leAvaliacoes = hasLegacyFullAccess \|\| doPapel\.includes\("medico"\);/);
+  assert.match(pagina, /\(needsClinicalData \|\| needsFinanceData\) && leAvaliacoes\s*\? supabase\.from\("avaliacoes"\)/);
+  // A página de documentos, para quem não é médico, só imprime e assina com quem fez.
+  const doc = ler("app/avaliacoes/[id]/documentos/page.tsx");
+  assert.match(doc, /const segundaVia=!clinico;/);
+  assert.match(doc, /from\("perfis"\)\.select\("nome,crm,rqe"\)\.eq\("id",avaliacao\.created_by\)/);
+  const tela = ler("app/avaliacoes/[id]/documentos/print-documents.tsx");
+  assert.match(tela, /acao:segundaVia\?"segunda_via_avaliacao_impressa":"documentos_impressos"/);
+  assert.match(tela, /\{segundaVia\s*\?<a className="outlineClinical" href="\/dashboard\?area=recepcao">← Voltar à recepção<\/a>/);
+  assert.match(tela, /\{!segundaVia&&<EnvioAoProntuario/);
+  assert.match(tela, /\{!segundaVia&&\["medico","admin","owner"\]\.includes\(perfil\.role\)&&!confirmDelete/);
+  assert.equal(rotuloDaAcao({ entidade: "avaliacao", acao: "segunda_via_avaliacao_impressa" }), "Segunda via da avaliação pré-anestésica impressa");
 });
 
 test("segunda via: a impressão aceita a recepção e registra na auditoria", () => {
@@ -69,12 +97,12 @@ test("segunda via por dia: botões de data e lista só do dia escolhido", async 
   assert.equal(diaPorExtenso("2026-12-07"), "Segunda-feira, 7 de dezembro");
   assert.deepEqual(porDia(linhas).map((g) => [g.dia, g.fichas.length]), [["2026-12-08", 1], ["2026-12-07", 2], ["2026-12-06", 1]]);
 
-  const painel = ler("components/segunda-via-da-ficha.tsx");
+  const painel = ler("components/segunda-via-da-avaliacao.tsx");
   // Sem nome e sem dia, lista nenhuma.
-  assert.match(painel, /\} else \{\n\s+if \(ativo\) \{ setFichas\(null\); setErro\(""\); \}\n\s+return;/);
-  assert.match(painel, /consulta = consulta\.gte\("inicio_em", de\)\.lt\("inicio_em", ate\)\.limit\(100\);/);
-  // Os botões só trazem a data de cada ficha, sem nome de paciente.
-  assert.match(painel, /from\("evolucoes_anestesicas"\)\.select\("inicio_em"\)/);
+  assert.match(painel, /\} else \{\n\s+if \(ativo\) \{ setLinhas\(null\); setErro\(""\); \}\n\s+return;/);
+  assert.match(painel, /consulta = consulta\.gte\("concluida_at", de\)\.lt\("concluida_at", ate\)\.limit\(100\);/);
+  // Os botões só trazem a data de cada avaliação, sem nome de paciente.
+  assert.match(painel, /from\("avaliacoes"\)\.select\("concluida_at"\)/);
   assert.match(painel, /<button key=\{d\.dia\} type="button" aria-pressed=\{dia === d\.dia\}/);
   assert.match(painel, /<input type="date" max=\{diaDeHoje\}/);
 });
