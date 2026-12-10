@@ -8266,6 +8266,15 @@ button.evoPFAsaN:disabled{cursor:default}
   color:var(--cor-marca-forte);white-space:nowrap}
 /* O toque que já abre a ficha: um alvo cheio, no tom da marca, sem gritar. */
 .fcDiaAcao.forte,.fcIr.forte{min-height:44px;padding:0 14px 0 16px;border-radius:10px;background:var(--cor-marca-suave)}
+/* FICHA ABERTA: a linha inteira em verde, com o trilho verde à esquerda
+   (10/12/2026, pedido do dono: "deixar todo esse quadrado dele verde"). A
+   etiqueta vira cheia para não sumir no fundo verde. Vale também para a mesma
+   pessoa achada pela busca (.fcAchado.aberta). */
+.fcDiaLinha.aberta,.fcAchado.aberta{background:var(--cor-sucesso-suave);box-shadow:inset 4px 0 0 var(--cor-sucesso)}
+.fcDiaLinha.aberta:hover,.fcAchado.aberta:hover{background:color-mix(in srgb,var(--cor-sucesso-suave) 85%,var(--cor-sucesso))}
+.fcDiaLinha.aberta .fcDiaHora strong,.fcDiaLinha.aberta .fcDiaAcao,.fcAchado.aberta .fcIr{color:var(--cor-sucesso)}
+.fcDiaLinha.aberta .fcJaAberta,.fcAchado.aberta .fcJaAberta{background:var(--cor-sucesso);color:var(--cor-sucesso-suave)}
+.fcDiaLinha.aberta:focus-visible,.fcAchado.aberta:focus-visible{outline-color:var(--cor-sucesso)}
 .fcDiaLinha.encerrada .fcDiaHora strong,.fcDiaLinha.encerrada .fcDiaNome strong{color:var(--cor-tinta)}
 .fcDiaLinha.encerrada .fcDiaAcao{color:var(--cor-tinta-fraca)}
 .fcDiaOutro{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0 0 calc(var(--folga) + var(--trilho) + 12px);

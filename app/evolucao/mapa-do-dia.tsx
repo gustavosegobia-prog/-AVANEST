@@ -157,7 +157,9 @@ export function MapaDoDia({ institutionId, local, casos, filtrado = false, lerHo
     let linha;
     if (c.ficha) {
       linha = (
-        <Link href={`/evolucao/${c.ficha.id}`} className={`fcDiaLinha${c.ficha.status === "encerrada" ? " encerrada" : ""}`}>
+        // Ficha aberta: a linha inteira fica verde (10/12/2026), para achar de
+        // longe quem já está com a ficha em andamento.
+        <Link href={`/evolucao/${c.ficha.id}`} className={`fcDiaLinha ${c.ficha.status === "encerrada" ? "encerrada" : "aberta"}`}>
           {quando}{quem}
           <span className="fcDiaAcao">
             {c.ficha.status === "aberta" ? <><span className="fcJaAberta">Ficha aberta</span> Continuar</> : <>Ficha encerrada · Ver</>}

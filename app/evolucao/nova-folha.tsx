@@ -265,7 +265,7 @@ export function NovaFolha({ institutionId, local = null, mapa = [], avaliadosHoj
     return (
       <li key={p.id}>
         {p.aberta ? (
-          <Link href={`/evolucao/${p.aberta}`} className="fcAchado">
+          <Link href={`/evolucao/${p.aberta}`} className="fcAchado aberta">
             {corpo}
             <span className="fcIr"><span className="fcJaAberta">Ficha aberta</span> Continuar <Icone nome="seta" className="fcSetaDireita" /></span>
           </Link>
