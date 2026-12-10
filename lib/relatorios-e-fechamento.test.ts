@@ -60,9 +60,10 @@ test("o botão de baixar relatório está no painel de Fechamento", () => {
     "sumiu o botão que chama exportarFechamento no painel de Fechamento");
 });
 
-test("o painel de Fechamento mostra Despesas e Resultado do mês, não só receita", () => {
+test("o painel de Fechamento mostra Despesas e o Resultado gerencial parcial, não só receita", () => {
   const i = tela.indexOf('chave="fin-fechamento"');
   const painel = tela.slice(i, i + 3000);
   assert.match(painel, /label="Despesas do mês"/, "sumiu Despesas do mês no fechamento");
-  assert.match(painel, /label="Resultado do mês"/, "sumiu Resultado do mês no fechamento");
+  // "Resultado gerencial parcial", e não lucro (10/12/2026).
+  assert.match(painel, /label="Resultado gerencial parcial"/, "sumiu o resultado no fechamento");
 });

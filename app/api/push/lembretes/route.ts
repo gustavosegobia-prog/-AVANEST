@@ -142,7 +142,8 @@ export async function GET(request: NextRequest) {
     { data: plantoesDaJanela },
   ] = await Promise.all([
     admin.from("perfis").select("id,preferencias_aviso").in("id", perfis).eq("status", "ativo"),
-    admin.from("plantoes").select("perfil_id,data,situacao,valor,confirmado_em,privado")
+    // Anotação pessoal (férias, aniversário) não pede confirmação nem cobrança (202612100001).
+    admin.from("plantoes").select("perfil_id,data,situacao,valor,confirmado_em,privado").eq("natureza", "plantao")
       .in("perfil_id", perfis).gte("data", seisMesesAtras),
     admin.from("producao_do_dia").select("perfil_id,data,situacao,valor")
       .in("perfil_id", perfis).gte("data", seisMesesAtras),
@@ -159,7 +160,7 @@ export async function GET(request: NextRequest) {
     admin.from("plantoes")
       .select("id,perfil_id,data,hora_inicio,hora_fim,situacao,local_texto,local_id,confirmado_em,privado")
       .in("perfil_id", perfis).gte("data", somarDias(hoje, -1)).lte("data", amanha)
-      .neq("situacao", "cancelado"),
+      .neq("situacao", "cancelado").eq("natureza", "plantao"),
   ]);
 
   const porPerfil = <T extends { [k: string]: unknown }>(

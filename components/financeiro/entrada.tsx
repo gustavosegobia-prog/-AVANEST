@@ -5,9 +5,9 @@ import { Icone } from "@/components/icone";
 // A ENTRADA DO FINANCEIRO (09/12/2026, docs/financeiro-dois-ambientes.md).
 //
 // Dois ambientes: o Meu financeiro (só da pessoa) e o Financeiro do grupo (da
-// organização). Quem tem os dois escolhe aqui; lá dentro, o título diz onde
-// está e "Trocar ambiente" volta para esta escolha. Quem só tem o seu cai
-// direto nele.
+// organização). Quem tem os dois escolhe aqui; lá dentro, um único seletor
+// no cabeçalho mostra os dois e troca direto. Quem só tem o seu cai direto
+// nele.
 
 export type Ambiente = "meu" | "grupo";
 
@@ -46,15 +46,23 @@ export function EntradaDoFinanceiro({ nomeDoGrupo, onEscolher }: {
   );
 }
 
-/** "Trocar ambiente": volta à escolha entre os dois. */
-export function TrocaDeAmbiente({ ambiente, nomeDoGrupo, onTrocar }: {
+/**
+ * O seletor de ambiente: um só, no cabeçalho de cada ambiente (10/12/2026).
+ * Mostra os dois, com o atual marcado; tocar no outro troca direto, sem
+ * voltar à tela de escolha.
+ */
+export function SeletorDeAmbiente({ ambiente, nomeDoGrupo, onTrocar }: {
   ambiente: Ambiente; nomeDoGrupo: string; onTrocar: (ambiente: Ambiente | null) => void;
 }) {
-  const outro = ambiente === "meu" ? `Financeiro do grupo — ${nomeCurtoDoGrupo(nomeDoGrupo)}` : "Meu financeiro";
+  const curto = nomeCurtoDoGrupo(nomeDoGrupo);
   return (
-    <button type="button" className="finDiscreto finTrocar" onClick={() => onTrocar(null)}
-      title={`Ir para a escolha entre Meu financeiro e ${outro}`}>
-      <Icone nome="troca" tamanho={15} /> Trocar ambiente
-    </button>
+    <div className="finAmbiente" role="group" aria-label="Ambiente do financeiro">
+      <button type="button" aria-pressed={ambiente === "meu"} onClick={() => ambiente !== "meu" && onTrocar("meu")}>
+        <Icone nome="pessoa" tamanho={14} /> Meu financeiro
+      </button>
+      <button type="button" aria-pressed={ambiente === "grupo"} onClick={() => ambiente !== "grupo" && onTrocar("grupo")} title={nomeDoGrupo}>
+        <Icone nome="grupo" tamanho={14} /> Grupo — {curto}
+      </button>
+    </div>
   );
 }

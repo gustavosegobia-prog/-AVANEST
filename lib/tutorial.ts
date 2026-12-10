@@ -104,20 +104,20 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       area: "financeiro",
       alvo: '[data-secao="minhaproducao"]',
       titulo: "Minha produção",
-      texto: "Financeiro → Produção e faturamento → Minha produção. Anote quem você anestesiou: paciente, convênio e cirurgia numa linha, ou fotografe a ficha de internação. Tudo o que você anota já entra na receita do mês; quando o dinheiro cair, mude a linha para Recebido. Os botões Planilha baixam o Excel para quem emite a nota.",
+      texto: "Financeiro → Produção → Minha produção. Anote quem você anestesiou: paciente, convênio e cirurgia numa linha, ou fotografe a ficha de internação. Tudo o que você anota já entra na receita do mês; quando o dinheiro cair, mude a linha para Recebido. Os botões Planilha baixam o Excel para quem emite a nota.",
     },
     {
       area: "financeiro",
       alvo: '[data-secao="meusplantoes"]',
       titulo: "Plantões a receber",
-      texto: "Financeiro → Contas a receber → Plantões. Os plantões feitos entram sozinhos na receita do mês. Aqui, por hospital, você marca a nota emitida e o pagamento quando o dinheiro cair, e baixa a folha para o contador.",
+      texto: "Financeiro → Cobranças e recebimentos → aba Plantões. Os plantões feitos entram sozinhos na receita do mês. Aqui, por hospital, você marca a nota emitida e o pagamento quando o dinheiro cair, e baixa a folha para o contador.",
     },
   ] : [
     {
       area: "financeiro",
       alvo: '[data-secao="meufinanceiro"]',
       titulo: "Meu financeiro",
-      texto: "Financeiro → Meu financeiro → Resumo. No alto, quanto você recebeu, quanto falta receber, o previsto na escala e o que está em atraso; toque num número para ver os itens que o somam. No centro, a produção do mês por hospital: toque no hospital para ver cada item. Para anotar uma anestesia, use + Novo lançamento. Tudo é só seu até você marcar os itens e tocar em Enviar ao grupo; o grupo confere e aprova ou devolve com o motivo. Quando o dinheiro cair, marque e toque em Registrar recebimento: o item passa a Recebido. Exportar relatório baixa a planilha do mês em Excel. Os plantões não precisam ser enviados: quem monta a escala já sabe de quem é cada um.",
+      texto: "Financeiro → Meu financeiro → Visão geral. No alto, quanto você recebeu, quanto falta receber, o previsto na escala e o que está em atraso (só o que tem vencimento passado); toque num número para ver os itens que o somam. Abaixo, quatro gráficos: recebimentos e despesas por mês, composição da receita, receita por hospital e a movimentação projetada. Em Produção ficam os itens, por hospital. Para anotar uma anestesia, use + Novo lançamento. Tudo é só seu até você marcar os itens e tocar em Enviar ao grupo; o grupo confere e aprova ou devolve com o motivo. Quando o dinheiro cair, marque e toque em Registrar recebimento: o item passa a Recebido. Exportar relatório baixa a planilha do mês em Excel. Os plantões não precisam ser enviados: quem monta a escala já sabe de quem é cada um.",
     },
   ];
 
@@ -268,32 +268,32 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       area: "financeiro",
       alvo: ".financeTarefas",
       titulo: "Financeiro: o caixa do serviço",
-      texto: "A coluna da esquerda é a lista do que fazer, em três blocos: Operação, Análise e Configuração. Uma tarefa de cada vez, em vez de tudo empilhado numa tela só.",
+      texto: "A coluna da esquerda tem cinco seções: Visão geral, Produção e conferência, Cobranças e recebimentos, Despesas e repasses, Análises e fechamento. Cada seção abre com abas no alto. Configurações fica embaixo, à parte. A Visão geral abre com os indicadores e quatro gráficos; toque num número ou numa barra para ver os lançamentos que o formam.",
     });
     if (financeiroPessoal) etapas.push(...etapasDoSeu());
     etapas.push({
       area: "financeiro",
-      alvo: '[data-secao="lancamentos"]',
+      alvo: '[data-secao="cobrancas"]',
       titulo: "Operação: o dia a dia",
-      texto: "Em Cobranças e recebimentos: Avaliações a cobrar traz o que veio da recepção, agrupado por convênio. Recebimentos mostra o que ainda falta receber e registra a baixa. Notas fiscais avisa quando uma nota passa de quinze dias sem pagamento.",
+      texto: "Em Cobranças e recebimentos, as abas: Recebimentos mostra o que ainda falta receber e registra a baixa. Avaliações a cobrar traz o que veio da recepção, agrupado por convênio. Notas fiscais avisa quando uma nota passa de quinze dias sem pagamento.",
     });
     etapas.push({
       area: "financeiro",
-      alvo: '[data-secao="despesas"]',
+      alvo: '[data-secao="despesas-e-repasses"]',
       titulo: "Despesas, lotes e repasses",
-      texto: `Despesas é o outro lado do caixa: aluguel, material, imposto — sem elas não é fluxo de caixa, é faturamento. Lotes de cobrança agrupa por convênio para enviar.${solo ? "" : " Produção recebida para conferir é a fila do que os colegas enviaram, para aprovar ou devolver; Produção por médico e hospital junta avaliações, produção e lançamentos; e Repasses aos médicos divide o que cabe a cada um."}`,
+      texto: `Em Despesas e repasses, Contas e despesas é o outro lado do caixa: aluguel, material, imposto — sem elas não é fluxo de caixa, é faturamento.${solo ? "" : " Em Produção e conferência, a Conferência dos envios é a fila do que os colegas enviaram, para aprovar ou devolver (até lá, aparece como provisório, fora do faturamento); Por médico e hospital junta avaliações, produção e lançamentos. Repasses aos médicos divide o que cabe a cada um."}`,
     });
     etapas.push({
       area: "financeiro",
-      alvo: '[data-secao="resultado"]',
+      alvo: '[data-secao="analises-e-fechamento"]',
       titulo: "Análise: os números do mês",
-      texto: "Resultado do mês fecha entradas menos saídas. Origem da receita mostra as três fontes — consulta, plantão e produção. Cobranças em atraso diz há quanto tempo cada convênio está devendo. Gráficos e Faturado por convênio mostram a evolução.",
+      texto: "Em Análises e fechamento: Resultado do mês mostra o resultado gerencial parcial — faturamento confirmado menos despesas lançadas, que não é lucro nem saldo em caixa. Origem da receita mostra as fontes. Gráficos e indicadores reúne a evolução, os vencimentos e as glosas.",
     });
     etapas.push({
       area: "financeiro",
       alvo: '[data-secao="valores"]',
       titulo: "Fechamento e configuração",
-      texto: "Fechamento do mês tranca a competência e registra na auditoria. Extrato de pagamentos lista o que entrou. E Valores por convênio é onde se cadastra quanto vale cada um — enquanto essa tabela estiver vazia, todo atendimento entra valendo R$ 0,00.",
+      texto: "Fechamento do mês (em Análises e fechamento) tranca a competência e registra na auditoria. Em Configurações, Valores por convênio é onde se cadastra quanto vale cada um — enquanto essa tabela estiver vazia, todo atendimento entra valendo R$ 0,00, como sem valor configurado.",
     });
     etapas.push({
       area: "financeiro",

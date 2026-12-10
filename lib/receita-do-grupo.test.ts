@@ -31,7 +31,7 @@ const ler = (caminho: string) =>
 
 test("o Financeiro do grupo não soma plantão", () => {
   const tela = ler("app/dashboard/dashboard-client.tsx");
-  const bloco = tela.match(/const receitas=useMemo\(\(\)=>\{([^]*?)\},\[/);
+  const bloco = tela.match(/const todasAsReceitas=useMemo\(\(\)=>\{([^]*?)\},\[/);
   assert.ok(bloco, "não achei a montagem da receita do grupo");
   // A única entrada de plantão é a da conta individual (07/12/2026), onde a
   // pessoa É o serviço; o grupo recebe a lista vazia (teste abaixo).

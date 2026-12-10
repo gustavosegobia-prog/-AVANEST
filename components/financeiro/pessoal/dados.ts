@@ -14,9 +14,9 @@ import {
 // Os dados do Meu financeiro: só os da própria pessoa. O banco já devolve só
 // o dela (RLS); o `.eq("perfil_id")` deixa isso escrito aqui também.
 
-const COLUNAS_DO_PLANTAO = "id,data,valor,horas,situacao,local_id,local_texto,privado,faturado_em,hora_inicio,hora_fim,valor_informado";
-const COLUNAS_DA_PRODUCAO = "id,data,paciente,convenio,procedimento,valor,situacao,local_id,honorario_situacao,valor_recebido,faturado_em,recebido_em,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
-const COLUNAS_DO_LANCAMENTO = "id,data,tipo,descricao,convenio,valor,vencimento,situacao,local_id,local_texto,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
+const COLUNAS_DO_PLANTAO = "id,data,valor,horas,situacao,local_id,local_texto,privado,faturado_em,hora_inicio,hora_fim,valor_informado,pago_em";
+const COLUNAS_DA_PRODUCAO = "id,data,paciente,convenio,pagador,procedimento,valor,situacao,local_id,honorario_situacao,valor_recebido,faturado_em,recebido_em,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
+const COLUNAS_DO_LANCAMENTO = "id,data,tipo,descricao,convenio,valor,vencimento,situacao,recebido_em,local_id,local_texto,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
 
 type Resposta<T> = { data: T[] | null; error: { message: string; code?: string } | null };
 
@@ -33,29 +33,35 @@ async function todas<T>(pagina: (de: number, ate: number) => PromiseLike<Respost
 }
 
 /**
- * O que a pessoa fez nos últimos 12 meses e no mês de referência (que pode ser
- * um mês adiante, com os plantões escalados). O atraso precisa do histórico;
- * o resumo, do mês.
+ * O que a pessoa fez nos últimos 24 meses, no mês de referência e nos
+ * próximos 90 dias (os plantões escalados e as despesas já lançadas, para a
+ * previsão). O atraso e a evolução precisam do histórico; o resumo, do mês.
  */
+export type DespesaPessoal = { id: string; data: string; descricao: string; categoria: string; valor: number; recorrente: boolean };
+
 export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id: string | null) => string) {
-  const [estado, setEstado] = useState<{ chave: string; itens: ItemPessoal[]; erro: string } | null>(null);
+  const [estado, setEstado] = useState<{ chave: string; itens: ItemPessoal[]; despesas: DespesaPessoal[]; erro: string } | null>(null);
   const [versao, setVersao] = useState(0);
   const hoje = hojeLocal();
-  const de = [`${mes}-01`, somarDias(hoje, -365)].sort()[0];
-  const ate = [ultimoDiaDoMes(mes), hoje].sort()[1];
+  const de = [`${mes}-01`, somarDias(hoje, -730)].sort()[0];
+  const ate = [ultimoDiaDoMes(mes), somarDias(hoje, 92)].sort()[1];
   const chave = `${perfilId}|${de}|${ate}|${versao}`;
 
   useEffect(() => {
     let vivo = true;
     const sb = createClient();
     void Promise.all([
-      todas<PlantaoCru>((a, b) => sb.from("plantoes").select(COLUNAS_DO_PLANTAO).eq("perfil_id", perfilId)
+      // Anotação pessoal (férias, aniversário) fica na agenda (202612100001).
+      todas<PlantaoCru>((a, b) => sb.from("plantoes").select(COLUNAS_DO_PLANTAO).eq("perfil_id", perfilId).eq("natureza", "plantao")
         .gte("data", de).lte("data", ate).neq("situacao", "cancelado").order("data").range(a, b) as never),
       todas<ProducaoCru>((a, b) => sb.from("producao_do_dia").select(COLUNAS_DA_PRODUCAO).eq("perfil_id", perfilId)
         .gte("data", de).lte("data", ate).order("data").range(a, b) as never),
       todas<LancamentoCru>((a, b) => sb.from("lancamentos_pessoais").select(COLUNAS_DO_LANCAMENTO).eq("perfil_id", perfilId)
         .gte("data", de).lte("data", ate).neq("situacao", "cancelado").order("data").range(a, b) as never),
-    ]).then(([p, q, l]) => {
+      // As despesas pessoais: só o dono lê (202612090001).
+      todas<DespesaPessoal>((a, b) => sb.from("despesas").select("id,data,descricao,categoria,valor,recorrente").eq("perfil_id", perfilId)
+        .eq("escopo", "pessoal").gte("data", de).lte("data", ate).order("data").range(a, b) as never),
+    ]).then(([p, q, l, d]) => {
       if (!vivo) return;
       const falha = p.error ?? q.error ?? (l.error?.code === "42P01" ? null : l.error);
       const itens = [
@@ -63,7 +69,8 @@ export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id
         ...(q.data ?? []).map((x) => itemDeProducao(x, nomeDoLocal)),
         ...(l.data ?? []).map((x) => itemDeLancamento(x, nomeDoLocal)),
       ].filter((i): i is ItemPessoal => i !== null);
-      setEstado({ chave, itens, erro: falha ? "Não foi possível carregar os seus números agora." : "" });
+      const despesas = (d.data ?? []).map((x) => ({ ...x, valor: Number(x.valor) || 0 }));
+      setEstado({ chave, itens, despesas, erro: falha ? "Não foi possível carregar os seus números agora." : "" });
     });
     return () => { vivo = false; };
   }, [perfilId, de, ate, chave, nomeDoLocal]);
@@ -74,6 +81,7 @@ export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id
     // Enquanto o novo período carrega, a tela mantém os itens antigos fora:
     // números de um mês embaixo do título de outro confundem.
     itens: pronto ? estado.itens : null,
+    despesas: pronto ? estado.despesas : [],
     erro: pronto ? estado.erro : "",
     hoje,
     recarregar,

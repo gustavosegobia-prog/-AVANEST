@@ -49,6 +49,17 @@ export function passoDoEnvio(s: StatusDoEnvio): PassoDoEnvio {
   return s;
 }
 
+/** A fonte da receita, com a mesma cor em todo o módulo. */
+export type FonteDaReceita = "plantoes" | "procedimentos" | "avaliacoes" | "consultas" | "outras";
+export const ROTULO_DA_FONTE: Record<FonteDaReceita, string> = {
+  plantoes: "Plantões",
+  procedimentos: "Procedimentos",
+  avaliacoes: "Avaliações",
+  consultas: "Consultas",
+  outras: "Outras receitas",
+};
+export const ORDEM_DAS_FONTES: FonteDaReceita[] = ["plantoes", "procedimentos", "avaliacoes", "consultas", "outras"];
+
 export type ItemPessoal = {
   /** `origem:id`, única na lista. */
   chave: string;
@@ -63,8 +74,13 @@ export type ItemPessoal = {
   detalhe: string;
   hospital: string;
   localId: string | null;
+  /** Quem paga: o convênio, o particular ou o próprio hospital (no plantão). */
+  pagador: string;
+  fonte: FonteDaReceita;
   valor: number;
   recebido: number;
+  /** Dia em que o dinheiro caiu, quando registrado. */
+  recebidoEm: string | null;
   situacao: SituacaoFinanceira;
   /** Trabalho que existe e não tem valor: pede "Revisar valores". */
   semValor: boolean;
@@ -97,6 +113,7 @@ export type PlantaoCru = {
   id: string; data: string; valor: number | string | null; horas?: number | string | null; situacao: string;
   local_id: string | null; local_texto?: string | null; privado?: boolean | null;
   faturado_em?: string | null; hora_inicio?: string | null; hora_fim?: string | null; valor_informado?: boolean | null;
+  pago_em?: string | null;
 };
 
 /** Cancelado não entra. Escalado é previsto; realizado e faturado, a receber; pago, recebido. */
@@ -114,7 +131,9 @@ export function itemDePlantao(p: PlantaoCru, nomeDoLocal: (id: string | null) =>
     categoria: "plantao", tipo: "plantao",
     titulo: "Plantão", detalhe: [turno, horas ? `${String(horas).replace(".", ",")} h` : ""].filter(Boolean).join(" · "),
     hospital: nomeDoLocal(p.local_id) || p.local_texto?.trim() || "Sem hospital", localId: p.local_id,
+    pagador: nomeDoLocal(p.local_id) || p.local_texto?.trim() || "Hospital não informado", fonte: "plantoes",
     valor, recebido: situacao === "recebido" ? valor : 0, situacao,
+    recebidoEm: situacao === "recebido" ? (p.pago_em ?? null) : null,
     semValor: valor === 0 && !p.valor_informado,
     vencimento: null, envio: null, motivo: null,
     daEscalaDoGrupo: !p.privado,
@@ -125,7 +144,7 @@ export function itemDePlantao(p: PlantaoCru, nomeDoLocal: (id: string | null) =>
 
 export type ProducaoCru = {
   id: string; data: string; paciente?: string | null; convenio?: string | null; procedimento?: string | null;
-  valor: number | string | null; situacao: string; local_id?: string | null;
+  valor: number | string | null; situacao: string; local_id?: string | null; pagador?: string | null;
   honorario_situacao?: string | null; valor_recebido?: number | string | null;
   faturado_em?: string | null; recebido_em?: string | null;
   enviado_em?: string | null; envio_status?: string | null; devolvido_motivo?: string | null;
@@ -149,7 +168,9 @@ export function itemDeProducao(x: ProducaoCru, nomeDoLocal: (id: string | null) 
     categoria: "procedimento", tipo: "anestesia",
     titulo: x.paciente?.trim() || "Anestesia", detalhe: [x.procedimento, x.convenio].filter(Boolean).join(" · "),
     hospital: nomeDoLocal(x.local_id ?? null) || "Sem hospital", localId: x.local_id ?? null,
+    pagador: x.pagador?.trim() || x.convenio?.trim() || "Particular", fonte: "procedimentos",
     valor, recebido, situacao,
+    recebidoEm: situacao === "recebido" ? (x.repassado_em ?? x.recebido_em ?? null) : null,
     semValor: valor === 0 && situacao !== "glosado",
     vencimento: null, envio, motivo: x.devolvido_motivo ?? null,
     daEscalaDoGrupo: false,
@@ -160,7 +181,7 @@ export function itemDeProducao(x: ProducaoCru, nomeDoLocal: (id: string | null) 
 
 export type LancamentoCru = {
   id: string; data: string; tipo: string; descricao?: string | null; convenio?: string | null;
-  valor: number | string | null; vencimento?: string | null; situacao: string;
+  valor: number | string | null; vencimento?: string | null; situacao: string; recebido_em?: string | null;
   local_id?: string | null; local_texto?: string | null;
   enviado_em?: string | null; envio_status?: string | null; devolvido_motivo?: string | null;
   grupo_recebido_em?: string | null; repassado_em?: string | null;
@@ -178,7 +199,10 @@ export function itemDeLancamento(l: LancamentoCru, nomeDoLocal: (id: string | nu
     categoria: l.tipo === "sobreaviso" ? "plantao" : "procedimento", tipo: l.tipo,
     titulo: ROTULO_DO_TIPO[l.tipo] ?? l.tipo, detalhe: [l.descricao, l.convenio].filter(Boolean).join(" · "),
     hospital: nomeDoLocal(l.local_id ?? null) || l.local_texto?.trim() || "Sem hospital", localId: l.local_id ?? null,
+    pagador: l.convenio?.trim() || "Particular",
+    fonte: l.tipo === "sobreaviso" ? "plantoes" : l.tipo === "avaliacao" ? "avaliacoes" : l.tipo === "consulta" ? "consultas" : "outras",
     valor, recebido: recebeu ? valor : 0, situacao: recebeu ? "recebido" : "a_receber",
+    recebidoEm: recebeu ? (l.repassado_em ?? l.recebido_em ?? null) : null,
     semValor: valor === 0,
     vencimento: l.vencimento ?? null, envio, motivo: l.devolvido_motivo ?? null,
     daEscalaDoGrupo: false, notaEmitida: false,
@@ -197,17 +221,30 @@ export function realizadoHa(data: string, hoje: string): string | null {
 }
 
 /** O que falta cair do item. */
+/**
+ * O título de um item sem o nome do paciente, para as visões gerais
+ * (Visão geral, gráficos, gavetas): a anestesia vira "Anestesia — procedimento".
+ */
+export function semPaciente(i: ItemPessoal) {
+  if (i.origem !== "producao") return { titulo: i.titulo, detalhe: [i.detalhe, i.hospital].filter(Boolean).join(" · ") };
+  const [procedimento, ...resto] = i.detalhe.split(" · ");
+  return { titulo: procedimento ? `Anestesia — ${procedimento}` : "Anestesia", detalhe: [...resto, i.hospital].filter(Boolean).join(" · ") };
+}
+
 export const saldoDe = (i: ItemPessoal) => Math.max(0, i.valor - i.recebido);
 const emAberto = (i: ItemPessoal) => (i.situacao === "a_receber" || i.situacao === "parcial") && saldoDe(i) > 0;
 
-/** Prazo usado quando o lançamento não tem vencimento: a régua de 60 dias de lib/receitas.ts. */
-export const PRAZO_SEM_VENCIMENTO = 60;
-
-/** Não pago depois do vencimento, ou 60 dias depois do trabalho quando não há vencimento. */
-export function emAtraso(i: ItemPessoal, hoje: string, prazo = PRAZO_SEM_VENCIMENTO) {
-  if (!emAberto(i)) return false;
-  return i.vencimento ? i.vencimento < hoje : diasEmAberto(i.data, hoje) > prazo;
+/**
+ * Em atraso é só o que tem VENCIMENTO e ele passou (10/12/2026). Sem
+ * vencimento informado não há prazo contratual a presumir: a tela mostra o
+ * tempo desde o serviço ("realizado há 75 dias"), e não "em atraso".
+ */
+export function emAtraso(i: ItemPessoal, hoje: string) {
+  return emAberto(i) && Boolean(i.vencimento) && i.vencimento! < hoje;
 }
+
+/** A receber sem vencimento informado: o tempo corre, mas não é atraso. */
+export const semVencimento = (i: ItemPessoal) => emAberto(i) && !i.vencimento;
 
 export type TipoDeIndicador = "recebido" | "aReceber" | "previsto" | "atraso";
 export type ValorComItens = { valor: number; itens: ItemPessoal[]; parte: (i: ItemPessoal) => number };
@@ -215,7 +252,7 @@ export type ValorComItens = { valor: number; itens: ItemPessoal[]; parte: (i: It
 /**
  * Os quatro números do Resumo, cada um com os itens que o compõem.
  * Recebido, A receber e Previsto são do mês de referência; Em atraso olha
- * todo o histórico carregado (os últimos 12 meses), porque o atraso de março
+ * todo o histórico carregado (os últimos 24 meses), porque o atraso de março
  * continua sendo cobrança em dezembro.
  */
 export function indicadoresPessoais(itens: ReadonlyArray<ItemPessoal>, mes: string, hoje: string): Record<TipoDeIndicador, ValorComItens> {
@@ -266,6 +303,8 @@ export function pendenciasPessoais(itens: ReadonlyArray<ItemPessoal>, mes: strin
     semValor: itens.filter((i) => i.data.startsWith(mes) && i.semValor && i.situacao !== "sem_cobranca" && i.situacao !== "glosado"),
     devolvidos: itens.filter((i) => i.envio === "devolvido"),
     atrasados: itens.filter((i) => emAtraso(i, hoje)),
+    // Trabalho do mês sem hospital: não entra em nenhuma nota de hospital.
+    semHospital: itens.filter((i) => i.data.startsWith(mes) && i.hospital === "Sem hospital" && i.situacao !== "previsto"),
   };
 }
 
@@ -294,3 +333,203 @@ export function filtrarItens(itens: ReadonlyArray<ItemPessoal>, f: FiltroDeItens
 
 export const somar = (itens: ReadonlyArray<ItemPessoal>, parte: (i: ItemPessoal) => number = (i) => i.valor) =>
   itens.reduce((s, i) => s + parte(i), 0);
+
+// ── Os gráficos do Meu financeiro (10/12/2026) ─────────────────────────────
+// Cada função devolve os números E os itens que os formam: o gráfico, a tabela
+// "ver os dados" e a lista que abre ao tocar numa barra são a mesma conta.
+
+export type DespesaSimples = { id: string; data: string; descricao: string; categoria: string; valor: number; recorrente: boolean };
+
+const mesDe = (d: string) => d.slice(0, 7);
+
+/** Meses de `de` a `ate` (AAAA-MM), inclusive. */
+export function mesesEntre(de: string, ate: string) {
+  const lista: string[] = [];
+  let [a, m] = de.split("-").map(Number);
+  const [a2, m2] = ate.split("-").map(Number);
+  while (a < a2 || (a === a2 && m <= m2)) {
+    lista.push(`${a}-${String(m).padStart(2, "0")}`);
+    m += 1; if (m > 12) { m = 1; a += 1; }
+    if (lista.length > 60) break;
+  }
+  return lista;
+}
+
+export type MesDoFluxo = { mes: string; recebido: number; despesas: number; temRegistro: boolean; itens: ItemPessoal[]; gastos: DespesaSimples[] };
+
+/**
+ * Evolução: o que CAIU (pela data do recebimento) e o que foi gasto (pela data
+ * da despesa), mês a mês. Recebido sem data registrada fica fora e é contado à
+ * parte, para a soma não fingir uma data que não existe.
+ */
+export function evolucaoPessoal(itens: ReadonlyArray<ItemPessoal>, despesas: ReadonlyArray<DespesaSimples>, meses: string[]) {
+  const porMes = new Map<string, MesDoFluxo>(meses.map((m) => [m, { mes: m, recebido: 0, despesas: 0, temRegistro: false, itens: [], gastos: [] }]));
+  let semData = 0;
+  for (const i of itens) {
+    if (i.recebido <= 0) continue;
+    if (!i.recebidoEm) { semData += i.recebido; continue; }
+    const alvo = porMes.get(mesDe(i.recebidoEm));
+    if (alvo) { alvo.recebido += i.recebido; alvo.itens.push(i); }
+  }
+  for (const d of despesas) {
+    const alvo = porMes.get(mesDe(d.data));
+    if (alvo) { alvo.despesas += d.valor; alvo.gastos.push(d); }
+  }
+  // "Sem registro" é diferente de zero: mês sem nenhum trabalho, recebimento
+  // ou despesa lançada não tem dado, e o gráfico diz isso.
+  const comTrabalho = new Set(itens.map((i) => mesDe(i.data)));
+  for (const m of porMes.values()) m.temRegistro = m.itens.length > 0 || m.gastos.length > 0 || comTrabalho.has(m.mes);
+  return { meses: [...porMes.values()], recebidoSemData: semData };
+}
+
+/** Composição da receita do período: o trabalho realizado (não o previsto), por fonte. */
+export function composicaoPessoal(itens: ReadonlyArray<ItemPessoal>, de: string, ate: string) {
+  const fatias = ORDEM_DAS_FONTES.map((fonte) => ({ fonte, valor: 0, n: 0, itens: [] as ItemPessoal[] }));
+  for (const i of itens) {
+    if (i.situacao === "previsto" || i.data < de || i.data > ate) continue;
+    const f = fatias.find((x) => x.fonte === i.fonte)!;
+    f.valor += i.valor; f.n += 1; f.itens.push(i);
+  }
+  const total = fatias.reduce((s, f) => s + f.valor, 0);
+  return { total, fatias: fatias.filter((f) => f.n > 0) };
+}
+
+/** Receita por hospital: pela produção realizada no período, ou pelo que caiu no período. */
+export function receitaPorHospital(itens: ReadonlyArray<ItemPessoal>, de: string, ate: string, base: "producao" | "recebido") {
+  const mapa = new Map<string, { hospital: string; valor: number; itens: ItemPessoal[] }>();
+  for (const i of itens) {
+    const conta = base === "producao"
+      ? i.situacao !== "previsto" && i.data >= de && i.data <= ate ? i.valor : 0
+      : i.recebidoEm && i.recebidoEm >= de && i.recebidoEm <= ate ? i.recebido : 0;
+    if (conta <= 0) continue;
+    const l = mapa.get(i.hospital) ?? { hospital: i.hospital, valor: 0, itens: [] };
+    l.valor += conta; l.itens.push(i);
+    mapa.set(i.hospital, l);
+  }
+  return [...mapa.values()].sort((a, b) => b.valor - a.valor || a.hospital.localeCompare(b.hospital, "pt-BR"));
+}
+
+export type PontoDaPrevisao = { dia: string; acumulado: number; projetado: boolean; entradas: number; saidas: number };
+
+/**
+ * Movimentação líquida: realizada nos últimos 30 dias e projetada para os
+ * próximos `dias`. Não é saldo bancário (não há saldo inicial informado).
+ * Entram na projeção só valores com DATA prevista: o vencimento do que falta
+ * receber e as despesas lançadas adiante (e as recorrentes, no mesmo dia do
+ * mês). Plantão futuro é previsão de produção, sem data de pagamento: fica
+ * fora da linha e é dito à parte.
+ */
+export function previsaoPessoal(itens: ReadonlyArray<ItemPessoal>, despesas: ReadonlyArray<DespesaSimples>, hoje: string, dias: number) {
+  const inicio = somarDiasISO(hoje, -30);
+  const fim = somarDiasISO(hoje, dias);
+  const entradas = new Map<string, number>();
+  const saidas = new Map<string, number>();
+  const soma = (m: Map<string, number>, d: string, v: number) => m.set(d, (m.get(d) ?? 0) + v);
+  for (const i of itens) {
+    if (i.recebidoEm && i.recebidoEm >= inicio && i.recebidoEm <= hoje) soma(entradas, i.recebidoEm, i.recebido);
+    if ((i.situacao === "a_receber" || i.situacao === "parcial") && i.vencimento && i.vencimento > hoje && i.vencimento <= fim) {
+      soma(entradas, i.vencimento, Math.max(0, i.valor - i.recebido));
+    }
+  }
+  for (const d of despesas) if (d.data >= inicio && d.data <= fim) soma(saidas, d.data, d.valor);
+  // A recorrente vira previsão no mesmo dia dos meses seguintes, enquanto não
+  // houver a despesa daquele mês lançada.
+  const ultimaDeCada = new Map<string, DespesaSimples>();
+  for (const d of despesas) if (d.recorrente && d.data <= hoje) {
+    const k = `${d.descricao.trim().toLowerCase()}|${d.categoria}`;
+    const atual = ultimaDeCada.get(k);
+    if (!atual || d.data > atual.data) ultimaDeCada.set(k, d);
+  }
+  const recorrentes: { data: string; valor: number; descricao: string }[] = [];
+  for (const d of ultimaDeCada.values()) {
+    for (let k = 1; k <= 4; k++) {
+      const data = mesmoDiaMesesDepois(d.data, k);
+      if (data <= hoje || data > fim) continue;
+      const jaLancada = despesas.some((x) => x.descricao.trim().toLowerCase() === d.descricao.trim().toLowerCase() && x.data.slice(0, 7) === data.slice(0, 7));
+      if (!jaLancada) { soma(saidas, data, d.valor); recorrentes.push({ data, valor: d.valor, descricao: d.descricao }); }
+    }
+  }
+  const pontos: PontoDaPrevisao[] = [];
+  let acumulado = 0;
+  for (let d = inicio; d <= fim; d = somarDiasISO(d, 1)) {
+    const e = entradas.get(d) ?? 0, s = saidas.get(d) ?? 0;
+    acumulado += e - s;
+    pontos.push({ dia: d, acumulado, projetado: d > hoje, entradas: e, saidas: s });
+  }
+  const plantoesSemData = itens.filter((i) => i.situacao === "previsto" && i.data > hoje && i.data <= fim);
+  const vencidosSemNovaData = itens.filter((i) => emAtraso(i, hoje));
+  const semVencimentoNaFila = itens.filter((i) => semVencimento(i));
+  return { pontos, recorrentes, plantoesSemData, vencidosSemNovaData, semVencimentoNaFila };
+}
+
+function somarDiasISO(d: string, n: number) {
+  const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+}
+function mesmoDiaMesesDepois(d: string, k: number) {
+  const [a, m, dia] = d.split("-").map(Number);
+  const total = a * 12 + (m - 1) + k;
+  const ano = Math.floor(total / 12), mes = (total % 12) + 1;
+  const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+  return `${ano}-${String(mes).padStart(2, "0")}-${String(Math.min(dia, ultimo)).padStart(2, "0")}`;
+}
+
+// ── Análises ───────────────────────────────────────────────────────────────
+
+/** Valor por hora de plantão realizado, por hospital (só plantões com valor e horas). */
+export function valorPorHora(itens: ReadonlyArray<ItemPessoal>, de: string, ate: string) {
+  const mapa = new Map<string, { hospital: string; horas: number; valor: number; n: number }>();
+  for (const i of itens) {
+    if (i.origem !== "plantao" || i.situacao === "previsto" || !i.horas || i.valor <= 0 || i.data < de || i.data > ate) continue;
+    const l = mapa.get(i.hospital) ?? { hospital: i.hospital, horas: 0, valor: 0, n: 0 };
+    l.horas += i.horas; l.valor += i.valor; l.n += 1;
+    mapa.set(i.hospital, l);
+  }
+  return [...mapa.values()].map((l) => ({ ...l, porHora: l.valor / l.horas })).sort((a, b) => b.porHora - a.porHora);
+}
+
+/** Prazo de recebimento: dias entre o serviço e o dinheiro, por pagador (só o que tem data de recebimento). */
+export function prazoPorPagador(itens: ReadonlyArray<ItemPessoal>) {
+  const mapa = new Map<string, { pagador: string; dias: number[]; valor: number }>();
+  for (const i of itens) {
+    if (!i.recebidoEm || i.recebido <= 0) continue;
+    const l = mapa.get(i.pagador) ?? { pagador: i.pagador, dias: [], valor: 0 };
+    l.dias.push(diasEmAberto(i.data, i.recebidoEm)); l.valor += i.recebido;
+    mapa.set(i.pagador, l);
+  }
+  return [...mapa.values()].map((l) => {
+    const ordenados = [...l.dias].sort((a, b) => a - b);
+    return { pagador: l.pagador, n: l.dias.length, valor: l.valor,
+      media: l.dias.reduce((s, d) => s + d, 0) / l.dias.length, mediana: ordenados[Math.floor(ordenados.length / 2)] };
+  }).sort((a, b) => b.media - a.media);
+}
+
+/**
+ * Comparação entre períodos EQUIVALENTES: com o mês ainda correndo, compara os
+ * mesmos dias do mês anterior (1 a 10 com 1 a 10), e diz isso.
+ */
+export function periodosEquivalentes(mes: string, hoje: string) {
+  const [a, m] = mes.split("-").map(Number);
+  const anterior = m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+  const ultimoDia = (x: string) => { const [aa, mm] = x.split("-").map(Number); return new Date(Date.UTC(aa, mm, 0)).getUTCDate(); };
+  const emCurso = hoje.slice(0, 7) === mes;
+  const dia = emCurso ? Number(hoje.slice(8, 10)) : ultimoDia(mes);
+  const diaAnterior = Math.min(dia, ultimoDia(anterior));
+  return {
+    atual: { de: `${mes}-01`, ate: `${mes}-${String(dia).padStart(2, "0")}` },
+    anterior: { de: `${anterior}-01`, ate: `${anterior}-${String(emCurso ? diaAnterior : ultimoDia(anterior)).padStart(2, "0")}` },
+    parcial: emCurso,
+    rotulo: emCurso ? `dias 1 a ${dia} de cada mês` : "meses inteiros",
+  };
+}
+
+/** Os números do período, para a comparação: realizado, recebido no período e plantões. */
+export function numerosDoPeriodo(itens: ReadonlyArray<ItemPessoal>, de: string, ate: string) {
+  const noPeriodo = itens.filter((i) => i.data >= de && i.data <= ate && i.situacao !== "previsto");
+  return {
+    realizado: noPeriodo.reduce((s, i) => s + i.valor, 0),
+    recebido: itens.filter((i) => i.recebidoEm && i.recebidoEm >= de && i.recebidoEm <= ate).reduce((s, i) => s + i.recebido, 0),
+    plantoes: noPeriodo.filter((i) => i.origem === "plantao").length,
+    procedimentos: noPeriodo.filter((i) => i.origem === "producao").length,
+  };
+}

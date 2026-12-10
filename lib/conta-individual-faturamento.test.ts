@@ -61,12 +61,13 @@ test("cada um tem o seu Financeiro; o do grupo continua com a permissão", () =>
 
 test("conta individual: um Financeiro só, com Minha produção e Plantões; o grupo, com Produção por médico e hospital", () => {
   assert.match(painel, /escalaNoFinanceiro=\{faturamentoNoFinanceiro && contaIndividual \? \(aba, mes, onMes\) =>/);
-  assert.match(painel, /\.\.\.\(escalaNoFinanceiro\?\[\{rotulo:"Minha produção",icone:"nota" as NomeDoIcone,itens:\[\["minhaproducao","Minha produção"\]\]/);
-  // No grupo, a produção por médico e hospital é a tabela do Resumo (10/12/2026).
-  assert.match(painel, /\{!escalaNoFinanceiro&&<ProducaoPorMedicoEHospital mes=\{period\}/);
-  // A fila de conferência é do grupo; na conta individual não há o que conferir.
-  assert.match(painel, /\.\.\.\(escalaNoFinanceiro\?\[\]:\[\{rotulo:"Produção recebida para conferir",icone:"confirmado" as NomeDoIcone,itens:\[\["conferir","Produção recebida para conferir",enviosAguardando\]\]/);
-  assert.match(painel, /\.\.\.\(escalaNoFinanceiro&&contaIndividual\s*\? \[\["meusplantoes","Plantões",plantoesDaReceita\.filter\(p=>p\.situacao==="realizado"\|\|p\.situacao==="faturado"\)\.length\]\]/);
+  // Desde 10/12/2026: cinco seções, com abas. Na conta individual a seção
+  // de produção é só "Minha produção"; no grupo, a produção por médico e
+  // hospital, a conferência dos envios e os lançamentos do grupo.
+  assert.match(painel, /\?\["producao-solo","Produção","nota",\[\["minhaproducao","Minha produção"\]\]\]/);
+  assert.match(painel, /:\["producao-e-conferencia","Produção e conferência","confirmado",\[\s*\["producao-grupo","Por médico e hospital"\],\s*\["conferir","Conferência dos envios",enviosAguardando\]/);
+  assert.match(painel, /\{tarefa==="producao-grupo"&&<>\s*\{barraDeFiltros\}\s*<ProducaoPorMedicoEHospital mes=\{period\}/);
+  assert.match(painel, /\.\.\.\(escalaNoFinanceiro&&contaIndividual\s*\?\[\["meusplantoes","Plantões",plantoesDaReceita\.filter\(p=>p\.situacao==="realizado"\|\|p\.situacao==="faturado"\)\.length\]\]/);
   assert.match(painel, /tarefa==="minhaproducao"&&escalaNoFinanceiro\?\.\("producao",period,setPeriod\)/);
   assert.match(painel, /tarefa==="meusplantoes"&&escalaNoFinanceiro\?\.\("plantoes",period,setPeriod\)/);
   // Em Plantões, só a baixa por hospital: totais e despesas já estão no Financeiro.
@@ -91,7 +92,8 @@ test("conta individual: um Financeiro só, com Minha produção e Plantões; o g
 
 test("na conta individual o plantão é receita do serviço; no grupo, não", () => {
   assert.match(pagina, /needsFinanceData && instituicao\?\.tipo === "individual"\s*\? supabase\.from\("plantoes"\)/);
-  assert.match(pagina, /\.eq\("perfil_id", user\.id\)\.gte\("data", dozeMesesAtras\)\.lte\("data", hoje\)/);
+  // Anotação pessoal (férias, aniversário) não é plantão (202612100001).
+  assert.match(pagina, /\.eq\("perfil_id", user\.id\)\.eq\("natureza", "plantao"\)\.gte\("data", dozeMesesAtras\)\.lte\("data", hoje\)/);
   assert.match(painel, /for\(const item of plantoesDaReceita\)\{ const r=dePlantao\(item\); if\(r\) lista\.push\(r\); \}/);
 });
 

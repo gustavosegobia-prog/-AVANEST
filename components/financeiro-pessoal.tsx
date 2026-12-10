@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Icone, type NomeDoIcone } from "@/components/icone";
 import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
 import { mesAtual } from "@/lib/data-local";
@@ -11,26 +11,33 @@ import { ListaDoMedico, type FiltroInicial } from "@/components/financeiro/pesso
 import { EnviosAoGrupo } from "@/components/financeiro/pessoal/envios";
 import { NovoLancamento } from "@/components/financeiro/pessoal/novo-lancamento";
 import { ExportarRelatorio } from "@/components/financeiro/pessoal/exportar";
+import { AnalisesPessoais, GraficosPessoais, ResumoPorHospital } from "@/components/financeiro/pessoal/painel";
 import { pendenciasPessoais, type PassoDoEnvio } from "@/lib/meu-financeiro-itens";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 
-// MEU FINANCEIRO (redesenho de 09/12/2026, refinado em 10/12/2026,
+// MEU FINANCEIRO (redesenho de 09/12/2026; estrutura final de 10/12/2026,
 // docs/financeiro-dois-ambientes.md).
 //
 // O ambiente de cada médico, ligado só ao login dele: nem quem administra a
-// clínica vê o que está aqui. A tela segue a ordem de um sistema de gestão:
-// cabeçalho com o mês e a ação principal, a linha dos números, os filtros, a
-// tabela de produção no centro e, abaixo dela, pendências e análises. Os
-// plantões são lidos da escala, sem cópia; anestesias e lançamentos vão ao
-// grupo só quando a pessoa escolhe, item por item.
+// clínica vê o que está aqui. Seis seções, cada uma respondendo uma pergunta:
+//   Visão geral      — como está o mês (números, quatro gráficos, pendências)
+//   Produção         — o que eu fiz, item por item (aqui aparece o paciente)
+//   Recebimentos     — o que falta cair e o que já caiu
+//   Despesas         — o que eu gastei
+//   Envios ao grupo  — o que mandei ao grupo e em que passo está
+//   Análises         — valor por hora, prazo por pagador, comparação
+// Os plantões são lidos da escala, sem cópia; anestesias e lançamentos vão
+// ao grupo só quando a pessoa escolhe, item por item.
 
-export type TarefaPessoal = "resumo" | "recebimentos" | "envios" | "despesas";
+export type TarefaPessoal = "visao" | "producao" | "recebimentos" | "despesas" | "envios" | "analises";
 
 const TAREFAS: [TarefaPessoal, string, NomeDoIcone][] = [
-  ["resumo", "Resumo", "painel"],
+  ["visao", "Visão geral", "painel"],
+  ["producao", "Produção", "calendario"],
   ["recebimentos", "Recebimentos", "dinheiro"],
-  ["envios", "Envios ao grupo", "enviar"],
   ["despesas", "Despesas", "assinatura"],
+  ["envios", "Envios ao grupo", "enviar"],
+  ["analises", "Análises", "grafico"],
 ];
 
 /** A parte da tela da Escala que cada item mostra (components/plantoes.tsx, faturamento). */
@@ -38,9 +45,11 @@ export type ParteDaEscala = "producao" | "relatorios" | "grafico" | "despesas";
 
 /** Os destinos antigos (avisos, notificações) continuam chegando ao lugar certo. */
 function tarefaDe(pedido: string | null | undefined): TarefaPessoal {
-  // "Minha produção" é a tabela do Resumo desde 10/12/2026.
-  if (pedido === "recebimentos" || pedido === "envios" || pedido === "despesas") return pedido;
-  return "resumo";
+  if (pedido === "recebimentos" || pedido === "envios" || pedido === "despesas" || pedido === "producao" || pedido === "analises") return pedido;
+  // A notificação de produção ("minhaproducao") abre a própria produção.
+  if (pedido === "minhaproducao" || pedido === "producao-enviada") return "producao";
+  // "resumo" e "meufinanceiro" (avisos antigos) abrem a Visão geral.
+  return "visao";
 }
 
 export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInicial, troca, nomeDoGrupo = null, nomeDoLocal, conteudo }: {
@@ -49,7 +58,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
   /** Os hospitais, para os lançamentos à mão. */
   locais: { id: string; nome: string }[];
   tarefaInicial?: string | null;
-  /** O "Trocar ambiente", para quem tem também o do grupo. */
+  /** O seletor de ambiente, para quem tem também o do grupo. */
   troca?: ReactNode;
   /** Para onde vão os envios. Sem grupo, não há envio. */
   nomeDoGrupo?: string | null;
@@ -61,19 +70,21 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
   const [novo, setNovo] = useState(false);
   const [exportar, setExportar] = useState(false);
   const [filtro, setFiltro] = useState<{ chave: number; producao?: FiltroInicial; recebimentos?: FiltroInicial; passo?: PassoDoEnvio }>({ chave: 0 });
+  // O filtro de hospital do cabeçalho recorta a Visão geral inteira.
+  const [hospital, setHospital] = useState("");
   const { oculto, alternar } = useValoresOcultos();
-  const { itens, erro, hoje, recarregar } = useItensPessoais(perfilId, mes, nomeDoLocal);
+  const { itens, despesas, erro, hoje, recarregar } = useItensPessoais(perfilId, mes, nomeDoLocal);
   const devolvidos = itens ? pendenciasPessoais(itens, mes, hoje).devolvidos.length : 0;
+  const hospitais = useMemo(() => [...new Set((itens ?? []).filter((i) => i.data.startsWith(mes)).map((i) => i.hospital))]
+    .sort((a, b) => a.localeCompare(b, "pt-BR")), [itens, mes]);
+  const daVisao = useMemo(() => (itens && hospital ? itens.filter((i) => i.hospital === hospital) : itens), [itens, hospital]);
 
   const irPara = (t: TarefaPessoal, f?: Omit<typeof filtro, "chave">) => {
     setFiltro((x) => ({ chave: x.chave + 1, ...f }));
     setTarefa(t);
   };
   const ir = (d: DestinoDoResumo) => {
-    if (d.tarefa === "producao") {
-      irPara("resumo", { producao: { situacao: d.situacao ?? "" } });
-      requestAnimationFrame(() => document.getElementById("fin-producao")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-    }
+    if (d.tarefa === "producao") irPara("producao", { producao: { situacao: d.situacao ?? "", hospital: d.hospital ?? hospital } });
     else if (d.tarefa === "recebimentos") irPara("recebimentos", { recebimentos: { vista: d.vista ?? "aberto" } });
     else irPara("envios", { passo: d.passo });
   };
@@ -82,13 +93,21 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
     <div className="clinicalMain financeMain">
       <section className="finTopo">
         <div className="finTopoTitulo">
+          {troca && <div className="finTopoAmbiente">{troca}</div>}
           <h1>Meu financeiro</h1>
           <p>Só você vê. Os plantões vêm da escala; o resto vai ao grupo só se você enviar.</p>
         </div>
         <div className="finTopoAcoes">
           <SeletorDeMes mes={mes} onMudar={setMes} compacto />
+          {tarefa === "visao" && hospitais.length > 1 && (
+            <label className="finFiltroCampo finFiltroTopo"><span className="sr-only">Hospital</span>
+              <select value={hospital} onChange={(e) => setHospital(e.target.value)} aria-label="Filtrar a visão geral por hospital">
+                <option value="">Todos os hospitais</option>
+                {hospitais.map((h) => <option key={h} value={h}>{h}</option>)}
+              </select>
+            </label>
+          )}
           <span className="finTopoDiscretas">
-            {troca}
             <button type="button" className="finDiscreto" onClick={() => setExportar(true)}>
               <Icone nome="imprimir" tamanho={15} /> Exportar relatório
             </button>
@@ -100,7 +119,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
       <div className="financeLayout">
         <nav className="financeTarefas menuLateral" aria-label="Seções do Meu financeiro">
           {TAREFAS.map(([id, rotulo, icone]) => (
-            <button key={id} type="button" data-secao={id === "resumo" ? "meufinanceiro" : `meu-${id}`}
+            <button key={id} type="button" data-secao={id === "visao" ? "meufinanceiro" : `meu-${id}`}
               className={`finMenuDireto${tarefa === id ? " active" : ""}`}
               aria-current={tarefa === id ? "true" : undefined} onClick={() => irPara(id)}>
               <Icone nome={icone} tamanho={17} /><span>{rotulo}</span>
@@ -111,23 +130,26 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
         <div className="financeConteudo">
           {erro && <p className="clinicalError" role="alert">{erro}</p>}
           {!itens && tarefa !== "despesas" && <div className="emptyClinical">Carregando os seus números…</div>}
-          {itens && tarefa === "resumo" && <>
-            <NumerosDoMes itens={itens} mes={mes} hoje={hoje} onIr={ir} />
-            <div id="fin-producao">
-              <ListaDoMedico key={`p${filtro.chave}`} modo="producao" titulo={`Produção de ${nomeDoMes(mes).split(" de ")[0]}, por hospital`} itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}
-                perfilId={perfilId} institutionId={institutionId} onMudou={recarregar} onIrEnvios={() => irPara("envios")}
-                filtroInicial={filtro.producao} />
-            </div>
-            <PendenciasDoMes itens={itens} mes={mes} hoje={hoje} onIr={ir} />
-            <details className="finRecolhido">
-              <summary>Ano de {mes.slice(0, 4)}, mês a mês <small>plantões e anestesias por mês</small></summary>
-              {conteudo("grafico", mes, setMes)}
-            </details>
+          {itens && daVisao && tarefa === "visao" && <>
+            <NumerosDoMes itens={daVisao} mes={mes} hoje={hoje} onIr={ir} />
+            {hospital && <p className="finNotaSecao">Mostrando só {hospital}. As despesas não têm hospital e aparecem inteiras no gráfico de evolução e na projeção.</p>}
+            <GraficosPessoais itens={daVisao} despesas={despesas} mes={mes} hoje={hoje}
+              onAbrirProducao={(h) => irPara("producao", { producao: { hospital: h ?? hospital } })} />
+            <PendenciasDoMes itens={daVisao} mes={mes} hoje={hoje} onIr={ir} />
+            <ResumoPorHospital itens={daVisao} mes={mes} hoje={hoje} onAbrir={(h) => irPara("producao", { producao: { hospital: h } })} />
+          </>}
+          {itens && tarefa === "producao" && <>
+            <ListaDoMedico key={`p${filtro.chave}`} modo="producao" titulo={`Produção de ${nomeDoMes(mes).split(" de ")[0]}, por hospital`} itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}
+              perfilId={perfilId} institutionId={institutionId} onMudou={recarregar} onIrEnvios={() => irPara("envios")}
+              filtroInicial={filtro.producao} />
             <details className="finRecolhido">
               <summary>Editar as anotações de {nomeDoMes(mes).split(" de ")[0]} <small>paciente, convênio, honorário e situação</small></summary>
               {conteudo("producao", mes, setMes)}
             </details>
           </>}
+          {itens && tarefa === "analises" && (
+            <AnalisesPessoais itens={itens} mes={mes} hoje={hoje} grafico={conteudo("grafico", mes, setMes)} />
+          )}
           {itens && tarefa === "recebimentos" && (
             <ListaDoMedico key={`r${filtro.chave}`} modo="recebimentos" titulo="Recebimentos por hospital" itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}
               perfilId={perfilId} institutionId={institutionId} onMudou={recarregar} filtroInicial={filtro.recebimentos} />

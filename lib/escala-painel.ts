@@ -25,6 +25,8 @@ export type PlantaoDoPainel = {
   pago_em: string | null;
   privado: boolean;
   confirmado_em: string | null;
+  /** 202612100001: anotação pessoal não conta horas nem plantões. */
+  natureza?: string;
 };
 
 // ── Contagem ──────────────────────────────────────────────────────────────
@@ -37,7 +39,7 @@ export type Contagem = { plantoes: number; horas: number; lancamentos: number };
  * resumo e na lista. Cancelado não conta.
  */
 export function contagem(plantoes: PlantaoDoPainel[]): Contagem {
-  const validos = plantoes.filter((p) => p.situacao !== "cancelado");
+  const validos = plantoes.filter((p) => p.situacao !== "cancelado" && p.natureza !== "anotacao");
   const horas = validos.reduce((s, p) => s + Number(p.horas || 0), 0);
   return { plantoes: emTurnos(horas), horas, lancamentos: validos.length };
 }

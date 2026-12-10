@@ -53,3 +53,33 @@ Pedido do dono (09/12/2026): transformar o Financeiro em dois ambientes independ
 - Meu financeiro: a produção por hospital virou o centro do Resumo; o menu ficou Resumo, Recebimentos, Envios ao grupo e Despesas. As ações menos usadas de cada lançamento foram para o menu "⋯" da linha.
 - Financeiro do grupo: o Resumo traz a produção por médico e hospital no centro; recebimento e repasse da produção e os lançamentos do grupo foram para Cobranças e recebimentos. A ação principal é "Conferir envios (N)" quando há envios esperando.
 - Situações com um ponto e o rótulo; previsto e sem cobrança com o ponto vazado, para não depender só da cor.
+
+**Financeiro completo: regras, navegação e painéis com gráficos (10/12/2026, prompt unificado do dono)**
+
+Regras e dados (etapa 1)
+- Anotação pessoal na agenda não é plantão (`202612100001_natureza_do_plantao.sql`, aplicada): campo `plantoes.natureza` (`plantao` ou `anotacao`). As 12 linhas apontadas pelo dono (FÉRIAS, "Aniversario do Miguel", "00000"; sem local, R$ 0, escaladas) viraram anotação; as outras 597 continuam plantão. Plantão de verdade sem preço configurado continua plantão: a classificação é pelo tipo do registro, nunca pelo valor zero. Uma anotação não pode ter hospital da escala (gatilho). Recuperação escrita no cabeçalho da migração. Na Escala, "É uma anotação pessoal" no formulário de lançamento avulso.
+- Anotações ficam fora do Meu financeiro, do gráfico do ano, das horas da Escala, do fechamento, do relatório de horas, dos avisos e dos lembretes.
+- Atraso só existe com vencimento informado e passado. Sem vencimento, o item mostra "realizado há N dias" e entra como "sem vencimento" na carteira; não há atraso presumido depois de 60 ou 90 dias (o "Atenção hoje" do grupo também passou a contar pelo vencimento).
+- Produção enviada e ainda não conferida (`envio_status = 'enviado'`) é provisória: fica fora do faturamento confirmado e aparece à parte (cinza, "provisório"). Aprovada, entra.
+- "Sem valor configurado" é diferente de "Sem cobrança"; nenhum dos dois conta como pago.
+- "Resultado gerencial parcial" no lugar de resultado/lucro: faturamento confirmado menos despesas lançadas; não desconta repasses nem impostos não lançados.
+- Comparação só entre períodos equivalentes: no mês em curso, os mesmos dias do mês anterior (Meu financeiro → Análises); no grupo, a variação aparece só em mês encerrado.
+
+Navegação e visual (etapa 2)
+- Entrada com os dois cartões; dentro de cada ambiente, UM seletor de ambiente acima do título (Meu financeiro | Grupo — nome), que troca direto.
+- Meu financeiro: Visão geral, Produção, Recebimentos, Despesas, Envios ao grupo, Análises. O filtro de hospital do cabeçalho recorta a Visão geral.
+- Financeiro do grupo: cinco seções na coluna (Visão geral; Produção e conferência; Cobranças e recebimentos; Despesas e repasses; Análises e fechamento) com abas no alto; Configurações à parte, embaixo. Os ids das abas não mudaram.
+- Cores fixas por conceito em todo o módulo (`--fin-*`, conferidas no validador de paleta nos dois temas): plantões, procedimentos, avaliações, consultas, outras; recebido, despesa, pendente, atraso (rampa de um vermelho só, do claro ao escuro), previsto/provisório em cinza.
+
+Painéis (etapa 3)
+- Meu financeiro, Visão geral: os quatro números; recebimentos e despesas por mês (3, 6, 12 meses ou intervalo); composição da receita (rosca, total no centro, valor e % na legenda; barras com mais de seis fontes); receita por hospital (produção realizada ou recebido); movimentação líquida projetada (30/60/90 dias; realizado contínuo, projetado tracejado; só valores com data — plantão futuro e a receber sem vencimento ficam fora e são ditos). Depois, pendências (devolvidos, em atraso, sem valor, sem hospital) e a produção por hospital.
+- Financeiro do grupo, Visão geral: seis indicadores (faturamento confirmado + provisório, recebido no mês pela data do pagamento, saldo a receber com o do mês, vencidos, repasses pendentes, resultado gerencial parcial); evolução com "Produção e faturamento" (pela competência) ou "Entradas e saídas" (pela data do dinheiro); carteira a receber por faixa de vencimento (a vencer, 1–30, 31–60, 61–90, mais de 90, sem vencimento); produção por hospital ou convênio (valor ou quantidade, provisório à parte); repasses por médico, pago e pendente. Depois, a fila de conferência, os próximos vencimentos e o "Atenção hoje". As análises antigas (evolução, vencimentos, glosas, fechamento) ficam em Análises e fechamento.
+- Todo gráfico: título com o que mostra, período, unidade e a data usada; legenda; detalhe ao passar o mouse e ao tocar; tocar abre os lançamentos exatos; "Ver dados em tabela"; "sem registro" diferente de zero; animação curta que respeita "reduzir movimento"; sem 3D nem velocímetro.
+- Detalhe do item (painel lateral; tela inteira no celular): origem, fonte, hospital, quem paga, datas, valores, compartilhamento e o histórico pelas datas registradas. Fechar devolve à lista com os filtros e a rolagem.
+- Nenhum nome de paciente nas visões gerais, nas gavetas dos gráficos nem na composição dos números do grupo (avaliação vira "Avaliação pré-anestésica"; anestesia, "Anestesia — procedimento"). O nome continua em Produção, onde é necessário.
+
+Ainda não feito (próximas etapas)
+- Motor de regras de repasse (fixo, percentual, combinação, vigência) e extrato do repasse por médico; hoje vale a regra existente (devido quando o grupo recebe, ou o repasse informado).
+- Rateio de um pagamento entre vários títulos, ajustes, estornos com histórico próprio; anexos de documentos; histórico completo de alterações por item.
+- Conciliação assistida, metas, filtros salvos, agenda financeira, fechamento mensal pessoal.
+- Tela para reclassificar como anotação um lançamento antigo da agenda (só as 12 apontadas e as novas criadas com a opção).

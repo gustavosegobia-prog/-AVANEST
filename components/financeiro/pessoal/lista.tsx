@@ -5,6 +5,7 @@ import { Icone } from "@/components/icone";
 import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { Dialogo } from "@/components/financeiro/dialogo";
+import { DetalheDoItem } from "@/components/financeiro/pessoal/detalhe";
 import {
   ROTULO_DO_PASSO, ROTULO_FINANCEIRO, emAtraso, filtrarItens, passoDoEnvio, podeEmitirNota, podeReceber,
   porHospital, realizadoHa, saldoDe, saiDoGrupo, somar, temAcao, vaiAoGrupo,
@@ -20,7 +21,7 @@ export const dataCurta = (iso: string) => DATA.format(new Date(`${iso.slice(0, 1
 
 /** A situação do dinheiro. A cor acompanha o rótulo, nunca o substitui. */
 export function SeloFinanceiro({ i, hoje }: { i: ItemPessoal; hoje: string }) {
-  if (i.semValor && i.situacao !== "sem_cobranca" && i.situacao !== "glosado") return <span className="finSelo finSelo-semvalor">Sem valor</span>;
+  if (i.semValor && i.situacao !== "sem_cobranca" && i.situacao !== "glosado") return <span className="finSelo finSelo-semvalor" title="Sem valor configurado: não é o mesmo que sem cobrança">Sem valor configurado</span>;
   const atrasado = emAtraso(i, hoje);
   return (
     <span className={`finSelo finSelo-fin-${atrasado ? "atraso" : i.situacao}`}>
@@ -200,12 +201,12 @@ function InformarValor({ i, onFeito, onCancelar }: { i: ItemPessoal; onFeito: (e
 const CATEGORIAS: [Categoria | "todos", string][] = [["todos", "Todos"], ["plantao", "Plantões"], ["procedimento", "Procedimentos"]];
 const SITUACOES: [SituacaoFinanceira | "sem_valor", string][] = [
   ["a_receber", "A receber"], ["parcial", "Parcialmente recebido"], ["recebido", "Recebido"], ["previsto", "Previsto"],
-  ["sem_valor", "Sem valor"], ["sem_cobranca", "Sem cobrança"], ["glosado", "Glosado"],
+  ["sem_valor", "Sem valor configurado"], ["sem_cobranca", "Sem cobrança"], ["glosado", "Glosado"],
 ];
 const PASSOS: PassoDoEnvio[] = ["nao_enviado", "enviado", "em_conferencia", "aprovado", "devolvido"];
 
 export type ModoDaLista = "producao" | "recebimentos";
-export type FiltroInicial = { situacao?: SituacaoFinanceira | "sem_valor" | ""; vista?: "aberto" | "atraso" | "recebidos" };
+export type FiltroInicial = { situacao?: SituacaoFinanceira | "sem_valor" | ""; vista?: "aberto" | "atraso" | "recebidos"; hospital?: string };
 
 /**
  * Minha produção e Recebimentos: a mesma lista por hospital, com caixas de
@@ -227,7 +228,8 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
 }) {
   const { mascara } = useValoresOcultos();
   const [categoria, setCategoria] = useState<Categoria | "todos">("todos");
-  const [hospital, setHospital] = useState("");
+  const [hospital, setHospital] = useState(filtroInicial?.hospital ?? "");
+  const [detalhe, setDetalhe] = useState<ItemPessoal | null>(null);
   const [situacao, setSituacao] = useState<SituacaoFinanceira | "sem_valor" | "">(filtroInicial?.situacao ?? "");
   const [envio, setEnvio] = useState<PassoDoEnvio | "">("");
   const [vista, setVista] = useState<"aberto" | "atraso" | "recebidos">(filtroInicial?.vista ?? "aberto");
@@ -316,6 +318,7 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
   const filtrosAtivos = [situacao, envio].filter(Boolean).length;
   const totalVisivel = modo === "producao" || vista === "recebidos" ? somar(visiveis, (i) => (vista === "recebidos" ? i.recebido : i.valor)) : somar(visiveis, saldoDe);
   const acoesDo = (i: ItemPessoal): AcaoDoMenu[] => [
+    { rotulo: "Ver detalhes", onClick: () => setDetalhe(i) },
     ...(i.semValor && i.doMedico && i.situacao !== "sem_cobranca" && i.situacao !== "glosado" ? [{ rotulo: "Informar valor", onClick: () => setEditandoValor(i.chave) }] : []),
     ...(podeReceber(i) ? [{ rotulo: "Registrar recebimento", onClick: () => abrirParaUm(i, "receber") }] : []),
     ...(podeEmitirNota(i) ? [{ rotulo: "Registrar nota fiscal", onClick: () => abrirParaUm(i, "nota") }] : []),
@@ -385,7 +388,7 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
       <TabelaPorHospital linhas={linhas} colunas={colunas} aberto={aberto}
         onAlternar={(h) => setAberto((a) => (a === h ? null : h))}
         vazio={modo === "producao" ? "Nada neste mês com esses filtros. Os plantões entram pela Escala; o resto, por + Novo lançamento."
-          : vista === "recebidos" ? "Nenhum recebimento registrado neste mês." : vista === "atraso" ? "Nada em atraso." : "Nada a receber nos últimos 12 meses."}
+          : vista === "recebidos" ? "Nenhum recebimento registrado neste mês." : vista === "atraso" ? "Nada em atraso." : "Nada a receber nos últimos 24 meses."}
         conteudo={(l) => {
           const acionaveis = l.itens.filter(temAcao);
           const plantoesDaFolha = l.itens.filter((i) => i.origem === "plantao" && i.situacao !== "previsto" && i.valor > 0);
@@ -463,6 +466,9 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
           <p className="finNotaPainel">{escolhidos.length - paraEnviar.length} dos selecionados não vão: plantões da escala o grupo já vê, e o que já está no grupo não se envia de novo.</p>
         )}
       </Dialogo>
+      {detalhe && <DetalheDoItem item={detalhe} hoje={hoje} comPaciente onFechar={() => setDetalhe(null)}
+        acoes={acoesDo(detalhe).filter((a) => a.rotulo !== "Ver detalhes" && !a.perigo).slice(0, 2)
+          .map((a) => ({ rotulo: a.rotulo, onClick: () => { setDetalhe(null); a.onClick(); } }))} />}
     </section>
   );
 }

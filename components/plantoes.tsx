@@ -70,6 +70,8 @@ type Plantao = {
   // quem lançou enxerga — o RLS não devolve os dos outros nem para o chefe —,
   // e por isso o lugar vem escrito à mão, sem passar pelo cadastro de locais.
   privado: boolean; local_texto: string | null;
+  /** 202612100001: "anotacao" = férias, aniversário; fora do financeiro e das horas. */
+  natureza?: "plantao" | "anotacao";
   // Quem trabalhou dizendo que trabalhou. Nulo = ainda é só plano, e o
   // fechamento do mês não paga plano.
   confirmado_em: string | null;
@@ -1280,7 +1282,9 @@ export function Plantoes({
   // eslint-disable-next-line react-hooks/set-state-in-effect -- ver acima
   useEffect(() => { void carregar(); }, [carregar]);
 
-  const meus = plantoes.filter((p) => p.perfil_id === perfilId && p.situacao !== "cancelado");
+  // Anotação pessoal (férias, aniversário) fica na agenda e fora das notas,
+  // planilhas e do valor por hospital (202612100001).
+  const meus = plantoes.filter((p) => p.perfil_id === perfilId && p.situacao !== "cancelado" && p.natureza !== "anotacao");
   /*
    * O cartão "Plantões no mês" dizia 18 e a lista embaixo dizia 14 — sobre o
    * MESMO mês. O cartão estava certo: plantão é 12 horas, e o de 24h conta
@@ -1418,6 +1422,8 @@ export function Plantoes({
     data: string; local_id: string; local_texto: string;
     hora_inicio: string; hora_fim: string;
     valor: number; perfil_id: string; privado: boolean;
+    /** 10/12/2026: férias, aniversário, indisponibilidade ficam só na agenda. */
+    anotacao?: boolean;
   }) {
     setErro(""); setAviso("");
     // Quem monta a escala do serviço lança para os outros; quem não é
@@ -1443,11 +1449,14 @@ export function Plantoes({
         ? (dados.local_texto.trim() || null)
         : null,
       privado: dados.privado,
+      // Anotação pessoal (202612100001): fica na agenda e fora do financeiro e
+      // das horas. Nunca tem hospital da escala — o banco recusa.
+      natureza: dados.anotacao && (dados.privado || !dados.local_id) ? "anotacao" : "plantao",
       data: dados.data,
       hora_inicio: dados.hora_inicio, hora_fim: dados.hora_fim,
       // O valor de um plantão que você escala para outra pessoa é combinado
       // entre ela e quem paga: entra zero, e ela ajusta na própria lista.
-      valor: await valorDoHospital(
+      valor: dados.anotacao ? 0 : await valorDoHospital(
         dono,
         {
           local_id: dados.privado ? null : (dados.local_id || null),
@@ -2310,7 +2319,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
       const meu = p.perfil_id === perfilId;
       return {
         dia: `${diaDaSemanaCurto(p.data)} ${dataCurta(p.data)}`,
-        horario: horarioEscrito(p), horas: Number(p.horas),
+        horario: horarioEscrito(p), horas: p.natureza === "anotacao" ? 0 : Number(p.horas),
         quem: escopo === "grupo" ? nomePorId.get(p.perfil_id) ?? "Profissional" : undefined,
         onde: ondeFica(p, localPorId, ""),
         valor: meu ? Number(p.valor) : null,
@@ -2455,7 +2464,8 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
     setErro(""); setAviso("");
     if (daEscala.length === 0) { setErro("Não há plantão neste mês para fechar."); return; }
     const { titulo, corpo } = folhaDeFechamento(
-      daEscala.map((p) => ({
+      // O fechamento é de trabalho: anotação pessoal não entra (202612100001).
+      daEscala.filter((p) => p.natureza !== "anotacao").map((p) => ({
         perfilId: p.perfil_id,
         profissional: nomePorId.get(p.perfil_id) ?? "",
         data: p.data, hora_inicio: p.hora_inicio, hora_fim: p.hora_fim,
@@ -4123,7 +4133,7 @@ function LancarPlantao({
   onSalvar: (d: {
     data: string; local_id: string; local_texto: string;
     hora_inicio: string; hora_fim: string; valor: number;
-    perfil_id: string; privado: boolean;
+    perfil_id: string; privado: boolean; anotacao?: boolean;
     /** Devolve o motivo da recusa, ou null quando gravou. */
   }) => Promise<string | null>;
 }) {
@@ -4154,6 +4164,7 @@ function LancarPlantao({
     // Ela continua podendo mandar para o grupo — é um toque no outro botão. A
     // diferença é que agora é uma ESCOLHA, e não o que acontece sozinho.
     valor: "", perfil_id: ehAdmin ? para : perfilId, privado: !ehAdmin,
+    anotacao: false,
   });
   // Privado é sempre para si: um turno que só a outra pessoa enxerga, lançado
   // por você, é agenda dela. Marcar a chave devolve o destino para você.
@@ -4342,7 +4353,17 @@ function LancarPlantao({
             {/* O valor sai da tela quando o plantão é de outra pessoa: quanto
                 ela recebe é combinado dela com quem paga, e ela ajusta na
                 própria lista. */}
-            {!paraOutro && (
+            {/* Férias, aniversário, um dia bloqueado: aparece na agenda e fica
+                fora do financeiro e das horas (10/12/2026). Só para o que é
+                escrito à mão: plantão de hospital da escala é sempre plantão. */}
+            {(form.privado || !form.local_id) && !paraOutro && (
+              <label className="clinicalField span2 plantaoAnotacao">
+                <span><input type="checkbox" checked={form.anotacao}
+                  onChange={(e) => setForm({ ...form, anotacao: e.target.checked })} /> É uma anotação pessoal</span>
+                <small className="campoDica">Férias, aniversário, indisponibilidade: fica só na agenda, fora do financeiro e das horas trabalhadas.</small>
+              </label>
+            )}
+            {!paraOutro && !form.anotacao && (
               <label className="clinicalField span2"><span>Valor</span>
                 <input value={form.valor} inputMode="decimal" placeholder="1.100,00"
                   onChange={(e) => setForm({ ...form, valor: e.target.value })} /></label>
