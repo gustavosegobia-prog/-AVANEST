@@ -14,30 +14,37 @@ const tela = ler("app/dashboard/dashboard-client.tsx");
 const painel = ler("components/painel-financeiro.tsx");
 const css = ler("app/globals.css");
 
-test("os quatro números do Resumo do grupo, nesta ordem: faturamento, recebido, a receber do mês, saldo acumulado", () => {
-  // Pedido do dono (09/12/2026). O vencido continua: é a linha de baixo do saldo acumulado.
-  const ordem = [...tela.matchAll(/\{tipo:"(recebido|aReceber|aReceberMes|vencido|faturado)",rotulo:"([^"]+)"/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(ordem, [["faturado", "Faturamento do mês"], ["recebido", "Recebido pelo grupo"], ["aReceberMes", "A receber do mês"], ["aReceber", "Saldo acumulado"]]);
+test("os seis indicadores do grupo, nesta ordem, cada um dizendo o recorte", () => {
+  // Prompt unificado (10/12/2026): faturamento da competência, recebimentos
+  // do período, saldo a receber, vencidos, repasses pendentes e resultado
+  // gerencial — este só com despesas lançadas, e marcado como parcial.
+  const ordem = [...tela.matchAll(/\{id:"(\w+)",rotulo:"([^"]+)"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(ordem, [["faturado", "Faturamento confirmado"], ["recebido", "Recebido no mês"], ["saldo", "Saldo a receber"],
+    ["vencido", "Vencidos"], ["repasses", "Repasses pendentes"], ["resultado", "Resultado gerencial"]]);
+  assert.match(tela, /tom:"parcial"/);
+  assert.match(tela, /despesasMes\.length===0\?"lance as despesas do mês para calcular"/);
 });
 
-test("o saldo acumulado diz que é de todos os meses e mostra o vencido; o do mês diz que é do mês", () => {
-  assert.match(tela, /`todos os meses · \$\{valorVisivel\(vencidoDoPainel\)\} vencido`/);
-  assert.match(tela, /"todos os meses · nada vencido"/);
-  assert.match(tela, /"faturado neste mês e ainda não recebido"/);
+test("saldo a receber não é saldo disponível; mês e acumulado separados; vencido só com vencimento", () => {
+  assert.match(tela, /meta:`todos os meses · deste mês \$\{valorVisivel\(aReceberDoMes\)\}`/);
+  assert.match(tela, /Não é saldo disponível em conta\./);
+  assert.match(tela, /Sem vencimento não há atraso presumido\./);
+  // O recebido do período é pela data em que o dinheiro entrou.
+  assert.match(tela, /meta:`pela data em que entrou · /);
 });
 
 test("Faturado e Situação dos atendimentos contam do mesmo jeito", () => {
   // "20 atendimentos" num e "8 faturados" no outro era a mesma tela se contradizendo.
-  assert.match(tela, /const situacaoDoMes=situacaoDosAtendimentos\(receitasDoMes,aguardandoNoMes\);/);
+  assert.match(tela, /const situacaoDoMes=situacaoDosAtendimentos\(doMes\(receitasDoPainel,period\),aguardandoNoMes\);/);
   assert.match(tela, /plural\(situacaoDoMes\.faturados,"atendimento","atendimentos"\)/);
   assert.match(tela, /aguardandoLancamento=\{aguardandoNoMes\}/);
 });
 
-test("todo número clicável abre a composição calculada pela lib", () => {
-  // Só no Resumo do grupo, e com o mesmo recorte (hospital e médico) dos números.
+test("todo número clicável abre a composição calculada pela lib, sem nome de paciente", () => {
   const resumo = tela.slice(tela.indexOf('{tarefa==="visao-geral"&&<>'), tela.indexOf('{tarefa==="lancamentos"&&<>'));
-  assert.match(resumo, /<IndicadoresPrincipais indicadores=\{indicadores\} valor=\{valorVisivel\} onAbrir=\{setComposicaoAberta\}\/>/);
-  assert.match(tela, /composicaoAberta\?composicao\(composicaoAberta,receitasDoPainel,period,hojeIso\):null/);
+  assert.match(resumo, /<KpisDoGrupo kpis=\{kpisDoGrupo\}\/>/);
+  assert.match(tela, /composicaoAberta\?composicao\(composicaoAberta,semPacienteNasReceitas\(receitasDoPainel\),period,hojeIso\):null/);
+  assert.match(tela, /proximosVencimentos\(semPacienteNasReceitas\(receitasDoPainel\),hojeIso\)/);
 });
 
 test("todo valor do painel passa pelo olho de esconder números", () => {
@@ -62,16 +69,16 @@ test("Atenção hoje não tem botão genérico", () => {
   assert.match(painel, /onClick=\{\(\) => onIr\(p\.tarefa, p\.periodo\)\}>\{p\.acao\}<\/button>/);
 });
 
-test("grupos do menu recolhem, mas a aba aberta nunca some", () => {
-  assert.match(tela, /const escondido=!aberto&&tarefa!==id;/);
-  assert.match(tela, /aria-expanded=\{aberto\} onClick=\{\(\)=>alternarGrupo\(g\.rotulo\)\}/);
-  assert.match(css, /\.financeTarefas button\.recolhido\{display:none\}/);
-});
-
-test("grupo de um item só é link direto: um clique, e não dois", () => {
-  // "Repasses" abria um grupo com um item "Repasses" dentro.
-  assert.match(tela, /if\(g\.itens\.length===1\)\{/);
-  assert.match(tela, /className=\{`finMenuDireto\$\{tarefa===id\?" active":""\}`\}/);
+test("cinco seções na coluna e abas no alto, em vez de um menu comprido", () => {
+  // Prompt unificado (10/12/2026). Uma seção com uma aba só não mostra a
+  // barra de abas (o nome não se repete), e o botão da coluna leva direto.
+  assert.match(tela, /\{secaoAtual&&secaoAtual\[3\]\.length>1&&<div className="finSubAbas" role="tablist"/);
+  assert.match(tela, /data-secao=\{abas\.length===1\?abas\[0\]\[0\]:id\}/);
+  assert.match(tela, /onClick=\{\(\)=>setTarefa\(abas\[0\]\[0\]\)\}/);
+  assert.doesNotMatch(tela, /alternarGrupo|gruposAbertos/);
+  // Configurações fica à parte, embaixo.
+  assert.match(tela, /<span className="finMenuSecundario">Configurações<\/span>/);
+  assert.match(css, /\.finSubAbas\{/);
 });
 
 test("responsividade: 4 números no desktop, 2 no tablet, 1 no celular", () => {

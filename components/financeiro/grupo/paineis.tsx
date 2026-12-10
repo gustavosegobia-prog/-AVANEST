@@ -205,7 +205,7 @@ export function FilaDeConferencia({ nomeDoMedico, nomeDoLocal, filtroHospital = 
                             <span className="finItemData">{dataCurta(e.data)}</span>
                             <span className="finItemQuem"><strong>{e.titulo}</strong><small>{e.detalhe}</small></span>
                             <span className="finItemSelos"><span className={`finSelo finSelo-envio-${e.emConferencia ? "em_conferencia" : "enviado"}`}>{e.emConferencia ? "Em conferência" : "Enviado"}</span></span>
-                            <span className="finItemValor num">{e.valor > 0 ? mascara(dinheiro(e.valor)) : "Sem valor"}</span>
+                            <span className="finItemValor num">{e.valor > 0 ? mascara(dinheiro(e.valor)) : "Sem valor configurado"}</span>
                           </li>
                         ))}
                       </ul>
@@ -389,7 +389,7 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
                                 <span className="finItemQuem"><strong>{l.titulo}</strong><small>{[l.detalhe, ROTULO_DA_FONTE[l.fonte]].filter(Boolean).join(" · ")}</small></span>
                                 <span className="finItemSelos"><span className={`finSelo finSelo-fin-${l.recebido >= l.valor && l.valor > 0 ? "recebido" : "a_receber"}`}>
                                   {l.recebido >= l.valor && l.valor > 0 ? "Recebido pelo grupo" : "A receber"}</span></span>
-                                <span className="finItemValor num">{l.valor > 0 ? mascara(dinheiro(l.valor)) : "Sem valor"}</span>
+                                <span className="finItemValor num">{l.valor > 0 ? mascara(dinheiro(l.valor)) : "Sem valor configurado"}</span>
                               </li>
                             ))}
                           </ul>

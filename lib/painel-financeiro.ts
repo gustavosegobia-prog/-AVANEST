@@ -419,8 +419,8 @@ export function montarAtencao(e: EntradaDaAtencao): Pendencia[] {
   });
   if (e.cobrancasAtrasadas.convenios > 0) fila.push({
     chave: "idade", prioridade: "alta",
-    titulo: `${plural(e.cobrancasAtrasadas.convenios, "convênio devendo", "convênios devendo")} há mais de 90 dias`,
-    detalhe: "Dinheiro parado há mais de três meses costuma virar perda se ninguém cobrar.",
+    titulo: `${plural(e.cobrancasAtrasadas.convenios, "convênio com pagamento vencido", "convênios com pagamento vencido")} há mais de 90 dias`,
+    detalhe: "Pelo vencimento informado. Dinheiro parado há mais de três meses costuma virar perda se ninguém cobrar.",
     impacto: { valor: e.cobrancasAtrasadas.valor, texto: "em risco" },
     acao: "Cobrar convênios", tarefa: "idade",
   });

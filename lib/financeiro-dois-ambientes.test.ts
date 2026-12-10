@@ -46,11 +46,14 @@ test("a receber por hospital: o atraso é a mesma régua de 60 dias do grupo", (
     [["Santa Casa", 1300, 1000, 1, 1, "2026-09-01"], ["FUNDHOSPAR", 5000, 0, 1, 0, "2026-12-05"]]);
 });
 
-test("entrada com dois cartões, Trocar ambiente no cabeçalho, e nunca para quem não tem os dois", () => {
+test("entrada com dois cartões, UM seletor de ambiente no cabeçalho, e nunca para quem não tem os dois", () => {
   const painel = ler("app/dashboard/dashboard-client.tsx");
   assert.match(painel, /view==="financeiro" && temFinanceiroPessoal && !contaIndividual && ambiente===null \? \(\s*<EntradaDoFinanceiro nomeDoGrupo=\{nomeDoGrupo\}/);
-  assert.match(painel, /troca=\{veFinanceiroDaClinica \? <TrocaDeAmbiente ambiente="meu"/);
-  assert.match(painel, /troca=\{contaIndividual \|\| !temFinanceiroPessoal \? undefined : <TrocaDeAmbiente ambiente="grupo"/);
+  assert.match(painel, /troca=\{veFinanceiroDaClinica \? <SeletorDeAmbiente ambiente="meu"/);
+  assert.match(painel, /troca=\{contaIndividual \|\| !temFinanceiroPessoal \? undefined : <SeletorDeAmbiente ambiente="grupo"/);
+  // Um só por tela: nada de "Trocar ambiente" repetido no topo e no cabeçalho.
+  assert.equal((painel.match(/\{troca\}/g) ?? []).length, 1, "o seletor de ambiente aparece uma vez no Financeiro do grupo");
+  assert.equal((ler("components/financeiro-pessoal.tsx").match(/\{troca\}/g) ?? []).length, 1);
   // Sair do Financeiro volta para a entrada; o aviso de dinheiro abre o Meu financeiro.
   assert.match(painel, /useEffect\(\(\) => \{ if \(view !== "financeiro"\) setAmbiente\(null\); \}, \[view\]\);/);
   assert.match(painel, /setPedidoDoFinanceiro\(\{ tarefa: "minhaproducao", token: Date\.now\(\) \}\);\s*setAmbiente\("meu"\);/);
@@ -59,19 +62,26 @@ test("entrada com dois cartões, Trocar ambiente no cabeçalho, e nunca para que
   assert.match(entrada, /Controle seus plantões, procedimentos e recebimentos\./);
   assert.match(entrada, /<strong>Financeiro do grupo — \{curto\}<\/strong>/);
   assert.match(entrada, /Acompanhe a produção da equipe, cobranças e repasses\./);
-  // "Trocar ambiente" volta à escolha; o nome do grupo vem da organização.
-  assert.match(entrada, /onClick=\{\(\) => onTrocar\(null\)\}/);
-  assert.match(entrada, /Trocar ambiente/);
+  // O seletor mostra os dois ambientes e troca direto, sem voltar à escolha.
+  assert.match(entrada, /role="group" aria-label="Ambiente do financeiro"/);
+  assert.match(entrada, /aria-pressed=\{ambiente === "meu"\} onClick=\{\(\) => ambiente !== "meu" && onTrocar\("meu"\)\}/);
+  assert.match(entrada, /aria-pressed=\{ambiente === "grupo"\} onClick=\{\(\) => ambiente !== "grupo" && onTrocar\("grupo"\)\}/);
+  assert.doesNotMatch(entrada, /Trocar ambiente/);
 });
 
 test("Meu financeiro: o menu do redesenho, e cada consulta busca só o da pessoa", () => {
   const pessoal = ler("components/financeiro-pessoal.tsx");
-  for (const item of ["Resumo", "Recebimentos", "Envios ao grupo", "Despesas"]) {
-    assert.match(pessoal, new RegExp(`"${item}"`), `falta "${item}" no menu do Meu financeiro`);
-  }
-  // A produção é a tabela central do Resumo (10/12/2026): números, tabela, pendências e análises, nesta ordem.
-  const ordem = ["<NumerosDoMes", "<ListaDoMedico key={`p", "<PendenciasDoMes", 'conteudo("grafico"'].map((t) => pessoal.indexOf(t));
-  assert.ok(ordem.every((x, k) => x > 0 && (k === 0 || x > ordem[k - 1])), `ordem do Resumo: ${ordem}`);
+  // As seis seções do pedido (10/12/2026), nesta ordem.
+  const menu = ["Visão geral", "Produção", "Recebimentos", "Despesas", "Envios ao grupo", "Análises"].map((t) => pessoal.indexOf(`"${t}"`));
+  assert.ok(menu.every((x, k) => x > 0 && (k === 0 || x > menu[k - 1])), `ordem do menu: ${menu}`);
+  // Visão geral: números, os quatro gráficos (abertos, sem <details>), pendências e o resumo por hospital.
+  const visao = pessoal.slice(pessoal.indexOf('{itens && daVisao && tarefa === "visao"'), pessoal.indexOf('{itens && tarefa === "producao"'));
+  const ordem = ["<NumerosDoMes", "<GraficosPessoais", "<PendenciasDoMes", "<ResumoPorHospital"].map((t) => visao.indexOf(t));
+  assert.ok(ordem.every((x, k) => x > 0 && (k === 0 || x > ordem[k - 1])), `ordem da Visão geral: ${ordem}`);
+  assert.doesNotMatch(visao, /<details/, "os gráficos não ficam recolhidos");
+  // A tabela com o paciente fica em Produção; o gráfico do ano, em Análises.
+  assert.match(pessoal, /tarefa === "producao" && <>\s*<ListaDoMedico key=\{`p/);
+  assert.match(pessoal, /<AnalisesPessoais itens=\{itens\} mes=\{mes\} hoje=\{hoje\} grafico=\{conteudo\("grafico", mes, setMes\)\} \/>/);
   // Relatórios viraram um botão, e o lançamento novo é a ação principal.
   assert.match(pessoal, /Exportar relatório/);
   assert.match(pessoal, /\+ Novo lançamento/);
@@ -141,7 +151,11 @@ test("receita do grupo: lançamentos do grupo e pessoais enviados, sem cancelado
   assert.equal(deLancamento({ id: "2", fonte: "grupo", tipo: "anestesia", data: "2026-12-02", valor: 1, situacao: "a_receber", recebido: false, dono: null })?.origem, "producao");
   assert.equal(deLancamento({ id: "3", fonte: "grupo", tipo: "consulta", data: "2026-12-02", valor: 1, situacao: "cancelado", recebido: false, dono: null }), null);
   const pagina = ler("app/dashboard/page.tsx");
-  assert.match(pagina, /from\("lancamentos_pessoais"\)\.select\("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto"\)\s*\.not\("enviado_em", "is", null\)/);
+  assert.match(pagina, /from\("lancamentos_pessoais"\)\.select\("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto,envio_status,vencimento"\)\s*\.not\("enviado_em", "is", null\)/);
+  // Enviado e não conferido é provisório: fica fora do faturamento confirmado.
+  const prov = deLancamento({ id: "4", fonte: "pessoal", tipo: "honorario", data: "2026-12-02", valor: 300, situacao: "a_receber", recebido: false, dono: "m2", envio_status: "enviado" });
+  assert.equal(prov?.provisoria, true);
+  assert.equal(deLancamento({ id: "5", fonte: "pessoal", tipo: "honorario", data: "2026-12-02", valor: 300, situacao: "a_receber", recebido: false, dono: "m2", envio_status: "aprovado" })?.provisoria, false);
 });
 
 test("telas: o médico escolhe o que enviar; o grupo aprova, devolve com motivo, recebe e repassa", () => {
@@ -187,9 +201,13 @@ test("cada indicador do Resumo é exatamente a soma da lista que ele abre", asyn
   for (const t of ["recebido", "aReceber", "previsto", "atraso"] as const) {
     assert.equal(k[t].valor, k[t].itens.reduce((s, i) => s + k[t].parte(i), 0), `${t} não fecha com a lista`);
   }
-  assert.deepEqual([k.recebido.valor, k.aReceber.valor, k.previsto.valor, k.atraso.valor], [1880, 2020, 1800, 1900]);
-  // O atraso olha o histórico: o plantão de setembro (60 dias) e o sobreaviso vencido.
-  assert.deepEqual(k.atraso.itens.map((i) => i.id).sort(), ["l1", "p5"]);
+  assert.deepEqual([k.recebido.valor, k.aReceber.valor, k.previsto.valor, k.atraso.valor], [1880, 2020, 1800, 900]);
+  // O atraso olha o histórico, mas só com VENCIMENTO passado (10/12/2026): o
+  // sobreaviso vencido em novembro é atraso; o plantão de setembro, sem
+  // vencimento informado, não é presumido atrasado — mostra o tempo decorrido.
+  assert.deepEqual(k.atraso.itens.map((i) => i.id).sort(), ["l1"]);
+  assert.ok(m.semVencimento(itens.find((i) => i.id === "p5")!));
+  assert.equal(m.realizadoHa("2026-09-20", "2026-12-10"), "realizado há 81 dias");
   // Repassado pelo grupo é dinheiro recebido pelo médico; aprovado, sozinho, não seria.
   assert.equal(itens.find((i) => i.id === "a2")!.situacao, "recebido");
   // Sem valor pede revisão; valor zero informado de propósito é "sem cobrança".

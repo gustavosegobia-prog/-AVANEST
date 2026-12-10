@@ -76,6 +76,14 @@ export type Receita = {
    * quanto". `glosasDe()` abaixo soma só o que está presente.
    */
   glosaValor?: number;
+  /**
+   * Enviada pelo médico e ainda NÃO conferida pelo grupo (10/12/2026). É
+   * produção provisória: aparece à parte, e não soma no faturamento
+   * confirmado até alguém aprovar.
+   */
+  provisoria?: boolean;
+  /** O dia em que o dinheiro entrou no caixa do grupo, quando registrado. */
+  recebidoEm?: string | null;
 };
 
 const numero = (v: unknown) => {
@@ -130,6 +138,9 @@ export type ProducaoBruta = {
   convenio: string; procedimento?: string | null; valor: number; situacao: string;
   /** O nome do hospital, quando quem chama sabe (09/12/2026). */
   local_nome?: string | null;
+  /** O passo do envio (envio_status), para separar o provisório. */
+  envio_status?: string | null;
+  grupo_recebido_em?: string | null;
 };
 
 /**
@@ -153,6 +164,8 @@ export function deProducao(item: ProducaoBruta): Receita | null {
     valor: numero(item.valor),
     recebido: item.situacao === "recebido" ? numero(item.valor) : 0,
     hospital: item.local_nome?.trim() || null,
+    provisoria: item.envio_status === "enviado",
+    recebidoEm: item.grupo_recebido_em ?? null,
   };
 }
 
@@ -171,6 +184,10 @@ export type LancamentoBruto = {
   local_nome?: string | null;
   local_id?: string | null;
   local_texto?: string | null;
+  /** Do pessoal enviado: "enviado" ainda não foi conferido (provisório). */
+  envio_status?: string | null;
+  recebido_em?: string | null;
+  vencimento?: string | null;
 };
 
 export function deLancamento(item: LancamentoBruto): Receita | null {
@@ -189,6 +206,9 @@ export function deLancamento(item: LancamentoBruto): Receita | null {
     valor,
     recebido: item.recebido ? valor : 0,
     hospital: item.local_nome?.trim() || null,
+    vencimento: item.vencimento ?? null,
+    provisoria: item.fonte === "pessoal" && item.envio_status === "enviado",
+    recebidoEm: item.recebido_em ?? null,
   };
 }
 

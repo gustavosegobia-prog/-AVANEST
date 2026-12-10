@@ -157,7 +157,7 @@ export function MeuFinanceiro({
     ] = await Promise.all([
       cliente.from("plantoes")
         .select("id,perfil_id,data,valor,horas,situacao,local_id,local_texto,faturado_em,hora_inicio,hora_fim")
-        .eq("perfil_id", perfilId).gte("data", de).lte("data", ate).order("data"),
+        .eq("perfil_id", perfilId).eq("natureza", "plantao").gte("data", de).lte("data", ate).order("data"),
       // Só a da pessoa: quem tem o financeiro do grupo também lê a produção
       // que os colegas ENVIARAM, e ela não pode entrar na conta pessoal.
       cliente.from("producao_do_dia")

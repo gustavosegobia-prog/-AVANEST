@@ -4724,6 +4724,7 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
 .finCabecalhoAcoes{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;justify-content:flex-end}
 .finCabecalhoBotoes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .finCabecalhoBotoes button{display:inline-flex;align-items:center;gap:7px;height:44px}
+.finTrocar{display:inline-flex;align-items:center;gap:7px;height:44px!important}
 
 /* O mês de referência: setas de um toque e a grade do ano. */
 
@@ -4768,6 +4769,7 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
 @media(max-width:680px){
   .finCabecalhoAcoes,.finCabecalhoBotoes{width:100%}
   .finCabecalhoBotoes .primaryClinical{flex:1 1 100%;justify-content:center;order:-1}
+  .finTrocar{width:100%;justify-content:center}
   .finPendencia{gap:10px;padding:8px 8px 8px 8px}
   /* A barra presa embaixo não pode cobrir os últimos itens da lista. */
 }
@@ -4780,6 +4782,7 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
    números, os filtros, a tabela no centro, pendências e análises embaixo. */
 
 /* Cabeçalho compacto: título, mês e uma ação principal. */
+.finTrocar{height:36px!important}
 /* A linha de contexto do grupo: texto pequeno, sem etiquetas em caixa alta. */
 
 /* Menu lateral compacto, sem caixa em volta. */
@@ -4806,3 +4809,39 @@ html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{b
   /* Celular: o que foi e o valor na primeira linha; a data e a situação
      embaixo; o menu "⋯" à direita. */
 }
+
+/* ==========================================================================
+   GRÁFICOS DO FINANCEIRO (10/12/2026) — components/financeiro/graficos.tsx
+   Uma cor fixa por conceito em todo o módulo, conferida no validador de
+   paleta (contraste e daltonismo) nos dois temas. O texto nunca usa a cor
+   da série: valores e rótulos ficam na tinta do sistema, a cor fica na marca.
+   ========================================================================== */
+:root{
+  --fin-serie-1:var(--cor-marca);
+  --fin-plantoes:#257de0;--fin-procedimentos:#f47230;--fin-avaliacoes:#00b894;--fin-consultas:#f2a600;--fin-outras:#ee7fac;
+  --fin-recebido:#008a17;--fin-despesa:#6a4ce2;--fin-pendente:#fbb315;--fin-atraso:#dc3c3d;--fin-previsto:#8aa0b4;
+  /* Atraso em uma só cor, do claro ao escuro: quanto mais velho, mais forte. */
+  --fin-atraso-1:#f2a0a0;--fin-atraso-2:#e66b6b;--fin-atraso-3:#d03b3c;--fin-atraso-4:#9c2224;
+}
+html[data-tema=escuro]:has(.temaApp){
+  --fin-plantoes:#338ced;--fin-procedimentos:#e76624;--fin-avaliacoes:#00a888;--fin-consultas:#d28e05;--fin-outras:#e24d8b;
+  --fin-recebido:#0aac23;--fin-despesa:#9887ef;--fin-pendente:#fbb315;--fin-atraso:#dc3c3d;--fin-previsto:#5f7a91;
+  --fin-atraso-1:#9a3536;--fin-atraso-2:#c4484a;--fin-atraso-3:#e46b6c;--fin-atraso-4:#f5a3a4;
+}
+.finGraficos3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@keyframes finCrescerY{from{transform:scaleY(0)}}
+@keyframes finCrescerX{from{transform:scaleX(0)}}
+@keyframes finSurgir{from{opacity:0}}
+/* Rosca: o total no centro, valores e % na legenda (que também é botão). */
+/* Barras horizontais: rótulo, trilho e valor; o valor sempre escrito. */
+/* Tabelas simples (resumo por hospital, comparação, "Ver dados em tabela"). */
+/* O seletor único de ambiente, acima do título. */
+/* O detalhe do item: painel lateral, tela inteira no celular. */
+/* Sub-abas do grupo: em vez de um menu lateral comprido. */
+/* KPIs do grupo: uma linha de números sóbria, sem caixas coloridas. */
+.finProvisorio{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--cor-tinta-fraca)}
+.finProvisorio::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px dashed var(--cor-tinta-fraca)}
+@media (max-width:1100px){.finGraficos3{grid-template-columns:1fr 1fr}}
+@media (max-width:980px){.finGraficos3{grid-template-columns:minmax(0,1fr)}}
+/* O SVG não empurra a largura do cartão: ele é desenhado na largura medida
+   do cartão, e se contasse no tamanho dele os dois nunca encolheriam. */

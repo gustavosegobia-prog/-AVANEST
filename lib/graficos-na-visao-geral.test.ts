@@ -27,32 +27,33 @@ const tela = readFileSync(
   "utf8",
 );
 
-test("GraficosFinanceiro aparece dentro de Visão geral", () => {
-  const i = tela.indexOf('tarefa==="visao-geral"&&<>');
-  assert.notEqual(i, -1, "sumiu o bloco de Visão geral");
-  const fim = tela.indexOf('{tarefa==="lancamentos"', i);
-  const bloco = tela.slice(i, fim > i ? fim : i + 2500);
-  assert.match(bloco, /<VisaoGeral/, "VisaoGeral sumiu do bloco de visão geral");
-  assert.match(
-    bloco,
-    /<GraficosFinanceiro receitas=\{receitas\} periodo=\{period\} competenciasComRegistro=\{competenciasComRegistro\}/,
-    "os gráficos não aparecem mais dentro de Visão geral",
-  );
-  // GraficosFinanceiro vem DEPOIS de VisaoGeral no bloco — a fila de
-  // pendências é a primeira coisa lida, os gráficos vêm de contexto.
-  assert.ok(bloco.indexOf("<VisaoGeral") < bloco.indexOf("<GraficosFinanceiro"),
-    "os gráficos passaram a vir antes da fila de Atenção hoje");
+// 10/12/2026 (prompt unificado): a Visão geral abre com os quatro gráficos
+// do grupo, nunca recolhidos; as análises de antes (GraficosFinanceiro)
+// moraram em "Análises e fechamento", uma vez só.
+const blocoDaVisao = () => {
+  const i = tela.indexOf('{tarefa==="visao-geral"&&<>');
+  const fim = tela.indexOf('{tarefa==="producao-grupo"', i);
+  return tela.slice(i, fim);
+};
+
+test("os quatro gráficos aparecem na abertura da Visão geral, sem <details>", () => {
+  const bloco = blocoDaVisao();
+  assert.match(bloco, /<GraficosDoGrupo confirmadas=\{receitasDoPainel\} provisorias=\{provisoriasDoPainel\}/);
+  assert.doesNotMatch(bloco, /<details/, "os gráficos voltaram a ficar recolhidos");
+  // Indicadores, depois gráficos, depois o que pede ação.
+  const ordem = ["<KpisDoGrupo", "<GraficosDoGrupo", "<FilaDeConferencia", "<ProximosVencimentosDoGrupo", "<VisaoGeral"].map((t) => bloco.indexOf(t));
+  assert.ok(ordem.every((x, k) => x > 0 && (k === 0 || x > ordem[k - 1])), `ordem da Visão geral: ${ordem}`);
 });
 
 test("os gráficos na Visão geral só aparecem com alguma configuração ou movimento", () => {
-  const i = tela.indexOf('tarefa==="visao-geral"&&<>');
-  const fim = tela.indexOf('{tarefa==="lancamentos"', i);
-  const bloco = tela.slice(i, fim > i ? fim : i + 2500);
-  assert.match(
-    bloco,
-    /\(convenioValores\.length>0\|\|financeiro\.length>0\|\|despesas\.length>0\|\|\(producaoDaReceita\?\.length\?\?0\)>0\)&&\s*<details className="finRecolhido">[\s\S]{0,200}<GraficosFinanceiro/,
-    "os gráficos deixaram de checar se há configuração ou movimento antes de aparecer",
-  );
+  assert.match(blocoDaVisao(), /\(convenioValores\.length>0\|\|todasAsReceitas\.length>0\|\|despesas\.length>0\)\s*\?<GraficosDoGrupo/,
+    "os gráficos deixaram de checar se há configuração ou movimento antes de aparecer");
+});
+
+test("as análises de antes ficam em Análises e fechamento, abertas", () => {
+  const i = tela.indexOf('{tarefa==="analises"&&<>');
+  assert.notEqual(i, -1);
+  assert.match(tela.slice(i, i + 800), /<GraficosFinanceiro receitas=\{receitas\} periodo=\{period\} competenciasComRegistro=\{competenciasComRegistro\}/);
 });
 
 test("GraficosFinanceiro renderiza uma única vez — sem a aba separada duplicando a mesma tela", () => {

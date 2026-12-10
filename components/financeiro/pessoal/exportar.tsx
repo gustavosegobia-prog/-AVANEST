@@ -16,7 +16,7 @@ export function baixarPlanilhaDoMes(itens: ItemPessoal[], mes: string, hoje: str
       i.data, i.origem === "plantao" ? "Plantão" : i.origem === "producao" ? "Anestesia" : i.titulo,
       i.hospital, i.origem === "producao" ? [i.titulo, i.detalhe].filter(Boolean).join(" · ") : i.detalhe,
       i.valor, i.recebido, saldoDe(i),
-      emAtraso(i, hoje) ? "Em atraso" : i.semValor && i.situacao !== "sem_cobranca" ? "Sem valor" : ROTULO_FINANCEIRO[i.situacao],
+      emAtraso(i, hoje) ? "Em atraso" : i.semValor && i.situacao !== "sem_cobranca" ? "Sem valor configurado" : ROTULO_FINANCEIRO[i.situacao],
       i.daEscalaDoGrupo ? "Escala do grupo" : i.envio ? ROTULO_DO_PASSO[passoDoEnvio(i.envio)] : "—",
       i.motivo ? `Devolvido: ${i.motivo}` : "",
     ]);

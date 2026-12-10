@@ -10002,3 +10002,185 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
   .finPendencias li .finLink{grid-column:2;justify-self:start}
   .financeMain .finBarra{margin:0}
 }
+
+/* ==========================================================================
+   GRÁFICOS DO FINANCEIRO (10/12/2026) — components/financeiro/graficos.tsx
+   Uma cor fixa por conceito em todo o módulo, conferida no validador de
+   paleta (contraste e daltonismo) nos dois temas. O texto nunca usa a cor
+   da série: valores e rótulos ficam na tinta do sistema, a cor fica na marca.
+   ========================================================================== */
+:root{
+  --fin-serie-1:var(--cor-marca);
+  --fin-plantoes:#257de0;--fin-procedimentos:#f47230;--fin-avaliacoes:#00b894;--fin-consultas:#f2a600;--fin-outras:#ee7fac;
+  --fin-recebido:#008a17;--fin-despesa:#6a4ce2;--fin-pendente:#fbb315;--fin-atraso:#dc3c3d;--fin-previsto:#8aa0b4;
+  /* Atraso em uma só cor, do claro ao escuro: quanto mais velho, mais forte. */
+  --fin-atraso-1:#f2a0a0;--fin-atraso-2:#e66b6b;--fin-atraso-3:#d03b3c;--fin-atraso-4:#9c2224;
+}
+.clinicalDark,html[data-tema=escuro]:has(.temaApp){
+  --fin-plantoes:#338ced;--fin-procedimentos:#e76624;--fin-avaliacoes:#00a888;--fin-consultas:#d28e05;--fin-outras:#e24d8b;
+  --fin-recebido:#0aac23;--fin-despesa:#9887ef;--fin-pendente:#fbb315;--fin-atraso:#dc3c3d;--fin-previsto:#5f7a91;
+  --fin-atraso-1:#9a3536;--fin-atraso-2:#c4484a;--fin-atraso-3:#e46b6c;--fin-atraso-4:#f5a3a4;
+}
+.finGraficosLinha{display:grid;gap:16px;margin:0 0 16px}
+.finGraficos2x1{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.finGraficos1x1{grid-template-columns:repeat(2,minmax(0,1fr))}
+.finGraficos3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.finGrafico{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px 18px;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px)}
+.finGraficoTopo{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 12px}
+.finGraficoTopo>div:first-child{min-width:0;flex:1 1 220px}
+.finGraficoTopo h3{margin:0;font-size:15px;line-height:1.3;font-weight:650;color:var(--cor-tinta-forte)}
+.finGraficoTopo p{margin:3px 0 0;font-size:12.5px;line-height:1.45;color:var(--cor-tinta-fraca)}
+.finGraficoControles{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.finVerTabela{font-size:12.5px}
+.finSegmento.pequeno{padding:2px;gap:2px;border-radius:8px}
+.finSegmento.pequeno button{min-height:28px;padding:0 10px;border-radius:6px;font-size:12.5px}
+.finIntervalo{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--cor-tinta-fraca)}
+.finIntervalo input{height:30px;padding:0 6px;border:1px solid var(--cor-borda);border-radius:6px;background:var(--cor-superficie);color:var(--cor-tinta);font:inherit;font-size:12.5px}
+.finGraficoVazio{margin:0;padding:28px 16px;text-align:center;font-size:13.5px;line-height:1.5;color:var(--cor-tinta-fraca);border:1px dashed var(--cor-borda);border-radius:8px}
+.finGraficoLegenda{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--cor-tinta)}
+.finGraficoLegenda li{display:inline-flex;align-items:center;gap:6px}
+.finChave{display:inline-block;flex:none;width:10px;height:10px;border-radius:3px;background:var(--cor)}
+.finChave.linha,.finChave.tracejada{width:18px;height:0;border-radius:0;background:none;border-top:2px solid var(--cor)}
+.finChave.tracejada{border-top-style:dashed}
+.finChave.vazada{background:none;border:1.5px solid var(--cor)}
+.finGraficoNota{margin:0;font-size:12px;line-height:1.5;color:var(--cor-tinta-fraca)}
+.finGraficoArea{position:relative;width:100%;min-width:0;touch-action:pan-y}
+.finGraficoArea svg{display:block;overflow:visible}
+.finEixo{stroke:var(--cor-borda-forte);stroke-width:1}
+.finGrade{stroke:var(--cor-borda);stroke-width:1}
+.finTextoEixo{font-size:11px;fill:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.finFaixaAtiva{fill:var(--cor-superficie-suave)}
+.finAlvo{cursor:pointer;outline:none}
+.finAlvo:focus-visible{stroke:var(--cor-marca);stroke-width:2}
+.finGraficoArea path.finMarca{transform-box:fill-box;transform-origin:bottom;animation:finCrescerY .45s cubic-bezier(.2,.7,.2,1) both}
+.finBarrasHTrilho .finMarca{transform-origin:left;animation:finCrescerX .45s cubic-bezier(.2,.7,.2,1) both}
+.finRoscaFatia{animation:finSurgir .4s ease both}
+@keyframes finCrescerY{from{transform:scaleY(0)}}
+@keyframes finCrescerX{from{transform:scaleX(0)}}
+@keyframes finSurgir{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.finGraficoArea path.finMarca,.finBarrasHTrilho .finMarca,.finRoscaFatia{animation:none}}
+.finBalao{position:absolute;z-index:3;width:220px;display:grid;gap:4px;padding:9px 11px;pointer-events:none;
+  background:var(--cor-superficie);border:1px solid var(--cor-borda-forte);border-radius:8px;box-shadow:var(--sombra-2);font-size:12.5px;color:var(--cor-tinta)}
+.finBalao strong{font-weight:650;color:var(--cor-tinta-forte)}
+.finBalao span{display:flex;align-items:center;gap:6px}
+.finBalao span i{flex:none;width:8px;height:8px;border-radius:2px}
+.finBalao span b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
+.finBalao small{font-size:11.5px;color:var(--cor-tinta-fraca)}
+.finHoje{stroke:var(--cor-tinta-fraca);stroke-width:1;stroke-dasharray:2 3}
+.finCruz{stroke:var(--cor-borda-forte);stroke-width:1}
+.finPonto{stroke:var(--cor-superficie);stroke-width:2}
+/* Rosca: o total no centro, valores e % na legenda (que também é botão). */
+.finRosca{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 20px}
+.finRosca svg{flex:none}
+.finRoscaFundo{stroke:var(--cor-superficie-suave)}
+.finRoscaFatia{cursor:pointer;outline:none;transition:stroke-width var(--transicao)}
+.finRoscaRotulo{font-size:11px;fill:var(--cor-tinta-fraca)}
+.finRoscaValor{font-size:15px;font-weight:650;fill:var(--cor-tinta-forte);font-variant-numeric:tabular-nums}
+.finRoscaLegenda{flex:1 1 210px;display:grid;gap:1px;min-width:0;margin:0;padding:0;list-style:none}
+.finRoscaLegenda button{width:100%;display:grid;grid-template-columns:10px minmax(0,1fr) auto 38px;align-items:center;gap:8px;padding:6px 8px;
+  border:0;border-radius:6px;background:none;font:inherit;font-size:13px;color:var(--cor-tinta);text-align:left;cursor:pointer}
+.finRoscaLegenda li.ativo button,.finRoscaLegenda button:hover{background:var(--cor-superficie-suave)}
+.finRoscaLegenda i{width:10px;height:10px;border-radius:3px}
+.finRoscaLegenda small{color:var(--cor-tinta-fraca);font-size:12px}
+.finRoscaLegenda b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.finRoscaLegenda em{font-style:normal;font-size:12.5px;font-variant-numeric:tabular-nums;text-align:right;color:var(--cor-tinta-fraca)}
+/* Barras horizontais: rótulo, trilho e valor; o valor sempre escrito. */
+.finBarrasH{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.finBarrasH button{width:100%;display:grid;grid-template-columns:minmax(96px,38%) minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px;
+  border:0;border-radius:6px;background:none;font:inherit;font-size:13px;color:var(--cor-tinta);text-align:left;cursor:pointer}
+.finBarrasH button:disabled{cursor:default;color:var(--cor-tinta);opacity:1}
+.finBarrasH button:not(:disabled):hover{background:var(--cor-superficie-suave)}
+.finBarrasHRotulo{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.finBarrasHTrilho{display:flex;gap:2px;height:14px}
+.finBarrasHTrilho .finMarca{display:block;height:100%;min-width:3px;border-radius:0 4px 4px 0}
+.finBarrasH.empilhado .finBarrasHTrilho .finMarca:not(:last-child){border-radius:0}
+.finBarrasH b{min-width:76px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+/* Tabelas simples (resumo por hospital, comparação, "Ver dados em tabela"). */
+.finTabelaSimples{overflow-x:auto;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px)}
+.finGraficoTabela{overflow-x:auto;max-height:320px;overflow-y:auto}
+.finTabelaSimples table,.finGraficoTabela table{width:100%;border-collapse:collapse;font-size:13px}
+.finTabelaSimples th,.finGraficoTabela th{position:sticky;top:0;padding:9px 12px;text-align:left;font-size:12px;font-weight:600;color:var(--cor-tinta-fraca);background:var(--cor-superficie);border-bottom:1px solid var(--cor-borda);white-space:nowrap}
+.finTabelaSimples td,.finGraficoTabela td{padding:9px 12px;color:var(--cor-tinta);border-bottom:1px solid var(--cor-borda)}
+.finTabelaSimples tr:last-child td,.finGraficoTabela tr:last-child td{border-bottom:0}
+.finTabelaSimples .num,.finGraficoTabela .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.finTabelaSimples td.finPrevisto{color:var(--cor-tinta-fraca)}
+.finTabelaSimples tr.clicavel{cursor:pointer}
+.finTabelaSimples tr.clicavel:hover td{background:var(--cor-superficie-suave)}
+.finLinkTabela,.finLinkItem{padding:0;border:0;background:none;font:inherit;text-align:left;color:var(--cor-marca);font-weight:600;cursor:pointer}
+.finLinkItem{color:inherit}
+.finLinkItem strong{text-decoration:underline;text-decoration-color:var(--cor-borda-forte);text-underline-offset:3px}
+.finNotaSecao{margin:0 0 10px;font-size:13px;line-height:1.5;color:var(--cor-tinta-fraca)}
+/* O seletor único de ambiente, acima do título. */
+.finTopoAmbiente{margin:0 0 6px}
+.finAmbiente{display:inline-flex;max-width:100%;gap:2px;padding:2px;border:1px solid var(--cor-borda);border-radius:8px;background:var(--cor-superficie-suave)}
+.finAmbiente button{display:inline-flex;align-items:center;gap:6px;min-width:0;min-height:30px;padding:0 10px;border:0;border-radius:6px;background:transparent;
+  font:inherit;font-size:12.5px;font-weight:600;color:var(--cor-tinta-fraca);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.finAmbiente button:hover{color:var(--cor-tinta)}
+.finAmbiente button[aria-pressed="true"]{background:var(--cor-superficie);color:var(--cor-marca);box-shadow:var(--sombra-1);cursor:default}
+.finFiltroTopo select{height:36px;max-width:230px;padding:0 10px;border:1px solid var(--cor-borda);border-radius:8px;background:var(--cor-superficie);font:inherit;font-size:13.5px;color:var(--cor-tinta)}
+/* O detalhe do item: painel lateral, tela inteira no celular. */
+.finDetalheSelos{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.finDetalheDados,.finDetalheValores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;margin:0}
+.finDetalheValores{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.finDetalheDados div,.finDetalheValores div{display:grid;gap:2px;min-width:0}
+.finDetalhe dt{font-size:12px;font-weight:600;color:var(--cor-tinta-fraca)}
+.finDetalhe dd{margin:0;font-size:14px;color:var(--cor-tinta);overflow-wrap:anywhere}
+.finDetalheValores dd{font-weight:600}
+.finDetalheValores dd small{display:block;font-size:12px;font-weight:400;color:var(--cor-tinta-fraca)}
+.finDetalheTitulo{margin:20px 0 8px;padding-top:14px;border-top:1px solid var(--cor-borda);font-size:13px;font-weight:650;color:var(--cor-tinta-forte)}
+.finDetalheTexto{margin:0;font-size:14px;line-height:1.5;color:var(--cor-tinta)}
+.finDetalheHistorico{margin:0 0 0 6px;padding:0;list-style:none;border-left:2px solid var(--cor-borda)}
+.finDetalheHistorico li{position:relative;padding:2px 0 12px 16px;font-size:13.5px;color:var(--cor-tinta)}
+.finDetalheHistorico li::before{content:"";position:absolute;left:-7px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--cor-superficie);border:2px solid var(--cor-marca)}
+.finDetalheHistorico span{display:block;font-size:12px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.finDetalheNota{margin:8px 0 0;font-size:12px;color:var(--cor-tinta-fraca)}
+/* Sub-abas do grupo: em vez de um menu lateral comprido. */
+.finSubAbas{display:flex;gap:2px;margin:0 0 16px;border-bottom:1px solid var(--cor-borda);overflow-x:auto;scrollbar-width:none}
+.finSubAbas button{flex:none;min-height:40px;padding:0 11px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;
+  font:inherit;font-size:13.5px;font-weight:600;color:var(--cor-tinta-fraca);white-space:nowrap;cursor:pointer}
+.finSubAbas button:hover{color:var(--cor-tinta)}
+.finSubAbas button[aria-current="true"]{color:var(--cor-marca);border-bottom-color:var(--cor-marca)}
+.finSubAbas b{margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--cor-atencao-suave);color:var(--cor-atencao);font-size:11.5px;font-variant-numeric:tabular-nums}
+/* KPIs do grupo: uma linha de números sóbria, sem caixas coloridas. */
+.finKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:0 0 16px;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px);overflow:hidden}
+.finKpi{display:grid;align-content:start;gap:3px;padding:14px 18px;border:0;border-right:1px solid var(--cor-borda);background:none;font:inherit;text-align:left;color:var(--cor-tinta);cursor:pointer}
+.finKpi:last-child{border-right:0}
+.finKpi:hover{background:var(--cor-superficie-suave)}
+.finKpiRotulo{font-size:12.5px;font-weight:600;color:var(--cor-tinta-fraca)}
+.finKpi strong{font-size:21px;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+.finKpi small{font-size:12px;line-height:1.4;color:var(--cor-tinta-fraca)}
+.finKpi.perigo strong{color:var(--cor-perigo)}
+.finKpi.parcial strong::after{content:" parcial";font-size:11px;font-weight:600;color:var(--cor-tinta-fraca)}
+.finProvisorio{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--cor-tinta-fraca)}
+.finProvisorio::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px dashed var(--cor-tinta-fraca)}
+.finListaSimples{margin:0;padding:0;list-style:none;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px)}
+.finListaSimples li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--cor-borda);font-size:13.5px}
+.finListaSimples li:last-child{border-bottom:0}
+.finListaSimples .num{font-variant-numeric:tabular-nums;font-weight:600;text-align:right;white-space:nowrap}
+.finListaSimples small{display:block;font-size:12px;color:var(--cor-tinta-fraca)}
+.finListaSimples .data{font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--cor-tinta-fraca);min-width:52px}
+@media (max-width:1100px){.finGraficos3{grid-template-columns:1fr 1fr}}
+@media (max-width:980px){.finGraficos2x1,.finGraficos1x1,.finGraficos3{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  .finGrafico{padding:14px}
+  .finBarrasH button{grid-template-columns:minmax(0,1fr) auto;row-gap:5px}
+  .finBarrasHTrilho{grid-column:1/-1;grid-row:2}
+  .finDetalheDados{grid-template-columns:minmax(0,1fr)}
+  .finKpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .finKpi{border-right:0;border-bottom:1px solid var(--cor-borda);padding:12px 14px}
+  .finKpi:nth-child(odd){border-right:1px solid var(--cor-borda)}
+  .finKpi strong{font-size:18px}
+  .finFiltroTopo{flex:1 1 100%}
+  .finFiltroTopo select{width:100%;max-width:none}
+  .finAmbiente{width:100%}
+  .finAmbiente button{flex:1 1 0;justify-content:center}
+}
+.finMenuSecundario{display:block;margin:14px 10px 4px;padding-top:12px;border-top:1px solid var(--cor-borda);font-size:11.5px;font-weight:650;letter-spacing:.02em;color:var(--cor-tinta-fraca)}
+.financeTarefas .finMenuPequeno{font-size:13px;min-height:36px}
+.finSecaoTitulo small.finNotaSecao{display:inline;margin:0 0 0 6px;font-weight:500}
+@media (max-width:900px){.finMenuSecundario{display:none}}
+.finDetalheValores dd.num{text-align:left}
+/* O SVG não empurra a largura do cartão: ele é desenhado na largura medida
+   do cartão, e se contasse no tamanho dele os dois nunca encolheriam. */
+.finGraficoArea>svg{position:absolute;left:0;top:0}
+.financeConteudo{min-width:0}

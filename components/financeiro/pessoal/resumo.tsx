@@ -13,7 +13,7 @@ import { SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 
 export type DestinoDoResumo =
-  | { tarefa: "producao"; situacao?: "sem_valor" }
+  | { tarefa: "producao"; situacao?: "sem_valor"; hospital?: string }
   | { tarefa: "recebimentos"; vista?: "aberto" | "atraso" | "recebidos" }
   | { tarefa: "envios"; passo?: "devolvido" };
 
@@ -21,7 +21,7 @@ const INDICADORES: { tipo: TipoDeIndicador; rotulo: string; frase: string; escop
   { tipo: "recebido", rotulo: "Recebido", frase: "Dinheiro que já caiu, do trabalho deste mês.", escopo: "mes" },
   { tipo: "aReceber", rotulo: "A receber", frase: "Trabalho realizado neste mês e ainda não pago.", escopo: "mes" },
   { tipo: "previsto", rotulo: "Previsto na escala", frase: "Plantões da escala ainda não realizados.", escopo: "mes" },
-  { tipo: "atraso", rotulo: "Em atraso", frase: "Não pago depois do vencimento (ou 60 dias após o trabalho, sem vencimento).", escopo: "historico" },
+  { tipo: "atraso", rotulo: "Em atraso", frase: "Não pago depois do vencimento informado. Sem vencimento não há atraso presumido.", escopo: "historico" },
 ];
 
 const MES_CURTO = (mes: string) => nomeDoMes(mes).split(" de ")[0].replace(/^./, (c) => c.toUpperCase());
@@ -49,7 +49,7 @@ export function NumerosDoMes({ itens, mes, hoje, onIr }: {
               <span className="finNumeroRotulo">{k.rotulo}</span>
               <strong>{mascara(dinheiro(v.valor))}</strong>
               <span className="finNumeroMeta">
-                {k.escopo === "mes" ? MES_CURTO(mes) : "Últimos 12 meses"} · {v.itens.length} {v.itens.length === 1 ? "item" : "itens"}
+                {k.escopo === "mes" ? MES_CURTO(mes) : "Últimos 24 meses"} · {v.itens.length} {v.itens.length === 1 ? "item" : "itens"}
               </span>
             </button>
           );
@@ -57,7 +57,7 @@ export function NumerosDoMes({ itens, mes, hoje, onIr }: {
       </section>
       {aberto && atual && (
         <ComposicaoPessoal rotulo={atual.rotulo} frase={atual.frase}
-          escopo={aberto === "atraso" ? "Últimos 12 meses" : nomeDoMes(mes)}
+          escopo={aberto === "atraso" ? "Últimos 24 meses" : nomeDoMes(mes)}
           numero={numeros[aberto]} hoje={hoje} onFechar={() => setAberto(null)}
           acao={aberto === "atraso" ? ["Abrir Recebimentos", { tarefa: "recebimentos", vista: "atraso" }]
             : aberto === "aReceber" ? ["Registrar recebimento", { tarefa: "recebimentos", vista: "aberto" }]
@@ -82,13 +82,16 @@ export function PendenciasDoMes({ itens, mes, hoje, onIr }: {
   const linhas: { n: number; texto: string; acao: string; destino: DestinoDoResumo; tom: "atencao" | "perigo" }[] = [];
   if (p.devolvidos.length) linhas.push({ n: p.devolvidos.length, tom: "perigo",
     texto: p.devolvidos.length === 1 ? "lançamento devolvido pelo grupo" : "lançamentos devolvidos pelo grupo",
-    acao: "Corrigir", destino: { tarefa: "envios", passo: "devolvido" } });
+    acao: "Corrigir e reenviar", destino: { tarefa: "envios", passo: "devolvido" } });
   if (p.atrasados.length) linhas.push({ n: p.atrasados.length, tom: "perigo",
     texto: `${p.atrasados.length === 1 ? "valor em atraso" : "valores em atraso"}, ${mascara(dinheiro(atraso))}`,
-    acao: "Ver em Recebimentos", destino: { tarefa: "recebimentos", vista: "atraso" } });
+    acao: "Acompanhar cobrança", destino: { tarefa: "recebimentos", vista: "atraso" } });
   if (p.semValor.length) linhas.push({ n: p.semValor.length, tom: "atencao",
     texto: `${p.semValor.length === 1 ? "lançamento sem valor" : "lançamentos sem valor"} em ${nomeDoMes(mes).split(" de ")[0]}`,
     acao: "Revisar valores", destino: { tarefa: "producao", situacao: "sem_valor" } });
+  if (p.semHospital.length) linhas.push({ n: p.semHospital.length, tom: "atencao",
+    texto: `${p.semHospital.length === 1 ? "lançamento sem hospital" : "lançamentos sem hospital"} em ${nomeDoMes(mes).split(" de ")[0]}`,
+    acao: "Completar cadastro", destino: { tarefa: "producao", hospital: "Sem hospital" } });
   if (!linhas.length) return null;
   return (
     <section className="finSecao" aria-labelledby="fin-pendencias">
