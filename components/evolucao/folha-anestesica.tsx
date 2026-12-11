@@ -644,7 +644,9 @@ export function FolhaAnestesica({
       {f.aEncerrar && aberta && (
         <div className="evoFaixa atencao" role="status">
           <span>
-            Encerramento guardado neste aparelho: a ficha será encerrada assim que a conexão voltar, depois dos lançamentos.
+            {f.pendentes.some((p) => p.recusado)
+              ? "Encerramento guardado neste aparelho: espera o lançamento recusado. Tente de novo ou descarte, e a ficha encerra."
+              : "Encerramento guardado neste aparelho: a ficha será encerrada assim que a conexão voltar, depois dos lançamentos."}
           </span>
           <button type="button" className="evoBotao fantasma" onClick={f.cancelarEncerramento}>Cancelar encerramento</button>
         </div>
@@ -661,9 +663,10 @@ export function FolhaAnestesica({
       {f.recusa && (
         <div className="evoFaixa perigo" role="alert">
           <span>{f.recusa}</span>
-          {f.pendentes.some((p) => p.recusado) && (
+          {f.pendentes.some((p) => p.recusado) && (<>
+            <button type="button" className="evoBotao fantasma" onClick={f.tentarRecusados}>Tentar de novo</button>
             <button type="button" className="evoBotao fantasma" onClick={f.descartarRecusados}>Descartar o recusado</button>
-          )}
+          </>)}
           <button type="button" className="evoBotao fantasma" onClick={() => f.setRecusa(null)}>Fechar</button>
         </div>
       )}

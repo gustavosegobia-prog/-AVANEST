@@ -125,6 +125,15 @@ async function enviarDaFicha(supabase: Cliente, id: string, perfilId: string): P
       await apagarFicha(id);
       mudou = true;
     }
+  } else if (encerrar && encerrar.perfilId === perfilId && lerFila(id).every((x) => x.recusado) && !lerCabecalhoPendente(id)) {
+    // Só sobrou recusado segurando o encerramento: se a ficha já foi
+    // encerrada no servidor (em outro aparelho), o pedido está cumprido.
+    const { data: folha, error } = await supabase.from("evolucoes_anestesicas").select("status").eq("id", id).maybeSingle();
+    if (error) return ehFalhaDeRede(error) ? "sem_rede" : mudou ? "mudou" : "nada";
+    if (folha && folha.status !== "aberta") {
+      gravarEncerramento(id, null);
+      mudou = true;
+    }
   }
   return mudou ? "mudou" : "nada";
 }

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import {
-  comCabecalhoPendente, esperaMs, gravarCabecalhoPendente, gravarFila, lerCabecalhoPendente, lerFila, semOsConfirmados,
-  type Pendente,
+  avisoDosRecusados, comCabecalhoPendente, esperaMs, gravarCabecalhoPendente, gravarFila, lerCabecalhoPendente, lerFila,
+  semOsConfirmados, type Pendente,
 } from "@/lib/evolucao/fila";
 import { vigentes, type Registro, type TipoDeRegistro, type Origem } from "@/lib/evolucao/registros";
 import { lerCriacao } from "@/lib/evolucao/criacao";
@@ -94,6 +94,10 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
       filaRef.current = salva;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- a fila mora no aparelho, só existe depois de montar
       setPendentes(salva);
+      // O que o servidor já recusou antes aparece ao abrir, com o motivo e
+      // os botões (lib/evolucao/fila.ts, avisoDosRecusados).
+      const aviso = avisoDosRecusados(salva);
+      if (aviso) setRecusa(aviso);
     }
   }, [folhaInicial.id]);
 
@@ -106,8 +110,11 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- o pedido mora no aparelho, só existe depois de montar
     setACriar(Boolean(lerCriacao(folhaInicial.id)));
+    // Já encerrada no servidor (em outro aparelho, ou depois): o pedido
+    // guardado aqui está cumprido e não fica esperando para sempre.
+    if (folhaInicial.status !== "aberta" && lerEncerramento(folhaInicial.id)) gravarEncerramento(folhaInicial.id, null);
     setAEncerrar(Boolean(lerEncerramento(folhaInicial.id)));
-  }, [folhaInicial.id]);
+  }, [folhaInicial.id, folhaInicial.status]);
   /** "ok": a ficha existe no servidor; "esperar": sem rede, tentar depois; "parar": recusada ou levada a outra. */
   const garantir = useCallback(async (): Promise<"ok" | "esperar" | "parar"> => {
     if (!lerCriacao(folhaInicial.id)) return "ok";
@@ -487,12 +494,20 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     mudarFila(filaRef.current.filter((p) => !p.recusado));
     setRecusa(null);
     setSincronia(filaRef.current.length ? "salvando" : "salvo");
-  }, [mudarFila]);
+    // Sem o recusado na frente, o resto (e o encerramento guardado) segue.
+    void enviar();
+  }, [mudarFila, enviar]);
+  /** Mandar de novo o recusado: a ficha reaberta, a sessão renovada ou o dado corrigido no servidor. */
+  const tentarRecusados = useCallback(() => {
+    mudarFila(filaRef.current.map((p) => (p.recusado ? { ...p, recusado: undefined, tentativas: 0 } : p)));
+    setRecusa(null);
+    void enviar();
+  }, [mudarFila, enviar]);
 
   return {
     folha, setFolha, registros, aCriar, aEncerrar, pedirEncerramento, cancelarEncerramento, todos, atuais, idsPendentes, pendentes, sincronia, recusa, setRecusa,
     registrar, registrarLote, corrigir, excluir, gesto, desfazerUltimo, refazerUltimo,
     podeDesfazer: desfazer.length > 0, podeRefazer: refazer.length > 0,
-    mudarCabecalho, cabecalhoSalvo, recarregarTudo, descartarRecusados,
+    mudarCabecalho, cabecalhoSalvo, recarregarTudo, descartarRecusados, tentarRecusados,
   };
 }
