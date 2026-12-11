@@ -127,9 +127,16 @@ test("calendário do mês no celular (11/12/2026): hora na cor do hospital, dia 
   assert.match(tela, /className="outlineClinical escalaFiltrosAbrir"\s+aria-expanded=\{filtrosNoCelular\} aria-controls="escala-filtros"/);
   assert.match(tela, /id="escala-filtros" className=\{`escalaFiltros\$\{filtrosNoCelular \? " aberto" : ""\}`\}/);
   assert.match(tela, /className="plantaoLegenda plantaoLegendaLocais"/);
-  // O lugar escrito à mão (sem hospital cadastrado) aparece na legenda pelo nome.
-  assert.match(tela, /\{id === "sem" \? nomeDoCinza : localPorId\.get\(id\) \?\? "Hospital"\}/);
-  assert.match(tela, /p\.local_texto\?\.trim\(\)/);
+  // O lugar escrito à mão (sem hospital cadastrado) aparece na legenda pelo
+  // nome e com cor própria, na legenda e na etiqueta.
+  assert.match(tela, /const chave = p\.local_id \?\? \(texto \? `texto:\$\{texto\.toLocaleLowerCase\("pt-BR"\)\}` : "sem"\);/);
+  assert.match(tela, /className=\{`plantaoEtiqueta etqLocal med-\$\{corDoLugar\(p\)\}`\}/);
+  const { corDoLugarEscrito } = await import("./escala.ts");
+  const paleta = ["m1", "m2", "m3", "m4"];
+  const a = corDoLugarEscrito("Hospital Regional", paleta, new Set(["m1"]));
+  assert.equal(corDoLugarEscrito("  hospital regional ", paleta, new Set(["m1"])), a, "a mesma cor para o mesmo nome");
+  assert.notEqual(a, "m1", "não repete a cor de um hospital cadastrado, quando dá");
+  assert.equal(corDoLugarEscrito("Clínica X", paleta, new Set(paleta)).startsWith("m"), true);
   // O CSS: só no celular, e só na escala pessoal.
   assert.match(css, /\.etqHora,\.escalaFiltrosAbrir\{display:none\}/);
   assert.match(css, /\.escalaFiltros:not\(\.aberto\)\{display:none\}/);

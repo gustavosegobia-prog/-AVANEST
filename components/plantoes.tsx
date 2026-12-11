@@ -14,7 +14,7 @@ import {
   mesEmMaiusculas, ordemDentroDoDia,
   nomeCurto, nomeDoPeriodo, nomeParaCadastrar,
   ondeFica, partesDoPlantao, plantaoNaEscala, plural, somarHoras, TURNOS_DO_DIA, TURNOS_RAPIDOS,
-  turnosCobertos, inicioDaParte,
+  turnosCobertos, inicioDaParte, corDoLugarEscrito,
 } from "@/lib/escala";
 import {
   nomeDoArquivo, planilhaDeFaturamento, planilhaDePlantoes, planilhaPorConvenio,
@@ -1213,6 +1213,17 @@ export function Plantoes({
       .forEach((l, i) => m.set(l.id, CORES_MEDICO[i % CORES_MEDICO.length]));
     return m;
   }, [locais]);
+  /**
+   * A cor do lugar de um plantão: a do hospital cadastrado ou, para o lugar
+   * escrito à mão, uma cor fixa pelo nome (lib/escala.ts, corDoLugarEscrito) —
+   * antes todo lugar escrito à mão saía no mesmo tom, e dois deles no mesmo
+   * mês não se distinguiam no calendário do celular.
+   */
+  const corDoLugar = useCallback((p: { local_id: string | null; local_texto: string | null }) => {
+    if (p.local_id) return corPorLocal.get(p.local_id) ?? "m8";
+    const nome = p.local_texto?.trim();
+    return nome ? corDoLugarEscrito(nome, CORES_MEDICO, new Set(corPorLocal.values())) : "m8";
+  }, [corPorLocal]);
 
   // Os feriados nacionais do mês na tela. Recalculado só quando o mês muda:
   // é conta pura, sem rede e sem banco — feriado nacional é lei publicada, e
@@ -1966,14 +1977,13 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
   const visiveis = filtrarEscala(doPeriodo, filtrosEfetivos, agora, perfilId);
   // Os hospitais do mês na escala pessoal, para a legenda das cores no celular:
   // lá a etiqueta mostra só a hora, e a cor diz onde.
-  const locaisNoMes = escopo === "grupo" ? [] : [...new Set(visiveis.map((p) => p.local_id ?? "sem"))];
-  // O plantão sem hospital cadastrado pode ter o lugar escrito à mão
-  // (local_texto): a legenda cinza leva esses nomes, e não "Sem hospital".
-  const semCadastro = visiveis.filter((p) => !p.local_id);
-  const escritosAMao = [...new Set(semCadastro.map((p) => p.local_texto?.trim()).filter((t): t is string => Boolean(t)))];
-  const nomeDoCinza = escritosAMao.length
-    ? escritosAMao.join(", ") + (semCadastro.some((p) => !p.local_texto?.trim()) ? ", sem hospital" : "")
-    : "Sem hospital";
+  // O lugar escrito à mão (sem hospital cadastrado) entra pelo nome, com a cor dele.
+  const lugaresNoMes = escopo === "grupo" ? [] : [...new Map(visiveis.map((p) => {
+    const texto = p.local_texto?.trim();
+    const chave = p.local_id ?? (texto ? `texto:${texto.toLocaleLowerCase("pt-BR")}` : "sem");
+    const nome = p.local_id ? localPorId.get(p.local_id) ?? "Hospital" : texto || "Sem hospital";
+    return [chave, { chave, nome, cor: corDoLugar(p) }] as const;
+  })).values()];
   const contagemVisivel = contagem(visiveis);
   // A oferta de repetir o valor vale enquanto o plantão de origem estiver na
   // tela (trocar de mês a desfaz), e aparece no painel do dia quando ele está aberto.
@@ -3060,13 +3070,12 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                 ))}
               </div>
             )}
-            {visao === "mes" && escopo !== "grupo" && locaisNoMes.length > 0 && (
+            {visao === "mes" && escopo !== "grupo" && lugaresNoMes.length > 0 && (
               <div className="plantaoLegenda plantaoLegendaLocais" role="list" aria-label="Hospital de cada cor no calendário">
-                {locaisNoMes.map((id) => (
-                  <span role="listitem" key={id}
-                    className={`plantaoLegendaItem med-${id !== "sem" ? corPorLocal.get(id) ?? "m8" : "m8"}`}>
+                {lugaresNoMes.map((l) => (
+                  <span role="listitem" key={l.chave} className={`plantaoLegendaItem med-${l.cor}`}>
                     <i aria-hidden="true" />
-                    {id === "sem" ? nomeDoCinza : localPorId.get(id) ?? "Hospital"}
+                    {l.nome}
                   </span>
                 ))}
               </div>
@@ -3226,7 +3235,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                                   quando o mês mistura os dois. */}
                               {etiquetasDoDia.slice(0, 2).map(({ p, parte }) => (
                                 <i key={`${p.id}-${parte.id}`}
-                                  className={`plantaoEtiqueta etqLocal med-${p.local_id ? corPorLocal.get(p.local_id) ?? "m8" : "m8"}`}
+                                  className={`plantaoEtiqueta etqLocal med-${corDoLugar(p)}`}
                                   title={`${nomeDoPeriodo(p.hora_inicio, p.hora_fim)} · ${faixa(p.hora_inicio, p.hora_fim)}${ondeFica(p, localPorId, "") ? ` · ${ondeFica(p, localPorId, "")}` : ""}`}>
                                   <b>{parte.rotulo}</b>
                                   <span>{ondeFica(p, localPorId)}</span>
@@ -3267,7 +3276,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                           : doDia.map((p) => (
                             <span key={p.id} className={`escalaSemanaItem med-${escopo === "grupo"
                               ? corPorMedico.get(p.perfil_id) ?? "m8"
-                              : p.local_id ? corPorLocal.get(p.local_id) ?? "m8" : "m8"}`}>
+                              : corDoLugar(p)}`}>
                               <strong>{escopo === "grupo" ? nomePorId.get(p.perfil_id) ?? "Profissional" : ondeFica(p, localPorId)}</strong>
                               <small>{horarioEscrito(p)}</small>
                               {!p.privado && <SeloDeSituacao s={situacaoDaConfirmacao(p, agora)} dimensao="Confirmação" />}

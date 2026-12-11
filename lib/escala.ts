@@ -1602,3 +1602,22 @@ export function nomeParaCadastrar(busca: string, equipe: ReadonlyArray<{ nome: s
   const alvo = comparavel(nome);
   return equipe.some((p) => comparavel(p.nome) === alvo) ? null : nome;
 }
+
+/**
+ * A cor de um lugar escrito à mão (plantão sem hospital cadastrado), entre as
+ * cores da paleta (11/12/2026). Fixa pelo nome — a mesma em todo mês, como a
+ * do hospital cadastrado é fixa pelo id — e, quando dá, diferente das que os
+ * hospitais cadastrados já usam: dois lugares escritos à mão no mesmo mês
+ * deixam de sair no mesmo cinza, que não dizia qual era qual.
+ */
+export function corDoLugarEscrito(nome: string, paleta: readonly string[], usadas: ReadonlySet<string>): string {
+  const chave = nome.trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  let h = 0;
+  for (const c of chave) h = (h * 31 + c.codePointAt(0)!) >>> 0;
+  const inicio = h % paleta.length;
+  for (let i = 0; i < paleta.length; i++) {
+    const cor = paleta[(inicio + i) % paleta.length];
+    if (!usadas.has(cor)) return cor;
+  }
+  return paleta[inicio];
+}
