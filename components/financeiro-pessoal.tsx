@@ -11,7 +11,7 @@ import { ListaDoMedico, type FiltroInicial } from "@/components/financeiro/pesso
 import { EnviosAoGrupo } from "@/components/financeiro/pessoal/envios";
 import { NovoLancamento } from "@/components/financeiro/pessoal/novo-lancamento";
 import { ExportarRelatorio } from "@/components/financeiro/pessoal/exportar";
-import { AnalisesPessoais, GraficosPessoais, ResumoPorHospital } from "@/components/financeiro/pessoal/painel";
+import { AnalisesPessoais, GraficosPessoais } from "@/components/financeiro/pessoal/painel";
 import { pendenciasPessoais, type PassoDoEnvio } from "@/lib/meu-financeiro-itens";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 
@@ -144,7 +144,9 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
             <GraficosPessoais itens={daVisao} despesas={despesas} mes={mes} hoje={hoje}
               onAbrirProducao={(h) => irPara("producao", { producao: { hospital: h ?? hospital } })} />
             <PendenciasDoMes itens={daVisao} mes={mes} hoje={hoje} onIr={ir} />
-            <ResumoPorHospital itens={daVisao} mes={mes} hoje={hoje} onAbrir={(h) => irPara("producao", { producao: { hospital: h } })} />
+            {/* A tabela "Produção do mês por hospital" saiu daqui (11/12/2026): o
+                cartão "<mês> por hospital" já diz quantos plantões e quanto, e a
+                tabela com a receber/previsto/recebido mora em Produção. */}
           </>}
           {itens && tarefa === "producao" && <>
             <ListaDoMedico key={`p${filtro.chave}`} modo="producao" titulo={`Produção de ${nomeDoMes(mes).split(" de ")[0]}, por hospital`} itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}

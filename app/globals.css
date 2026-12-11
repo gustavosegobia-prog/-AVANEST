@@ -9928,12 +9928,40 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 /* Recebimentos "Pendente" e "Em atraso" não têm mês: o seletor dá lugar a este aviso (11/12/2026). */
 .finTodosOsMeses{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1px solid var(--cor-borda);
   border-radius:999px;font-size:13.5px;font-weight:650;color:var(--cor-tinta);background:var(--cor-superficie-suave)}
-/* Cinco números (11/12/2026): entrou na conta, recebido pelo trabalho, a receber, previsto e atraso. */
-.finNumeros{grid-template-columns:repeat(5,minmax(0,1fr))}
-@media(min-width:681px) and (max-width:1180px){
-  .finNumeros{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .finNumeros .finNumero:nth-child(3n+1){border-left:0}
-  .finNumeros .finNumero:nth-child(n+4){border-top:1px solid var(--cor-borda)}
+/* O RESUMO DO MÊS (11/12/2026): o total da escala do mês numa frase, a barra
+   recebido | falta receber | previsto que soma esse total, e embaixo o que
+   caiu na conta e de que mês era. Pelo mês do trabalho, como o dono conta. */
+.finResumoMes{display:grid;gap:12px;margin:0 0 16px;padding:16px 18px;border:1px solid var(--cor-borda);border-radius:var(--fin-raio);background:var(--cor-superficie)}
+.finResumoMesTopo{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.finResumoMesNome{width:100%;font-size:13px;font-weight:600;color:var(--cor-tinta-fraca)}
+.finResumoMesTotal{font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+.finResumoMesConta{font-size:14.5px;color:var(--cor-tinta)}
+.finResumoMesBarra{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;background:var(--cor-superficie-suave)}
+.finResumoMesBarra span{min-width:4px}
+.finResumoMesBarra .recebido,.finResumoMesParte.recebido i{background:var(--fin-recebido)}
+.finResumoMesBarra .pendente,.finResumoMesParte.pendente i{background:var(--fin-pendente)}
+.finResumoMesBarra .previsto,.finResumoMesParte.previsto i{background:repeating-linear-gradient(135deg,var(--fin-previsto) 0 3px,color-mix(in srgb,var(--fin-previsto) 45%,transparent) 3px 6px)}
+.finResumoMesBarra .glosado,.finResumoMesParte.glosado i{background:var(--fin-atraso)}
+.finResumoMesPartes{display:flex;flex-wrap:wrap;gap:6px 24px}
+.finResumoMesParte{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0;border:0;background:none;font:inherit;font-size:14px;color:var(--cor-tinta);cursor:pointer;text-align:left}
+button.finResumoMesParte:hover span{text-decoration:underline}
+button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-radius:6px}
+.finResumoMesParte i{flex:none;width:11px;height:11px;border-radius:3px}
+.finResumoMesParte b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+.finResumoMesRodape{display:flex;flex-wrap:wrap;gap:4px 20px;padding-top:10px;border-top:1px solid var(--cor-borda);font-size:13.5px}
+.finResumoMesRodape .finLink{text-align:left;color:var(--cor-tinta)}
+.finResumoMesCaiu{color:var(--cor-tinta-fraca)}
+.finResumoMesRodape .finLink b{color:var(--cor-tinta-forte)}
+.finResumoMesRodape .finPerigo,.finResumoMesRodape .finPerigo b{color:var(--cor-perigo)}
+.finBarrasHRotulo small{display:block;font-size:12px;font-weight:500;color:var(--cor-tinta-fraca)}
+.finTotalComposicao{display:flex;justify-content:space-between;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--cor-borda);font-size:14px}
+.finTotalComposicao b{font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+@media(max-width:680px){
+  .finResumoMes{padding:14px}
+  .finResumoMesTotal{font-size:26px}
+  .finResumoMesPartes{display:grid;gap:2px}
+  .finResumoMesParte{justify-content:flex-start}
+  .finResumoMesParte b{margin-left:auto}
 }
 .finNumeroRotulo,.financeMain .pfKpiTopo{font-size:13px;font-weight:500;color:var(--cor-tinta-fraca)}
 .finNumero strong,.financeMain .pfKpi strong{font-size:20px;line-height:1.25;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
@@ -10117,7 +10145,6 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
   .finNumeros,.financeMain .pfKpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .finNumero:nth-child(odd),.financeMain .pfKpi:nth-child(odd){border-left:0}
   .finNumero:nth-child(n+3),.financeMain .pfKpi:nth-child(n+3){border-top:1px solid var(--cor-borda)}
-  .finNumeros .finNumero:last-child:nth-child(odd){grid-column:1/-1}
   .finNumero,.financeMain .pfKpi{padding:12px 14px}
   .finNumero strong,.financeMain .pfKpi strong{font-size:18px}
   .finNumero.previsto .finNumeroRotulo::after{content:""}
@@ -10214,12 +10241,14 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .finRoscaFatia{cursor:pointer;outline:none;transition:stroke-width var(--transicao)}
 .finRoscaRotulo{font-size:11px;fill:var(--cor-tinta-fraca)}
 .finRoscaValor{font-size:15px;font-weight:650;fill:var(--cor-tinta-forte);font-variant-numeric:tabular-nums}
-.finRoscaLegenda{flex:1 1 210px;display:grid;gap:1px;min-width:0;margin:0;padding:0;list-style:none}
+.finRoscaLegenda{flex:1 1 280px;display:grid;gap:1px;min-width:0;margin:0;padding:0;list-style:none}
 .finRoscaLegenda button{width:100%;display:grid;grid-template-columns:10px minmax(0,1fr) auto 38px;align-items:center;gap:8px;padding:6px 8px;
   border:0;border-radius:6px;background:none;font:inherit;font-size:13px;color:var(--cor-tinta);text-align:left;cursor:pointer}
 .finRoscaLegenda li.ativo button,.finRoscaLegenda button:hover{background:var(--cor-superficie-suave)}
 .finRoscaLegenda i{width:10px;height:10px;border-radius:3px}
 .finRoscaLegenda small{color:var(--cor-tinta-fraca);font-size:12px}
+/* "14 plantões" na linha de baixo do nome (11/12/2026): na mesma linha, o nome do hospital quebrava palavra por palavra. */
+.finRoscaLegenda .finRoscaDetalhe{display:block;font-size:12px;color:var(--cor-tinta-fraca);font-weight:500}
 .finRoscaLegenda b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
 .finRoscaLegenda em{font-style:normal;font-size:12.5px;font-variant-numeric:tabular-nums;text-align:right;color:var(--cor-tinta-fraca)}
 /* Barras horizontais: rótulo, trilho e valor; o valor sempre escrito. */

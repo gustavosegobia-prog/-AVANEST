@@ -49,11 +49,42 @@ test("filtro de hospital do grupo: todo hospital que aparece nas telas que ele r
   assert.match(tela, /const hospitais=\[\.\.\.new Set\(\[\.\.\.receitas,\.\.\.provisorias\]\.map\(r=>r\.hospital\)\.concat\(avaliacoesDoMes\.map\(a=>a\.hospital\)\)/);
 });
 
-test("Meu financeiro: entrou na conta (pela data) e recebido pelo trabalho do mês são dois números", () => {
+test("Meu financeiro: o mês pelo trabalho (total, recebido, falta receber, previsto) e o que caiu na conta à parte", async () => {
   const r = ler("components/financeiro/pessoal/resumo.tsx");
-  assert.match(r, /rotulo: \(m\) => `Entrou na conta em \$\{m\}`/);
-  assert.match(r, /rotulo: \(m\) => `Recebido pelo trabalho de \$\{m\}`/);
-  assert.match(r, /rotulo: \(m\) => `A receber da produção de \$\{m\}`/);
+  assert.match(r, /const r = resumoDoMes\(itens, mes\);/);
+  assert.match(r, /rotulo: "Recebido"[\s\S]*?rotulo: "Falta receber"[\s\S]*?rotulo: "Previsto"/);
+  assert.match(r, /Caiu na conta em \{mesCurto\.toLowerCase\(\)\}/);
+  assert.match(r, /do trabalho de \$\{MES_CURTO\(g\.mes\)\.toLowerCase\(\)\}/);
+  // Os números: dados fictícios. Dezembro tem dois plantões (um feito, um
+  // previsto); outubro foi pago em dezembro.
+  const m = await import("./meu-financeiro-itens.ts");
+  const loc = (id: string | null) => ({ fh: "Hospital X", sc: "Hospital Y" } as Record<string, string>)[id ?? ""] ?? "";
+  const itens = [
+    m.itemDePlantao({ id: "1", data: "2026-12-02", valor: 1500, situacao: "realizado", local_id: "fh", valor_informado: true }, loc),
+    m.itemDePlantao({ id: "2", data: "2026-12-03", valor: 1500, situacao: "pago", local_id: "fh", pago_em: "2026-12-09", valor_informado: true }, loc),
+    m.itemDePlantao({ id: "3", data: "2026-12-20", valor: 1800, situacao: "escalado", local_id: "sc", valor_informado: true }, loc),
+    m.itemDeProducao({ id: "a", data: "2026-12-05", valor: 600, situacao: "a_cobrar", local_id: "fh" }, loc),
+    m.itemDePlantao({ id: "4", data: "2026-10-10", valor: 2000, situacao: "pago", local_id: "sc", pago_em: "2026-12-05", valor_informado: true }, loc),
+  ].filter((i): i is NonNullable<typeof i> => i !== null);
+  const res = m.resumoDoMes(itens, "2026-12");
+  assert.deepEqual([res.total, res.realizado, res.recebido, res.aReceber, res.previsto, res.plantoes, res.outros], [5400, 3600, 1500, 2100, 1800, 3, 1]);
+  assert.equal(res.recebido + res.aReceber + res.previsto + res.glosado, res.total, "a barra soma o total");
+  // Por hospital: plantões contados e somados com o previsto; procedimentos à parte.
+  assert.deepEqual(m.composicaoPorHospital(itens, "2026-12").map((p) => [p.rotulo, p.n, p.valor, p.previsto]),
+    [["Hospital X", 2, 3000, 0], ["Hospital Y", 1, 1800, 1800], ["Procedimentos", 1, 600, 0]]);
+  // O que caiu em dezembro, dizendo de que mês era.
+  assert.deepEqual(m.entrouPorMesDoTrabalho(itens, "2026-12").map((g) => [g.mes, g.valor]), [["2026-12", 1500], ["2026-10", 2000]]);
+  // O gráfico por mês: outubro aparece como recebido em outubro.
+  const pm = m.producaoPorMesDoTrabalho(itens, ["2026-10", "2026-11", "2026-12"]);
+  assert.deepEqual(pm.map((x) => [x.mes, x.recebido, x.aReceber, x.previsto]), [["2026-10", 2000, 0, 0], ["2026-11", 0, 0, 0], ["2026-12", 1500, 2100, 1800]]);
+  const painel = ler("components/financeiro/pessoal/painel.tsx");
+  assert.match(painel, /<GraficoColunas formatar=\{f\} semRegistro=\{semRegistro\} empilhado/);
+  // O glosado entra na pilha (a coluna fecha com o total); despesa sozinha no período não esvazia o gráfico.
+  assert.match(painel, /\.\.\.\(temGlosa \? \[\{ chave: "glosado", rotulo: "Glosado", cor: "var\(--fin-atraso\)"/);
+  assert.match(painel, /vazio=\{porMes\.every\(\(m\) => !m\.temRegistro && !\(despesasPorMes\.get\(m\.mes\) \?\? 0\)\)/);
+  // A composição é a pizza, uma fatia por hospital com "N plantões", e os procedimentos numa só.
+  assert.match(painel, /<CartaoDeGrafico titulo="Composição da receita" subtitulo=\{`\$\{nomeDoMes\(mes\)\} · por hospital/);
+  assert.match(painel, /fatias=\{composicao\.map\(\(p\) => \(\{ chave: p\.chave, rotulo: p\.rotulo, valor: p\.valor, detalhe: unidade\(p\), cor: corDaParte\(p, composicao\) \}\)\)\}/);
   // Recebimentos: "Entrou na conta" é pela data do pagamento, como o gráfico.
   const l = ler("components/financeiro/pessoal/lista.tsx");
   assert.match(l, /if \(vista === "recebidos"\) return itens\.filter\(\(i\) => i\.recebido > 0 && Boolean\(i\.recebidoEm\?\.startsWith\(mes\)\)\);/);

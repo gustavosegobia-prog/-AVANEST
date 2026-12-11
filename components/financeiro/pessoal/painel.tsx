@@ -11,15 +11,15 @@ import { SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista
 import { DetalheDoItem } from "@/components/financeiro/pessoal/detalhe";
 import { ultimoDiaDoMes } from "@/lib/data-local";
 import {
-  ROTULO_DA_FONTE, composicaoPessoal, emAtraso, evolucaoPessoal, mesesEntre, porHospital, previsaoPessoal,
-  receitaPorHospital, semPaciente, somar, type DespesaSimples, type FonteDaReceita, type ItemPessoal,
+  composicaoPorHospital, emAtraso, mesesEntre, porHospital, previsaoPessoal, producaoPorMesDoTrabalho,
+  semPaciente, somar, type DespesaSimples, type FonteDaReceita, type ItemPessoal, type ParteDaComposicao,
 } from "@/lib/meu-financeiro-itens";
 import * as analises from "@/lib/meu-financeiro-itens";
 
-// A VISÃO GERAL DO MEU FINANCEIRO (10/12/2026): os gráficos na abertura.
-// Primeira linha, os quatro números (NumerosDoMes); segunda, a evolução (dois
-// terços) e a composição; terceira, receita por hospital e previsão; embaixo,
-// pendências e o resumo por hospital. Nada aqui mostra nome de paciente: o
+// A VISÃO GERAL DO MEU FINANCEIRO (10/12/2026; 11/12/2026 pelo mês do
+// trabalho): no alto, o resumo do mês (NumerosDoMes); depois a produção por
+// mês (dois terços) e o mês por hospital; embaixo, a projeção, as pendências e
+// o resumo por hospital. Nada aqui mostra nome de paciente: o
 // nome fica em Produção, onde é necessário.
 
 export const COR_DA_FONTE: Record<FonteDaReceita, string> = {
@@ -29,6 +29,20 @@ export const COR_DA_FONTE: Record<FonteDaReceita, string> = {
 const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const rotuloDoMes = (m: string) => `${MES_CURTO[Number(m.slice(5, 7)) - 1]}/${m.slice(2, 4)}`;
 const dataLonga = (d: string) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+
+/**
+ * A cor de cada fatia da composição, em ordem fixa (validada para claro e
+ * escuro, com daltonismo): hospitais em azul, âmbar, verde e roxo, nessa ordem;
+ * procedimentos em laranja; os outros lançamentos em rosa. Com mais de seis
+ * fatias a rosca vira barras (GraficoRosca).
+ */
+const CORES_DOS_HOSPITAIS = ["var(--graf-1)", "var(--graf-4)", "var(--graf-2)", "var(--graf-3)"];
+function corDaParte(p: ParteDaComposicao, todas: ParteDaComposicao[]) {
+  if (p.chave === "fonte:procedimentos") return "var(--fin-procedimentos)";
+  if (!p.chave.startsWith("hospital:")) return "var(--fin-outras)";
+  const k = todas.filter((x) => x.chave.startsWith("hospital:")).indexOf(p);
+  return CORES_DOS_HOSPITAIS[k % CORES_DOS_HOSPITAIS.length];
+}
 
 export type Gaveta = { titulo: string; subtitulo: string; itens: ItemPessoal[]; parte?: (i: ItemPessoal) => number; extra?: { rotulo: string; valor: number }[] };
 
@@ -95,25 +109,28 @@ export function GraficosPessoais({ itens, despesas, mes, hoje, onAbrirProducao }
   const f = (n: number) => mascara(dinheiro(n));
   const [periodo, setPeriodo] = useState<"3" | "6" | "12" | "livre">("6");
   const [livre, setLivre] = useState({ de: somarMeses(mes, -11), ate: mes });
-  const [base, setBase] = useState<"producao" | "recebido">("producao");
   const [dias, setDias] = useState<30 | 60 | 90>(30);
   const [gaveta, setGaveta] = useState<Gaveta | null>(null);
-  const de = `${mes}-01`, ate = ultimoDiaDoMes(mes);
 
   const meses = useMemo(() => (periodo === "livre"
     ? mesesEntre(livre.de <= livre.ate ? livre.de : livre.ate, livre.de <= livre.ate ? livre.ate : livre.de)
     : mesesEntre(somarMeses(mes, -(Number(periodo) - 1)), mes)), [periodo, livre.de, livre.ate, mes]);
-  const evolucao = useMemo(() => evolucaoPessoal(itens, despesas, meses), [itens, despesas, meses]);
-  const composicao = useMemo(() => composicaoPessoal(itens, de, ate), [itens, de, ate]);
-  const porHosp = useMemo(() => receitaPorHospital(itens, de, ate, base), [itens, de, ate, base]);
+  // PELO MÊS DO TRABALHO (11/12/2026): o que entrou em dezembro pelo trabalho
+  // de outubro aparece em outubro, como recebido. A despesa fica pela data dela.
+  const porMes = useMemo(() => producaoPorMesDoTrabalho(itens, meses), [itens, meses]);
+  const temGlosa = porMes.some((m) => m.glosado > 0);
+  const despesasPorMes = useMemo(() => new Map(meses.map((m) => [m, despesas.filter((d) => d.data.startsWith(m)).reduce((t, d) => t + d.valor, 0)])), [despesas, meses]);
+  const composicao = useMemo(() => composicaoPorHospital(itens, mes), [itens, mes]);
+  const totalDoMes = composicao.reduce((t, p) => t + p.valor, 0);
   const previsao = useMemo(() => previsaoPessoal(itens, despesas, hoje, dias), [itens, despesas, hoje, dias]);
-  const semRegistro = evolucao.meses.map((m, i) => (m.temRegistro ? -1 : i)).filter((i) => i >= 0);
+  const semRegistro = porMes.map((m, i) => (m.temRegistro || (despesasPorMes.get(m.mes) ?? 0) > 0 ? -1 : i)).filter((i) => i >= 0);
+  const unidade = (p: ParteDaComposicao) => `${p.n} ${p.n === 1 ? p.unidade[0] : p.unidade[1]}`;
 
   return (
     <>
-      <div className="finGraficosLinha finGraficos2x1">
-        <CartaoDeGrafico titulo="Recebimentos e despesas por mês"
-          subtitulo={`${rotuloDoMes(meses[0])} a ${rotuloDoMes(meses[meses.length - 1])} · R$ · recebimentos pela data em que caíram; despesas pela data lançada`}
+      <div className="finGraficosLinha finGraficos1x1">
+        <CartaoDeGrafico titulo="Produção por mês"
+          subtitulo={`${rotuloDoMes(meses[0])} a ${rotuloDoMes(meses[meses.length - 1])} · R$ · pelo mês do trabalho: o que foi recebido, o que falta receber e o previsto`}
           controles={<>
             <div className="finSegmento pequeno" role="group" aria-label="Período">
               {(["3", "6", "12"] as const).map((p) => <button key={p} type="button" aria-pressed={periodo === p} onClick={() => setPeriodo(p)}>{p} meses</button>)}
@@ -125,54 +142,45 @@ export function GraficosPessoais({ itens, despesas, mes, hoje, onAbrirProducao }
               <input type="month" aria-label="Até" value={livre.ate} onChange={(e) => e.target.value && setLivre({ ...livre, ate: e.target.value })} />
             </span>}
           </>}
-          legenda={[{ rotulo: "Recebido", cor: "var(--fin-recebido)" }, { rotulo: "Despesas", cor: "var(--fin-despesa)" }]}
-          tabela={{ colunas: ["Mês", "Recebido", "Despesas", "Diferença"], alinharDireita: [1, 2, 3],
-            linhas: evolucao.meses.map((m) => [nomeDoMes(m.mes), m.temRegistro ? f(m.recebido) : "sem registro", m.temRegistro ? f(m.despesas) : "sem registro", m.temRegistro ? f(m.recebido - m.despesas) : "—"]) }}
-          vazio={evolucao.meses.every((m) => !m.temRegistro) ? "Sem registros neste período. Recebimentos e despesas aparecem aqui quando forem lançados." : null}
-          nota={evolucao.recebidoSemData > 0 ? `${f(evolucao.recebidoSemData)} recebidos sem data registrada ficam fora do gráfico.` : undefined}>
-          <GraficoColunas formatar={f} semRegistro={semRegistro}
-            categorias={evolucao.meses.map((m) => ({ chave: m.mes, rotulo: rotuloDoMes(m.mes), rotuloLongo: nomeDoMes(m.mes).replace(/^./, (c) => c.toUpperCase()) }))}
+          legenda={[{ rotulo: "Recebido", cor: "var(--fin-recebido)" }, { rotulo: "Falta receber", cor: "var(--fin-pendente)" }, { rotulo: "Previsto", cor: "var(--fin-previsto)" },
+            ...(temGlosa ? [{ rotulo: "Glosado", cor: "var(--fin-atraso)" }] : [])]}
+          tabela={{ colunas: ["Mês do trabalho", "Recebido", "Falta receber", "Previsto", "Glosado", "Total", "Despesas do mês"], alinharDireita: [1, 2, 3, 4, 5, 6],
+            linhas: porMes.map((m) => [nomeDoMes(m.mes), f(m.recebido), f(m.aReceber), f(m.previsto), m.glosado ? f(m.glosado) : "—", f(m.recebido + m.aReceber + m.previsto + m.glosado), f(despesasPorMes.get(m.mes) ?? 0)]) }}
+          vazio={porMes.every((m) => !m.temRegistro && !(despesasPorMes.get(m.mes) ?? 0)) ? "Sem trabalho nem despesa lançados neste período. Os plantões entram pela Escala; o resto, por + Novo lançamento." : null}>
+          <GraficoColunas formatar={f} semRegistro={semRegistro} empilhado
+            categorias={porMes.map((m) => ({ chave: m.mes, rotulo: rotuloDoMes(m.mes), rotuloLongo: nomeDoMes(m.mes).replace(/^./, (c) => c.toUpperCase()) }))}
             series={[
-              { chave: "recebido", rotulo: "Recebido", cor: "var(--fin-recebido)", valores: evolucao.meses.map((m) => m.recebido) },
-              { chave: "despesas", rotulo: "Despesas", cor: "var(--fin-despesa)", valores: evolucao.meses.map((m) => m.despesas) },
+              { chave: "recebido", rotulo: "Recebido", cor: "var(--fin-recebido)", valores: porMes.map((m) => m.recebido) },
+              { chave: "aReceber", rotulo: "Falta receber", cor: "var(--fin-pendente)", valores: porMes.map((m) => m.aReceber) },
+              { chave: "previsto", rotulo: "Previsto", cor: "var(--fin-previsto)", valores: porMes.map((m) => m.previsto) },
+              // O glosado fecha a coluna com o total do resumo e da pizza.
+              ...(temGlosa ? [{ chave: "glosado", rotulo: "Glosado", cor: "var(--fin-atraso)", valores: porMes.map((m) => m.glosado) }] : []),
             ]}
+            rotuloDoBalao={(i) => <span>Total do mês<b>{f(porMes[i].recebido + porMes[i].aReceber + porMes[i].previsto + porMes[i].glosado)}</b></span>}
             onSelecionar={(i) => {
-              const m = evolucao.meses[i];
-              setGaveta({ titulo: `Recebido em ${nomeDoMes(m.mes)}`, subtitulo: `Pela data em que o dinheiro caiu. Despesas do mês: ${f(m.despesas)}.`, itens: m.itens, parte: (x) => x.recebido });
+              const m = porMes[i];
+              setGaveta({ titulo: `Trabalho de ${nomeDoMes(m.mes)}`, subtitulo: `Recebido ${f(m.recebido)} · falta receber ${f(m.aReceber)} · previsto ${f(m.previsto)}. Despesas do mês: ${f(despesasPorMes.get(m.mes) ?? 0)}.`, itens: m.itens });
             }} />
         </CartaoDeGrafico>
 
-        <CartaoDeGrafico titulo="Composição da receita" subtitulo={`${nomeDoMes(mes)} · trabalho realizado · R$`}
-          tabela={{ colunas: ["Fonte", "Itens", "Valor", "%"], alinharDireita: [1, 2, 3],
-            linhas: composicao.fatias.map((x) => [ROTULO_DA_FONTE[x.fonte], x.n, f(x.valor), composicao.total ? `${Math.round((x.valor / composicao.total) * 100)}%` : "—"]) }}
-          vazio={composicao.fatias.length === 0 ? `Nenhum trabalho realizado em ${nomeDoMes(mes)} ainda.` : composicao.total === 0 ? "Há trabalho no mês, mas sem valor informado: veja Pendências." : null}>
-          <GraficoRosca formatar={f} rotuloDoTotal="Total"
-            fatias={composicao.fatias.map((x) => ({ chave: x.fonte, rotulo: ROTULO_DA_FONTE[x.fonte], valor: x.valor, n: x.n, cor: COR_DA_FONTE[x.fonte] }))}
+        {/* A COMPOSIÇÃO DO MÊS POR HOSPITAL (11/12/2026, pedido do dono): a
+            pizza de antes, agora com uma fatia por hospital ("tantos plantões,
+            tanto valor") e os procedimentos numa fatia só. Com os previstos,
+            para a soma bater com o total da escala do mês. */}
+        <CartaoDeGrafico titulo="Composição da receita" subtitulo={`${nomeDoMes(mes)} · por hospital · plantões feitos e previstos · R$`}
+          tabela={{ colunas: ["Onde", "Quantos", "Valor", "Ainda previsto", "%"], alinharDireita: [1, 2, 3, 4],
+            linhas: [...composicao.map((p) => [p.rotulo, unidade(p), f(p.valor), p.previsto ? f(p.previsto) : "—", totalDoMes ? `${Math.round((p.valor / totalDoMes) * 100)}%` : "—"]), ["Total", "", f(totalDoMes), "", ""]] }}
+          vazio={composicao.length === 0 ? `Nada lançado em ${nomeDoMes(mes)} ainda.` : totalDoMes === 0 ? "Há lançamentos no mês, mas sem valor informado: veja Pendências." : null}>
+          <GraficoRosca formatar={f} rotuloDoTotal="Total do mês"
+            fatias={composicao.map((p) => ({ chave: p.chave, rotulo: p.rotulo, valor: p.valor, detalhe: unidade(p), cor: corDaParte(p, composicao) }))}
             onSelecionar={(chave) => {
-              const x = composicao.fatias.find((y) => y.fonte === chave);
-              if (x) setGaveta({ titulo: ROTULO_DA_FONTE[x.fonte], subtitulo: `${nomeDoMes(mes)}, trabalho realizado.`, itens: x.itens });
+              const p = composicao.find((x) => x.chave === chave);
+              if (p) setGaveta({ titulo: p.rotulo, subtitulo: `${unidade(p)} em ${nomeDoMes(mes)}${p.previsto ? `, ${f(p.previsto)} ainda previsto` : ""}.`, itens: p.itens });
             }} />
         </CartaoDeGrafico>
       </div>
 
-      <div className="finGraficosLinha finGraficos1x1">
-        <CartaoDeGrafico titulo="Receita por hospital"
-          subtitulo={`${nomeDoMes(mes)} · R$ · ${base === "producao" ? "produção realizada no mês" : "recebido no mês"}`}
-          controles={<div className="finSegmento pequeno" role="group" aria-label="Base">
-            <button type="button" aria-pressed={base === "producao"} onClick={() => setBase("producao")}>Produção realizada</button>
-            <button type="button" aria-pressed={base === "recebido"} onClick={() => setBase("recebido")}>Recebido</button>
-          </div>}
-          tabela={{ colunas: ["Hospital", "Itens", base === "producao" ? "Produção" : "Recebido"], alinharDireita: [1, 2], linhas: porHosp.map((h) => [h.hospital, h.itens.length, f(h.valor)]) }}
-          vazio={porHosp.length === 0 ? (base === "producao" ? `Nenhuma produção com valor em ${nomeDoMes(mes)}.` : `Nenhum recebimento registrado em ${nomeDoMes(mes)}.`) : null}>
-          <GraficoBarrasH formatar={f} cor="var(--fin-serie-1)"
-            linhas={porHosp.map((h) => ({ chave: h.hospital, rotulo: h.hospital, valor: h.valor, detalhe: `${h.itens.length} itens` }))}
-            onSelecionar={(hospital) => {
-              const h = porHosp.find((x) => x.hospital === hospital);
-              if (h) setGaveta({ titulo: hospital, subtitulo: base === "producao" ? `Produção realizada em ${nomeDoMes(mes)}.` : `Recebido em ${nomeDoMes(mes)}.`,
-                itens: h.itens, parte: base === "producao" ? undefined : (x) => x.recebido });
-            }} />
-        </CartaoDeGrafico>
-
+      <div className="finGraficosLinha">
         <CartaoDeGrafico titulo="Movimentação líquida projetada"
           subtitulo={`Últimos 30 dias e próximos ${dias} · R$ · não é saldo bancário: não há saldo inicial informado`}
           controles={<div className="finSegmento pequeno" role="group" aria-label="Horizonte">

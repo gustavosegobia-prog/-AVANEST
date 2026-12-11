@@ -89,7 +89,8 @@ test("Meu financeiro: o menu do redesenho, e cada consulta busca só o da pessoa
   assert.ok(menu.every((x, k) => x > 0 && (k === 0 || x > menu[k - 1])), `ordem do menu: ${menu}`);
   // Visão geral: números, os quatro gráficos (abertos, sem <details>), pendências e o resumo por hospital.
   const visao = pessoal.slice(pessoal.indexOf('{itens && daVisao && tarefa === "visao"'), pessoal.indexOf('{itens && tarefa === "producao"'));
-  const ordem = ["<NumerosDoMes", "<GraficosPessoais", "<PendenciasDoMes", "<ResumoPorHospital"].map((t) => visao.indexOf(t));
+  // A tabela por hospital saiu da Visão geral (11/12/2026): o cartão "<mês> por hospital" a substitui.
+  const ordem = ["<NumerosDoMes", "<GraficosPessoais", "<PendenciasDoMes"].map((t) => visao.indexOf(t));
   assert.ok(ordem.every((x, k) => x > 0 && (k === 0 || x > ordem[k - 1])), `ordem da Visão geral: ${ordem}`);
   assert.doesNotMatch(visao, /<details/, "os gráficos não ficam recolhidos");
   // A tabela com o paciente fica em Produção; o gráfico do ano, em Análises.
