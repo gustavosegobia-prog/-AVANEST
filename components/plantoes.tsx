@@ -93,6 +93,26 @@ type Troca = {
 
 type VisaoDaEscala = "mes" | "semana" | "lista";
 
+/** O que se lança na escala (11/12/2026): cada tipo com os seus campos. */
+type TipoDoLancamento = "plantao" | "compromisso" | "ferias";
+const TIPOS_DO_LANCAMENTO: [TipoDoLancamento, string][] = [
+  ["plantao", "Plantão"], ["compromisso", "Compromisso pessoal"], ["ferias", "Férias / indisponível"],
+];
+
+/** Os dias de `de` a `ate` (AAAA-MM-DD), inclusive; no máximo 62. */
+function diasDoIntervalo(de: string, ate: string): string[] {
+  const lista: string[] = [];
+  const t = new Date(`${de}T12:00:00Z`);
+  const fim = ate && ate > de ? ate : de;
+  while (lista.length < 62) {
+    const d = t.toISOString().slice(0, 10);
+    lista.push(d);
+    if (d >= fim) break;
+    t.setUTCDate(t.getUTCDate() + 1);
+  }
+  return lista;
+}
+
 const MESES = ["janeiro","fevereiro","março","abril","maio","junho",
                "julho","agosto","setembro","outubro","novembro","dezembro"];
 // Três letras, e não uma: "S" era segunda e sábado, "Q" quarta e quinta.
@@ -1431,6 +1451,8 @@ export function Plantoes({
     valor: number; perfil_id: string; privado: boolean;
     /** 10/12/2026: férias, aniversário, indisponibilidade ficam só na agenda. */
     anotacao?: boolean;
+    /** Férias ou indisponibilidade de vários dias (11/12/2026): uma anotação por dia, até esta data. */
+    ate?: string;
   }) {
     setErro(""); setAviso("");
     // Quem monta a escala do serviço lança para os outros; quem não é
@@ -1441,7 +1463,10 @@ export function Plantoes({
     // que só a outra pessoa enxerga, lançado por você, é agenda dela — e o
     // banco recusa.
     const dono = ehAdmin && dados.perfil_id && !dados.privado ? dados.perfil_id : perfilId;
-    const { data: criado, error } = await createClient().from("plantoes").insert({
+    // Férias de uma semana viram sete anotações, uma por dia: o calendário
+    // marca cada dia, e apagar um dia (voltou antes) não apaga os outros.
+    const dias = dados.anotacao && dados.ate && dados.ate > dados.data ? diasDoIntervalo(dados.data, dados.ate) : [dados.data];
+    const linha = {
       institution_id: institutionId, perfil_id: dono,
       // Um ou outro, nunca os dois: é o que a constraint do banco exige, e o
       // que impede a mesma linha de ter dois lugares diferentes.
@@ -1459,7 +1484,6 @@ export function Plantoes({
       // Anotação pessoal (202612100001): fica na agenda e fora do financeiro e
       // das horas. Nunca tem hospital da escala — o banco recusa.
       natureza: dados.anotacao && (dados.privado || !dados.local_id) ? "anotacao" : "plantao",
-      data: dados.data,
       hora_inicio: dados.hora_inicio, hora_fim: dados.hora_fim,
       // O valor de um plantão que você escala para outra pessoa é combinado
       // entre ela e quem paga: entra zero, e ela ajusta na própria lista.
@@ -1473,14 +1497,19 @@ export function Plantoes({
         dono === perfilId ? Number(dados.valor) : 0,
       ),
       created_by: perfilId,
-    }).select("id").single();
+    };
+    const { data: criados, error } = await createClient().from("plantoes")
+      .insert(dias.map((data) => ({ ...linha, data }))).select("id");
+    const criado = criados?.[0] ?? null;
     if (error) {
       // A recusa VOLTA para quem chamou, em vez de virar só um aviso no topo da
       // página. Com o diálogo aberto por cima, aquele aviso ficava atrás dele:
       // o sistema recusava, escrevia o motivo, e a pessoa via um botão que não
       // fazia nada. Cara de travamento, sendo que a resposta estava pronta.
       const motivo = error.code === "23505"
-        ? dono === perfilId
+        ? dias.length > 1
+          ? "Um desses dias já tem algo lançado no mesmo horário. Confira o calendário e lance de novo."
+          : dono === perfilId
           ? "Você já tem um plantão nesse dia e horário."
           : `${nomePorId.get(dono) ?? "Esse profissional"} já tem um plantão nesse dia e horário.`
         : "Não foi possível lançar o plantão.";
@@ -1489,7 +1518,9 @@ export function Plantoes({
     }
     setErro("");
     setLancando(null);
-    if (dados.privado) {
+    if (dados.anotacao) {
+      setAviso(dias.length > 1 ? `${dias.length} dias marcados na sua agenda, fora do financeiro e das horas.` : "Anotado na sua agenda, fora do financeiro e das horas.");
+    } else if (dados.privado) {
       setAviso("Plantão lançado só na sua escala. Ninguém do grupo enxerga este turno.");
     } else if (dono !== perfilId) {
       setAviso(`Plantão lançado para ${nomePorId.get(dono) ?? "o profissional"}. Ele aparece na escala dele, que pode ajustar o valor e pedir troca.`);
@@ -2705,10 +2736,13 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
         // de lançamentos é outro, ele aparece embaixo, com esse nome — é o que
         // a lista mostra linha a linha. Tudo do mesmo conjunto que a lista.
         const cartoes = [
-          { chave: "plantoes", valor: contagemVisivel.plantoes.toLocaleString("pt-BR", { maximumFractionDigits: 1 }),
-            rotulo: contagemVisivel.plantoes === 1 ? "Plantão de 12h" : "Plantões de 12h", cor: "",
+          // O QUE SE CONTA DE CABEÇA VEM PRIMEIRO (11/12/2026): "30 lançamentos"
+          // é o que a pessoa vê no calendário; "28,5 plantões de 12h" é a
+          // equivalência, e fica embaixo, como complemento.
+          { chave: "lancamentos", valor: contagemVisivel.lancamentos.toLocaleString("pt-BR"),
+            rotulo: contagemVisivel.lancamentos === 1 ? "Lançamento" : "Lançamentos", cor: "",
             nota: contagemVisivel.lancamentos !== contagemVisivel.plantoes
-              ? `${contagemVisivel.lancamentos} ${contagemVisivel.lancamentos === 1 ? "lançamento" : "lançamentos"}` : "" },
+              ? `equivale a ${contagemVisivel.plantoes.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${contagemVisivel.plantoes === 1 ? "plantão" : "plantões"} de 12h` : "" },
           { chave: "horas", valor: `${contagemVisivel.horas.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`, rotulo: "Horas", cor: "", nota: "" },
           // Total, Recebido e A receber saíram daqui (11/12/2026): o dinheiro
           // dos plantões mora no Financeiro (Financeiro do Dr. …), que já lê
@@ -3230,7 +3264,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                                   <span>{ondeFica(p, localPorId)}</span>
                                   {/* No celular só esta aparece: a hora de
                                       começar, na cor do hospital. */}
-                                  <em className="etqHora" aria-hidden="true">{inicioDaParte(parte, p.hora_inicio)}</em>
+                                  <em className="etqHora" aria-hidden="true">{p.natureza === "anotacao" ? (p.local_texto?.trim() || "Agenda").slice(0, 7) : inicioDaParte(parte, p.hora_inicio)}</em>
                                 </i>
                               ))}
                               {etiquetasDoDia.length > 2 && <i className="plantaoMais">+{etiquetasDoDia.length - 2}</i>}
@@ -3332,14 +3366,17 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
               entrar (pedido de 03/11/2026). A chave mudou junto: a escolha
               guardada de "aberta", de quando a lista era o lugar de editar,
               não vale para o relatório. */}
-          <PainelRecolhivel
-            chave={`escala-relatorio-${escopo}`}
-            abrePadrao={false}
-            titulo={visao === "semana"
-              ? `${escopo === "grupo" ? "Escala da equipe" : "Meus plantões"} na semana de ${semanaEscrita(semana)}`
-              : escopo === "grupo"
-                ? `Escala da equipe em ${mesEmMaiusculas(MESES[m - 1])}`
-                : `Meus plantões em ${mesEmMaiusculas(MESES[m - 1])}`}
+          {/* SÓ NA VISÃO "LISTA" (11/12/2026): embaixo do calendário a lista
+              repetia, em linhas, o que o calendário já mostra. O mês é o
+              calendário; a semana, a semana; a lista é a lista — aberta, com
+              a chave nova (a escolha antiga de "fechada" era para o relatório
+              que ficava embaixo do calendário). */}
+          {visao === "lista" && <PainelRecolhivel
+            chave={`escala-lista-${escopo}`}
+            abrePadrao
+            titulo={escopo === "grupo"
+              ? `Escala da equipe em ${mesEmMaiusculas(MESES[m - 1])}`
+              : `Meus plantões em ${mesEmMaiusculas(MESES[m - 1])}`}
             extra={visiveis.length > 0
               ? <span className="painelContagem">
                   {contagemEscrita(contagemVisivel)}
@@ -3376,7 +3413,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                       <button type="button" className="outlineClinical" onClick={() => setFiltros(FILTROS_DA_ESCALA)}>Limpar filtros</button>
                     </div>
                   : <div className="emptyClinical compactEmpty escalaVazio">
-                      <span>Nenhum plantão lançado {visao === "semana" ? "nesta semana" : "neste mês"}.</span>
+                      <span>Nenhum plantão lançado neste mês.</span>
                       <button type="button" className="primaryClinical compact"
                         onClick={() => setLancando({ dia: hojeISO.startsWith(mes) ? hojeISO : `${mes}-01`, para: perfilId })}>
                         + Lançar plantão
@@ -3434,7 +3471,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                 );
               })}
             </div>
-          </PainelRecolhivel>
+          </PainelRecolhivel>}
         </>
       )}
 
@@ -3765,30 +3802,20 @@ function DiaDetalhe({
   const jaNoDia = new Set(plantoes.filter((p) => p.situacao !== "cancelado").map((p) => p.perfil_id));
 
   /**
-   * Clicar no dia leva até o dia.
-   *
-   * O painel sempre abriu logo abaixo do calendário — e um mês de seis
-   * semanas tem quase oitocentos pixels de altura, então ele nascia fora da
-   * tela. Quem clicava no dia 23 via a página não mudar nada, clicava de novo
-   * e fechava o painel que tinha acabado de abrir.
-   *
-   * O foco vai junto da rolagem, e não só ela: quem usa teclado precisa que o
-   * próximo Tab caia dentro do painel que abriu, não de volta no calendário.
-   * `preventScroll` porque o scrollIntoView acima já escolheu a posição — sem
-   * ele o navegador rola uma segunda vez, e o painel dá um pulo.
+   * O DIA ABRE NUM PAINEL AO LADO (11/12/2026), e o calendário fica onde
+   * estava. Antes o painel nascia embaixo do mês e a página rolava até ele:
+   * quem queria ver o dia seguinte tinha de subir de novo e achar o lugar.
+   * Agora é uma gaveta à direita (embaixo, no celular), que fecha no Esc, no
+   * "Fechar" ou tocando fora. O foco entra na gaveta e volta ao dia ao fechar.
    */
   const painel = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const alvo = painel.current;
-    if (!alvo) return;
-    const suave = typeof window !== "undefined"
-      && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    alvo.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "center" });
-    alvo.focus({ preventScroll: true });
-  }, [dia]);
+  useFocoPreso(true, painel, onFechar);
+  useTravaDeRolagem(true);
 
   return (
-    <section className="clinicalPanel plantaoDetalhe" ref={painel} tabIndex={-1}>
+    <div className="escalaGaveta" role="presentation" onClick={onFechar}>
+    <section className="clinicalPanel plantaoDetalhe escalaGavetaPainel" ref={painel} tabIndex={-1}
+      role="dialog" aria-modal="true" aria-label={`Dia ${d}/${mm}/${aa}`} onClick={(e) => e.stopPropagation()}>
       <div className="panelTitle">
         <strong>{d}/{mm}/{aa}</strong>
         <span>{plantoes.length ? `${contagemEscrita(contagem(plantoes))} na escala` : "nenhum plantão neste dia"}</span>
@@ -3810,7 +3837,7 @@ function DiaDetalhe({
               onde você já está quando clica no calendário, e a lista do mês
               virou relatório. O do colega não aparece — quanto cada um recebe
               é assunto dele com quem paga. */}
-          {p.perfil_id === perfilId && (
+          {p.perfil_id === perfilId && p.natureza !== "anotacao" && (
             <span className="plantaoDiaCampos">
               <label className="plantaoDiaCampo">
                 <small>Valor</small>
@@ -3840,7 +3867,16 @@ function DiaDetalhe({
               O plantão do grupo não se apaga — sai passando para um colega que
               aceite, porque quem some de um turno sem avisar deixa o buraco
               para o dia da cirurgia. */}
-          {p.perfil_id === perfilId ? (
+          {/* COMPROMISSO PESSOAL E FÉRIAS (11/12/2026): agenda, e não plantão.
+              Sem valor, execução, confirmação nem "Passar plantão" — só o
+              horário e remover. O "Aniversário do Miguel" abria com tudo isso. */}
+          {p.perfil_id === perfilId && p.natureza === "anotacao" ? (
+            <span className="plantaoDetalheAcoes">
+              <span className="statusChip paused">Na sua agenda</span>
+              {botaoHorario(p)}
+              <button className="outlineClinical red" onClick={() => onRemover(p.id)}>Remover</button>
+            </span>
+          ) : p.perfil_id === perfilId ? (
             <span className="plantaoDetalheAcoes">
               {p.privado || p.situacao === "cancelado" ? null
                 : p.situacao === "escalado" && podeConfirmar(p, new Date()) ? (
@@ -3989,6 +4025,7 @@ function DiaDetalhe({
         />
       )}
     </section>
+    </div>
   );
 }
 
@@ -4167,7 +4204,7 @@ function LancarPlantao({
   onSalvar: (d: {
     data: string; local_id: string; local_texto: string;
     hora_inicio: string; hora_fim: string; valor: number;
-    perfil_id: string; privado: boolean; anotacao?: boolean;
+    perfil_id: string; privado: boolean; anotacao?: boolean; ate?: string;
     /** Devolve o motivo da recusa, ou null quando gravou. */
   }) => Promise<string | null>;
 }) {
@@ -4198,11 +4235,16 @@ function LancarPlantao({
     // Ela continua podendo mandar para o grupo — é um toque no outro botão. A
     // diferença é que agora é uma ESCOLHA, e não o que acontece sozinho.
     valor: "", perfil_id: ehAdmin ? para : perfilId, privado: !ehAdmin,
-    anotacao: false,
+    // TRÊS TIPOS, CADA UM COM OS SEUS CAMPOS (11/12/2026). O compromisso
+    // pessoal (aniversário, consulta) e as férias ficam na agenda, fora do
+    // financeiro e das horas, e não abrem valor, execução nem "Passar plantão".
+    tipo: "plantao" as TipoDoLancamento,
+    ate: dia,
   });
   // Privado é sempre para si: um turno que só a outra pessoa enxerga, lançado
   // por você, é agenda dela. Marcar a chave devolve o destino para você.
-  const paraOutro = ehAdmin && !form.privado && form.perfil_id !== perfilId;
+  const plantao = form.tipo === "plantao";
+  const paraOutro = plantao && ehAdmin && !form.privado && form.perfil_id !== perfilId;
 
   function aplicarModelo(id: string) {
     const mo = modelos.find((x) => x.id === id);
@@ -4220,8 +4262,8 @@ function LancarPlantao({
     <div className="patientModalBackdrop" role="presentation">
       <section ref={caixa} className="localModal" role="dialog" aria-modal="true" aria-labelledby="lancar-plantao">
         <div className="patientModalHead">
-          <div><h2 id="lancar-plantao">Lançar plantão</h2>
-            <p>O valor pode ser ajustado depois, direto na lista.</p></div>
+          <div><h2 id="lancar-plantao">{plantao ? "Lançar plantão" : form.tipo === "ferias" ? "Férias ou indisponibilidade" : "Compromisso pessoal"}</h2>
+            <p>{plantao ? "O valor pode ser ajustado depois, direto na lista." : "Só na sua agenda: fora do financeiro e das horas trabalhadas."}</p></div>
           <button type="button" onClick={onFechar} aria-label="Fechar">×</button>
         </div>
 
@@ -4229,9 +4271,13 @@ function LancarPlantao({
           e.preventDefault();
           setRecusa(""); setEnviando(true);
           void (async () => {
-            const motivo = await onSalvar({
-              ...form, valor: Number(form.valor.replace(/\./g, "").replace(",", ".")) || 0,
-            });
+            const motivo = await onSalvar(plantao
+              ? { ...form, anotacao: false, ate: undefined, valor: Number(form.valor.replace(/\./g, "").replace(",", ".")) || 0 }
+              // O que não é plantão é agenda sua: só você vê, sem hospital da
+              // escala e sem valor. Férias valem o dia inteiro, de um dia a outro.
+              : { ...form, anotacao: true, privado: true, perfil_id: perfilId, local_id: "", valor: 0,
+                local_texto: form.local_texto.trim() || (form.tipo === "ferias" ? "Férias" : "Compromisso pessoal"),
+                ...(form.tipo === "ferias" ? { hora_inicio: "00:00", hora_fim: "23:59", ate: form.ate } : { ate: undefined }) });
             setEnviando(false);
             // Quando grava, quem fecha o diálogo é a tela de fora — ela é que
             // sabe se deu certo. Aqui só fica o que impediu.
@@ -4243,7 +4289,20 @@ function LancarPlantao({
               fora da grade com grid-column:1/-1 — regra que só vale DENTRO de
               um grid —, e como bloco solto encavalava nos campos de horário. */}
           <div className="plantaoLancarGrade">
-            {modelos.length > 0 && (
+            <div className="plantaoFilaCampo span4">
+              <span className="plantaoFilaRotulo" id="tipo-do-lancamento">O que é</span>
+              <div className="plantaoFilaNomes" role="group" aria-labelledby="tipo-do-lancamento">
+                {TIPOS_DO_LANCAMENTO.map(([id, rotulo]) => (
+                  <button type="button" key={id} className={`plantaoNomeChip${form.tipo === id ? " escolhido" : ""}`}
+                    aria-pressed={form.tipo === id}
+                    onClick={() => setForm({ ...form, tipo: id, ate: form.ate < form.data ? form.data : form.ate,
+                      local_texto: id === "ferias" && !form.local_texto ? "Férias" : form.local_texto })}>
+                    {rotulo}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {plantao && modelos.length > 0 && (
               <label className="clinicalField span4">
                 <span>Usar um modelo (opcional)</span>
                 <select defaultValue="" onChange={(e) => aplicarModelo(e.target.value)}>
@@ -4269,7 +4328,7 @@ function LancarPlantao({
 
                 A fila fica FORA de <label>: dentro dele o clique num chip seria
                 repassado ao controle rotulado e mexeria em dois campos. */}
-            <div className="plantaoFilaCampo span4">
+            {plantao && <div className="plantaoFilaCampo span4">
               <span className="plantaoFilaRotulo" id="para-quem-rapido">Para quem</span>
               <div className="plantaoFilaNomes" role="group" aria-labelledby="para-quem-rapido">
                 {/* "Para mim" só faz sentido ao lado dos nomes dos colegas, que
@@ -4329,17 +4388,30 @@ function LancarPlantao({
                   </select>
                 </label>
               )}
-            </div>
+            </div>}
 
-            <label className="clinicalField span2"><span>Data</span>
+            <label className="clinicalField span2"><span>{form.tipo === "ferias" ? "De" : "Data"}</span>
               <input type="date" value={form.data}
-                onChange={(e) => setForm({ ...form, data: e.target.value })} /></label>
+                onChange={(e) => setForm({ ...form, data: e.target.value, ate: form.ate < e.target.value ? e.target.value : form.ate })} /></label>
+            {form.tipo === "ferias" && (
+              <label className="clinicalField span2"><span>Até</span>
+                <input type="date" value={form.ate} min={form.data}
+                  onChange={(e) => setForm({ ...form, ate: e.target.value })} />
+                <small className="campoDica">{diasDoIntervalo(form.data, form.ate).length} {diasDoIntervalo(form.data, form.ate).length === 1 ? "dia" : "dias"} na agenda.</small></label>
+            )}
+            {!plantao && (
+              <label className="clinicalField span2"><span>Descrição</span>
+                <input value={form.local_texto} maxLength={80}
+                  placeholder={form.tipo === "ferias" ? "Férias, congresso, indisponível…" : "Aniversário, consulta médica, reunião…"}
+                  onChange={(e) => setForm({ ...form, local_texto: e.target.value })} />
+                <small className="campoDica">Só você vê.</small></label>
+            )}
             {/* No plantão privado o lugar é escrito à mão, e não escolhido.
                 Cadastrar a clínica de endoscopia em "Locais de atendimento"
                 resolveria o nome e estragaria o resto: local do cadastro é do
                 grupo, vira coluna na escala do grupo e aparece para todo mundo
                 — exatamente o oposto de um plantão que só você vê. */}
-            {form.privado
+            {!plantao ? null : form.privado
               ? <label className="clinicalField span2"><span>Onde</span>
                   <input value={form.local_texto} maxLength={80}
                     placeholder="Clínica de endoscopia, Hospital São José…"
@@ -4378,26 +4450,21 @@ function LancarPlantao({
                     </label>
                   )}
                 </>}
+            {form.tipo !== "ferias" && <>
             <label className="clinicalField"><span>Início</span>
               <input type="time" value={form.hora_inicio}
                 onChange={(e) => setForm({ ...form, hora_inicio: e.target.value })} /></label>
             <label className="clinicalField"><span>Fim</span>
               <input type="time" value={form.hora_fim}
                 onChange={(e) => setForm({ ...form, hora_fim: e.target.value })} /></label>
+            </>}
             {/* O valor sai da tela quando o plantão é de outra pessoa: quanto
                 ela recebe é combinado dela com quem paga, e ela ajusta na
                 própria lista. */}
             {/* Férias, aniversário, um dia bloqueado: aparece na agenda e fica
                 fora do financeiro e das horas (10/12/2026). Só para o que é
                 escrito à mão: plantão de hospital da escala é sempre plantão. */}
-            {(form.privado || !form.local_id) && !paraOutro && (
-              <label className="clinicalField span2 plantaoAnotacao">
-                <span><input type="checkbox" checked={form.anotacao}
-                  onChange={(e) => setForm({ ...form, anotacao: e.target.checked })} /> É uma anotação pessoal</span>
-                <small className="campoDica">Férias, aniversário, indisponibilidade: fica só na agenda, fora do financeiro e das horas trabalhadas.</small>
-              </label>
-            )}
-            {!paraOutro && !form.anotacao && (
+            {plantao && !paraOutro && (
               <label className="clinicalField span2"><span>Valor</span>
                 <input value={form.valor} inputMode="decimal" placeholder="1.100,00"
                   onChange={(e) => setForm({ ...form, valor: e.target.value })} /></label>
@@ -4408,7 +4475,7 @@ function LancarPlantao({
                 barra entre elas: quase todo plantão é um dos dois turnos
                 inteiros, e para esses digitar 07 e depois 19 é trabalho que a
                 tela devia poupar. */}
-            <div className="plantaoDuracoes">
+            {plantao && <div className="plantaoDuracoes">
               <span>Atalhos:</span>
               {TURNOS_RAPIDOS.map((t) => {
                 const escolhido = form.hora_inicio === t.inicio && form.hora_fim === t.fim;
@@ -4428,7 +4495,7 @@ function LancarPlantao({
                   title={`Termina ${h}h depois do início`}
                   onClick={() => setForm({ ...form, hora_fim: somarHoras(form.hora_inicio, h) })}>{h}h</button>
               ))}
-            </div>
+            </div>}
           </div>
 
           {paraOutro && (
@@ -4445,7 +4512,7 @@ function LancarPlantao({
                 pessoa via um erro causado pelo próprio acerto anterior. */}
             <button type="submit" className="primaryClinical compact"
               disabled={enviando} aria-busy={enviando}>
-              {enviando ? "Lançando…" : "Lançar"}
+              {enviando ? "Lançando…" : plantao ? "Lançar" : "Anotar na agenda"}
             </button>
           </div>
         </form>

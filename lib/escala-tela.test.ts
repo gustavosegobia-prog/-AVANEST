@@ -17,7 +17,8 @@ const css = ler("app/globals.css");
 test("resumo e lista saem do MESMO conjunto filtrado", () => {
   assert.match(tela, /const visiveis = filtrarEscala\(doPeriodo, filtrosEfetivos, agora, perfilId\);/);
   assert.match(tela, /const contagemVisivel = contagem\(visiveis\);/);
-  assert.match(tela, /rotulo: contagemVisivel\.plantoes === 1 \? "Plantão de 12h" : "Plantões de 12h"/);
+  // Desde 11/12/2026 o cartão destaca os lançamentos; os plantões de 12h vêm como equivalência.
+  assert.match(tela, /rotulo: contagemVisivel\.lancamentos === 1 \? "Lançamento" : "Lançamentos"/);
   assert.doesNotMatch(tela, /"Turnos de 12h"/, "plantão é 12h: não existe outra unidade chamada turno no resumo");
   assert.match(tela, /\{contagemEscrita\(contagemVisivel\)\}/);
   assert.doesNotMatch(tela, /plantão\{[^}]*"es"/, "voltou o plural que escrevia \"plantãoes\"");
@@ -73,7 +74,7 @@ test("impressão, .ics e fechamento continuam sendo do mês inteiro", () => {
 test("valor e execução se mudam no painel do dia; a lista do mês só lê, abre fechada e imprime (03/11/2026)", async () => {
   // O painel do dia: campo de valor e seletor de execução, só no SEU plantão.
   const painel = tela.slice(tela.indexOf("function DiaDetalhe("));
-  assert.match(painel, /\{p\.perfil_id === perfilId && \(\s*<span className="plantaoDiaCampos">/);
+  assert.match(painel, /\{p\.perfil_id === perfilId && p\.natureza !== "anotacao" && \(\s*<span className="plantaoDiaCampos">/);
   assert.match(painel, /<CampoDoValor p=\{p\} onGravar=\{\(texto\) => onValor\(p, texto\)\} \/>/);
   assert.match(painel, /<SeletorDaExecucao p=\{p\} ehAdmin=\{ehAdmin\}/);
   assert.match(tela, /onValor=\{gravarValor\} onExecucao=\{mudarExecucao\}/);
@@ -84,8 +85,12 @@ test("valor e execução se mudam no painel do dia; a lista do mês só lê, abr
   assert.doesNotMatch(lista, /<input|<select|onBlur|LinhaComGaveta/);
   assert.match(lista, /onClick=\{\(\) => setDiaAberto\(p\.data\)\}/);
   assert.doesNotMatch(tela, /function LinhaComGaveta/);
-  // Fechada ao entrar, com chave nova (a escolha antiga de "aberta" não vale), e com o botão de imprimir.
-  assert.match(tela, /chave=\{`escala-relatorio-\$\{escopo\}`\}\n\s+abrePadrao=\{false\}/);
+  // Só na visão Lista (11/12/2026), aberta, com chave nova, e com o botão de imprimir.
+  assert.match(tela, /\{visao === "lista" && <PainelRecolhivel\n\s+chave=\{`escala-lista-\$\{escopo\}`\}\n\s+abrePadrao\n/);
+  // O dia abre numa gaveta ao lado, com o foco preso nela, e o calendário fica no lugar.
+  assert.match(painel, /<div className="escalaGaveta" role="presentation" onClick=\{onFechar\}>/);
+  assert.match(painel, /useFocoPreso\(true, painel, onFechar\);/);
+  assert.doesNotMatch(painel, /scrollIntoView/);
   assert.match(tela, /onClick=\{imprimirRelatorio\}>Imprimir lista<\/button>/);
   // A oferta de repetir o valor aparece no painel do dia quando nasceu nele.
   assert.match(tela, /repetir=\{ofertaNoDiaAberto \? ofertaDeRepetir : null\}/);
@@ -122,7 +127,8 @@ test("calendário do mês no celular (11/12/2026): hora na cor do hospital, dia 
   assert.equal(quantosFiltros(FILTROS_DA_ESCALA), 0);
   assert.equal(quantosFiltros({ ...FILTROS_DA_ESCALA, turno: "noite" as never, local: "l1" }), 2);
   // A tela.
-  assert.match(tela, /<em className="etqHora" aria-hidden="true">\{inicioDaParte\(parte, p\.hora_inicio\)\}<\/em>/);
+  // A anotação (compromisso, férias) mostra a descrição, e não uma hora.
+  assert.match(tela, /<em className="etqHora" aria-hidden="true">\{p\.natureza === "anotacao" \? \(p\.local_texto\?\.trim\(\) \|\| "Agenda"\)\.slice\(0, 7\) : inicioDaParte\(parte, p\.hora_inicio\)\}<\/em>/);
   assert.match(tela, /className=\{`plantaoCalendario\$\{escopo === "grupo" \? "" : " pessoal"\}`\}/);
   // Um botão só, "Opções", abre as outras ações e os filtros.
   assert.match(tela, /className="outlineClinical escalaFiltrosAbrir"\s+aria-expanded=\{opcoesNoCelular\} aria-controls="escala-acoes escala-filtros"/);
@@ -155,7 +161,9 @@ test("escala: resumo só com plantões e horas; a legenda dos lugares vem depois
   const tela = fs.readFileSync(new URL("../components/plantoes.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(tela, /rotulo: "Recebido"|rotulo: "A receber"|rotulo: "Total"/);
   assert.doesNotMatch(tela, /dinheiroVisivel/);
-  assert.match(tela, /chave: "plantoes"[\s\S]*?chave: "horas"/);
+  assert.match(tela, /chave: "lancamentos"[\s\S]*?chave: "horas"/);
+  // Lançamentos e horas em destaque; a equivalência em plantões de 12h é complemento.
+  assert.match(tela, /`equivale a \$\{contagemVisivel\.plantoes/);
   const calendario = tela.indexOf('{visao === "mes" && <div className={`plantaoCalendario');
   const legenda = tela.indexOf('className="plantaoLegenda plantaoLegendaLocais"');
   const semana = tela.indexOf('{visao === "semana" && (');
@@ -181,4 +189,20 @@ test("locais: o nome que se repete ganha a razão social; sem ela, um número", 
   assert.equal(n.get("e"), "clínica beta (2)");
   assert.match(tela, /const nomeNaLista = useMemo\(\(\) => nomesSemRepeticao\(locais\), \[locais\]\);/);
   assert.doesNotMatch(tela, /<option key=\{l\.id\} value=\{l\.id\}>\{nomeDoLocal\(l\)\}<\/option>/);
+});
+
+// TRÊS TIPOS NO LANÇAMENTO (11/12/2026): plantão, compromisso pessoal e
+// férias/indisponibilidade, cada um com os seus campos.
+test("escala: compromisso e férias ficam na agenda, sem valor, execução, confirmação nem passar plantão", () => {
+  assert.match(tela, /\["plantao", "Plantão"\], \["compromisso", "Compromisso pessoal"\], \["ferias", "Férias \/ indisponível"\]/);
+  // O que não é plantão sai como anotação privada, sem hospital e sem valor.
+  assert.match(tela, /: \{ \.\.\.form, anotacao: true, privado: true, perfil_id: perfilId, local_id: "", valor: 0,/);
+  // Férias: de um dia a outro, uma anotação por dia.
+  assert.match(tela, /const dias = dados\.anotacao && dados\.ate && dados\.ate > dados\.data \? diasDoIntervalo\(dados\.data, dados\.ate\) : \[dados\.data\];/);
+  assert.match(tela, /\.insert\(dias\.map\(\(data\) => \(\{ \.\.\.linha, data \}\)\)\)\.select\("id"\)/);
+  // No dia, a anotação só tem horário e remover.
+  const painel = tela.slice(tela.indexOf("function DiaDetalhe("));
+  assert.match(painel, /\{p\.perfil_id === perfilId && p\.natureza !== "anotacao" && \(\s*<span className="plantaoDiaCampos">/);
+  assert.match(painel, /p\.perfil_id === perfilId && p\.natureza === "anotacao" \? \(/);
+  assert.doesNotMatch(tela, /É uma anotação pessoal/);
 });
