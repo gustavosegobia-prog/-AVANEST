@@ -69,7 +69,7 @@ import { DIAS_ADIADO, DIAS_VISTO, chaveDeVisto, chaveDoAviso, type Aviso } from 
 import { PainelRecolhivel } from "@/components/painel-recolhivel";
 import { nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
 import { FinanceiroPessoal } from "@/components/financeiro-pessoal";
-import { EntradaDoFinanceiro, SeletorDeAmbiente, nomeCurtoDoGrupo, type Ambiente } from "@/components/financeiro/entrada";
+import { EntradaDoFinanceiro, SeletorDeAmbiente, nomeCurtoDoGrupo, tituloDoFinanceiroPessoal, type Ambiente } from "@/components/financeiro/entrada";
 import { LancamentosDoGrupo, LancamentosEnviados } from "@/components/financeiro/paineis-do-grupo";
 import { FilaDeConferencia, ProducaoPorMedicoEHospital, RepassesDoMes, type LinhaDaProducao } from "@/components/financeiro/grupo/paineis";
 import { GavetaDoGrupoAberta, GraficosDoGrupo, KpisDoGrupo, ProximosVencimentosDoGrupo, useRepassesDoMes, type GavetaDoGrupo, type Kpi } from "@/components/financeiro/grupo/graficos";
@@ -1338,7 +1338,7 @@ export function DashboardClient({
       ) : view==="financeiro" && (!veFinanceiroDaClinica || (!contaIndividual && ambiente==="meu")) ? (
         // Meu financeiro: o único de quem não administra o do grupo, ou o que
         // quem administra escolheu na entrada.
-        <FinanceiroPessoal key={pedidoDoFinanceiro?.token ?? "meu"} perfilId={perfil.id}
+        <FinanceiroPessoal key={pedidoDoFinanceiro?.token ?? "meu"} perfilId={perfil.id} titulo={tituloDoFinanceiroPessoal(perfil.nome)}
           institutionId={perfil.institution_id} locais={locaisComNome}
           tarefaInicial={pedidoDoFinanceiro?.tarefa ?? tarefaDoFinanceiro}
           nomeDoLocal={nomeDoLocalPorId} nomeDoGrupo={contaIndividual ? null : nomeCurtoDoGrupo(nomeDoGrupo)}
@@ -1355,7 +1355,7 @@ export function DashboardClient({
               onAvisosMudaram={()=>router.refresh()} />
           )} />
       ) : view==="financeiro" && temFinanceiroPessoal && !contaIndividual && ambiente===null ? (
-        <EntradaDoFinanceiro nomeDoGrupo={nomeDoGrupo} onEscolher={setAmbiente} />
+        <EntradaDoFinanceiro nomeDoGrupo={nomeDoGrupo} nomeDaPessoa={perfil.nome} onEscolher={setAmbiente} />
       ) : view==="financeiro" ? <FinanceView perfil={perfil} pacientes={pacientes} avaliacoes={avaliacoes} financeiro={financeiro} pagamentos={pagamentos} periodos={periodos} convenioValores={convenioValores} producaoDaReceita={producaoDaReceita} despesas={despesas} perfis={perfis} ehGrupo={organizacao?.tipo==="grupo"} contaIndividual={contaIndividual} nomeDoLocal={nomeDoLocalPorId}
         locais={locaisComNome} outrosDaReceita={outrosDaReceita} enviosAguardando={enviosAguardando} localDaProducao={localDaProducao} envioDaProducao={envioDaProducao}
         nomeDoGrupo={contaIndividual ? null : nomeCurtoDoGrupo(nomeDoGrupo)}
@@ -2336,13 +2336,13 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         fechamento={estadoFechamento} competencia={period} valor={valorVisivel} onIr={irPara}/>
       </>}
       {tarefa==="lancamentos"&&<>
-    {pendingPatients.length>0&&<PainelRecolhivel chave="fin-aguardando" titulo="Atendimentos aguardando lançamento" legenda="vindos automaticamente da recepção e agenda">{pendingPatients.slice(0,8).map(patient=><div className="financeSetupRow" key={patient.id}><span><strong>{patient.nome}</strong><small>{patient.hospital||"Hospital não informado"} · {patient.convenio||"Particular"} · {patient.data_consulta?brDate(patient.data_consulta):"sem data"}</small></span><button className="outlineClinical" disabled={busy===patient.id} onClick={()=>createBilling(patient)}>Criar lançamento</button></div>)}</PainelRecolhivel>}
+    {pendingPatients.length>0&&<PainelRecolhivel chave="fin-aguardando" titulo="Atendimentos aguardando lançamento">{pendingPatients.slice(0,8).map(patient=><div className="financeSetupRow" key={patient.id}><span><strong>{patient.nome}</strong><small>{patient.hospital||"Hospital não informado"} · {patient.convenio||"Particular"} · {patient.data_consulta?brDate(patient.data_consulta):"sem data"}</small></span><button className="outlineClinical" disabled={busy===patient.id} onClick={()=>createBilling(patient)}>Criar lançamento</button></div>)}</PainelRecolhivel>}
     {groups.length===0?<div className="emptyClinical">Nenhum lançamento financeiro cadastrado.</div>:groups.map(([convenio,items])=><PainelRecolhivel className="financeGroup" key={convenio} chave={`fin-grupo-${convenio}`} classeCabecalho="financeGroupHead" titulo={convenio} legenda={`${items.length} atendimento(s)`} extra={<b>{valorVisivel(items.reduce((s,i)=>s+Number(i.valor),0))}</b>}>{items.map(item=>{const patient=patientMap.get(item.patient_id);return <div className="financeItemRow" key={item.id}><div><strong>{patient?.nome||"Paciente"}</strong><small>{item.hospital||patient?.hospital||"Hospital não informado"} · Consulta {patient?.data_consulta?brDate(patient.data_consulta):"sem data"}</small></div>{/* lerDinheiro, não Number(replace): "1.234,56" com replace simples vira
     "1.234.56", que é NaN — e o valor da consulta zerava sem aviso. */}
 <div className="financeItemFields"><label className="inlineMoney"><span>Valor</span><input inputMode="decimal" defaultValue={valorNoCampo(item.valor)} placeholder="R$ 0,00" onBlur={e=>{const v=lerDinheiro(e.target.value);updateItem(item.id,{valor:Number.isFinite(v)&&v>=0?v:0})}}/></label><label className="inlineMoney"><span>Situação</span><select value={item.status} onChange={e=>updateItem(item.id,{status:e.target.value})}><option value="aguardando">Aguardando</option><option value="pago">Pago</option><option value="glosa">Glosa</option><option value="cancelado">Cancelado</option></select>{item.status==="glosa"&&<input className="financeGlosado" inputMode="decimal" defaultValue={valorNoCampo(item.glosa_valor)} placeholder="Glosado: R$ 0,00" aria-label="Valor glosado pelo convênio" onBlur={e=>{const v=lerDinheiro(e.target.value);updateItem(item.id,{glosa_valor:Number.isFinite(v)&&v>=0?v:0})}}/>}</label><label className="inlineMoney"><span>Nota fiscal</span><input className="financeSmallInput" defaultValue={item.nota_fiscal??""} placeholder="Número" onBlur={e=>updateItem(item.id,{nota_fiscal:e.target.value||null})}/></label><label className="inlineMoney"><span>Emissão</span><input className="financeSmallInput" type="date" defaultValue={item.nota_emitida_at??""} onBlur={e=>updateItem(item.id,{nota_emitida_at:e.target.value||null})}/></label><label className="inlineMoney"><span>Vencimento</span><input className="financeSmallInput" type="date" defaultValue={item.nota_vencimento_at??""} onBlur={e=>updateItem(item.id,{nota_vencimento_at:e.target.value||null})}/></label><label className="inlineMoney"><span>Lote</span><input className="financeSmallInput" defaultValue={item.lote??""} placeholder="—" onBlur={e=>updateItem(item.id,{lote:e.target.value||null})}/></label></div></div>})}</PainelRecolhivel>)}
       </>}
       {tarefa==="recebimentos"&&<>
-    <PainelRecolhivel chave="fin-recebimentos" titulo="Recebimentos" legenda="PIX, dinheiro, cartão ou transferência; pagamentos parciais atualizam o saldo">
+    <PainelRecolhivel chave="fin-recebimentos" titulo="Recebimentos">
       <div className="financeChips" role="group" aria-label="Filtrar recebimentos">
         {([["todos","Todos"],["aberto","Em aberto"],["quitado","Quitados"]] as const).map(([valor,rotulo])=>
           <button type="button" key={valor} className={filtroReceb===valor?"active":""} onClick={()=>setFiltroReceb(valor)}>{rotulo}</button>)}
@@ -2481,7 +2481,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         negado, ou ainda em análise. Os "sem_recurso"/"em_recurso" aparecem
         primeiro — são os que ainda pedem alguma ação; aceito/negado ficam
         depois, como histórico do que já foi decidido. */}
-    <PainelRecolhivel chave="fin-glosas" titulo="Glosas em recurso" legenda="acompanhamento de prazo, motivo e desfecho de cada recurso" abrePadrao>
+    <PainelRecolhivel chave="fin-glosas" titulo="Glosas em recurso" abrePadrao>
       {glosasPrazoVencendo.length>0&&
         <p className="financeNota alerta"><Icone nome="alerta" tamanho={15}/> {plural(glosasPrazoVencendo.length,"recurso com prazo vencido ou vencendo","recursos com prazo vencido ou vencendo")} nos próximos 7 dias.</p>}
       {(() => {
@@ -2527,7 +2527,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
     </PainelRecolhivel>
       </>}
       {tarefa==="notas"&&<>
-    <PainelRecolhivel chave="fin-notas" className="noteAlerts" titulo="Notas fiscais para acompanhamento" legenda="Alerta após 15 dias da emissão, até receber baixa financeira." abrePadrao={noteAlerts.length>0}>{noteAlerts.length?noteAlerts.map(item=>{const patient=patientMap.get(item.patient_id);const due=item.nota_vencimento_at||somarDias(item.nota_emitida_at,15);return <div className="noteAlertRow" key={item.id}><span><strong>NF {item.nota_fiscal}</strong><small>{item.convenio} · {patient?.nome||"Paciente"} · verificar pagamento desde {brDate(due)}</small></span><button className="paymentButton" disabled={busy===item.id} onClick={()=>{setTarefa("recebimentos");setMessage("Informe o valor recebido abaixo para confirmar a baixa da nota.");/* o alvo da rolagem vive na seção de Recebimentos: sem trocar de seção antes, getElementById não acha nada e o botão não faz coisa alguma */ requestAnimationFrame(()=>document.getElementById(`recebimento-${item.id}`)?.scrollIntoView({behavior:"smooth",block:"center"}))}}>Dar baixa</button><button className="outlineClinical" disabled={busy===item.id} onClick={()=>reprogramNote(item)}>+15 dias</button></div>}):<div className="emptyClinical compactEmpty">Nenhuma nota vencida para acompanhamento.</div>}</PainelRecolhivel>
+    <PainelRecolhivel chave="fin-notas" className="noteAlerts" titulo="Notas fiscais para acompanhamento" abrePadrao={noteAlerts.length>0}>{noteAlerts.length?noteAlerts.map(item=>{const patient=patientMap.get(item.patient_id);const due=item.nota_vencimento_at||somarDias(item.nota_emitida_at,15);return <div className="noteAlertRow" key={item.id}><span><strong>NF {item.nota_fiscal}</strong><small>{item.convenio} · {patient?.nome||"Paciente"} · verificar pagamento desde {brDate(due)}</small></span><button className="paymentButton" disabled={busy===item.id} onClick={()=>{setTarefa("recebimentos");setMessage("Informe o valor recebido abaixo para confirmar a baixa da nota.");/* o alvo da rolagem vive na seção de Recebimentos: sem trocar de seção antes, getElementById não acha nada e o botão não faz coisa alguma */ requestAnimationFrame(()=>document.getElementById(`recebimento-${item.id}`)?.scrollIntoView({behavior:"smooth",block:"center"}))}}>Dar baixa</button><button className="outlineClinical" disabled={busy===item.id} onClick={()=>reprogramNote(item)}>+15 dias</button></div>}):<div className="emptyClinical compactEmpty">Nenhuma nota vencida para acompanhamento.</div>}</PainelRecolhivel>
       </>}
       {tarefa==="producao-enviada"&&<>
         <ProducaoRecebida mes={period} nomeMes={NOMES_MES[Number(period.slice(5,7))-1]??""} ano={Number(period.slice(0,4))} nomeDoLocal={nomeDoLocal}/>
@@ -2542,12 +2542,12 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       {tarefa==="meusplantoes"&&escalaNoFinanceiro?.("plantoes",period,setPeriod)}
 
       {tarefa==="lotes"&&<>
-    <PainelRecolhivel chave="fin-lotes" titulo="Lotes de cobrança" legenda="agrupamento por convênio/hospital, sem dados clínicos" abrePadrao>{lots.length?lots.map(([lot,items])=><div className="financeLotRow" key={lot}><strong>{lot}</strong><span>{items[0]?.convenio} · {items.length} atendimento(s)</span><b>{valorVisivel(items.reduce((s,i)=>s+Number(i.valor),0))}</b><span className={`statusChip ${items.every(i=>i.status==="pago")?"present":"waiting"}`}>{items.every(i=>i.status==="pago")?"PAGO":"EM ABERTO"}</span></div>):<div className="emptyClinical compactEmpty">Informe o número do lote nos atendimentos para agrupá-los aqui.</div>}</PainelRecolhivel>
+    <PainelRecolhivel chave="fin-lotes" titulo="Lotes de cobrança" abrePadrao>{lots.length?lots.map(([lot,items])=><div className="financeLotRow" key={lot}><strong>{lot}</strong><span>{items[0]?.convenio} · {items.length} atendimento(s)</span><b>{valorVisivel(items.reduce((s,i)=>s+Number(i.valor),0))}</b><span className={`statusChip ${items.every(i=>i.status==="pago")?"present":"waiting"}`}>{items.every(i=>i.status==="pago")?"PAGO":"EM ABERTO"}</span></div>):<div className="emptyClinical compactEmpty">Informe o número do lote nos atendimentos para agrupá-los aqui.</div>}</PainelRecolhivel>
       </>}
       {tarefa==="repasses"&&<>
     {!escalaNoFinanceiro&&<RepassesDoMes mes={period} onIr={irPara}
       consultas={periodItems.filter(i=>Number(i.repasse_valor)>0&&(!filtroMedico||i.medico_id===filtroMedico)).map(i=>({valor:Number(i.repasse_valor),pago:i.repasse_status==="pago"}))}/>}
-    <PainelRecolhivel chave="fin-repasses" titulo="Repasses aos anestesiologistas" legenda="liberação após recebimento; valores visíveis conforme as permissões do perfil" abrePadrao>{financeiro.filter(i=>Number(i.repasse_valor)>0).map(item=>{
+    <PainelRecolhivel chave="fin-repasses" titulo="Repasses aos anestesiologistas" abrePadrao>{financeiro.filter(i=>Number(i.repasse_valor)>0).map(item=>{
       // O NOME NUNCA SAÍA DAQUI. A linha mostrava o texto fixo "Profissional
       // vinculado ao atendimento" para todo mundo — medico_id já vem do
       // banco desde a criação da tabela, e perfis (com .nome) já chegava
@@ -2565,7 +2565,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       {tarefa==="despesas"&&<>
     {faltamRecorrentes.length>0&&
       <PainelRecolhivel chave="fin-recorrentes" titulo="Contas que se repetem e ainda não foram lançadas"
-        legenda="o sistema lembra; quem lança é você" abrePadrao>
+        abrePadrao>
         {faltamRecorrentes.map(d=><div className="financeSetupRow" key={d.id}>
           <span><strong>{d.descricao}</strong><small>{NOME_DA_CATEGORIA.get(d.categoria as never)??"Outra"} · último valor {mascara(money(Number(d.valor)))} em {brDate(d.data)}</small></span>
           <button className="outlineClinical" disabled={busy==="despesa"}
@@ -2614,7 +2614,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         achava os números discordantes entre si, quando o discordante era só o
         texto. */}
     <PainelRecolhivel chave="fin-resultado" titulo="Resultado gerencial parcial"
-      legenda="faturado confirmado no mês (competência) menos as despesas lançadas — não é lucro nem saldo em caixa" abrePadrao
+      legenda="por competência — não é lucro nem saldo em caixa" abrePadrao
       extra={<b className={resultado.resultado<0?"resultadoNegativo":undefined}>{mascara(money(resultado.resultado))}</b>}>
       <div className="closingMetrics">
         <MoneySmall value={resultado.receita} label="Receita faturada" tone="blue" oculto={oculto}/>
@@ -2628,7 +2628,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
     </PainelRecolhivel>
 
     <PainelRecolhivel chave="fin-categorias" titulo="Para onde foi o dinheiro"
-      legenda="despesas do mês por categoria">
+     >
       {categorias.length===0
         ? <div className="emptyClinical compactEmpty">Nenhuma despesa lançada neste mês.</div>
         : <div className="financeTabelaRolavel">
@@ -2651,7 +2651,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         Sempre as três, mesmo zeradas: origem que some da tabela vira pergunta
         ("cadê os plantões?") em vez de resposta ("os plantões deram zero"). */}
     <PainelRecolhivel chave="fin-origem" titulo="Origem da receita"
-      legenda={`receita de ${NOMES_MES[Number(period.slice(5,7))-1]??""} por fonte`} abrePadrao
+      abrePadrao
       extra={<b>{mascara(money(receitaTotal.valor))}</b>}>
       <div className="financeTabelaRolavel">
         <table className="financeTabela">
@@ -2678,7 +2678,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
     {/* Quanto é de cada um. Só faz sentido em grupo: sozinho, a tabela seria
         uma linha repetindo o total que já está no cartão acima. */}
     {ehGrupo&&<PainelRecolhivel chave="fin-profissional" titulo="Quanto é de cada um"
-      legenda="cada um leva o que produziu — plantão de quem plantonou, consulta de quem avaliou">
+     >
       {fatias.length===0
         ? <div className="emptyClinical compactEmpty">Nenhuma receita neste mês.</div>
         : <div className="financeTabelaRolavel">
@@ -2709,7 +2709,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         é operação saudável, quarenta mil com cento e vinte é dinheiro em risco.
         É esta tabela que diz para quem ligar na segunda-feira. */}
     <PainelRecolhivel chave="fin-idade" titulo="Cobranças em atraso"
-      legenda="há quanto tempo cada convênio está devendo" abrePadrao
+      abrePadrao
       extra={<b>{mascara(money(totaisIdade.total))}</b>}>
       {linhasIdade.length===0
         ? <div className="emptyClinical compactEmpty">Nada a receber. Tudo quitado.</div>
@@ -2745,7 +2745,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         muda a projeção de caixa: quem paga em 78 dias exige quase três meses de
         capital de giro parado. */}
     <PainelRecolhivel chave="fin-prazo" titulo="Prazo de pagamento por convênio"
-      legenda="da emissão da nota até o dinheiro entrar, com base no que já foi pago">
+     >
       {prazos.length===0
         ? <div className="emptyClinical compactEmpty">Ainda não há pagamentos com nota emitida para calcular o prazo.</div>
         : <div className="financeTabelaRolavel">
@@ -2768,7 +2768,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         aqui um convênio que sempre paga em 15 dias soa o alarme aos 20, e um
         que sempre paga em 70 só preocupa bem depois disso. */}
     <PainelRecolhivel chave="fin-projecao" titulo="Fora do padrão de cada convênio"
-      legenda="saldo em aberto comparado ao prazo que cada convênio já mostrou levar para pagar">
+     >
       {projecao.length===0
         ? <div className="emptyClinical compactEmpty">Nada a receber. Tudo quitado.</div>
         : <div className="financeTabelaRolavel">
@@ -2793,7 +2793,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
     </PainelRecolhivel>
       </>}
       {tarefa==="faturamento"&&<>
-    <PainelRecolhivel chave="fin-faturamento" className="billingDashboard" titulo="Faturamento por convênio" legenda="Valores faturados e recebidos na competência selecionada."><div className="billingPlanTable"><table><thead><tr><th>Convênio</th><th>Consultas</th><th>Valor unitário</th><th>Faturado</th><th>Recebido</th><th>Pendente</th></tr></thead><tbody>{byPlan.map(item=><tr key={item.convenio}><td><strong>{item.convenio}</strong></td><td>{item.consultas}</td><td>{money(item.unit)}</td><td>{money(item.valor)}</td><td>{money(item.recebido)}</td><td>{money(item.pendente)}</td></tr>)}</tbody></table>{!byPlan.length&&<div className="emptyClinical compactEmpty">Os valores por convênio aparecerão após os lançamentos.</div>}</div></PainelRecolhivel>
+    <PainelRecolhivel chave="fin-faturamento" className="billingDashboard" titulo="Faturamento por convênio"><div className="billingPlanTable"><table><thead><tr><th>Convênio</th><th>Consultas</th><th>Valor unitário</th><th>Faturado</th><th>Recebido</th><th>Pendente</th></tr></thead><tbody>{byPlan.map(item=><tr key={item.convenio}><td><strong>{item.convenio}</strong></td><td>{item.consultas}</td><td>{money(item.unit)}</td><td>{money(item.valor)}</td><td>{money(item.recebido)}</td><td>{money(item.pendente)}</td></tr>)}</tbody></table>{!byPlan.length&&<div className="emptyClinical compactEmpty">Os valores por convênio aparecerão após os lançamentos.</div>}</div></PainelRecolhivel>
       </>}
       {tarefa==="fechamento"&&<>
     {/* TOTAL COBRADO, RECEBIDO E PENDENTE PASSAM A LER `receitaTotal` — a
@@ -2871,7 +2871,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       chave="fin-extrato"
       abrePadrao
       titulo="Extrato de pagamentos recebidos"
-      legenda={`${pagamentos.length} registro(s) · data, paciente, forma e valor`}
+      legenda={`${pagamentos.length} registro(s)`}
     >
       {pagamentos.length?pagamentos.slice(0,80).map(pg=>{
         const atendimento=financeiro.find(f=>f.id===pg.atendimento_id);
@@ -3458,7 +3458,7 @@ function ConvenioValoresPanel({perfil,convenioValores,pendentes,lancamentos=[],o
       chave="convenio-valores"
       abrePadrao
       titulo="Valores por convênio"
-      legenda={`${convenioValores.length} referência(s) cadastrada(s) · o Financeiro sugere o valor ao criar o lançamento`}
+      legenda={`${convenioValores.length} referência(s) cadastrada(s)`}
     >
       {pendentes>0&&<p className="financeNota convenioAvisoPendente">
         {plural(pendentes,"convênio ativo está","convênios ativos estão")} sem valor configurado — R$ 0,00 aqui não
@@ -3535,7 +3535,7 @@ function NovaDespesa({periodo,ocupado,onSalvar}:{
   }
 
   return <PainelRecolhivel chave="fin-nova-despesa" titulo="Lançar despesa"
-    legenda="o que saiu do caixa neste mês" abrePadrao>
+    abrePadrao>
     <form className="despesaForm" onSubmit={enviar}>
       <label><span>Data</span>
         <input type="date" value={data} onChange={e=>setData(e.target.value)} required/></label>

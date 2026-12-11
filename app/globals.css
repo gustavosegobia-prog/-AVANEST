@@ -80,7 +80,7 @@
 /* Tema escuro: mesma estrutura, outros valores. `color-scheme` leva junto o
    que o CSS não pinta: barra de rolagem, calendário do campo de data, lista
    aberta do <select>. */
-.clinicalDark,html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul] .quadroDoPainel{
+.clinicalDark,html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul] .quadroDoPainel,html[data-aparencia=azul]:has(.temaApp):not(:has(.clinicalShell)){
   color-scheme:dark;
   --cor-fundo:#0b1a27;
   --cor-superficie:#132638;
@@ -8988,6 +8988,17 @@ a.fcAtalho{text-decoration:none}
    valores são os mesmos de `.clinicalDark`, lá em cima; aqui só o fundo da
    página inteira, para não sobrar faixa clara embaixo de tela curta. */
 html[data-tema=escuro]:has(.temaApp),html[data-tema=escuro]:has(.temaApp) body{background:var(--cor-fundo);color:var(--cor-tinta)}
+/* Na aparência azul (lib/tema.ts), as telas do sistema fora das abas — a
+   ficha anestésica, o mapa cirúrgico, o manejo de crises, as atualizações, os
+   honorários — usam as mesmas cores, sobre o fundo da tela de entrada: elas
+   não têm a barra branca do painel, então o azul cobre a página toda. O
+   painel (.clinicalShell) fica de fora: lá o azul é o quadro com margem. */
+html[data-aparencia=azul]:has(.temaApp):not(:has(.clinicalShell)),
+html[data-aparencia=azul]:has(.temaApp):not(:has(.clinicalShell)) body{background-color:#07131f;color:var(--cor-tinta)}
+html[data-aparencia=azul]:has(.temaApp):not(:has(.clinicalShell)) body{
+  background-image:radial-gradient(1200px 620px at 18% -10%,#0d2c47 0%,transparent 60%),
+                   linear-gradient(160deg,#0a2238 0%,#071a2b 58%,#06131f 100%);
+  background-attachment:fixed}
 
 /* Aviso dentro de uma janela da ficha: a anestesia já terminou, o horário é
    escolhido (components/evolucao/janela-medicamento.tsx). */
@@ -10076,7 +10087,7 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
   /* Atraso em uma só cor, do claro ao escuro: quanto mais velho, mais forte. */
   --fin-atraso-1:#f2a0a0;--fin-atraso-2:#e66b6b;--fin-atraso-3:#d03b3c;--fin-atraso-4:#9c2224;
 }
-.clinicalDark,html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul] .quadroDoPainel{
+.clinicalDark,html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul] .quadroDoPainel,html[data-aparencia=azul]:has(.temaApp):not(:has(.clinicalShell)){
   --fin-plantoes:#338ced;--fin-procedimentos:#e76624;--fin-avaliacoes:#00a888;--fin-consultas:#d28e05;--fin-outras:#e24d8b;
   --fin-recebido:#0aac23;--fin-despesa:#9887ef;--fin-pendente:#fbb315;--fin-atraso:#dc3c3d;--fin-previsto:#5f7a91;
   --fin-atraso-1:#9a3536;--fin-atraso-2:#c4484a;--fin-atraso-3:#e46b6c;--fin-atraso-4:#f5a3a4;

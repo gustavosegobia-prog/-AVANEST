@@ -52,7 +52,9 @@ function tarefaDe(pedido: string | null | undefined): TarefaPessoal {
   return "visao";
 }
 
-export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInicial, troca, nomeDoGrupo = null, nomeDoLocal, conteudo }: {
+export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInicial, troca, nomeDoGrupo = null, nomeDoLocal, conteudo, titulo = "Meu financeiro" }: {
+  /** "Financeiro do Dr. Gustavo" (components/financeiro/entrada.tsx, tituloDoFinanceiroPessoal). */
+  titulo?: string;
   perfilId: string;
   institutionId: string;
   /** Os hospitais, para os lançamentos à mão. */
@@ -94,7 +96,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
       <section className="finTopo">
         <div className="finTopoTitulo">
           {troca && <div className="finTopoAmbiente">{troca}</div>}
-          <h1>Meu financeiro</h1>
+          <h1>{titulo}</h1>
         </div>
         <div className="finTopoAcoes">
           <SeletorDeMes mes={mes} onMudar={setMes} compacto />
