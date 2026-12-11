@@ -118,6 +118,7 @@ export function GraficosPessoais({ itens, despesas, mes, hoje, onAbrirProducao }
   // PELO MÊS DO TRABALHO (11/12/2026): o que entrou em dezembro pelo trabalho
   // de outubro aparece em outubro, como recebido. A despesa fica pela data dela.
   const porMes = useMemo(() => producaoPorMesDoTrabalho(itens, meses), [itens, meses]);
+  const temGlosa = porMes.some((m) => m.glosado > 0);
   const despesasPorMes = useMemo(() => new Map(meses.map((m) => [m, despesas.filter((d) => d.data.startsWith(m)).reduce((t, d) => t + d.valor, 0)])), [despesas, meses]);
   const composicao = useMemo(() => composicaoPorHospital(itens, mes), [itens, mes]);
   const totalDoMes = composicao.reduce((t, p) => t + p.valor, 0);
@@ -141,16 +142,19 @@ export function GraficosPessoais({ itens, despesas, mes, hoje, onAbrirProducao }
               <input type="month" aria-label="Até" value={livre.ate} onChange={(e) => e.target.value && setLivre({ ...livre, ate: e.target.value })} />
             </span>}
           </>}
-          legenda={[{ rotulo: "Recebido", cor: "var(--fin-recebido)" }, { rotulo: "Falta receber", cor: "var(--fin-pendente)" }, { rotulo: "Previsto", cor: "var(--fin-previsto)" }]}
-          tabela={{ colunas: ["Mês do trabalho", "Recebido", "Falta receber", "Previsto", "Total", "Despesas do mês"], alinharDireita: [1, 2, 3, 4, 5],
-            linhas: porMes.map((m) => [nomeDoMes(m.mes), f(m.recebido), f(m.aReceber), f(m.previsto), f(m.recebido + m.aReceber + m.previsto + m.glosado), f(despesasPorMes.get(m.mes) ?? 0)]) }}
-          vazio={porMes.every((m) => !m.temRegistro) ? "Sem trabalho lançado neste período. Os plantões entram pela Escala; o resto, por + Novo lançamento." : null}>
+          legenda={[{ rotulo: "Recebido", cor: "var(--fin-recebido)" }, { rotulo: "Falta receber", cor: "var(--fin-pendente)" }, { rotulo: "Previsto", cor: "var(--fin-previsto)" },
+            ...(temGlosa ? [{ rotulo: "Glosado", cor: "var(--fin-atraso)" }] : [])]}
+          tabela={{ colunas: ["Mês do trabalho", "Recebido", "Falta receber", "Previsto", "Glosado", "Total", "Despesas do mês"], alinharDireita: [1, 2, 3, 4, 5, 6],
+            linhas: porMes.map((m) => [nomeDoMes(m.mes), f(m.recebido), f(m.aReceber), f(m.previsto), m.glosado ? f(m.glosado) : "—", f(m.recebido + m.aReceber + m.previsto + m.glosado), f(despesasPorMes.get(m.mes) ?? 0)]) }}
+          vazio={porMes.every((m) => !m.temRegistro && !(despesasPorMes.get(m.mes) ?? 0)) ? "Sem trabalho nem despesa lançados neste período. Os plantões entram pela Escala; o resto, por + Novo lançamento." : null}>
           <GraficoColunas formatar={f} semRegistro={semRegistro} empilhado
             categorias={porMes.map((m) => ({ chave: m.mes, rotulo: rotuloDoMes(m.mes), rotuloLongo: nomeDoMes(m.mes).replace(/^./, (c) => c.toUpperCase()) }))}
             series={[
               { chave: "recebido", rotulo: "Recebido", cor: "var(--fin-recebido)", valores: porMes.map((m) => m.recebido) },
               { chave: "aReceber", rotulo: "Falta receber", cor: "var(--fin-pendente)", valores: porMes.map((m) => m.aReceber) },
               { chave: "previsto", rotulo: "Previsto", cor: "var(--fin-previsto)", valores: porMes.map((m) => m.previsto) },
+              // O glosado fecha a coluna com o total do resumo e da pizza.
+              ...(temGlosa ? [{ chave: "glosado", rotulo: "Glosado", cor: "var(--fin-atraso)", valores: porMes.map((m) => m.glosado) }] : []),
             ]}
             rotuloDoBalao={(i) => <span>Total do mês<b>{f(porMes[i].recebido + porMes[i].aReceber + porMes[i].previsto + porMes[i].glosado)}</b></span>}
             onSelecionar={(i) => {

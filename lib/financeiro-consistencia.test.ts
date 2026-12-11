@@ -79,6 +79,9 @@ test("Meu financeiro: o mês pelo trabalho (total, recebido, falta receber, prev
   assert.deepEqual(pm.map((x) => [x.mes, x.recebido, x.aReceber, x.previsto]), [["2026-10", 2000, 0, 0], ["2026-11", 0, 0, 0], ["2026-12", 1500, 2100, 1800]]);
   const painel = ler("components/financeiro/pessoal/painel.tsx");
   assert.match(painel, /<GraficoColunas formatar=\{f\} semRegistro=\{semRegistro\} empilhado/);
+  // O glosado entra na pilha (a coluna fecha com o total); despesa sozinha no período não esvazia o gráfico.
+  assert.match(painel, /\.\.\.\(temGlosa \? \[\{ chave: "glosado", rotulo: "Glosado", cor: "var\(--fin-atraso\)"/);
+  assert.match(painel, /vazio=\{porMes\.every\(\(m\) => !m\.temRegistro && !\(despesasPorMes\.get\(m\.mes\) \?\? 0\)\)/);
   // A composição é a pizza, uma fatia por hospital com "N plantões", e os procedimentos numa só.
   assert.match(painel, /<CartaoDeGrafico titulo="Composição da receita" subtitulo=\{`\$\{nomeDoMes\(mes\)\} · por hospital/);
   assert.match(painel, /fatias=\{composicao\.map\(\(p\) => \(\{ chave: p\.chave, rotulo: p\.rotulo, valor: p\.valor, detalhe: unidade\(p\), cor: corDaParte\(p, composicao\) \}\)\)\}/);
