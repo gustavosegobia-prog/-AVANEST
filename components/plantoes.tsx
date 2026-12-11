@@ -1967,6 +1967,13 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
   // Os hospitais do mês na escala pessoal, para a legenda das cores no celular:
   // lá a etiqueta mostra só a hora, e a cor diz onde.
   const locaisNoMes = escopo === "grupo" ? [] : [...new Set(visiveis.map((p) => p.local_id ?? "sem"))];
+  // O plantão sem hospital cadastrado pode ter o lugar escrito à mão
+  // (local_texto): a legenda cinza leva esses nomes, e não "Sem hospital".
+  const semCadastro = visiveis.filter((p) => !p.local_id);
+  const escritosAMao = [...new Set(semCadastro.map((p) => p.local_texto?.trim()).filter((t): t is string => Boolean(t)))];
+  const nomeDoCinza = escritosAMao.length
+    ? escritosAMao.join(", ") + (semCadastro.some((p) => !p.local_texto?.trim()) ? ", sem hospital" : "")
+    : "Sem hospital";
   const contagemVisivel = contagem(visiveis);
   // A oferta de repetir o valor vale enquanto o plantão de origem estiver na
   // tela (trocar de mês a desfaz), e aparece no painel do dia quando ele está aberto.
@@ -3059,7 +3066,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                   <span role="listitem" key={id}
                     className={`plantaoLegendaItem med-${id !== "sem" ? corPorLocal.get(id) ?? "m8" : "m8"}`}>
                     <i aria-hidden="true" />
-                    {id === "sem" ? "Sem hospital" : localPorId.get(id) ?? "Hospital"}
+                    {id === "sem" ? nomeDoCinza : localPorId.get(id) ?? "Hospital"}
                   </span>
                 ))}
               </div>

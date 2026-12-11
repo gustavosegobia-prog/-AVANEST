@@ -127,6 +127,9 @@ test("calendário do mês no celular (11/12/2026): hora na cor do hospital, dia 
   assert.match(tela, /className="outlineClinical escalaFiltrosAbrir"\s+aria-expanded=\{filtrosNoCelular\} aria-controls="escala-filtros"/);
   assert.match(tela, /id="escala-filtros" className=\{`escalaFiltros\$\{filtrosNoCelular \? " aberto" : ""\}`\}/);
   assert.match(tela, /className="plantaoLegenda plantaoLegendaLocais"/);
+  // O lugar escrito à mão (sem hospital cadastrado) aparece na legenda pelo nome.
+  assert.match(tela, /\{id === "sem" \? nomeDoCinza : localPorId\.get\(id\) \?\? "Hospital"\}/);
+  assert.match(tela, /p\.local_texto\?\.trim\(\)/);
   // O CSS: só no celular, e só na escala pessoal.
   assert.match(css, /\.etqHora,\.escalaFiltrosAbrir\{display:none\}/);
   assert.match(css, /\.escalaFiltros:not\(\.aberto\)\{display:none\}/);
