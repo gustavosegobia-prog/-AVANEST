@@ -124,8 +124,11 @@ test("calendário do mês no celular (11/12/2026): hora na cor do hospital, dia 
   // A tela.
   assert.match(tela, /<em className="etqHora" aria-hidden="true">\{inicioDaParte\(parte, p\.hora_inicio\)\}<\/em>/);
   assert.match(tela, /className=\{`plantaoCalendario\$\{escopo === "grupo" \? "" : " pessoal"\}`\}/);
-  assert.match(tela, /className="outlineClinical escalaFiltrosAbrir"\s+aria-expanded=\{filtrosNoCelular\} aria-controls="escala-filtros"/);
-  assert.match(tela, /id="escala-filtros" className=\{`escalaFiltros\$\{filtrosNoCelular \? " aberto" : ""\}`\}/);
+  // Um botão só, "Opções", abre as outras ações e os filtros.
+  assert.match(tela, /className="outlineClinical escalaFiltrosAbrir"\s+aria-expanded=\{opcoesNoCelular\} aria-controls="escala-acoes escala-filtros"/);
+  assert.match(tela, /<Icone nome="ajustes" tamanho=\{15\} \/> Opções/);
+  assert.match(tela, /id="escala-acoes" className=\{`plantaoBarraAcoes\$\{opcoesNoCelular \? " opcoesAbertas" : ""\}`\}/);
+  assert.match(tela, /id="escala-filtros" className=\{`escalaFiltros\$\{opcoesNoCelular \? " aberto" : ""\}`\}/);
   assert.match(tela, /className="plantaoLegenda plantaoLegendaLocais"/);
   // O lugar escrito à mão (sem hospital cadastrado) aparece na legenda pelo
   // nome e com cor própria, na legenda e na etiqueta.
@@ -141,5 +144,6 @@ test("calendário do mês no celular (11/12/2026): hora na cor do hospital, dia 
   assert.match(css, /\.etqHora,\.escalaFiltrosAbrir\{display:none\}/);
   assert.match(css, /\.escalaFiltros:not\(\.aberto\)\{display:none\}/);
   assert.match(css, /\.plantaoCalendario\.pessoal \.plantaoDia\{min-height:60px/);
-  assert.match(css, /\.plantaoBarraAcoes>\.primaryClinical\{order:-1\}/);
+  assert.match(css, /\.plantaoBarraAcoes>\.primaryClinical\{grid-column:span 4;order:-2\}/);
+  assert.match(css, /\.plantaoBarraAcoes:not\(\.opcoesAbertas\)>\.outlineClinical:not\(\.escalaFiltrosAbrir\)\{display:none\}/);
 });

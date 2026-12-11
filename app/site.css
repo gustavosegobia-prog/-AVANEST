@@ -2155,7 +2155,9 @@ button:disabled{cursor:not-allowed}
    - a etiqueta mostra a hora de começar ("7h", "19h") na cor do hospital, e
      a legenda logo acima diz de qual hospital é cada cor;
    - o dia encolhe para 60px: o mês cabe na tela;
-   - os filtros ficam atrás do botão "Filtros", e "Lançar plantão" vem primeiro.
+   - "Adicionar à agenda", "Imprimir", "Importar escala" e os filtros ficam
+     atrás de um botão só, "Opções", ao lado de "Lançar plantão" (ver a barra
+     do calendário no celular, mais abaixo).
    A escala do grupo (faixas M, T, N com as pessoas) continua como era. */
 
 /* A LEGENDA das iniciais. Só no telefone: no computador o nome está escrito
@@ -2715,6 +2717,10 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
   /* Os dois que não cabem em meia largura ocupam a linha inteira: o seletor,
      porque são duas palavras dentro de uma moldura só, e o lançar plantão,
      porque é a ação principal da tela e merece o alvo maior. */
+  /* UMA LINHA SÓ (11/12/2026, pedido do dono): "Lançar plantão" e "Opções"
+     lado a lado; as outras ações (agenda, imprimir, importar, avisar,
+     fechamento) aparecem só com "Opções" aberto, duas por linha, e os filtros
+     logo abaixo. Seis colunas para o lançar ficar com dois terços. */
 }
 
 /* --- Linha da escala ----------------------------------------------------

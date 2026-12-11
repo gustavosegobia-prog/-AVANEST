@@ -1083,9 +1083,10 @@ export function Plantoes({
   // tempo: um número em cima e outro embaixo sobre filtros diferentes foi
   // exatamente a confusão do "18 × 14".
   const [filtros, setFiltros] = useState<FiltrosDaEscala>(FILTROS_DA_ESCALA);
-  // No celular os filtros ficam atrás de um botão (11/12/2026): abertos, as
-  // três listas empurravam o calendário para a segunda tela.
-  const [filtrosNoCelular, setFiltrosNoCelular] = useState(false);
+  // No celular as ações e os filtros ficam atrás de um botão só, "Opções"
+  // (11/12/2026, pedido do dono: "deixar só num único botão, para reduzir
+  // esse espaço"): abertos, empurravam o calendário para a segunda tela.
+  const [opcoesNoCelular, setOpcoesNoCelular] = useState(false);
   const [imprimindo, setImprimindo] = useState(false);
   /** A confirmação de remover, na janela do sistema e não no confirm() do navegador. */
   const [removendo, setRemovendo] = useState<{ id: string; privado: boolean } | null>(null);
@@ -2888,7 +2889,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                     aria-pressed={visao === v} onClick={() => trocarVisao(v)}>{rotulo}</button>
                 ))}
               </div>
-              <div className="plantaoBarraAcoes">
+              <div id="escala-acoes" className={`plantaoBarraAcoes${opcoesNoCelular ? " opcoesAbertas" : ""}`}>
                 {/* Avisar a equipe é um BOTÃO, e não um efeito de lançar
                     plantão. Montar a escala do mês são trinta inserções: um
                     push por linha faria trinta telefones apitarem trinta
@@ -2935,11 +2936,13 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                   </button>
                 )}
                 {/* Só no celular (o CSS esconde no computador): abre e fecha
-                    os filtros, e diz quantos estão ligados. */}
+                    as outras ações e os filtros, e diz quantos filtros estão
+                    ligados — um filtro ligado com o painel fechado mudaria o
+                    calendário sem ninguém ver por quê. */}
                 <button type="button" className="outlineClinical escalaFiltrosAbrir"
-                  aria-expanded={filtrosNoCelular} aria-controls="escala-filtros"
-                  onClick={() => setFiltrosNoCelular((v) => !v)}>
-                  <Icone nome="ajustes" tamanho={15} /> Filtros{quantosFiltros(filtrosEfetivos) ? ` (${quantosFiltros(filtrosEfetivos)})` : ""}
+                  aria-expanded={opcoesNoCelular} aria-controls="escala-acoes escala-filtros"
+                  onClick={() => setOpcoesNoCelular((v) => !v)}>
+                  <Icone nome="ajustes" tamanho={15} /> Opções{quantosFiltros(filtrosEfetivos) ? ` (${quantosFiltros(filtrosEfetivos)})` : ""}
                 </button>
                 <button className="primaryClinical compact"
                   onClick={() => setLancando({
@@ -2952,7 +2955,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
             {/* FILTROS — hospital, turno e situação. Valem para o resumo lá em
                 cima, para a grade e para a lista: os três números da tela
                 falam sempre do mesmo conjunto. */}
-            <div id="escala-filtros" className={`escalaFiltros${filtrosNoCelular ? " aberto" : ""}`} role="group" aria-label="Filtros da escala">
+            <div id="escala-filtros" className={`escalaFiltros${opcoesNoCelular ? " aberto" : ""}`} role="group" aria-label="Filtros da escala">
               {escopo === "minha" && (
                 <label>
                   <span>Hospital</span>
