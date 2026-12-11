@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { Icone } from "@/components/icone";
 import { Janela } from "@/components/janela";
+import { apagarFicha } from "@/lib/evolucao/guardadas";
+import { esquecerFicha } from "@/lib/evolucao/pendencias";
 
 // O recado certo para cada recusa do banco (excluir_evolucao).
 function motivoDaRecusa(erro: { message?: string; code?: string } | null): string {
@@ -34,6 +36,9 @@ export function ExcluirFolha({ id, paciente }: { id: string; paciente: string })
     const { error } = await createClient().rpc("excluir_evolucao", { p_id: id, p_motivo: motivo.trim() });
     setExcluindo(false);
     if (error) { setErro(motivoDaRecusa(error)); return; }
+    // Excluída: o que este aparelho guardava dela não tem mais para onde ir.
+    esquecerFicha(id);
+    void apagarFicha(id);
     setAberta(false);
     router.refresh();
   }

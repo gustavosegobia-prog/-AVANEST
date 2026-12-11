@@ -8,11 +8,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { lerCriacao } from "@/lib/evolucao/criacao";
-import { lerFicha } from "@/lib/evolucao/guardadas";
-import { fichasComPendencia, resumoDaFicha } from "@/lib/evolucao/pendencias";
-import { sincronizarAparelho } from "./sincronizar-aparelho";
+import { apagarFicha, lerFicha } from "@/lib/evolucao/guardadas";
+import { esquecerFicha, fichasComPendencia, resumoDaFicha } from "@/lib/evolucao/pendencias";
+import { fichasQueSumiram, sincronizarAparelho } from "./sincronizar-aparelho";
 
-type Linha = { id: string; nome: string; texto: string; href: string; recusado: boolean; subindo: boolean };
+type Linha = { id: string; nome: string; texto: string; href: string; recusado: boolean; subindo: boolean; sumiu?: boolean };
 
 async function lerPendencias(): Promise<Linha[]> {
   const linhas: Linha[] = [];
@@ -35,7 +35,12 @@ async function lerPendencias(): Promise<Linha[]> {
       subindo: criar || r.esperando > 0 || (r.encerrar && r.recusados === 0),
     });
   }
-  return linhas;
+  // A ficha excluída no servidor não abre: o link dava "não encontrada" e o
+  // aviso não saía nunca. Ela ganha o motivo e o botão de tirar do aparelho.
+  const sumiram = await fichasQueSumiram(linhas.filter((l) => !l.href.startsWith("/sem-internet")).map((l) => l.id));
+  return linhas.map((l) => sumiram.has(l.id)
+    ? { ...l, sumiu: true, subindo: false, texto: "a ficha não existe mais no servidor (foi excluída)" }
+    : l);
 }
 
 export function PendenciasDoAparelho() {
@@ -61,9 +66,16 @@ export function PendenciasDoAparelho() {
     return () => { window.removeEventListener("online", volta); clearInterval(t); };
   }, [rodada]);
 
+  function tirarDoAparelho(id: string) {
+    if (!window.confirm("Apagar deste aparelho o que ficou guardado desta ficha? Ela não existe mais no servidor, então esses dados não têm para onde ir.")) return;
+    esquecerFicha(id);
+    void apagarFicha(id);
+    setLinhas((atual) => atual.filter((l) => l.id !== id));
+  }
+
   if (!linhas.length) return null;
   const subindo = linhas.some((l) => l.subindo);
-  const recusados = linhas.some((l) => l.recusado);
+  const recusados = linhas.some((l) => l.recusado && !l.sumiu);
   return (
     <section className="evoFaixa atencao pendAparelho" role="status" aria-label="Ficha anestésica: dados ainda não enviados">
       <div>
@@ -71,12 +83,17 @@ export function PendenciasDoAparelho() {
         <span>
           {semRede ? " Vão para o servidor quando a conexão voltar." : subindo ? " Enviando…" : ""}
           {recusados && " O servidor recusou algum lançamento: abra a ficha para ver o motivo, tentar de novo ou descartar."}
+          {linhas.some((l) => l.sumiu) && " Ficha excluída não abre mais: toque em “Tirar do aparelho”."}
         </span>
       </div>
       <ul>
         {linhas.map((l) => (
           <li key={l.id}>
-            <a href={l.href}>{l.nome}</a> · <span className={l.recusado ? "pendRecusado" : undefined}>{l.texto}</span>
+            {l.sumiu ? <span>{l.nome}</span> : <a href={l.href}>{l.nome}</a>}
+            {" · "}<span className={l.recusado || l.sumiu ? "pendRecusado" : undefined}>{l.texto}</span>
+            {l.sumiu && (
+              <button type="button" className="evoBotao fantasma pendTirar" onClick={() => tirarDoAparelho(l.id)}>Tirar do aparelho</button>
+            )}
           </li>
         ))}
       </ul>

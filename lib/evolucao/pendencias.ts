@@ -73,6 +73,20 @@ export function fichasComPendencia(): string[] {
   return [...ids].sort();
 }
 
+/**
+ * ESQUECER UMA FICHA NESTE APARELHO (11/12/2026): a fila, o cabeçalho, a
+ * criação e o encerramento guardados dela. Para a ficha que não existe mais
+ * no servidor (excluída): o que ficou aqui não tem para onde ir, e o aviso
+ * do painel ficava para sempre, com um link que não abre.
+ */
+export function esquecerFicha(id: string) {
+  try {
+    for (const p of PREFIXOS) localStorage.removeItem(`${p}${id}`);
+  } catch {
+    // Sem armazenamento, nada guardado.
+  }
+}
+
 /** Os lançamentos ainda não enviados, como registros: a tela e o papel os mostram. */
 export function registrosDaFila(fila: readonly Pendente[]): Registro[] {
   return fila.filter((p) => !p.recusado).map((p) => ({

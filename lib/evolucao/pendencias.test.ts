@@ -109,3 +109,30 @@ test("recusados: a ficha mostra ao abrir, com tentar de novo e descartar; o avis
   const sync = fs.readFileSync(new URL("../../components/evolucao/sincronizar-aparelho.ts", import.meta.url), "utf8");
   assert.match(sync, /lerFila\(id\)\.every\(\(x\) => x\.recusado\)[\s\S]*?folha\.status !== "aberta"[\s\S]*?gravarEncerramento\(id, null\)/);
 });
+
+// A FICHA EXCLUÍDA QUE FICOU NO APARELHO (11/12/2026): o link não abria e o
+// aviso não saía nunca. Dados fictícios.
+test("ficha excluída: esquecer tira a fila, o cabeçalho, a criação e o encerramento dela, e só dela", async () => {
+  localStorage.clear();
+  const { esquecerFicha } = await import("./pendencias.ts");
+  gravarFila("f1", [p("r1", { recusado: "Ficha não encontrada." })]);
+  gravarCabecalhoPendente("f1", { asa: 2 });
+  gravarEncerramento("f1", { pedidoEm: 1, perfilId: "m1" });
+  localStorage.setItem("avanest:evolucao-criar:f1", "{}");
+  gravarFila("f2", [p("r2", { evolucao_id: "f2" })]);
+  esquecerFicha("f1");
+  assert.deepEqual(fichasComPendencia(), ["f2"]);
+});
+
+test("ficha excluída: o aviso confere no servidor, mostra o motivo e o botão; quem exclui já limpa o aparelho", () => {
+  const sync = fs.readFileSync(new URL("../../components/evolucao/sincronizar-aparelho.ts", import.meta.url), "utf8");
+  // Sem sessão, a RLS esconderia todas: aí não marca nenhuma como sumida.
+  assert.match(sync, /export async function fichasQueSumiram[\s\S]*?if \(!session\) return sumiram;[\s\S]*?if \(error \|\| !data\) return sumiram;/);
+  const aviso = fs.readFileSync(new URL("../../components/evolucao/pendencias-do-aparelho.tsx", import.meta.url), "utf8");
+  assert.match(aviso, /a ficha não existe mais no servidor \(foi excluída\)/);
+  assert.match(aviso, /l\.sumiu \? <span>\{l\.nome\}<\/span> : <a href=\{l\.href\}>/);
+  assert.match(aviso, /window\.confirm\([\s\S]*?esquecerFicha\(id\);\s*void apagarFicha\(id\);/);
+  assert.match(aviso, />Tirar do aparelho</);
+  const excluir = fs.readFileSync(new URL("../../app/evolucao/excluir-folha.tsx", import.meta.url), "utf8");
+  assert.match(excluir, /if \(error\) \{ setErro\(motivoDaRecusa\(error\)\); return; \}\s*\/\/[^\n]*\n\s*esquecerFicha\(id\);\s*void apagarFicha\(id\);/);
+});

@@ -64,6 +64,25 @@ async function sincronizar(): Promise<Sincronia> {
   return { semRede: false, mudou };
 }
 
+/**
+ * AS FICHAS QUE NÃO EXISTEM MAIS NO SERVIDOR (11/12/2026), das que este
+ * aparelho ainda guarda: excluídas (ou de outra conta). Só com sessão e
+ * resposta certa do banco — sem sessão, a RLS esconderia todas.
+ */
+export async function fichasQueSumiram(ids: readonly string[]): Promise<Set<string>> {
+  const sumiram = new Set<string>();
+  if (!ids.length || !navigator.onLine) return sumiram;
+  const supabase = createClient();
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return sumiram;
+  const { data, error } = await supabase.from("evolucoes_anestesicas").select("id").in("id", [...ids])
+    .then((r) => r, () => ({ data: null, error: { message: "rede" } }));
+  if (error || !data) return sumiram;
+  const existem = new Set(data.map((f: { id: string }) => f.id));
+  for (const id of ids) if (!existem.has(id)) sumiram.add(id);
+  return sumiram;
+}
+
 async function enviarDaFicha(supabase: Cliente, id: string, perfilId: string): Promise<"nada" | "mudou" | "sem_rede"> {
   let mudou = false;
 
