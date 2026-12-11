@@ -2681,6 +2681,9 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 .folhaModo button.ativo{background:var(--cor-marca);color:#fff}
 .folhaModo button:focus-visible{outline:0;box-shadow:var(--foco)}
 @media(max-width:760px){
+  /* nowrap: em coluna, o wrap fazia a "linha" ter a largura do conteúdo sem
+     quebra (dois "Adicionar à agenda" lado a lado, 337px), e não a da caixa —
+     em 360 e 390px os botões passavam da borda e eram cortados (11/12/2026). */
   /* NO CELULAR A FILA VIRA GRADE, e o motivo é um defeito que dava para ver na
      tela: aqui havia `.plantaoBarraAcoes>*{flex:1}`.
 

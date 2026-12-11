@@ -55,9 +55,11 @@ test("Colorida/P&B e a dica da orientação moram no passo de imprimir", () => {
   assert.doesNotMatch(tela, /className="folhaModo"/, "o seletor voltou para a barra");
 });
 
-test("Hoje, Mês/Semana/Lista, lista no celular, e a semana busca o mês vizinho à parte", () => {
+test("Hoje, Mês/Semana/Lista, abre no mês (também no celular), e a semana busca o mês vizinho à parte", () => {
   assert.match(tela, /\[\["mes", "Mês"\], \["semana", "Semana"\], \["lista", "Lista"\]\]/);
-  assert.match(tela, /visaoEscolhida \?\? \(celular \? "lista" : "mes"\)/);
+  // Pedido do dono (11/12/2026): o calendário do mês primeiro, e não a lista.
+  assert.match(tela, /const visao: VisaoDaEscala = visaoEscolhida \?\? "mes";/);
+  assert.doesNotMatch(tela, /celular \? "lista"/);
   assert.match(tela, /onClick=\{irParaHoje\}>Hoje<\/button>/);
   assert.match(tela, /setForaDoMes\(/);
   assert.match(css, /\.escalaSelos\{grid-column:1\/-1/);
