@@ -4882,3 +4882,18 @@ html[data-tema=escuro]:has(.temaApp){
    próprio input, por dentro, era um segundo contorno. */
 /* O aviso do CEP no cadastro: some quando não há nada a dizer. */
 /* O que sai junto ao excluir alguém de vez (10/12/2026). */
+
+/* ===========================================================================
+   A APARÊNCIA AZUL (10/12/2026, pedido do dono: o azul da escolha do
+   Financeiro "em todas as abas, na recepção, no médico, na escala, no
+   financeiro", "porém se o cliente não quiser ele pode escolher").
+   ===========================================================================
+   O padrão de todos (lib/tema.ts): a barra de cima continua branca, a margem
+   clara do painel fica em volta e o conteúdo das abas vai para um quadro com
+   o fundo da tela de entrada (/locais). Dentro do quadro valem as cores do
+   tema escuro (as variáveis lá em cima, e .clinicalDark no quadro). Vem de
+   html[data-aparencia=azul], posto pelo roteiro do <head> antes de pintar,
+   para a tela não piscar clara. Claro e escuro continuam como eram. */
+/* A escolha do Financeiro já mora no quadro: sem um segundo fundo dentro dele. */
+
+/* A escolha da aparência, no menu do perfil: três botões lado a lado. */

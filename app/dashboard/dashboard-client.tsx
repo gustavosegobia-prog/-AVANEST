@@ -4,7 +4,7 @@ import { ChangeEvent, FormEvent, Fragment, useCallback, useEffect, useMemo, useR
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { guardarTemaEscuro, temaEscuroGuardado } from "@/lib/tema";
+import { APARENCIAS, aparenciaGuardada, guardarAparencia, type Aparencia } from "@/lib/tema";
 import { createClient } from "@/utils/supabase/client";
 import { TrocaDeLocal } from "@/components/troca-de-local";
 import { BrandMark, NomeDaMarca } from "@/components/brand-mark";
@@ -486,10 +486,12 @@ export function DashboardClient({
   // O que a recepção digitou na busca que não achou ninguém: o cadastro novo
   // já abre com o nome (ou o CPF, ou o telefone) preenchido (10/12/2026).
   const [doCadastro, setDoCadastro] = useState<CadastroDaBusca>({});
-  // O tema escuro vem do aparelho (lib/tema.ts) e volta para ele a cada troca.
-  const [dark, setDark] = useState(false);
+  // A aparência vem do aparelho (lib/tema.ts) e volta para ele a cada troca:
+  // azul (o padrão), claro ou escuro. Nula até montar: o servidor não sabe.
+  const [aparencia, setAparencia] = useState<Aparencia | null>(null);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- o localStorage só existe depois de montar
-  useEffect(() => { setDark(temaEscuroGuardado()); }, []);
+  useEffect(() => { setAparencia(aparenciaGuardada()); }, []);
+  const dark = aparencia === "escuro";
   const [userMenu, setUserMenu] = useState(false);
   const edicaoNaoLida = useEdicaoNaoLida(perfil.id, ultimaEdicao?.id);
   // O pedido de abrir o chat, vindo da caixa de avisos. O token cresce a cada
@@ -1136,9 +1138,19 @@ export function DashboardClient({
               {/* Liga E desliga: é aqui que se religa quem desligou. */}
               <NotificacoesNoMenu chavePublica={chavePush} aoMudar={()=>setUserMenu(false)}/>
               <hr/>
-              <button role="menuitemcheckbox" aria-checked={dark} onClick={()=>{const escuro=!dark;setDark(escuro);guardarTemaEscuro(escuro);setUserMenu(false)}}>
-                <Icone nome="tema"/> {dark?"Tema claro":"Tema escuro"}
-              </button>
+              {/* Aparência: azul (o padrão), claro ou escuro. Quem não quiser o
+                  azul escolhe aqui, e a escolha fica no aparelho. */}
+              <div className="menuAparencia" role="group" aria-label="Aparência">
+                <span><Icone nome="tema"/> Aparência</span>
+                <div>
+                  {APARENCIAS.map((a)=>(
+                    <button key={a.valor} type="button" role="menuitemradio" aria-checked={aparencia===a.valor}
+                      onClick={()=>{setAparencia(a.valor);guardarAparencia(a.valor);setUserMenu(false)}}>
+                      {a.nome}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <button role="menuitem" onClick={()=>{
                 setUserMenu(false);setContaAberta(true);setSenhaMsg("");
                 setSenha({atual:"",nova:"",confirma:""});
@@ -1228,6 +1240,14 @@ export function DashboardClient({
           da crise ou da TV do centro cirúrgico. */}
       <AceiteDosTermos/>
 
+      {/* O QUADRO AZUL (10/12/2026): na aparência azul, o conteúdo de todas as
+          abas fica num quadro com o fundo da tela de entrada, com a barra de
+          cima branca e a margem clara em volta. O desenho vem do CSS, por
+          html[data-aparencia=azul], que o roteiro do <head> põe antes de
+          pintar; a classe clinicalDark aqui liga as regras do tema escuro
+          para o que está dentro do quadro. Nas outras aparências, é só uma
+          caixa sem estilo. */}
+      <div className={`quadroDoPainel${aparencia==="azul"?" clinicalDark":""}`}>
       {/* Pode não sobrar área nenhuma: um recepcionista numa organização que
           contratou só ficha e escala. Antes dos módulos isso era impossível e
           a tela caía em Médico por padrão — o que agora seria abrir dado
@@ -1360,6 +1380,7 @@ export function DashboardClient({
             onAvisosMudaram={()=>router.refresh()} />
         ) : undefined}/>
       : <AdminView perfil={perfil} organizacao={organizacao} perfis={perfis} auditoria={auditoria} localAtivo={localAtivo} onRefresh={()=>router.refresh()} abrirEm={aberturaDoAdmin} onAberturaAtendida={esquecerAberturaDoAdmin} comCentro={podeMapaCirurgico}/>}
+      </div>
 
       {/* A janela compartilhada (components/janela.tsx): contorno por fora,
           rolagem por dentro, cabeçalho sempre à vista e a página travada. */}
@@ -3206,7 +3227,7 @@ function AdminView({perfil,organizacao,perfis,auditoria,localAtivo=null,onRefres
     <section className="admTopo">
       <div>
         <h1>Administração</h1>
-        <p>{organizacao?.nome??"Organização"} · equipe, acessos, locais, documentos e plano.</p>
+        <p>{organizacao?.nome??"Organização"}</p>
       </div>
       {localAtivo&&<p className="admAvisoLocal" role="note">
         <Icone nome="alerta" tamanho={15}/><span>O local escolhido no topo (<b>{nomeDoLocal(localAtivo)}</b>) não filtra a Administração. Cada tela diz onde a configuração se aplica.</span>

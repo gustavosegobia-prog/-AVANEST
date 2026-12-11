@@ -81,7 +81,7 @@ const NECESSARIOS: Linha[] = [
 ];
 
 const PREFERENCIAS: Linha[] = [
-  { oque: "Tema claro ou escuro", chaves: ["avanest:tema"], onde: "Armazenamento local", para: "Abrir o sistema com o tema que você escolheu.", duracao: "Até você mudar" },
+  { oque: "Aparência (azul, clara ou escura)", chaves: ["avanest:aparencia", "avanest:tema"], onde: "Armazenamento local", para: "Abrir o sistema com a aparência que você escolheu.", duracao: "Até você mudar" },
   { oque: "Tutorial de boas-vindas", chaves: ["avanest_tutorial_v3"], onde: "Armazenamento local", para: "Não mostrar de novo o tutorial que você já viu.", duracao: "Até limpar o navegador" },
   { oque: "Valores do financeiro", chaves: ["avanest_esconder_valores"], onde: "Armazenamento local", para: "Esconder ou mostrar os valores na tela.", duracao: "Até você mudar" },
   { oque: "Arrumação da tela", chaves: ["avanest:painel:", "avanest:evo-pre", "avanest:escala-impressa"], onde: "Armazenamento local", para: "Painéis abertos ou recolhidos e o modelo de impressão da escala.", duracao: "Até você mudar" },

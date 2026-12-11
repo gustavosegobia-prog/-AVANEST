@@ -26,7 +26,9 @@ test("segunda via (10/12/2026): a recepção acha a AVALIAÇÃO pré-anestésica
   assert.match(painel, /<h2 id="rec-segunda-via">Segunda via da avaliação pré-anestésica<\/h2>/);
   // Busca só com o painel aberto: abrir a Recepção não consulta avaliações.
   assert.equal((painel.match(/if \(!pode \|\| !aberto\) return;/g) ?? []).length, 2);
-  assert.match(recepcao, /Da parte clínica, só a segunda via da avaliação pré-anestésica concluída\./);
+  // A legenda embaixo do título saiu a pedido do dono (10/12/2026): a regra
+  // continua na tela pelo que ela deixa fazer, e no banco.
+  assert.doesNotMatch(recepcao, /Da parte clínica, só a segunda via/);
 });
 
 test("segunda via da avaliação: o banco libera só a concluída e vigente, e a tela inicial não carrega avaliações", () => {

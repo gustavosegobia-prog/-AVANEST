@@ -46,7 +46,6 @@ export function EntradaDoFinanceiro({ nomeDoGrupo, onEscolher }: {
       <section ref={palco} className="finEntradaPalco" aria-labelledby="fin-entrada-titulo">
         <div className="finEntradaCabecalho">
           <h1 id="fin-entrada-titulo">Financeiro</h1>
-          <p>Escolha o ambiente.</p>
         </div>
         <div className="finEntrada">
           <button type="button" className="finEntradaCartao" onClick={() => onEscolher("meu")}>
