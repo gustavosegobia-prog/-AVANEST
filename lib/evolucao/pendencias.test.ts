@@ -126,8 +126,15 @@ test("ficha excluída: esquecer tira a fila, o cabeçalho, a criação e o encer
 
 test("ficha excluída: o aviso confere no servidor, mostra o motivo e o botão; quem exclui já limpa o aparelho", () => {
   const sync = fs.readFileSync(new URL("../../components/evolucao/sincronizar-aparelho.ts", import.meta.url), "utf8");
-  // Sem sessão, a RLS esconderia todas: aí não marca nenhuma como sumida.
-  assert.match(sync, /export async function fichasQueSumiram[\s\S]*?if \(!session\) return sumiram;[\s\S]*?if \(error \|\| !data\) return sumiram;/);
+  // A conferência é no servidor: pela RLS, a ficha de OUTRA CONTA sumiria igual
+  // à excluída. Na dúvida (sem rede, erro), não marca nenhuma.
+  assert.match(sync, /export async function fichasQueSumiram[\s\S]*?fetch\("\/api\/evolucao\/excluidas"[\s\S]*?if \(!resposta\.ok\) return new Set\(\);/);
+  const rota = fs.readFileSync(new URL("../../app/api/evolucao/excluidas/route.ts", import.meta.url), "utf8");
+  assert.match(rota, /if \(!user\) return NextResponse\.json\([^)]*\{ status: 401 \}\)/);
+  assert.match(rota, /\.slice\(0, 50\)/);
+  // Sem a chave de serviço, não separa excluída de outra conta: nenhuma.
+  assert.match(rota, /if \(!serviceKey\) return NextResponse\.json\(\{ excluidas: \[\] \}\);/);
+  assert.match(rota, /excluidas: ids\.filter\(\(id\) => !existem\.has\(id\)\)/);
   const aviso = fs.readFileSync(new URL("../../components/evolucao/pendencias-do-aparelho.tsx", import.meta.url), "utf8");
   assert.match(aviso, /a ficha não existe mais no servidor \(foi excluída\)/);
   assert.match(aviso, /l\.sumiu \? <span>\{l\.nome\}<\/span> : <a href=\{l\.href\}>/);
