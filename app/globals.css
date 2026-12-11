@@ -3358,13 +3358,14 @@ button.localAtivoBadge{border:0;background:none;font:inherit;cursor:pointer;text
    - a etiqueta mostra a hora de começar ("7h", "19h") na cor do hospital, e
      a legenda logo acima diz de qual hospital é cada cor;
    - o dia encolhe para 60px: o mês cabe na tela;
-   - os filtros ficam atrás do botão "Filtros", e "Lançar plantão" vem primeiro.
+   - "Adicionar à agenda", "Imprimir", "Importar escala" e os filtros ficam
+     atrás de um botão só, "Opções", ao lado de "Lançar plantão" (ver a barra
+     do calendário no celular, mais abaixo).
    A escala do grupo (faixas M, T, N com as pessoas) continua como era. */
 .etqHora,.escalaFiltrosAbrir{display:none}
 @media(max-width:760px){
   .escalaFiltrosAbrir{display:inline-flex;align-items:center;justify-content:center;gap:6px}
   .escalaFiltros:not(.aberto){display:none}
-  .plantaoBarraAcoes>.primaryClinical{order:-1}
   .plantaoCalendario.pessoal .plantaoGrade{gap:4px}
   .plantaoCalendario.pessoal .plantaoDia{min-height:60px;padding:4px 3px;gap:3px;border-radius:10px}
   .plantaoCalendario.pessoal .plantaoDia>b{font-size:12px;padding-left:2px}
@@ -4497,7 +4498,15 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
      porque é a ação principal da tela e merece o alvo maior. */
   .plantaoBarraAcoes>.folhaModo{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}
   .plantaoBarraAcoes>.folhaModo button{padding:10px 8px}
-  .plantaoBarraAcoes>.primaryClinical{grid-column:1/-1}
+  /* UMA LINHA SÓ (11/12/2026, pedido do dono): "Lançar plantão" e "Opções"
+     lado a lado; as outras ações (agenda, imprimir, importar, avisar,
+     fechamento) aparecem só com "Opções" aberto, duas por linha, e os filtros
+     logo abaixo. Seis colunas para o lançar ficar com dois terços. */
+  .plantaoBarraAcoes{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .plantaoBarraAcoes>*{grid-column:span 3}
+  .plantaoBarraAcoes>.primaryClinical{grid-column:span 4;order:-2}
+  .plantaoBarraAcoes>.escalaFiltrosAbrir{grid-column:span 2;order:-1}
+  .plantaoBarraAcoes:not(.opcoesAbertas)>.outlineClinical:not(.escalaFiltrosAbrir){display:none}
 }
 
 /* --- Linha da escala ----------------------------------------------------
