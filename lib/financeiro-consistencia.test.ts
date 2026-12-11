@@ -128,5 +128,7 @@ test("prazo: até 39 dias normal, 40 a 60 amarelo, mais de 60 vermelho; o pagado
   // O que foi ao grupo não ganha botão: a baixa é do grupo.
   assert.match(painel, /\{podeReceber\(i\)\s*\? <button/);
   const lista = ler("components/financeiro/pessoal/lista.tsx");
-  assert.match(lista, /className=\{`finDias faixa-\$\{faixaDoPrazo\(diasDesdeOServico\(i, hoje\)\)\}/);
+  assert.match(lista, /className=\{`finDias faixa-\$\{faixaDoPrazo\(diasDesdeOServico\(i, hoje\)\)\}\$\{emAtraso\(i, hoje\) \? " atraso" : ""\}`\}/);
+  // A gaveta usa a mesma regra: vencimento passado também fica vermelho.
+  assert.match(painel, /className=\{`finDias faixa-\$\{faixa\}\$\{emAtraso\(i, hoje\) \? " atraso" : ""\}`\}/);
 });

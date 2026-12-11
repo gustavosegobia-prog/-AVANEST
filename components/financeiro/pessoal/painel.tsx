@@ -291,7 +291,8 @@ function GavetaDoPagador({ pagador, resumo, itens, hoje, onFechar, onMudou }: {
                   <li key={i.chave} className="finItem">
                     <span className="finItemData">{dataCurta(i.data)}</span>
                     <span className="finItemQuem"><strong>{s.titulo}</strong><small>{s.detalhe}</small>
-                      <small className={`finDias faixa-${faixa}`}>{realizadoHa(i.data, hoje)}</small></span>
+                      {/* A mesma regra de Recebimentos: vermelho também quando o vencimento informado já passou. */}
+                      <small className={`finDias faixa-${faixa}${emAtraso(i, hoje) ? " atraso" : ""}`}>{realizadoHa(i.data, hoje)}</small></span>
                     <span className="finItemSelos">
                       {podeReceber(i)
                         ? <button type="button" className="outlineClinical compact" disabled={ocupado} onClick={() => void receber([i])}>Recebi</button>
