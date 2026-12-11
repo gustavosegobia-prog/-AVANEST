@@ -3245,6 +3245,13 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* A coluna única do celular não pode crescer além da tela por causa do
    conteúdo mais largo: 1fr tem mínimo automático, e minmax(0,1fr) a prende. */
 
+/* A ESCALA COM O MENU NO TOPO (11/12/2026): Minha escala, as escalas do grupo,
+   Trocas e Modelos numa faixa só, e o calendário com a largura toda — a coluna
+   lateral comia um quarto da tela e cortava o nome dos hospitais no mês. */
+
+/* O DIA NUMA GAVETA AO LADO (11/12/2026): o calendário fica no lugar. Abaixo
+   das janelas (z-index 80), para "Passar plantão" e "Lançar" abrirem por cima. */
+
 /* --- Recepção: agenda do dia, busca e etapas -----------------------------
    Agendar consulta é a ação principal do topo; Novo paciente fica ao lado,
    como complemento. A busca vem logo abaixo, e a agenda do dia depois dos

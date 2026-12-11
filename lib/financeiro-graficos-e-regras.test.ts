@@ -199,7 +199,8 @@ test("anotação pessoal (férias, aniversário, 00000) não é plantão, hospit
   ] as never);
   assert.deepEqual([c.horas, c.lancamentos], [12, 1]);
   const escala = ler("components/plantoes.tsx");
-  assert.match(escala, /É uma anotação pessoal/);
+  // Desde 11/12/2026 a anotação é escolhida pelo tipo: compromisso pessoal ou férias.
+  assert.match(escala, /\["compromisso", "Compromisso pessoal"\], \["ferias", "Férias \/ indisponível"\]/);
   assert.match(escala, /daEscala\.filter\(\(p\) => p\.natureza !== "anotacao"\)/);
 });
 
