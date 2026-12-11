@@ -2159,6 +2159,9 @@ button:disabled{cursor:not-allowed}
      atrás de um botão só, "Opções", ao lado de "Lançar plantão" (ver a barra
      do calendário no celular, mais abaixo).
    A escala do grupo (faixas M, T, N com as pessoas) continua como era. */
+@media(max-width:760px){
+  /* Debaixo do calendário: o respiro vai para baixo. */
+}
 
 /* A LEGENDA das iniciais. Só no telefone: no computador o nome está escrito
    dentro da etiqueta, e repetir a lista ali seria ruído. */
@@ -3226,6 +3229,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
    O resumo encolheu para dar a altura ao calendário: seis números numa faixa
    baixa, com o período (e se há filtro) dito em cima. Plantões, turnos de 12h
    e horas ficam lado a lado — o de 24h é um plantão e dois turnos. */
+/* Plantões e horas: os valores em dinheiro moram no Financeiro (11/12/2026). */
 /* O seletor ocupa a largura do rótulo, e não a dele: sem isto, no iPhone o
    seletor de Hospital passava da própria coluna e a seta dele caía em cima do
    "Todos" do Turno. */
@@ -3237,12 +3241,6 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* A semana: um dia por linha, a data à esquerda e os plantões por extenso. */
 
 /* Os três selos da linha: dimensão, estado, ícone e cor, sempre juntos. */
-/* No tablet, contagem numa linha (plantões e horas) e dinheiro na outra
-   (total, recebido, a receber): com 3 colunas, os 5 cartões deixavam um
-   buraco no fim da segunda linha. */
-@media(max-width:560px){
-  /* O último cartão (A receber) estica quando ficaria sozinho na linha. */
-}
 /* A coluna única do celular não pode crescer além da tela por causa do
    conteúdo mais largo: 1fr tem mínimo automático, e minmax(0,1fr) a prende. */
 
