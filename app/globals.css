@@ -1738,6 +1738,8 @@ button:disabled{cursor:not-allowed}
 .paymentValores b,.paymentSaldo b{display:block;font-size:14px}
 .paymentValores small,.paymentSaldo small{display:block;color:var(--cor-tinta-fraca);font-size:11.5px}
 .paymentSaldo b.green{color:var(--cor-sucesso)}
+/* Sem valor (11/12/2026): pendência de cadastro, em âmbar, nunca "quitado". */
+.paymentSaldo b.amber{color:var(--cor-atencao)}
 .paymentPago{grid-column:span 3;color:var(--cor-tinta-fraca);font-size:13px;text-align:right}
 .paymentRow input,.paymentRow select{height:var(--alt-botao-compacto);border:1px solid var(--cor-borda-forte);border-radius:var(--raio-1);background:var(--cor-superficie);padding:0 var(--esp-3);font:inherit;font-size:13.5px;min-width:0}
 .paymentButton{height:var(--alt-botao-compacto);border:0;border-radius:var(--raio-1);background:var(--cor-marca);color:var(--cor-marca-contraste);font-weight:700;padding:0 var(--esp-4);cursor:pointer;white-space:nowrap}
@@ -9900,6 +9902,16 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .finNumero:first-child,.financeMain .pfKpi:first-child{border-left:0}
 .finNumero:hover,.financeMain .pfKpi:hover{background:var(--cor-superficie-suave);border-color:var(--cor-borda)}
 .finNumero:focus-visible,.financeMain .pfKpi:focus-visible{outline:0;box-shadow:inset 0 0 0 2px var(--cor-marca)!important}
+/* Recebimentos "Pendente" e "Em atraso" não têm mês: o seletor dá lugar a este aviso (11/12/2026). */
+.finTodosOsMeses{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1px solid var(--cor-borda);
+  border-radius:999px;font-size:13.5px;font-weight:650;color:var(--cor-tinta);background:var(--cor-superficie-suave)}
+/* Cinco números (11/12/2026): entrou na conta, recebido pelo trabalho, a receber, previsto e atraso. */
+.finNumeros{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(min-width:681px) and (max-width:1180px){
+  .finNumeros{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .finNumeros .finNumero:nth-child(3n+1){border-left:0}
+  .finNumeros .finNumero:nth-child(n+4){border-top:1px solid var(--cor-borda)}
+}
 .finNumeroRotulo,.financeMain .pfKpiTopo{font-size:13px;font-weight:500;color:var(--cor-tinta-fraca)}
 .finNumero strong,.financeMain .pfKpi strong{font-size:20px;line-height:1.25;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
 .finNumeroMeta,.financeMain .pfKpi small{font-size:12.5px;color:var(--cor-tinta-fraca);line-height:1.35}
@@ -10082,6 +10094,7 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
   .finNumeros,.financeMain .pfKpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .finNumero:nth-child(odd),.financeMain .pfKpi:nth-child(odd){border-left:0}
   .finNumero:nth-child(n+3),.financeMain .pfKpi:nth-child(n+3){border-top:1px solid var(--cor-borda)}
+  .finNumeros .finNumero:last-child:nth-child(odd){grid-column:1/-1}
   .finNumero,.financeMain .pfKpi{padding:12px 14px}
   .finNumero strong,.financeMain .pfKpi strong{font-size:18px}
   .finNumero.previsto .finNumeroRotulo::after{content:""}

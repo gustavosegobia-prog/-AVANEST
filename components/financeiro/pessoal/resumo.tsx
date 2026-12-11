@@ -17,11 +17,17 @@ export type DestinoDoResumo =
   | { tarefa: "recebimentos"; vista?: "aberto" | "atraso" | "recebidos" }
   | { tarefa: "envios"; passo?: "devolvido" };
 
-const INDICADORES: { tipo: TipoDeIndicador; rotulo: string; frase: string; escopo: "mes" | "historico" }[] = [
-  { tipo: "recebido", rotulo: "Recebido", frase: "Dinheiro que já caiu, do trabalho deste mês.", escopo: "mes" },
-  { tipo: "aReceber", rotulo: "A receber", frase: "Trabalho realizado neste mês e ainda não pago.", escopo: "mes" },
-  { tipo: "previsto", rotulo: "Previsto na escala", frase: "Plantões da escala ainda não realizados.", escopo: "mes" },
-  { tipo: "atraso", rotulo: "Em atraso", frase: "Não pago depois do vencimento informado. Sem vencimento não há atraso presumido.", escopo: "historico" },
+/**
+ * Cada número diz no nome o que conta (11/12/2026). "Recebido" sozinho era
+ * lido como "o que caiu este mês" e contava outra coisa (o trabalho do mês);
+ * "A receber" do mês era confundido com o total pendente de todos os meses.
+ */
+const INDICADORES: { tipo: TipoDeIndicador; rotulo: (m: string) => string; frase: string; escopo: "mes" | "historico" | "caixa" }[] = [
+  { tipo: "entrou", rotulo: (m) => `Entrou na conta em ${m}`, frase: "Dinheiro que caiu no mês, pela data do recebimento, de qualquer mês de trabalho. É o que o gráfico de recebimentos mostra.", escopo: "caixa" },
+  { tipo: "recebidoDoTrabalho", rotulo: (m) => `Recebido pelo trabalho de ${m}`, frase: "Do trabalho feito no mês, o que já foi pago, em qualquer data.", escopo: "mes" },
+  { tipo: "aReceber", rotulo: (m) => `A receber da produção de ${m}`, frase: "Trabalho realizado no mês e ainda não pago. O pendente de todos os meses está em Recebimentos.", escopo: "mes" },
+  { tipo: "previsto", rotulo: () => "Previsto na escala", frase: "Plantões da escala ainda não realizados.", escopo: "mes" },
+  { tipo: "atraso", rotulo: () => "Em atraso", frase: "Não pago depois do vencimento informado, de todos os meses. Sem vencimento não há atraso presumido.", escopo: "historico" },
 ];
 
 const MES_CURTO = (mes: string) => nomeDoMes(mes).split(" de ")[0].replace(/^./, (c) => c.toUpperCase());
@@ -37,6 +43,7 @@ export function NumerosDoMes({ itens, mes, hoje, onIr }: {
   const [aberto, setAberto] = useState<TipoDeIndicador | null>(null);
   const numeros = indicadoresPessoais(itens, mes, hoje);
   const atual = INDICADORES.find((k) => k.tipo === aberto);
+  const mesMinusculo = nomeDoMes(mes).split(" de ")[0].toLowerCase();
   return (
     <>
       <section className="finNumeros" aria-label={`Números de ${nomeDoMes(mes)}`}>
@@ -45,23 +52,24 @@ export function NumerosDoMes({ itens, mes, hoje, onIr }: {
           const tom = k.tipo === "atraso" && v.valor > 0 ? " perigo" : k.tipo === "previsto" ? " previsto" : "";
           return (
             <button type="button" key={k.tipo} className={`finNumero${tom}`} onClick={() => setAberto(k.tipo)} title={k.frase}
-              aria-label={`${k.rotulo}: ${mascara(dinheiro(v.valor))}. ${k.frase} Abrir a lista.`}>
-              <span className="finNumeroRotulo">{k.rotulo}</span>
+              aria-label={`${k.rotulo(mesMinusculo)}: ${mascara(dinheiro(v.valor))}. ${k.frase} Abrir a lista.`}>
+              <span className="finNumeroRotulo">{k.rotulo(mesMinusculo)}</span>
               <strong>{mascara(dinheiro(v.valor))}</strong>
               <span className="finNumeroMeta">
-                {k.escopo === "mes" ? MES_CURTO(mes) : "Últimos 24 meses"} · {v.itens.length} {v.itens.length === 1 ? "item" : "itens"}
+                {k.escopo === "caixa" ? "pela data do pagamento" : k.escopo === "mes" ? `trabalho de ${MES_CURTO(mes).toLowerCase()}` : "todos os meses"}
+                {" · "}{v.itens.length} {v.itens.length === 1 ? "item" : "itens"}
               </span>
             </button>
           );
         })}
       </section>
       {aberto && atual && (
-        <ComposicaoPessoal rotulo={atual.rotulo} frase={atual.frase}
+        <ComposicaoPessoal rotulo={atual.rotulo(mesMinusculo)} frase={atual.frase}
           escopo={aberto === "atraso" ? "Últimos 24 meses" : nomeDoMes(mes)}
           numero={numeros[aberto]} hoje={hoje} onFechar={() => setAberto(null)}
           acao={aberto === "atraso" ? ["Abrir Recebimentos", { tarefa: "recebimentos", vista: "atraso" }]
             : aberto === "aReceber" ? ["Registrar recebimento", { tarefa: "recebimentos", vista: "aberto" }]
-              : aberto === "recebido" ? ["Ver recebidos", { tarefa: "recebimentos", vista: "recebidos" }]
+              : aberto === "entrou" ? ["Ver o que entrou", { tarefa: "recebimentos", vista: "recebidos" }]
                 : ["Ver na tabela", { tarefa: "producao" }]}
           onIr={(d) => { setAberto(null); onIr(d); }} />
       )}

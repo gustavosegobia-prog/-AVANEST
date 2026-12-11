@@ -19,18 +19,20 @@ test("os seis indicadores do grupo, nesta ordem, cada um dizendo o recorte", () 
   // do período, saldo a receber, vencidos, repasses pendentes e resultado
   // gerencial — este só com despesas lançadas, e marcado como parcial.
   const ordem = [...tela.matchAll(/\{id:"(\w+)",rotulo:"([^"]+)"/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(ordem, [["faturado", "Faturamento confirmado"], ["recebido", "Recebido no mês"], ["saldo", "Saldo a receber"],
+  // Os nomes dizem a base (11/12/2026): produção pelo mês do serviço, entrada
+  // pela data em que entrou, pendente de todos os meses.
+  assert.deepEqual(ordem, [["faturado", "Produção confirmada"], ["recebido", "Entrou no caixa no mês"], ["saldo", "Pendente de todos os meses"],
     ["vencido", "Vencidos"], ["repasses", "Repasses pendentes"], ["resultado", "Resultado gerencial"]]);
   assert.match(tela, /tom:"parcial"/);
   assert.match(tela, /despesasMes\.length===0\?"lance as despesas do mês para calcular"/);
 });
 
 test("saldo a receber não é saldo disponível; mês e acumulado separados; vencido só com vencimento", () => {
-  assert.match(tela, /meta:`todos os meses · deste mês \$\{valorVisivel\(aReceberDoMes\)\}`/);
+  assert.match(tela, /meta:`da produção de \$\{nomeCurtoDoMes\.toLowerCase\(\)\}: \$\{valorVisivel\(aReceberDoMes\)\}`/);
   assert.match(tela, /Não é saldo disponível em conta\./);
   assert.match(tela, /Sem vencimento não há atraso presumido\./);
   // O recebido do período é pela data em que o dinheiro entrou.
-  assert.match(tela, /meta:`pela data em que entrou · /);
+  assert.match(tela, /meta:`\$\{nomeCurtoDoMes\} · pela data em que entrou · /);
 });
 
 test("Faturado e Situação dos atendimentos contam do mesmo jeito", () => {

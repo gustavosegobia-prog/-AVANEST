@@ -119,9 +119,10 @@ export function diasEmAberto(data: string, hoje: string) {
 }
 
 /**
- * O que falta receber, por hospital: total, quanto passou de 60 dias (a
- * mesma régua de `somarComAtraso` em lib/receitas.ts e do envelhecimento do
- * grupo) e o mais antigo. Do hospital com mais atraso para o com menos.
+ * O que falta receber, por hospital: total, quanto passou de 60 dias desde o
+ * serviço (a régua do ENVELHECIMENTO do grupo, que mede idade, e não atraso:
+ * atraso é vencimento passado, ver `somarComAtraso` em lib/receitas.ts) e o
+ * mais antigo. Do hospital com mais valor envelhecido para o com menos.
  */
 export function pendenciasPorHospital(pendencias: ReadonlyArray<Pendencia>, hoje: string, tolerancia = 60) {
   const mapa = new Map<string, { hospital: string; total: number; atrasado: number; plantoes: number; producao: number; maisAntigo: string }>();

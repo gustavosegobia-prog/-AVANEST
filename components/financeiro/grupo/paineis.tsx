@@ -245,6 +245,12 @@ export type LinhaDaProducao = {
   chave: string; fonte: "avaliacao" | "anestesia" | "lancamento_medico" | "lancamento_grupo";
   medicoId: string | null; hospital: string; data: string; titulo: string; detalhe: string;
   valor: number; recebido: number;
+  /**
+   * Enviado pelo médico e ainda não conferido pelo grupo (envio_status
+   * "enviado"). A mesma regra da Visão geral (lib/receitas.ts, provisoria):
+   * aparece na lista, marcado, e não soma na produção confirmada (11/12/2026).
+   */
+  provisoria?: boolean;
 };
 
 const ROTULO_DA_FONTE: Record<LinhaDaProducao["fonte"], string> = {
@@ -274,9 +280,9 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
     const sb = createClient();
     const de = `${mes}-01`, ate = ultimoDiaDoMes(mes);
     void Promise.all([
-      sb.from("producao_do_dia").select("id,perfil_id,data,paciente,procedimento,convenio,valor,situacao,local_id,grupo_recebido_em")
+      sb.from("producao_do_dia").select("id,perfil_id,data,paciente,procedimento,convenio,valor,situacao,local_id,grupo_recebido_em,envio_status")
         .not("enviado_em", "is", null).gte("data", de).lte("data", ate).limit(5000),
-      sb.from("lancamentos_pessoais").select("id,perfil_id,tipo,data,descricao,convenio,valor,local_id,local_texto,situacao,grupo_recebido_em")
+      sb.from("lancamentos_pessoais").select("id,perfil_id,tipo,data,descricao,convenio,valor,local_id,local_texto,situacao,grupo_recebido_em,envio_status")
         .not("enviado_em", "is", null).neq("situacao", "cancelado").gte("data", de).lte("data", ate),
       sb.from("lancamentos_do_grupo").select("id,medico_id,tipo,data,descricao,convenio,valor,local_id,local_texto,situacao")
         .neq("situacao", "cancelado").gte("data", de).lte("data", ate),
@@ -288,11 +294,13 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
           chave: `producao:${x.id}`, fonte: "anestesia" as const, medicoId: String(x.perfil_id), hospital: hosp(x), data: String(x.data),
           titulo: String(x.paciente ?? "Anestesia"), detalhe: [x.procedimento, x.convenio].filter(Boolean).join(" · "),
           valor: n(x.valor), recebido: x.grupo_recebido_em || x.situacao === "recebido" ? n(x.valor) : 0,
+          provisoria: x.envio_status === "enviado",
         })),
         ...((l.data ?? []) as Record<string, unknown>[]).map((x) => ({
           chave: `pessoal:${x.id}`, fonte: "lancamento_medico" as const, medicoId: String(x.perfil_id), hospital: hosp(x), data: String(x.data),
           titulo: ROTULO_DO_TIPO[String(x.tipo)] ?? String(x.tipo), detalhe: [x.descricao, x.convenio].filter(Boolean).join(" · "),
           valor: n(x.valor), recebido: x.grupo_recebido_em ? n(x.valor) : 0,
+          provisoria: x.envio_status === "enviado",
         })),
         ...((g.data ?? []) as Record<string, unknown>[]).map((x) => ({
           chave: `grupo:${x.id}`, fonte: "lancamento_grupo" as const, medicoId: (x.medico_id as string) ?? null, hospital: hosp(x), data: String(x.data),
@@ -324,8 +332,13 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
     // eslint-disable-next-line react-hooks/exhaustive-deps -- medico depende só de nomeDoMedico
   }, [linhas, agrupar, nomeDoMedico]);
 
+  // A produção CONFIRMADA soma; a que aguarda conferência fica à parte, com
+  // o mesmo nome em toda a tela (11/12/2026). Antes a coluna "Faturado" somava
+  // as duas, e os R$ 2.000 "provisórios" da Visão geral apareciam aqui como faturados.
   const totais = (ls: LinhaDaProducao[]) => ({
-    valor: ls.reduce((s, l) => s + l.valor, 0), recebido: ls.reduce((s, l) => s + l.recebido, 0),
+    valor: ls.filter((l) => !l.provisoria).reduce((s, l) => s + l.valor, 0),
+    recebido: ls.filter((l) => !l.provisoria).reduce((s, l) => s + l.recebido, 0),
+    aguarda: ls.filter((l) => l.provisoria).reduce((s, l) => s + l.valor, 0),
   });
   const porFonte = (ls: LinhaDaProducao[]) => (Object.keys(ROTULO_DA_FONTE) as LinhaDaProducao["fonte"][])
     .map((f) => [f, ls.filter((l) => l.fonte === f).length] as const).filter(([, q]) => q > 0);
@@ -335,9 +348,9 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
     <section className="clinicalPanel finLista" aria-labelledby="fin-prod-grupo">
       <div className="panelTitle">
         <strong id="fin-prod-grupo">Produção por médico e hospital</strong>
-        <span className="finFilaTotal">{linhas.length} itens · {mascara(dinheiro(geral.valor))}</span>
+        <span className="finFilaTotal">{linhas.length} itens · {mascara(dinheiro(geral.valor))} confirmados{geral.aguarda > 0 ? ` · + ${mascara(dinheiro(geral.aguarda))} aguardando conferência` : ""}</span>
       </div>
-      <p className="finNotaPainel">Avaliações do grupo, produção enviada pelos médicos e lançamentos do grupo. Cada item conta uma vez.</p>
+      <p className="finNotaPainel">Avaliações do grupo, produção enviada pelos médicos e lançamentos do grupo. Cada item conta uma vez. O que aguarda conferência aparece marcado e só soma depois de aprovado.</p>
       <div className="finListaTopo">
         <AlternarAgrupamento valor={agrupar} onMudar={setAgrupar} />
         <div className="finFontes">{porFonte(linhas).map(([f, q]) => <span key={f} className="finFonte">{ROTULO_DA_FONTE[f]} <b>{q}</b></span>)}</div>
@@ -348,7 +361,7 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
         <div className="finHosp" role="table" aria-label="Produção por médico e hospital">
           <div className="finHospCab" role="row">
             <span role="columnheader">{agrupar === "medico" ? "Médico → hospital" : "Hospital → médico"}</span>
-            <span role="columnheader" className="num">Faturado</span>
+            <span role="columnheader" className="num">Produção confirmada</span>
             <span role="columnheader" className="num">Recebido pelo grupo</span>
             <span role="columnheader" className="num">A receber</span>
             <span aria-hidden="true" />
@@ -359,8 +372,8 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
               <Fragment key={g.nome}>
                 <div role="row" className="finHospLinha finGrupoTopo">
                   <span role="cell" className="finHospNome"><strong>{g.nome}</strong>
-                    <small>{g.partes.length} {agrupar === "medico" ? (g.partes.length === 1 ? "hospital" : "hospitais") : (g.partes.length === 1 ? "médico" : "médicos")}</small></span>
-                  <span role="cell" className="num" data-rotulo="Faturado">{mascara(dinheiro(t.valor))}</span>
+                    <small>{g.partes.length} {agrupar === "medico" ? (g.partes.length === 1 ? "hospital" : "hospitais") : (g.partes.length === 1 ? "médico" : "médicos")}{t.aguarda > 0 ? ` · + ${mascara(dinheiro(t.aguarda))} aguardando conferência` : ""}</small></span>
+                  <span role="cell" className="num" data-rotulo="Produção confirmada">{t.valor ? mascara(dinheiro(t.valor)) : "—"}</span>
                   <span role="cell" className="num" data-rotulo="Recebido pelo grupo">{t.recebido ? mascara(dinheiro(t.recebido)) : "—"}</span>
                   <span role="cell" className="num" data-rotulo="A receber">{t.valor - t.recebido > 0 ? mascara(dinheiro(t.valor - t.recebido)) : "—"}</span>
                   <span aria-hidden="true" />
@@ -374,8 +387,8 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
                       <button type="button" role="row" className={`finHospLinha finSubLinha${estaAberto ? " aberta" : ""}`} aria-expanded={estaAberto}
                         onClick={() => setAberto(estaAberto ? null : chave)}>
                         <span role="cell" className="finHospNome"><strong>{p.nome}</strong>
-                          <small>{porFonte(p.linhas).map(([f, q]) => `${q} ${ROTULO_DA_FONTE[f].toLowerCase()}`).join(" · ")}</small></span>
-                        <span role="cell" className="num" data-rotulo="Faturado">{mascara(dinheiro(tp.valor))}</span>
+                          <small>{porFonte(p.linhas).map(([f, q]) => `${q} ${ROTULO_DA_FONTE[f].toLowerCase()}`).join(" · ")}{tp.aguarda > 0 ? ` · + ${mascara(dinheiro(tp.aguarda))} aguardando conferência` : ""}</small></span>
+                        <span role="cell" className="num" data-rotulo="Produção confirmada">{tp.valor ? mascara(dinheiro(tp.valor)) : "—"}</span>
                         <span role="cell" className="num" data-rotulo="Recebido pelo grupo">{tp.recebido ? mascara(dinheiro(tp.recebido)) : "—"}</span>
                         <span role="cell" className="num" data-rotulo="A receber">{tp.valor - tp.recebido > 0 ? mascara(dinheiro(tp.valor - tp.recebido)) : "—"}</span>
                         <span role="cell" className="finHospSeta" aria-hidden="true"><Icone nome="seta" tamanho={16} className={estaAberto ? "aberta" : undefined} /></span>
@@ -387,8 +400,14 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
                               <li key={l.chave} className="finItem">
                                 <span className="finItemData">{dataCurta(l.data)}</span>
                                 <span className="finItemQuem"><strong>{l.titulo}</strong><small>{[l.detalhe, ROTULO_DA_FONTE[l.fonte]].filter(Boolean).join(" · ")}</small></span>
-                                <span className="finItemSelos"><span className={`finSelo finSelo-fin-${l.recebido >= l.valor && l.valor > 0 ? "recebido" : "a_receber"}`}>
-                                  {l.recebido >= l.valor && l.valor > 0 ? "Recebido pelo grupo" : "A receber"}</span></span>
+                                <span className="finItemSelos">
+                                  {l.provisoria
+                                    ? <span className="finSelo finSelo-fin-previsto">Aguardando conferência</span>
+                                    : l.valor <= 0
+                                      ? <span className="finSelo finSelo-semvalor">Sem valor</span>
+                                      : <span className={`finSelo finSelo-fin-${l.recebido >= l.valor ? "recebido" : "a_receber"}`}>
+                                        {l.recebido >= l.valor ? "Recebido pelo grupo" : "A receber"}</span>}
+                                </span>
                                 <span className="finItemValor num">{l.valor > 0 ? mascara(dinheiro(l.valor)) : "Sem valor configurado"}</span>
                               </li>
                             ))}

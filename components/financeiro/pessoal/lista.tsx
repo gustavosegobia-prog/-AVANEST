@@ -6,6 +6,7 @@ import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { Dialogo } from "@/components/financeiro/dialogo";
 import { DetalheDoItem } from "@/components/financeiro/pessoal/detalhe";
+import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 import {
   ROTULO_DO_PASSO, ROTULO_FINANCEIRO, emAtraso, filtrarItens, passoDoEnvio, podeEmitirNota, podeReceber,
   porHospital, realizadoHa, saldoDe, saiDoGrupo, somar, temAcao, vaiAoGrupo,
@@ -212,8 +213,10 @@ export type FiltroInicial = { situacao?: SituacaoFinanceira | "sem_valor" | ""; 
  * Minha produção e Recebimentos: a mesma lista por hospital, com caixas de
  * seleção. A barra de ações só aparece depois de escolher.
  */
-export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, institutionId, onMudou, onIrEnvios, filtroInicial, titulo }: {
+export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, institutionId, onMudou, onIrEnvios, filtroInicial, titulo, onVista }: {
   modo: ModoDaLista;
+  /** Recebimentos avisa o que mostra: o mês do alto só vale para "Entrou na conta". */
+  onVista?: (vista: "aberto" | "atraso" | "recebidos") => void;
   /** O título da tabela, no alto do painel. */
   titulo?: string;
   itens: ItemPessoal[];
@@ -233,6 +236,7 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
   const [situacao, setSituacao] = useState<SituacaoFinanceira | "sem_valor" | "">(filtroInicial?.situacao ?? "");
   const [envio, setEnvio] = useState<PassoDoEnvio | "">("");
   const [vista, setVista] = useState<"aberto" | "atraso" | "recebidos">(filtroInicial?.vista ?? "aberto");
+  const mesCurto = nomeDoMes(mes).split(" de ")[0];
   const [maisFiltros, setMaisFiltros] = useState(false);
   // O lançamento escolhido pelo menu "⋯": a janela age só nele, sem mexer na seleção.
   const [unico, setUnico] = useState<ItemPessoal | null>(null);
@@ -245,9 +249,12 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
   const [ocupado, setOcupado] = useState(false);
 
   // O recorte da tela: Minha produção é o mês; Recebimentos olha o histórico.
+  // "Entrou na conta" é pela DATA DO PAGAMENTO (11/12/2026), a mesma base do
+  // número da Visão geral e do gráfico: antes era o trabalho do mês, e o mesmo
+  // nome mostrava valores diferentes em cada tela.
   const base = useMemo(() => {
     if (modo === "producao") return itens.filter((i) => i.data.startsWith(mes));
-    if (vista === "recebidos") return itens.filter((i) => i.data.startsWith(mes) && i.recebido > 0);
+    if (vista === "recebidos") return itens.filter((i) => i.recebido > 0 && Boolean(i.recebidoEm?.startsWith(mes)));
     return itens.filter((i) => (i.situacao === "a_receber" || i.situacao === "parcial") && saldoDe(i) > 0
       && (vista === "aberto" || emAtraso(i, hoje)));
   }, [modo, itens, mes, vista, hoje]);
@@ -308,9 +315,9 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
       { rotulo: "Recebido", valor: (l) => l.recebido },
     ]
     : vista === "recebidos"
-      ? [{ rotulo: "Recebido no mês", valor: (l) => l.recebido }]
+      ? [{ rotulo: `Entrou na conta em ${mesCurto}`, valor: (l) => l.recebido }]
       : [
-        { rotulo: "A receber", valor: (l) => l.aReceber },
+        { rotulo: "Pendente", valor: (l) => l.aReceber },
         { rotulo: "Em atraso", valor: (l) => l.atrasado, classe: "finVermelho" },
       ];
 
@@ -338,8 +345,8 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
       <div className="finListaTopo">
         {modo === "recebimentos" ? (
           <div className="finSegmento" role="group" aria-label="O que mostrar">
-            {([["aberto", "A receber"], ["atraso", "Em atraso"], ["recebidos", "Recebidos no mês"]] as const).map(([id, rotulo]) => (
-              <button key={id} type="button" aria-pressed={vista === id} onClick={() => { setVista(id); setMarcados(new Set()); }}>{rotulo}</button>
+            {([["aberto", "Pendente — todos os meses"], ["atraso", "Em atraso"], ["recebidos", `Entrou na conta em ${mesCurto}`]] as const).map(([id, rotulo]) => (
+              <button key={id} type="button" aria-pressed={vista === id} onClick={() => { setVista(id); setMarcados(new Set()); onVista?.(id); }}>{rotulo}</button>
             ))}
           </div>
         ) : (
@@ -366,7 +373,10 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
             </button>
           </>}
         </div>
-        <span className="finListaTotal" aria-live="polite">{visiveis.length} {visiveis.length === 1 ? "item" : "itens"} · {mascara(dinheiro(totalVisivel))}</span>
+        <span className="finListaTotal" aria-live="polite">
+          {modo === "recebimentos" && vista === "aberto" ? "Total pendente de todos os meses: " : modo === "recebimentos" && vista === "atraso" ? "Em atraso, todos os meses: " : ""}
+          {visiveis.length} {visiveis.length === 1 ? "item" : "itens"} · {mascara(dinheiro(totalVisivel))}
+        </span>
       </div>
       {modo === "producao" && maisFiltros && (
         <div className="finListaFiltros finMaisFiltros">
@@ -388,7 +398,7 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
       <TabelaPorHospital linhas={linhas} colunas={colunas} aberto={aberto}
         onAlternar={(h) => setAberto((a) => (a === h ? null : h))}
         vazio={modo === "producao" ? "Nada neste mês com esses filtros. Os plantões entram pela Escala; o resto, por + Novo lançamento."
-          : vista === "recebidos" ? "Nenhum recebimento registrado neste mês." : vista === "atraso" ? "Nada em atraso." : "Nada a receber nos últimos 24 meses."}
+          : vista === "recebidos" ? `Nenhum dinheiro entrou na conta em ${mesCurto}, pela data registrada.` : vista === "atraso" ? "Nada em atraso." : "Nada pendente nos últimos 24 meses."}
         conteudo={(l) => {
           const acionaveis = l.itens.filter(temAcao);
           const plantoesDaFolha = l.itens.filter((i) => i.origem === "plantao" && i.situacao !== "previsto" && i.valor > 0);

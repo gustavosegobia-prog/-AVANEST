@@ -1159,6 +1159,7 @@ button:disabled{cursor:not-allowed}
    Financeiro: recebimentos alinhados e acao so quando valida
    ========================================================================== */
 /* Dinheiro alinhado a direita e em fonte tabular: a coluna vira comparavel. */
+/* Sem valor (11/12/2026): pendência de cadastro, em âmbar, nunca "quitado". */
 /* A coluna do excluir so existe para quem administra: sem a classe a linha
    continua com as sete colunas de antes, sem sobra nem vao no fim. */
 /* Discreto de proposito. E acao rara e sem volta: nao disputa atencao com o
@@ -4781,7 +4782,6 @@ html[data-aparencia=azul]:has(.temaApp):not(:has(.clinicalShell)) body{
 /* As listas: topo com filtros, tabela por hospital, itens. */
 
 /* Selos: a situação do dinheiro e o passo do envio, nunca a mesma etiqueta. */
-.finSelo-fin-previsto{background:color-mix(in srgb,var(--cor-tinta-fraca) 12%,transparent);color:var(--cor-tinta-fraca)}
 .finSelo-fin-a_receber{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
 .finSelo-fin-parcial{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
 .finSelo-fin-recebido{background:var(--cor-sucesso-suave);color:var(--cor-sucesso)}
@@ -4829,6 +4829,8 @@ html[data-aparencia=azul]:has(.temaApp):not(:has(.clinicalShell)) body{
 /* Painéis: bordas finas, sem sombra. */
 
 /* A linha dos números: quatro valores lado a lado, uma borda só. */
+/* Recebimentos "Pendente" e "Em atraso" não têm mês: o seletor dá lugar a este aviso (11/12/2026). */
+/* Cinco números (11/12/2026): entrou na conta, recebido pelo trabalho, a receber, previsto e atraso. */
 
 /* A barra de filtros, numa linha acima da tabela. */
 

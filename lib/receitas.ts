@@ -307,25 +307,21 @@ export type SomaComAtraso = Soma & {
 /**
  * A mesma soma, com o "a receber" partido em no prazo e ATRASADO.
  *
- * Um valor a receber não diz nada sozinho: o plantão do mês passado que ainda
- * não caiu é normal, e o de abril que ainda não caiu é um telefonema a dar.
- * Somados no mesmo número, os dois desaparecem um no outro — e o segundo é
- * justamente o que precisa aparecer.
- *
- * SESSENTA DIAS é o corte, e não é um número novo: é a mesma faixa que o
- * envelhecimento do Financeiro do grupo já usa (até 30, até 60, até 90, acima
- * de 90). Duas réguas diferentes para a mesma pergunta fariam a tela pessoal e
- * a do serviço discordarem sobre o mesmo atraso.
+ * UMA REGRA SÓ PARA ATRASO (11/12/2026): atrasado é o que tem VENCIMENTO
+ * informado e ele passou — a mesma regra do Resumo do Meu financeiro e do
+ * "Vencidos" do grupo (lib/meu-financeiro-itens.ts, emAtraso). Antes este
+ * gráfico usava "mais de 60 dias desde o serviço" e marcava setembro e outubro
+ * em vermelho enquanto o painel, ao lado, dizia "nada em atraso". Sem
+ * vencimento não há prazo a presumir: o valor fica em "a receber", e a idade
+ * aparece no envelhecimento (até 30, 60, 90 dias), que é outra pergunta.
  */
-export function somarComAtraso(
-  receitas: Receita[], hoje: string, diasDeTolerancia = 60,
-): SomaComAtraso {
+export function somarComAtraso(receitas: Receita[], hoje: string): SomaComAtraso {
   const base = somar(receitas);
   let atrasado = 0;
   for (const receita of receitas) {
     const saldo = Math.max(0, receita.valor - receita.recebido);
     if (saldo <= 0) continue;
-    if (idadeDaReceita(receita, hoje) > diasDeTolerancia) atrasado += saldo;
+    if (receita.vencimento && receita.vencimento.slice(0, 10) < hoje) atrasado += saldo;
   }
   return { ...base, atrasado, noPrazo: Math.max(0, base.aReceber - atrasado) };
 }

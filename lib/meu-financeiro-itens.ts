@@ -246,14 +246,24 @@ export function emAtraso(i: ItemPessoal, hoje: string) {
 /** A receber sem vencimento informado: o tempo corre, mas não é atraso. */
 export const semVencimento = (i: ItemPessoal) => emAberto(i) && !i.vencimento;
 
-export type TipoDeIndicador = "recebido" | "aReceber" | "previsto" | "atraso";
+/**
+ * AS DUAS PERGUNTAS DO "RECEBIDO" (11/12/2026). "Recebido" sozinho mostrava
+ * R$ 0 enquanto o gráfico, logo abaixo, mostrava R$ 36.800 no mesmo mês: um
+ * contava o dinheiro DO TRABALHO de dezembro, o outro o dinheiro que CAIU em
+ * dezembro. Agora são dois números, cada um com o nome do que conta:
+ *   entrou             — caiu na conta no mês (data do recebimento), de
+ *                        qualquer mês de trabalho; é o que o gráfico mostra;
+ *   recebidoDoTrabalho — do trabalho feito no mês, quanto já foi pago.
+ */
+export type TipoDeIndicador = "entrou" | "recebidoDoTrabalho" | "aReceber" | "previsto" | "atraso";
 export type ValorComItens = { valor: number; itens: ItemPessoal[]; parte: (i: ItemPessoal) => number };
 
 /**
- * Os quatro números do Resumo, cada um com os itens que o compõem.
- * Recebido, A receber e Previsto são do mês de referência; Em atraso olha
- * todo o histórico carregado (os últimos 24 meses), porque o atraso de março
- * continua sendo cobrança em dezembro.
+ * Os números do Resumo, cada um com os itens que o compõem. Entrou na conta
+ * é pela data do recebimento; Recebido pelo trabalho, A receber e Previsto
+ * são do trabalho do mês; Em atraso olha todo o histórico carregado (os
+ * últimos 24 meses), porque o atraso de março continua sendo cobrança em
+ * dezembro.
  */
 export function indicadoresPessoais(itens: ReadonlyArray<ItemPessoal>, mes: string, hoje: string): Record<TipoDeIndicador, ValorComItens> {
   const doMes = itens.filter((i) => i.data.startsWith(mes));
@@ -263,7 +273,8 @@ export function indicadoresPessoais(itens: ReadonlyArray<ItemPessoal>, mes: stri
     parte,
   });
   return {
-    recebido: montar(doMes.filter((i) => i.recebido > 0), (i) => i.recebido),
+    entrou: montar(itens.filter((i) => i.recebido > 0 && Boolean(i.recebidoEm?.startsWith(mes))), (i) => i.recebido),
+    recebidoDoTrabalho: montar(doMes.filter((i) => i.recebido > 0), (i) => i.recebido),
     aReceber: montar(doMes.filter(emAberto), saldoDe),
     previsto: montar(doMes.filter((i) => i.situacao === "previsto"), (i) => i.valor),
     atraso: montar(itens.filter((i) => emAtraso(i, hoje)), saldoDe),

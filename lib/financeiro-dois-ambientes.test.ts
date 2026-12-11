@@ -211,10 +211,14 @@ test("cada indicador do Resumo é exatamente a soma da lista que ele abre", asyn
   ].filter((i): i is NonNullable<typeof i> => i !== null);
   assert.equal(itens.length, 8, "o cancelado não entra");
   const k = m.indicadoresPessoais(itens, "2026-12", "2026-12-10");
-  for (const t of ["recebido", "aReceber", "previsto", "atraso"] as const) {
+  for (const t of ["entrou", "recebidoDoTrabalho", "aReceber", "previsto", "atraso"] as const) {
     assert.equal(k[t].valor, k[t].itens.reduce((s, i) => s + k[t].parte(i), 0), `${t} não fecha com a lista`);
   }
-  assert.deepEqual([k.recebido.valor, k.aReceber.valor, k.previsto.valor, k.atraso.valor], [1880, 2020, 1800, 900]);
+  assert.deepEqual([k.recebidoDoTrabalho.valor, k.aReceber.valor, k.previsto.valor, k.atraso.valor], [1880, 2020, 1800, 900]);
+  // "Entrou na conta" é pela DATA do recebimento (11/12/2026): só a anestesia
+  // repassada em 08/12 tem data; o plantão pago sem data não é posto num mês.
+  assert.equal(k.entrou.valor, 480);
+  assert.deepEqual(k.entrou.itens.map((i) => i.id), ["a2"]);
   // O atraso olha o histórico, mas só com VENCIMENTO passado (10/12/2026): o
   // sobreaviso vencido em novembro é atraso; o plantão de setembro, sem
   // vencimento informado, não é presumido atrasado — mostra o tempo decorrido.

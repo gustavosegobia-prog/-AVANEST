@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
+import { nomeDoLocal, nomesSemRepeticao, type LocalDisponivel } from "@/lib/local-ativo";
 import { ProducaoDoDia, ProducaoDoMes, type Producao } from "@/components/producao-do-dia";
 import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
 import { Icone, type NomeDoIcone } from "@/components/icone";
@@ -1094,6 +1094,8 @@ export function Plantoes({
 
   const nomePorId = useMemo(() => new Map(colegas.map((c) => [c.id, c.nome])), [colegas]);
   const localPorId = useMemo(() => new Map(locais.map((l) => [l.id, nomeDoLocal(l)])), [locais]);
+  // Para escolher numa lista: dois cadastros com o mesmo nome ganham a razão social (lib/local-ativo.ts).
+  const nomeNaLista = useMemo(() => nomesSemRepeticao(locais), [locais]);
   /**
    * O timbre de um local: nome e logo, do jeito que o papel precisa.
    *
@@ -2764,7 +2766,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
               // perderia o "Escala do grupo" que diz o que é.
               { rotulo: "Escala do grupo", icone: "grupo", fixo: true, itens: [
                 ...locaisDaColuna.map((l) =>
-                  [`grupo:${l.id}`, `${nomeDoLocal(l)}${l.oculto ? " 🔒" : ""}`] as [string, string]),
+                  [`grupo:${l.id}`, `${nomeNaLista.get(l.id) ?? nomeDoLocal(l)}${l.oculto ? " 🔒" : ""}`] as [string, string]),
                 ...(ehAdmin && onNovoLocal ? [["novoLocal", "+ Nova escala"] as [string, string]] : []),
               ] },
               { rotulo: "Equipe", icone: "troca", itens: [["trocas", "Trocas", trocasParaMim]] },
@@ -2956,7 +2958,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                   <select value={filtros.local} onChange={(e) => setFiltros({ ...filtros, local: e.target.value })}>
                     <option value="todos">Todos</option>
                     {locaisDaMinhaEscala.map((id) => (
-                      <option key={id} value={id}>{id === "sem" ? "Sem hospital / fora do grupo" : localPorId.get(id) ?? "Hospital"}</option>
+                      <option key={id} value={id}>{id === "sem" ? "Sem hospital / fora do grupo" : nomeNaLista.get(id) ?? localPorId.get(id) ?? "Hospital"}</option>
                     ))}
                   </select>
                 </label>
@@ -4058,7 +4060,7 @@ function ModelosPainel({
         <label className="clinicalField"><span>Local</span>
           <select value={form.local_id} onChange={(e) => setForm({ ...form, local_id: e.target.value })}>
             <option value="">Sem local</option>
-            {locais.map((l) => <option key={l.id} value={l.id}>{nomeDoLocal(l)}</option>)}
+            {(() => { const nomes = nomesSemRepeticao(locais); return locais.map((l) => <option key={l.id} value={l.id}>{nomes.get(l.id) ?? nomeDoLocal(l)}</option>); })()}
           </select>
           {/* Lista de locais vazia é um beco: a pessoa abre o campo, não acha
               nada e não tem como adivinhar que o cadastro fica em outra tela. */}
@@ -4354,7 +4356,7 @@ function LancarPlantao({
                           de sábado, o mutirão. Dizer onde é sempre melhor do
                           que não dizer nada. */}
                       <option value="">Outro lugar — escrever</option>
-                      {locais.map((l) => <option key={l.id} value={l.id}>{nomeDoLocal(l)}</option>)}
+                      {(() => { const nomes = nomesSemRepeticao(locais); return locais.map((l) => <option key={l.id} value={l.id}>{nomes.get(l.id) ?? nomeDoLocal(l)}</option>); })()}
                     </select>
                   </label>
                   {!form.local_id && (
