@@ -43,7 +43,18 @@ test("aparência: o painel põe as abas no quadro azul e a escolha fica no menu 
   const css = ler("app/globals.css");
   // O quadro: fundo da tela de entrada, margem clara em volta; cores escuras dentro desde a primeira pintura.
   assert.match(css, /html\[data-aparencia=azul\] \.quadroDoPainel\{margin:14px[^}]*linear-gradient\(160deg,#0a2238 0%,#071a2b 58%,#06131f 100%\)\}/);
-  assert.equal((css.match(/\.clinicalDark,html\[data-tema=escuro\]:has\(\.temaApp\),html\[data-aparencia=azul\] \.quadroDoPainel\{/g) ?? []).length, 2);
+  assert.equal((css.match(/\.clinicalDark,html\[data-tema=escuro\]:has\(\.temaApp\),html\[data-aparencia=azul\] \.quadroDoPainel,/g) ?? []).length, 2);
   // A escolha do Financeiro, dentro do quadro, não ganha um segundo fundo.
   assert.match(css, /html\[data-aparencia=azul\] \.quadroDoPainel \.finEntradaPalco\{background:none/);
+});
+
+test("aparência: as telas fora das abas (ficha, mapa, crises) também ficam azuis", () => {
+  const css = ler("app/globals.css");
+  // As mesmas variáveis do escuro, nas duas definições, para toda tela do sistema fora do painel.
+  assert.equal((css.match(/html\[data-aparencia=azul\] \.quadroDoPainel,html\[data-aparencia=azul\]:has\(\.temaApp\):not\(:has\(\.clinicalShell\)\)\{/g) ?? []).length, 2);
+  // E o fundo da tela de entrada cobrindo a página.
+  assert.match(css, /html\[data-aparencia=azul\]:has\(\.temaApp\):not\(:has\(\.clinicalShell\)\) body\{\s*background-image:radial-gradient/);
+  // A ficha anestésica e a entrada dela são telas do sistema (.temaApp).
+  assert.match(ler("components/evolucao/folha-anestesica.tsx"), /className="evoFolha temaApp"/);
+  assert.match(ler("app/evolucao/inicio-das-folhas.tsx"), /className="evoInicio fcFundo temaApp"/);
 });

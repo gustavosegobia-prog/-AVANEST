@@ -58,7 +58,10 @@ test("entrada com dois cartões, UM seletor de ambiente no cabeçalho, e nunca p
   assert.match(painel, /useEffect\(\(\) => \{ if \(view !== "financeiro"\) setAmbiente\(null\); \}, \[view\]\);/);
   assert.match(painel, /setPedidoDoFinanceiro\(\{ tarefa: "minhaproducao", token: Date\.now\(\) \}\);\s*setAmbiente\("meu"\);/);
   const entrada = ler("components/financeiro/entrada.tsx");
-  assert.match(entrada, /<strong>Meu financeiro<\/strong>/);
+  // "Financeiro do Dr. tal" no lugar de "Meu financeiro" (10/12/2026).
+  assert.match(entrada, /<strong>\{tituloDoFinanceiroPessoal\(nomeDaPessoa\)\}<\/strong>/);
+  assert.match(painel, /<EntradaDoFinanceiro nomeDoGrupo=\{nomeDoGrupo\} nomeDaPessoa=\{perfil\.nome\}/);
+  assert.match(painel, /<FinanceiroPessoal [^>]*titulo=\{tituloDoFinanceiroPessoal\(perfil\.nome\)\}/);
   assert.match(entrada, /Controle seus plantões, procedimentos e recebimentos\./);
   assert.match(entrada, /<strong>Financeiro do grupo — \{curto\}<\/strong>/);
   assert.match(entrada, /Acompanhe a produção da equipe, cobranças e repasses\./);
@@ -285,4 +288,15 @@ test("redesenho: mês fácil de trocar, nomes simples e o dinheiro não recebido
   assert.match(meu, /"Registrar recebimento"/);
   // O <dialog> e a gaveta não usam <footer>: a regra global é o rodapé preto do site.
   for (const c of ["components/financeiro/dialogo.tsx", "components/financeiro/pessoal/resumo.tsx"]) assert.doesNotMatch(ler(c), /<footer/);
+});
+
+test("o financeiro pessoal leva o nome da pessoa, com o tratamento do cadastro", async () => {
+  const { tituloDoFinanceiroPessoal } = await import("./titulo-do-financeiro.ts");
+  assert.equal(tituloDoFinanceiroPessoal("Dr. GUSTAVO SEGOBIA"), "Financeiro do Dr. Gustavo");
+  assert.equal(tituloDoFinanceiroPessoal("Dra. ana exemplo"), "Financeiro da Dra. Ana");
+  assert.equal(tituloDoFinanceiroPessoal("DR ÉRICO MODELO"), "Financeiro do Dr. Érico");
+  assert.equal(tituloDoFinanceiroPessoal("Maria Exemplo"), "Financeiro de Maria");
+  assert.equal(tituloDoFinanceiroPessoal("  "), "Meu financeiro");
+  assert.equal(tituloDoFinanceiroPessoal(null), "Meu financeiro");
+  assert.equal(tituloDoFinanceiroPessoal("Dr."), "Meu financeiro");
 });

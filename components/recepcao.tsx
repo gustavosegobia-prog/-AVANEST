@@ -539,7 +539,7 @@ export function RecepcaoView({
           para trabalhar no balcão. */}
       <PainelRecolhivel chave="recepcao-totais-mes" abrePadrao={false}
         titulo={`Totais de ${new Date(`${mesDoDia}-15T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}
-        legenda="todas as consultas do mês, de todos os médicos">
+       >
         <div className="metricGrid recTotais">
           {([
             ["Marcadas", totais.marcadas], ["Compareceram", totais.compareceram], ["Faltas", totais.faltas],

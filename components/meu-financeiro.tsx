@@ -812,7 +812,7 @@ export function MeuFinanceiro({
       </section>
 
       {faltando.length > 0 && <PainelRecolhivel chave="meu-recorrentes" abrePadrao
-        titulo="Suas contas que se repetem e ainda não foram lançadas" legenda="o sistema lembra; quem lança é você">
+        titulo="Suas contas que se repetem e ainda não foram lançadas">
         {faltando.map((d) => <div className="financeSetupRow" key={d.id}>
           <span><strong>{d.descricao}</strong><small>{NOME_DA_CATEGORIA.get(d.categoria as never) ?? "Outra"} · último valor {dinheiro(Number(d.valor))} em {dataBR(d.data)}</small></span>
           <button className="outlineClinical" disabled={salvando === "nova"}
@@ -825,7 +825,7 @@ export function MeuFinanceiro({
       <NovaDespesaPessoal key={mes} mes={mes} ocupado={salvando === "nova"} onLancar={lancar} />
 
       <PainelRecolhivel chave="meu-despesas" titulo="Suas despesas do mês"
-        legenda={`${despesasMes.length} lançamento(s) — só você enxerga`} extra={<b>{dinheiro(gasto)}</b>}>
+        legenda={`${despesasMes.length} lançamento(s)`} extra={<b>{dinheiro(gasto)}</b>}>
         {despesasMes.length === 0
           ? <div className="emptyClinical compactEmpty">Nenhuma despesa sua neste mês.</div>
           : despesasMes.map((d) => <div className="financeItemRow despesaLinha" key={d.id}>
@@ -885,7 +885,7 @@ function NovaDespesaPessoal({ mes, ocupado, onLancar }: {
   }
 
   return <PainelRecolhivel chave="meu-nova-despesa" titulo="Lançar uma despesa sua"
-    legenda="anuidade, congresso, combustível entre hospitais — o que você gasta para trabalhar">
+   >
     <form className="despesaForm" onSubmit={enviar}>
       <label><span>Data</span>
         <input type="date" value={data} onChange={(e) => setData(e.target.value)} required /></label>

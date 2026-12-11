@@ -2,6 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { Icone } from "@/components/icone";
+import { tituloDoFinanceiroPessoal } from "@/lib/titulo-do-financeiro";
+
+export { tituloDoFinanceiroPessoal };
 
 // A ENTRADA DO FINANCEIRO (09/12/2026, docs/financeiro-dois-ambientes.md).
 //
@@ -20,8 +23,8 @@ export function nomeCurtoDoGrupo(nome: string) {
   return nome.split(/\s+[—–-]\s+/)[0]?.trim() || nome;
 }
 
-export function EntradaDoFinanceiro({ nomeDoGrupo, onEscolher }: {
-  nomeDoGrupo: string; onEscolher: (ambiente: Ambiente) => void;
+export function EntradaDoFinanceiro({ nomeDoGrupo, nomeDaPessoa = null, onEscolher }: {
+  nomeDoGrupo: string; nomeDaPessoa?: string | null; onEscolher: (ambiente: Ambiente) => void;
 }) {
   const curto = nomeCurtoDoGrupo(nomeDoGrupo);
   // O palco desce até perto do pé da tela (pedido do dono, 10/12/2026). A
@@ -51,7 +54,7 @@ export function EntradaDoFinanceiro({ nomeDoGrupo, onEscolher }: {
           <button type="button" className="finEntradaCartao" onClick={() => onEscolher("meu")}>
             <span className="finEntradaIcone" aria-hidden="true"><Icone nome="pessoa" tamanho={36} /></span>
             <span className="finEntradaTexto">
-              <strong>Meu financeiro</strong>
+              <strong>{tituloDoFinanceiroPessoal(nomeDaPessoa)}</strong>
               <span>Controle seus plantões, procedimentos e recebimentos.</span>
               <small>Só você vê.</small>
             </span>
