@@ -246,6 +246,11 @@ export const FILTROS_DA_ESCALA: FiltrosDaEscala = { local: "todos", turno: "todo
 export const filtrosAtivos = (f: FiltrosDaEscala) =>
   f.local !== FILTROS_DA_ESCALA.local || f.turno !== FILTROS_DA_ESCALA.turno || f.situacao !== FILTROS_DA_ESCALA.situacao;
 
+/** Quantos filtros estão ligados: o número no botão "Filtros" do celular. */
+export const quantosFiltros = (f: FiltrosDaEscala) =>
+  Number(f.local !== FILTROS_DA_ESCALA.local) + Number(f.turno !== FILTROS_DA_ESCALA.turno)
+  + Number(f.situacao !== FILTROS_DA_ESCALA.situacao);
+
 /**
  * Os mesmos filtros para o resumo e para a lista — quem chama aplica isto uma
  * vez e passa o resultado aos dois. `perfilId` delimita o "valor não

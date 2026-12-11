@@ -126,6 +126,23 @@ export function partesDoPlantao(inicio: string, fim: string): ParteDoPlantao[] {
   return [{ id: "todo", rotulo: faixa(inicio, fim), faixa: faixa(inicio, fim) }];
 }
 
+/**
+ * A hora de começar, curta: "7h", "19h", "7:30". É o que a etiqueta do
+ * calendário mostra no celular (11/12/2026), onde "07-19h · Hospital" não cabe
+ * num quadrado de 45px e virava uma barrinha sem texto.
+ */
+export function inicioCurto(hora: string): string {
+  const [h, m = "00"] = hhmm(hora).split(":");
+  const hh = String(Number(h));
+  return m === "00" ? `${hh}h` : `${hh}:${m}`;
+}
+
+/** Onde começa cada parte da etiqueta: o plantão inteiro, ou o Diurno/Noturno do de 24 horas. */
+export function inicioDaParte(parte: ParteDoPlantao, inicioDoPlantao: string): string {
+  const turno = TURNOS_RAPIDOS.find((t) => t.id === parte.id);
+  return inicioCurto(turno ? turno.inicio : inicioDoPlantao);
+}
+
 /** "Manhã", "Manhã e tarde", "24 horas" — o turno dito por extenso. */
 export function nomeDoPeriodo(inicio: string, fim: string): string {
   const cobertos = turnosCobertos(inicio, fim);
@@ -1584,4 +1601,23 @@ export function nomeParaCadastrar(busca: string, equipe: ReadonlyArray<{ nome: s
   if (comparavel(nome).replace(/[^a-z]/g, "").length < 3) return null;
   const alvo = comparavel(nome);
   return equipe.some((p) => comparavel(p.nome) === alvo) ? null : nome;
+}
+
+/**
+ * A cor de um lugar escrito à mão (plantão sem hospital cadastrado), entre as
+ * cores da paleta (11/12/2026). Fixa pelo nome — a mesma em todo mês, como a
+ * do hospital cadastrado é fixa pelo id — e, quando dá, diferente das que os
+ * hospitais cadastrados já usam: dois lugares escritos à mão no mesmo mês
+ * deixam de sair no mesmo cinza, que não dizia qual era qual.
+ */
+export function corDoLugarEscrito(nome: string, paleta: readonly string[], usadas: ReadonlySet<string>): string {
+  const chave = nome.trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  let h = 0;
+  for (const c of chave) h = (h * 31 + c.codePointAt(0)!) >>> 0;
+  const inicio = h % paleta.length;
+  for (let i = 0; i < paleta.length; i++) {
+    const cor = paleta[(inicio + i) % paleta.length];
+    if (!usadas.has(cor)) return cor;
+  }
+  return paleta[inicio];
 }
