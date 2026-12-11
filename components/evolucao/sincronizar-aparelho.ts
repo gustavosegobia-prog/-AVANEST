@@ -64,6 +64,27 @@ async function sincronizar(): Promise<Sincronia> {
   return { semRede: false, mudou };
 }
 
+/**
+ * AS FICHAS QUE NÃO EXISTEM MAIS NO SERVIDOR (11/12/2026), das que este
+ * aparelho ainda guarda: as EXCLUÍDAS. A conferência é no servidor
+ * (app/api/evolucao/excluidas): pela RLS, a ficha de outra conta sumiria igual,
+ * e o que ficou dela ainda sobe quando o dono entrar. Na dúvida (sem rede,
+ * sem sessão, erro), não marca nenhuma.
+ */
+export async function fichasQueSumiram(ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length || !navigator.onLine) return new Set();
+  try {
+    const resposta = await fetch("/api/evolucao/excluidas", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }),
+    });
+    if (!resposta.ok) return new Set();
+    const corpo = await resposta.json().catch(() => ({}));
+    return new Set(Array.isArray(corpo.excluidas) ? (corpo.excluidas as string[]) : []);
+  } catch {
+    return new Set();
+  }
+}
+
 async function enviarDaFicha(supabase: Cliente, id: string, perfilId: string): Promise<"nada" | "mudou" | "sem_rede"> {
   let mudou = false;
 
