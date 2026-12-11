@@ -93,16 +93,6 @@ type Troca = {
 
 type VisaoDaEscala = "mes" | "semana" | "lista";
 
-// A largura em que a grade do mês deixa de ser legível — a mesma do CSS da
-// lista (.plantaoLinha.escalaLinha vira duas colunas abaixo de 760px).
-const CONSULTA_CELULAR = "(max-width: 760px)";
-function assinarCelular(avisar: () => void) {
-  const mq = window.matchMedia(CONSULTA_CELULAR);
-  mq.addEventListener("change", avisar);
-  return () => mq.removeEventListener("change", avisar);
-}
-const ehCelular = () => window.matchMedia(CONSULTA_CELULAR).matches;
-
 const MESES = ["janeiro","fevereiro","março","abril","maio","junho",
                "julho","agosto","setembro","outubro","novembro","dezembro"];
 // Três letras, e não uma: "S" era segunda e sábado, "Q" quarta e quinta.
@@ -1078,13 +1068,13 @@ export function Plantoes({
   const [importandoGrupo, setImportandoGrupo] = useState(false);
   /*
    * Como o período aparece: o mês em grade, a semana dia a dia, ou só a lista.
-   * Sem escolha, o computador abre no mês e o celular na lista — sete colunas
-   * num aparelho de 390px viram quadrados com duas letras, e a lista diz o
-   * mesmo por extenso. A escolha feita vale até sair da tela.
+   * Sem escolha, abre no calendário do mês, no computador e no celular (11/12/2026,
+   * pedido do dono: "queria que aparecesse primeiro o calendário do mês e não
+   * a lista"). Antes o celular abria na lista. A escolha feita vale até sair
+   * da tela.
    */
   const [visaoEscolhida, setVisaoEscolhida] = useState<VisaoDaEscala | null>(null);
-  const celular = useSyncExternalStore(assinarCelular, ehCelular, () => false);
-  const visao: VisaoDaEscala = visaoEscolhida ?? (celular ? "lista" : "mes");
+  const visao: VisaoDaEscala = visaoEscolhida ?? "mes";
   /** O domingo da semana aberta na visão Semana. */
   const [semana, setSemana] = useState(() => inicioDaSemana(hoje()));
   /** Os plantões da semana aberta que caem no mês vizinho — só para a visão Semana. */

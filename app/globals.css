@@ -4434,7 +4434,10 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 .folhaModo button.ativo{background:var(--cor-marca);color:#fff}
 .folhaModo button:focus-visible{outline:0;box-shadow:var(--foco)}
 @media(max-width:760px){
-  .plantaoBarra{flex-direction:column;align-items:stretch}
+  /* nowrap: em coluna, o wrap fazia a "linha" ter a largura do conteúdo sem
+     quebra (dois "Adicionar à agenda" lado a lado, 337px), e não a da caixa —
+     em 360 e 390px os botões passavam da borda e eram cortados (11/12/2026). */
+  .plantaoBarra{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
   .plantaoMesNav{justify-content:center}
   /* NO CELULAR A FILA VIRA GRADE, e o motivo é um defeito que dava para ver na
      tela: aqui havia `.plantaoBarraAcoes>*{flex:1}`.
@@ -4456,7 +4459,11 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
      botões esticam todos até a altura do mais alto, então a linha extra não
      desalinha nada. */
   .plantaoBarraAcoes>button{white-space:normal;line-height:1.2;padding:8px 10px;
-    height:auto;min-height:var(--alt-botao-compacto)}
+    height:auto;min-height:var(--alt-botao-compacto);
+    /* Centrado nos dois casos: esticado até a largura da coluna, o rótulo de
+       uma linha ("Imprimir") ia para a esquerda, e o de duas ("Adicionar à
+       agenda") ficava no meio (foto do dono, 11/12/2026). */
+    justify-content:center;text-align:center}
   /* Os dois que não cabem em meia largura ocupam a linha inteira: o seletor,
      porque são duas palavras dentro de uma moldura só, e o lançar plantão,
      porque é a ação principal da tela e merece o alvo maior. */
