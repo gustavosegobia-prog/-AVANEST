@@ -3375,6 +3375,8 @@ button.localAtivoBadge{border:0;background:none;font:inherit;cursor:pointer;text
   .plantaoCalendario.pessoal .etqHora{display:block;font-style:normal;font-size:11px;font-weight:800;
     line-height:1.25;color:var(--cor-tinta-forte)}
   .plantaoCalendario.pessoal .plantaoMais{padding-left:2px;font-size:10.5px}
+  /* Debaixo do calendário: o respiro vai para baixo. */
+  .plantaoLegenda.plantaoLegendaLocais{padding:12px 14px 14px}
   .plantaoLegendaLocais .plantaoLegendaItem{padding:3px 9px 3px 6px}
   .plantaoLegendaLocais .plantaoLegendaItem>i{min-width:12px;width:12px;height:12px;padding:0}
 }
@@ -5893,11 +5895,11 @@ td[data-rotulo="Acesso"] .admTextoFraco{display:block;margin-top:3px;font-size:1
 .escalaResumoPeriodo{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:12.5px;
   font-weight:700;color:var(--cor-tinta-fraca)}
 .escalaResumoPeriodo b{color:var(--cor-atencao)}
-.plantaoMetrics.compacta{grid-template-columns:repeat(5,minmax(0,1fr));margin:0;gap:8px}
+/* Plantões e horas: os valores em dinheiro moram no Financeiro (11/12/2026). */
+.plantaoMetrics.compacta{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:8px;max-width:520px}
 .plantaoMetrics.compacta .metricCard{padding:9px 12px;box-shadow:none}
 .plantaoMetrics.compacta .metricCard strong{font-size:18px;margin-bottom:1px}
 .plantaoMetrics.compacta .metricCard span{font-size:11.5px}
-@media(max-width:900px){.plantaoMetrics.compacta{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .escalaVisoes{display:inline-flex;border:1px solid var(--cor-borda);border-radius:9px;overflow:hidden;flex:none}
 .escalaVisoes button{border:0;background:var(--cor-superficie);color:var(--cor-tinta-fraca);
@@ -5979,20 +5981,10 @@ td[data-rotulo="Acesso"] .admTextoFraco{display:block;margin-top:3px;font-size:1
   .escalaSemanaItem{min-width:0;width:100%}
 }
 .escalaSemanaItem[class*="med-"]{border-left-color:var(--med-cor,var(--cor-borda-forte))}
-/* No tablet, contagem numa linha (plantões e horas) e dinheiro na outra
-   (total, recebido, a receber): com 3 colunas, os 5 cartões deixavam um
-   buraco no fim da segunda linha. */
-@media(min-width:561px) and (max-width:900px){
-  .plantaoMetrics.compacta{grid-template-columns:repeat(6,minmax(0,1fr))}
-  .plantaoMetrics.compacta .metricCard{grid-column:span 2}
-  .plantaoMetrics.compacta .metricCard:nth-child(-n+2){grid-column:span 3}
-}
 @media(max-width:560px){
-  .plantaoMetrics.compacta{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plantaoMetrics.compacta{max-width:none}
   .plantaoMetrics.compacta .metricCard{min-width:0}
   .plantaoMetrics.compacta .metricCard strong{font-size:16px;overflow-wrap:anywhere}
-  /* O último cartão (A receber) estica quando ficaria sozinho na linha. */
-  .plantaoMetrics.compacta .metricCard:last-child:nth-child(odd){grid-column:1/-1}
 }
 /* A coluna única do celular não pode crescer além da tela por causa do
    conteúdo mais largo: 1fr tem mínimo automático, e minmax(0,1fr) a prende. */

@@ -147,3 +147,19 @@ test("calendário do mês no celular (11/12/2026): hora na cor do hospital, dia 
   assert.match(css, /\.plantaoBarraAcoes>\.primaryClinical\{grid-column:span 4;order:-2\}/);
   assert.match(css, /\.plantaoBarraAcoes:not\(\.opcoesAbertas\)>\.outlineClinical:not\(\.escalaFiltrosAbrir\)\{display:none\}/);
 });
+
+// ESCALA SEM DINHEIRO, LEGENDA EMBAIXO (11/12/2026): os valores dos plantões
+// moram no Financeiro; a cor de cada hospital fica debaixo do calendário.
+test("escala: resumo só com plantões e horas; a legenda dos lugares vem depois do calendário", async () => {
+  const fs = await import("node:fs");
+  const tela = fs.readFileSync(new URL("../components/plantoes.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(tela, /rotulo: "Recebido"|rotulo: "A receber"|rotulo: "Total"/);
+  assert.doesNotMatch(tela, /dinheiroVisivel/);
+  assert.match(tela, /chave: "plantoes"[\s\S]*?chave: "horas"/);
+  const calendario = tela.indexOf('{visao === "mes" && <div className={`plantaoCalendario');
+  const legenda = tela.indexOf('className="plantaoLegenda plantaoLegendaLocais"');
+  const semana = tela.indexOf('{visao === "semana" && (');
+  assert.ok(calendario > 0 && legenda > calendario && legenda < semana, "legenda entre o calendário do mês e a semana");
+  const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.plantaoMetrics\.compacta\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});

@@ -2009,12 +2009,6 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
       </div>
     </div>
   ) : null;
-  const meusVisiveis = visiveis.filter((p) => p.perfil_id === perfilId);
-  const dinheiroVisivel = (() => {
-    const total = meusVisiveis.reduce((s, p) => s + Number(p.valor), 0);
-    const pago = meusVisiveis.filter((p) => p.situacao === "pago").reduce((s, p) => s + Number(p.valor), 0);
-    return { total, pago, aberto: total - pago };
-  })();
   const pendencias = pendenciasDaEscala(doPeriodo, perfilId, agora);
   // Quem ainda não confirmou, para quem monta a escala: o mês e o hospital
   // abertos, sem os seus (que estão nas suas pendências).
@@ -2714,9 +2708,9 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
             nota: contagemVisivel.lancamentos !== contagemVisivel.plantoes
               ? `${contagemVisivel.lancamentos} ${contagemVisivel.lancamentos === 1 ? "lançamento" : "lançamentos"}` : "" },
           { chave: "horas", valor: `${contagemVisivel.horas.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`, rotulo: "Horas", cor: "", nota: "" },
-          { chave: "total", valor: money(dinheiroVisivel.total), rotulo: "Total", cor: "blue", nota: "" },
-          { chave: "pago", valor: money(dinheiroVisivel.pago), rotulo: "Recebido", cor: "green", nota: "" },
-          { chave: "aberto", valor: money(dinheiroVisivel.aberto), rotulo: "A receber", cor: "amber", nota: "" },
+          // Total, Recebido e A receber saíram daqui (11/12/2026): o dinheiro
+          // dos plantões mora no Financeiro (Financeiro do Dr. …), que já lê
+          // os mesmos plantões. A Escala fica com plantões e horas.
         ];
         return (
         <section className="escalaResumo" aria-label="Resumo do período">
@@ -3073,16 +3067,6 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                 ))}
               </div>
             )}
-            {visao === "mes" && escopo !== "grupo" && lugaresNoMes.length > 0 && (
-              <div className="plantaoLegenda plantaoLegendaLocais" role="list" aria-label="Hospital de cada cor no calendário">
-                {lugaresNoMes.map((l) => (
-                  <span role="listitem" key={l.chave} className={`plantaoLegendaItem med-${l.cor}`}>
-                    <i aria-hidden="true" />
-                    {l.nome}
-                  </span>
-                ))}
-              </div>
-            )}
             {visao === "mes" && <div className={`plantaoCalendario${escopo === "grupo" ? "" : " pessoal"}`}>
               <div className="plantaoSemana">{DIAS.map((d, i) => <span key={i}>{d}</span>)}</div>
               <div className="plantaoGrade">
@@ -3255,6 +3239,18 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                 })}
               </div>
             </div>}
+            {/* A cor de cada hospital, DEBAIXO do calendário (11/12/2026): o mês
+                vem primeiro; a legenda é consulta. */}
+            {visao === "mes" && escopo !== "grupo" && lugaresNoMes.length > 0 && (
+              <div className="plantaoLegenda plantaoLegendaLocais" role="list" aria-label="Hospital de cada cor no calendário">
+                {lugaresNoMes.map((l) => (
+                  <span role="listitem" key={l.chave} className={`plantaoLegendaItem med-${l.cor}`}>
+                    <i aria-hidden="true" />
+                    {l.nome}
+                  </span>
+                ))}
+              </div>
+            )}
             {/* A SEMANA, dia a dia. Cada dia é uma linha com os plantões por
                 extenso — horário, virada do dia e confirmação —, e tocar no
                 dia abre o mesmo painel do calendário do mês. */}
