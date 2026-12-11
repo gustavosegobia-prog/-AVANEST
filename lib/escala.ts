@@ -126,6 +126,23 @@ export function partesDoPlantao(inicio: string, fim: string): ParteDoPlantao[] {
   return [{ id: "todo", rotulo: faixa(inicio, fim), faixa: faixa(inicio, fim) }];
 }
 
+/**
+ * A hora de começar, curta: "7h", "19h", "7:30". É o que a etiqueta do
+ * calendário mostra no celular (11/12/2026), onde "07-19h · Hospital" não cabe
+ * num quadrado de 45px e virava uma barrinha sem texto.
+ */
+export function inicioCurto(hora: string): string {
+  const [h, m = "00"] = hhmm(hora).split(":");
+  const hh = String(Number(h));
+  return m === "00" ? `${hh}h` : `${hh}:${m}`;
+}
+
+/** Onde começa cada parte da etiqueta: o plantão inteiro, ou o Diurno/Noturno do de 24 horas. */
+export function inicioDaParte(parte: ParteDoPlantao, inicioDoPlantao: string): string {
+  const turno = TURNOS_RAPIDOS.find((t) => t.id === parte.id);
+  return inicioCurto(turno ? turno.inicio : inicioDoPlantao);
+}
+
 /** "Manhã", "Manhã e tarde", "24 horas" — o turno dito por extenso. */
 export function nomeDoPeriodo(inicio: string, fim: string): string {
   const cobertos = turnosCobertos(inicio, fim);

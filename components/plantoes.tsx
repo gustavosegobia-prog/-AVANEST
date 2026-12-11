@@ -14,7 +14,7 @@ import {
   mesEmMaiusculas, ordemDentroDoDia,
   nomeCurto, nomeDoPeriodo, nomeParaCadastrar,
   ondeFica, partesDoPlantao, plantaoNaEscala, plural, somarHoras, TURNOS_DO_DIA, TURNOS_RAPIDOS,
-  turnosCobertos,
+  turnosCobertos, inicioDaParte,
 } from "@/lib/escala";
 import {
   nomeDoArquivo, planilhaDeFaturamento, planilhaDePlantoes, planilhaPorConvenio,
@@ -33,7 +33,7 @@ import {
 } from "@/lib/valor-do-hospital";
 import { hoje, dataLocal, mesAtual, somarMeses, ultimoDiaDoMes } from "@/lib/data-local";
 import {
-  contagem, contagemEscrita, dataCurta, diaDaSemanaCurto, diasDaSemana, emOrdemDoDia, faltamConfirmar, filtrarEscala, filtrosAtivos,
+  contagem, contagemEscrita, dataCurta, diaDaSemanaCurto, diasDaSemana, emOrdemDoDia, faltamConfirmar, filtrarEscala, filtrosAtivos, quantosFiltros,
   horarioEscrito, horarioNovoEscrito, inicioDaSemana, OPCOES_DE_SITUACAO, pendenciasDaEscala, semanaEscrita, situacaoDaConfirmacao,
   situacaoDaExecucao, situacaoDoPagamento, somarDias, valorAusente, FILTROS_DA_ESCALA,
   type FiltroDeSituacao, type FiltrosDaEscala, type Situacao,
@@ -1083,6 +1083,9 @@ export function Plantoes({
   // tempo: um número em cima e outro embaixo sobre filtros diferentes foi
   // exatamente a confusão do "18 × 14".
   const [filtros, setFiltros] = useState<FiltrosDaEscala>(FILTROS_DA_ESCALA);
+  // No celular os filtros ficam atrás de um botão (11/12/2026): abertos, as
+  // três listas empurravam o calendário para a segunda tela.
+  const [filtrosNoCelular, setFiltrosNoCelular] = useState(false);
   const [imprimindo, setImprimindo] = useState(false);
   /** A confirmação de remover, na janela do sistema e não no confirm() do navegador. */
   const [removendo, setRemovendo] = useState<{ id: string; privado: boolean } | null>(null);
@@ -1961,6 +1964,9 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
   const filtrosEfetivos: FiltrosDaEscala = escopo === "grupo" ? { ...filtros, local: "todos" } : filtros;
   const filtrando = filtrosAtivos(filtrosEfetivos);
   const visiveis = filtrarEscala(doPeriodo, filtrosEfetivos, agora, perfilId);
+  // Os hospitais do mês na escala pessoal, para a legenda das cores no celular:
+  // lá a etiqueta mostra só a hora, e a cor diz onde.
+  const locaisNoMes = escopo === "grupo" ? [] : [...new Set(visiveis.map((p) => p.local_id ?? "sem"))];
   const contagemVisivel = contagem(visiveis);
   // A oferta de repetir o valor vale enquanto o plantão de origem estiver na
   // tela (trocar de mês a desfaz), e aparece no painel do dia quando ele está aberto.
@@ -2911,6 +2917,13 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                     Importar escala
                   </button>
                 )}
+                {/* Só no celular (o CSS esconde no computador): abre e fecha
+                    os filtros, e diz quantos estão ligados. */}
+                <button type="button" className="outlineClinical escalaFiltrosAbrir"
+                  aria-expanded={filtrosNoCelular} aria-controls="escala-filtros"
+                  onClick={() => setFiltrosNoCelular((v) => !v)}>
+                  <Icone nome="ajustes" tamanho={15} /> Filtros{quantosFiltros(filtrosEfetivos) ? ` (${quantosFiltros(filtrosEfetivos)})` : ""}
+                </button>
                 <button className="primaryClinical compact"
                   onClick={() => setLancando({
                     dia: hojeISO.startsWith(mes) ? hojeISO : `${mes}-01`, para: perfilId,
@@ -2922,7 +2935,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
             {/* FILTROS — hospital, turno e situação. Valem para o resumo lá em
                 cima, para a grade e para a lista: os três números da tela
                 falam sempre do mesmo conjunto. */}
-            <div className="escalaFiltros" role="group" aria-label="Filtros da escala">
+            <div id="escala-filtros" className={`escalaFiltros${filtrosNoCelular ? " aberto" : ""}`} role="group" aria-label="Filtros da escala">
               {escopo === "minha" && (
                 <label>
                   <span>Hospital</span>
@@ -3040,7 +3053,18 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                 ))}
               </div>
             )}
-            {visao === "mes" && <div className="plantaoCalendario">
+            {visao === "mes" && escopo !== "grupo" && locaisNoMes.length > 0 && (
+              <div className="plantaoLegenda plantaoLegendaLocais" role="list" aria-label="Hospital de cada cor no calendário">
+                {locaisNoMes.map((id) => (
+                  <span role="listitem" key={id}
+                    className={`plantaoLegendaItem med-${id !== "sem" ? corPorLocal.get(id) ?? "m8" : "m8"}`}>
+                    <i aria-hidden="true" />
+                    {id === "sem" ? "Sem hospital" : localPorId.get(id) ?? "Hospital"}
+                  </span>
+                ))}
+              </div>
+            )}
+            {visao === "mes" && <div className={`plantaoCalendario${escopo === "grupo" ? "" : " pessoal"}`}>
               <div className="plantaoSemana">{DIAS.map((d, i) => <span key={i}>{d}</span>)}</div>
               <div className="plantaoGrade">
                 {Array.from({ length: primeiroDiaSemana }).map((_, i) => <span key={`v${i}`} />)}
@@ -3199,6 +3223,9 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                                   title={`${nomeDoPeriodo(p.hora_inicio, p.hora_fim)} · ${faixa(p.hora_inicio, p.hora_fim)}${ondeFica(p, localPorId, "") ? ` · ${ondeFica(p, localPorId, "")}` : ""}`}>
                                   <b>{parte.rotulo}</b>
                                   <span>{ondeFica(p, localPorId)}</span>
+                                  {/* No celular só esta aparece: a hora de
+                                      começar, na cor do hospital. */}
+                                  <em className="etqHora" aria-hidden="true">{inicioDaParte(parte, p.hora_inicio)}</em>
                                 </i>
                               ))}
                               {etiquetasDoDia.length > 2 && <i className="plantaoMais">+{etiquetasDoDia.length - 2}</i>}

@@ -2147,6 +2147,17 @@ button:disabled{cursor:not-allowed}
    As duas são desenhadas e o CSS escolhe: decidir por JavaScript exigiria
    medir a tela, e a medida chega depois da primeira pintura — a etiqueta
    apareceria de um jeito e pularia para o outro. */
+/* O CALENDÁRIO DO MÊS NO CELULAR (11/12/2026, pedido do dono: "otimizar o
+   calendário no celular"). Na escala pessoal a etiqueta "07-19h · Hospital"
+   não cabia num quadrado de 45px e virava uma barrinha sem texto, cada dia
+   tinha 86px de altura, e o calendário ficava abaixo de quatro botões e três
+   filtros. No celular:
+   - a etiqueta mostra a hora de começar ("7h", "19h") na cor do hospital, e
+     a legenda logo acima diz de qual hospital é cada cor;
+   - o dia encolhe para 60px: o mês cabe na tela;
+   - os filtros ficam atrás do botão "Filtros", e "Lançar plantão" vem primeiro.
+   A escala do grupo (faixas M, T, N com as pessoas) continua como era. */
+
 /* A LEGENDA das iniciais. Só no telefone: no computador o nome está escrito
    dentro da etiqueta, e repetir a lista ali seria ruído. */
 @media(max-width:760px){
@@ -3314,11 +3325,10 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
    (`.clinicalDark .clinicalMain p`), e com ele o erro, a confirmação e o aviso
    de pendências perdiam a cor que diz o que são. */
 
-/* --- Escala no celular: o mês pessoal em barras -------------------------
-   Sete colunas em 360px deixam ~44px por dia; "07-19h / Santa Casa" virava
-   "07-:" e "H…". No celular o mês pessoal mostra a barra da cor do hospital
-   (a legenda dos hospitais diz qual é qual) e o dia aberto, logo abaixo,
-   traz o texto inteiro. */
+/* --- Escala no celular: o mês pessoal ------------------------------------
+   Até 11/12/2026 a etiqueta virava uma barra sem texto abaixo de 560px. Agora
+   ela mostra a hora de começar, na cor do hospital, com a legenda dos
+   hospitais acima do calendário: ver "O CALENDÁRIO DO MÊS NO CELULAR". */
 
 /* --- Botão principal no tema escuro ---------------------------------------
    Branco sobre o azul claro do tema escuro dava 2,85:1. A tinta de contraste
