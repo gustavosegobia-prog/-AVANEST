@@ -77,3 +77,35 @@ test("pendências: a ordem de cada ficha é criar, lançamentos, cabeçalho e s�
   assert.ok(enviar.indexOf("while (filaRef.current.some") < enviar.indexOf('rpc("encerrar_evolucao"'));
   assert.match(enviar, /if \(camposPendentes\.current\) return;/);
 });
+
+// O RECUSADO, AO ABRIR A FICHA (11/12/2026): o aviso "abra a ficha para ver"
+// levava a uma ficha que não mostrava nada. Dados fictícios.
+test("recusados: a ficha diz o quê, de que hora e por quê; sem recusado, nada", async () => {
+  const { avisoDosRecusados } = await import("./fila.ts");
+  assert.equal(avisoDosRecusados([p("r1")]), null);
+  const um = avisoDosRecusados([p("r1"), p("r2", { tipo: "medicamento", dados: { nome: "Fármaco X" }, recusado: "FOLHA_ENCERRADA" })])!;
+  assert.match(um, /^1 lançamento guardado neste aparelho não entrou na ficha\./);
+  assert.match(um, /Fármaco X \(\d{2}:\d{2}\): A ficha foi encerrada; reabra para corrigir\./);
+  const varios = avisoDosRecusados([1, 2, 3, 4].map((i) => p(`r${i}`, { recusado: "Dose acima do máximo" })))!;
+  assert.match(varios, /^4 lançamentos guardados neste aparelho não entraram na ficha\./);
+  assert.match(varios, /Sinal vital \(\d{2}:\d{2}\): Dose acima do máximo\./);
+  assert.match(varios, /E mais 1\.$/);
+});
+
+test("recusados: a ficha mostra ao abrir, com tentar de novo e descartar; o aviso do painel não diz 'enviando' à toa", () => {
+  const hook = fs.readFileSync(new URL("../../components/evolucao/use-folha.ts", import.meta.url), "utf8");
+  assert.match(hook, /const aviso = avisoDosRecusados\(salva\);\s*if \(aviso\) setRecusa\(aviso\);/);
+  assert.match(hook, /const tentarRecusados = useCallback/);
+  assert.match(hook, /descartarRecusados = useCallback\(\(\) => \{[\s\S]*?void enviar\(\);/);
+  // Encerrada no servidor: o encerramento guardado aqui está cumprido.
+  assert.match(hook, /folhaInicial\.status !== "aberta" && lerEncerramento\(folhaInicial\.id\)\) gravarEncerramento\(folhaInicial\.id, null\)/);
+  const folha = fs.readFileSync(new URL("../../components/evolucao/folha-anestesica.tsx", import.meta.url), "utf8");
+  assert.match(folha, /onClick=\{f\.tentarRecusados\}>Tentar de novo</);
+  assert.match(folha, /onClick=\{f\.descartarRecusados\}>Descartar o recusado</);
+  const aviso = fs.readFileSync(new URL("../../components/evolucao/pendencias-do-aparelho.tsx", import.meta.url), "utf8");
+  assert.match(aviso, /subindo: criar \|\| r\.esperando > 0 \|\| \(r\.encerrar && r\.recusados === 0\)/);
+  assert.match(aviso, /subindo \? " Enviando…" : ""/);
+  assert.match(aviso, /encerramento esperando o recusado/);
+  const sync = fs.readFileSync(new URL("../../components/evolucao/sincronizar-aparelho.ts", import.meta.url), "utf8");
+  assert.match(sync, /lerFila\(id\)\.every\(\(x\) => x\.recusado\)[\s\S]*?folha\.status !== "aberta"[\s\S]*?gravarEncerramento\(id, null\)/);
+});

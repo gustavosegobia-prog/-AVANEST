@@ -58,7 +58,37 @@ export function motivoLegivel(mensagem: string): string {
   return mensagem;
 }
 
-const chave = (evolucaoId: string) => `avanest:evolucao-fila:${evolucaoId}`;
+const NOME_DO_TIPO: Record<string, string> = {
+  sinal: "Sinal vital", medicamento: "Medicamento", infusao: "Infusão", gas: "Gás", liquido: "Líquido", evento: "Evento",
+};
+
+/**
+ * O AVISO DO QUE O SERVIDOR RECUSOU, AO ABRIR A FICHA (11/12/2026).
+ *
+ * O lançamento recusado fica no aparelho (não reenvia sozinho) e segura o
+ * encerramento guardado. Antes, o motivo só aparecia na hora da recusa: quem
+ * abria a ficha depois — vindo do aviso "abra a ficha para ver" — não via
+ * nada, nem o botão de descartar. Agora a ficha diz o quê, de que hora e por quê.
+ */
+export function avisoDosRecusados(fila: readonly Pendente[]): string | null {
+  const recusados = fila.filter((p) => p.recusado);
+  if (!recusados.length) return null;
+  const um = recusados.length === 1;
+  const cabeca = um
+    ? "1 lançamento guardado neste aparelho não entrou na ficha."
+    : `${recusados.length} lançamentos guardados neste aparelho não entraram na ficha.`;
+  const itens = recusados.slice(0, 3).map((p) => {
+    const nome = String(p.dados?.nome ?? "").trim() || NOME_DO_TIPO[p.tipo] || "Lançamento";
+    const t = new Date(p.momento);
+    const hora = Number.isNaN(t.getTime()) ? "" : ` (${t.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })})`;
+    const motivo = motivoLegivel(p.recusado!).replace(/\s*\.?$/, ".");
+    return `${nome}${hora}: ${motivo}`;
+  });
+  const resto = recusados.length > 3 ? ` E mais ${recusados.length - 3}.` : "";
+  return `${cabeca} ${itens.join(" ")}${resto}`;
+}
+
+const chave =(evolucaoId: string) => `avanest:evolucao-fila:${evolucaoId}`;
 
 export function lerFila(evolucaoId: string): Pendente[] {
   try {
