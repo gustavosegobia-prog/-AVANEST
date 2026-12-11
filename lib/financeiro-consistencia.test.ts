@@ -105,3 +105,28 @@ test("atraso: uma regra só (vencimento passado) no Resumo, no gráfico do ano e
   const itens = ler("lib/meu-financeiro-itens.ts");
   assert.match(itens, /return emAberto\(i\) && Boolean\(i\.vencimento\) && i\.vencimento! < hoje;/);
 });
+
+// O PRAZO EM COR E O PAGADOR CLICÁVEL (11/12/2026, pedido do dono): "40 dias
+// fica amarelo, passou de 60 vermelho"; tocar no pagador mostra o que falta
+// receber dele e dá baixa ali. Dados fictícios.
+test("prazo: até 39 dias normal, 40 a 60 amarelo, mais de 60 vermelho; o pagador abre o que falta receber", async () => {
+  const m = await import("./meu-financeiro-itens.ts");
+  assert.deepEqual([0, 39, 40, 60, 61, 120].map(m.faixaDoPrazo), ["normal", "normal", "atencao", "atencao", "perigo", "perigo"]);
+  const loc = (id: string | null) => (id === "x" ? "Hospital X" : "");
+  const itens = [
+    m.itemDePlantao({ id: "1", data: "2026-10-01", valor: 1000, situacao: "realizado", local_id: "x", valor_informado: true }, loc),
+    m.itemDePlantao({ id: "2", data: "2026-11-20", valor: 1000, situacao: "realizado", local_id: "x", valor_informado: true }, loc),
+    m.itemDePlantao({ id: "3", data: "2026-09-01", valor: 1000, situacao: "pago", pago_em: "2026-10-20", local_id: "x", valor_informado: true }, loc),
+  ].filter((i): i is NonNullable<typeof i> => i !== null);
+  assert.deepEqual(m.pendentesDoPagador(itens, "Hospital X").map((i) => i.id), ["1", "2"], "do mais antigo ao mais novo, sem o pago");
+  assert.equal(m.diasDesdeOServico(itens[0], "2026-12-11"), 71);
+  const painel = ler("components/financeiro/pessoal/painel.tsx");
+  assert.match(painel, /cor: COR_DA_FAIXA\[faixaDoPrazo\(Math\.round\(x\.media\)\)\]/);
+  assert.match(painel, /onSelecionar=\{setPagador\} \/>/);
+  assert.match(painel, /const erro = await registrarRecebimento\(lista, dia\);/);
+  assert.match(painel, /`Recebi todos \(\$\{daBaixa\.length\}\)`/);
+  // O que foi ao grupo não ganha botão: a baixa é do grupo.
+  assert.match(painel, /\{podeReceber\(i\)\s*\? <button/);
+  const lista = ler("components/financeiro/pessoal/lista.tsx");
+  assert.match(lista, /className=\{`finDias faixa-\$\{faixaDoPrazo\(diasDesdeOServico\(i, hoje\)\)\}/);
+});

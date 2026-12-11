@@ -4844,6 +4844,8 @@ html[data-aparencia=azul]:has(.temaApp):not(:has(.clinicalShell)) body{
 .finNumero:hover{background:var(--cor-superficie-suave);border-color:var(--cor-borda)}
 .finNumero:focus-visible{outline:0;box-shadow:inset 0 0 0 2px var(--cor-marca)!important}
 /* Recebimentos "Pendente" e "Em atraso" não têm mês: o seletor dá lugar a este aviso (11/12/2026). */
+/* A gaveta do pagador (11/12/2026): o botão "Recebi" numa linha própria, para o
+   nome, o horário e os dias não serem cortados no celular. */
 /* O RESUMO DO MÊS (11/12/2026): o total da escala do mês numa frase, a barra
    recebido | falta receber | previsto que soma esse total, e embaixo o que
    caiu na conta e de que mês era. Pelo mês do trabalho, como o dono conta. */
@@ -4859,6 +4861,7 @@ html[data-aparencia=azul]:has(.temaApp):not(:has(.clinicalShell)) body{
 /* A barra de filtros, numa linha acima da tabela. */
 
 /* A tabela: linhas confortáveis, divisórias finas, valores à direita. */
+/* A idade do que falta receber (11/12/2026): 40 a 60 dias em amarelo, mais de 60 em vermelho. */
 
 /* Situações: um ponto e o rótulo, sem pílulas coloridas. Cheio é realizado;
    vazado é previsto ou sem cobrança — a diferença não depende só da cor. */

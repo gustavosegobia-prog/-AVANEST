@@ -95,7 +95,7 @@ test("Meu financeiro: o menu do redesenho, e cada consulta busca só o da pessoa
   assert.doesNotMatch(visao, /<details/, "os gráficos não ficam recolhidos");
   // A tabela com o paciente fica em Produção; o gráfico do ano, em Análises.
   assert.match(pessoal, /tarefa === "producao" && <>\s*<ListaDoMedico key=\{`p/);
-  assert.match(pessoal, /<AnalisesPessoais itens=\{itens\} mes=\{mes\} hoje=\{hoje\} grafico=\{conteudo\("grafico", mes, setMes\)\} \/>/);
+  assert.match(pessoal, /<AnalisesPessoais itens=\{itens\} mes=\{mes\} hoje=\{hoje\} grafico=\{conteudo\("grafico", mes, setMes\)\} onMudou=\{recarregar\} \/>/);
   // Relatórios viraram um botão, e o lançamento novo é a ação principal.
   assert.match(pessoal, /Exportar relatório/);
   assert.match(pessoal, /\+ Novo lançamento/);

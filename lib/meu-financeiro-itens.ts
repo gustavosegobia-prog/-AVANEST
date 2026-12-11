@@ -634,3 +634,22 @@ export function entrouPorMesDoTrabalho(itens: ReadonlyArray<ItemPessoal>, mes: s
   }
   return [...grupos.values()].sort((a, b) => b.mes.localeCompare(a.mes));
 }
+
+// ── A cor do prazo (11/12/2026, pedido do dono) ────────────────────────────
+// "Chegou nos 40 dias fica amarelo; passou de 60, vermelho." Vale para o prazo
+// médio de cada pagador e para os dias desde o serviço do que falta receber.
+// É a IDADE do valor, e não atraso: atraso continua sendo vencimento passado.
+
+export type FaixaDoPrazo = "normal" | "atencao" | "perigo";
+
+export function faixaDoPrazo(dias: number): FaixaDoPrazo {
+  return dias > 60 ? "perigo" : dias >= 40 ? "atencao" : "normal";
+}
+
+/** Dias desde o serviço até hoje (zero para o que ainda não aconteceu). */
+export const diasDesdeOServico = (i: ItemPessoal, hoje: string) => (i.data > hoje ? 0 : diasEmAberto(i.data, hoje));
+
+/** O que falta receber de um pagador, do mais antigo para o mais novo. */
+export function pendentesDoPagador(itens: ReadonlyArray<ItemPessoal>, pagador: string) {
+  return itens.filter((i) => i.pagador === pagador && emAberto(i)).sort((a, b) => a.data.localeCompare(b.data));
+}

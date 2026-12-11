@@ -8,7 +8,7 @@ import { Dialogo } from "@/components/financeiro/dialogo";
 import { DetalheDoItem } from "@/components/financeiro/pessoal/detalhe";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 import {
-  ROTULO_DO_PASSO, ROTULO_FINANCEIRO, emAtraso, filtrarItens, passoDoEnvio, podeEmitirNota, podeReceber,
+  ROTULO_DO_PASSO, ROTULO_FINANCEIRO, diasDesdeOServico, emAtraso, faixaDoPrazo, filtrarItens, passoDoEnvio, podeEmitirNota, podeReceber,
   porHospital, realizadoHa, saldoDe, saiDoGrupo, somar, temAcao, vaiAoGrupo,
   type Categoria, type ItemPessoal, type LinhaDoHospital, type PassoDoEnvio, type SituacaoFinanceira,
 } from "@/lib/meu-financeiro-itens";
@@ -166,7 +166,7 @@ function LinhaDoItem({ i, hoje, marcado, onMarcar, selecionavel, acoes }: {
         <strong>{i.titulo}</strong>
         <small>{[i.detalhe, i.origem === "lancamento" ? "lançado por você" : ""].filter(Boolean).join(" · ")}</small>
         {(i.situacao === "a_receber" || i.situacao === "parcial") && saldoDe(i) > 0 && realizadoHa(i.data, hoje) && (
-          <small className={`finDias${emAtraso(i, hoje) ? " atraso" : ""}`}>{realizadoHa(i.data, hoje)}</small>
+          <small className={`finDias faixa-${faixaDoPrazo(diasDesdeOServico(i, hoje))}${emAtraso(i, hoje) ? " atraso" : ""}`}>{realizadoHa(i.data, hoje)}</small>
         )}
         {i.envio === "devolvido" && i.motivo && <small className="finMotivo">Devolvido: {i.motivo}</small>}
         {i.origem === "lancamento" && i.envio === null && <small>Fica só no seu financeiro: as avaliações do grupo entram sozinhas no dele.</small>}

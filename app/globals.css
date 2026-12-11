@@ -9928,6 +9928,14 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 /* Recebimentos "Pendente" e "Em atraso" não têm mês: o seletor dá lugar a este aviso (11/12/2026). */
 .finTodosOsMeses{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1px solid var(--cor-borda);
   border-radius:999px;font-size:13.5px;font-weight:650;color:var(--cor-tinta);background:var(--cor-superficie-suave)}
+/* A gaveta do pagador (11/12/2026): o botão "Recebi" numa linha própria, para o
+   nome, o horário e os dias não serem cortados no celular. */
+.pfGavetaCorpo .finItens.finItensPagador .finItem{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:4px 12px;align-items:start}
+.pfGavetaCorpo .finItens.finItensPagador .finItem .finItemData{grid-column:1;grid-row:1 / span 2}
+.pfGavetaCorpo .finItens.finItensPagador .finItem .finItemQuem{grid-column:2;grid-row:1;min-width:0}
+.pfGavetaCorpo .finItens.finItensPagador .finItem .finItemQuem strong,.pfGavetaCorpo .finItens.finItensPagador .finItem .finItemQuem small{white-space:normal;overflow:visible;text-overflow:clip}
+.pfGavetaCorpo .finItens.finItensPagador .finItem .finItemValor{grid-column:3;grid-row:1}
+.pfGavetaCorpo .finItens.finItensPagador .finItem .finItemSelos{grid-column:2 / span 2;grid-row:2;display:flex;justify-content:flex-start}
 /* O RESUMO DO MÊS (11/12/2026): o total da escala do mês numa frase, a barra
    recebido | falta receber | previsto que soma esse total, e embaixo o que
    caiu na conta e de que mês era. Pelo mês do trabalho, como o dono conta. */
@@ -10005,6 +10013,9 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
 .financeMain .finItemValor{font-weight:600;font-size:14.5px}
 .finItemAcoes{min-width:32px}
 .finDias,.mfDias{color:var(--cor-tinta-fraca)!important;font-weight:500}
+/* A idade do que falta receber (11/12/2026): 40 a 60 dias em amarelo, mais de 60 em vermelho. */
+.finDias.faixa-atencao{color:var(--cor-atencao)!important;font-weight:650}
+.finDias.faixa-perigo,.finDias.atraso{color:var(--cor-perigo)!important;font-weight:650}
 
 /* Situações: um ponto e o rótulo, sem pílulas coloridas. Cheio é realizado;
    vazado é previsto ou sem cobrança — a diferença não depende só da cor. */
