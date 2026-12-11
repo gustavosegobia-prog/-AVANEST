@@ -198,7 +198,11 @@ test("escala: compromisso e férias ficam na agenda, sem valor, execução, conf
   // O que não é plantão sai como anotação privada, sem hospital e sem valor.
   assert.match(tela, /: \{ \.\.\.form, anotacao: true, privado: true, perfil_id: perfilId, local_id: "", valor: 0,/);
   // Férias: de um dia a outro, uma anotação por dia.
-  assert.match(tela, /const dias = dados\.anotacao && dados\.ate && dados\.ate > dados\.data \? diasDoIntervalo\(dados\.data, dados\.ate\) : \[dados\.data\];/);
+  assert.match(tela, /const intervalo = dados\.anotacao && dados\.ate && dados\.ate > dados\.data \? diasDoIntervalo\(dados\.data, dados\.ate\) : \[\];/);
+  // Data apagada no campo não quebra a tela: a conta dá zero dias.
+  assert.match(tela, /if \(!\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(de\) \|\| Number\.isNaN\(t\.getTime\(\)\)\) return lista;/);
+  // O erro e o aviso aparecem dentro da gaveta do dia.
+  assert.match(tela, /recado=\{erro \? \{ texto: erro, erro: true \} : aviso \? \{ texto: aviso, erro: false \} : null\}/);
   assert.match(tela, /\.insert\(dias\.map\(\(data\) => \(\{ \.\.\.linha, data \}\)\)\)\.select\("id"\)/);
   // No dia, a anotação só tem horário e remover.
   const painel = tela.slice(tela.indexOf("function DiaDetalhe("));

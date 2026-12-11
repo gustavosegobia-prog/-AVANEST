@@ -99,11 +99,12 @@ const TIPOS_DO_LANCAMENTO: [TipoDoLancamento, string][] = [
   ["plantao", "Plantão"], ["compromisso", "Compromisso pessoal"], ["ferias", "Férias / indisponível"],
 ];
 
-/** Os dias de `de` a `ate` (AAAA-MM-DD), inclusive; no máximo 62. */
+/** Os dias de `de` a `ate` (AAAA-MM-DD), inclusive; no máximo 62. Data incompleta (campo apagado) dá lista vazia. */
 function diasDoIntervalo(de: string, ate: string): string[] {
   const lista: string[] = [];
   const t = new Date(`${de}T12:00:00Z`);
-  const fim = ate && ate > de ? ate : de;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || Number.isNaN(t.getTime())) return lista;
+  const fim = /^\d{4}-\d{2}-\d{2}$/.test(ate) && ate > de ? ate : de;
   while (lista.length < 62) {
     const d = t.toISOString().slice(0, 10);
     lista.push(d);
@@ -1465,7 +1466,8 @@ export function Plantoes({
     const dono = ehAdmin && dados.perfil_id && !dados.privado ? dados.perfil_id : perfilId;
     // Férias de uma semana viram sete anotações, uma por dia: o calendário
     // marca cada dia, e apagar um dia (voltou antes) não apaga os outros.
-    const dias = dados.anotacao && dados.ate && dados.ate > dados.data ? diasDoIntervalo(dados.data, dados.ate) : [dados.data];
+    const intervalo = dados.anotacao && dados.ate && dados.ate > dados.data ? diasDoIntervalo(dados.data, dados.ate) : [];
+    const dias = intervalo.length ? intervalo : [dados.data];
     const linha = {
       institution_id: institutionId, perfil_id: dono,
       // Um ou outro, nunca os dois: é o que a constraint do banco exige, e o
@@ -3345,6 +3347,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
               onConfirmar={(p) => void confirmar(p)}
               onValor={gravarValor} onExecucao={mudarExecucao}
               repetir={ofertaNoDiaAberto ? ofertaDeRepetir : null}
+              recado={erro ? { texto: erro, erro: true } : aviso ? { texto: aviso, erro: false } : null}
               onFechar={() => setDiaAberto(null)}
             />
           )}
@@ -3718,8 +3721,14 @@ function DiaDetalhe({
   dia, plantoes, modelos, colegas, apelidos, corPorMedico,
   perfilId, ehAdmin, pessoal, institutionId, conveniosConhecidos,
   nomePorId, localPorId, onLancar, onLancarAvulso, onRemover, onPassar, onHorario, onConfirmar, onValor, onExecucao,
-  repetir, onFechar,
+  repetir, onFechar, recado,
 }: {
+  /**
+   * O erro ou o aviso da tela, repetido DENTRO da gaveta (11/12/2026): com o
+   * dia aberto por cima, a mensagem do topo da página ficava atrás dela, e
+   * lançar por modelo ou mudar o horário parecia não responder.
+   */
+  recado?: { texto: string; erro: boolean } | null;
   dia: string; plantoes: Plantao[]; modelos: Modelo[]; perfilId: string;
   colegas: Colega[]; apelidos: Map<string, string>; corPorMedico: Map<string, string>;
   ehAdmin: boolean; pessoal: boolean;
@@ -3821,6 +3830,7 @@ function DiaDetalhe({
         <span>{plantoes.length ? `${contagemEscrita(contagem(plantoes))} na escala` : "nenhum plantão neste dia"}</span>
         <button className="outlineClinical" onClick={onFechar} style={{ marginLeft: "auto" }}>Fechar</button>
       </div>
+      {recado && <p className={recado.erro ? "clinicalError escalaGavetaRecado" : "financeSuccess escalaGavetaRecado"} role={recado.erro ? "alert" : "status"}>{recado.texto}</p>}
       {repetir}
 
       {plantoes.map((p) => (
