@@ -7278,6 +7278,11 @@ html.rolagemTravada,html.rolagemTravada body{overflow:hidden}
 
 .evoFaixa{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 0;padding:10px 14px;border-radius:10px;font-size:14px}
 .evoFaixa.perigo{background:var(--cor-perigo-suave);color:var(--cor-perigo-forte)}
+.evoRecusados{flex-direction:column;align-items:stretch;gap:.5rem}
+.evoRecusados ul{list-style:none;margin:0;padding:0;display:grid;gap:.4rem}
+.evoRecusados li{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .6rem}
+.evoRecusados li span{flex:1 1 14rem;font-weight:400}
+.evoRecusados>div{display:flex;flex-wrap:wrap;gap:.5rem}
 .evoFaixa.atencao{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
 .evoFaixa span{flex:1;min-width:200px}
 

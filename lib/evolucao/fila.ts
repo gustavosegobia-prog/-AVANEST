@@ -49,11 +49,36 @@ export function classificarErro(erro: { code?: string; message?: string; details
 /** Espera antes da próxima tentativa: 1, 2, 4, 8… até 30 s. */
 export const esperaMs = (tentativas: number) => Math.min(30000, 1000 * 2 ** Math.max(0, tentativas));
 
+/** O motivo de quando o lançamento chegou depois de a ficha ser encerrada. */
+export const MOTIVO_FICHA_ENCERRADA = "A ficha foi encerrada antes de este lançamento chegar ao servidor. Reabra a ficha para ele entrar, ou descarte.";
+
+/** Recusado só porque a ficha estava encerrada: reabrir resolve. */
+export function recusadoPorEncerramento(p: Pick<Pendente, "recusado">): boolean {
+  return Boolean(p.recusado && (p.recusado === MOTIVO_FICHA_ENCERRADA || /encerrad/i.test(p.recusado)));
+}
+
+const NOMES_DO_TIPO: Record<string, string> = {
+  sinal: "Sinal vital", medicamento: "Medicamento", infusao: "Infusão", gas: "Gás", liquido: "Líquido", evento: "Evento",
+};
+
+/** O lançamento em uma linha, para a pessoa saber O QUE foi recusado. */
+export function descreverPendente(p: Pick<Pendente, "tipo" | "momento" | "dados" | "anulado">, fuso = "America/Sao_Paulo"): string {
+  const d = p.dados ?? {};
+  const nome = String(d.nome ?? d.rotulo ?? d.parametro ?? d.marco ?? d.tipo ?? "").trim();
+  const quanto = typeof d.dose === "number" ? `${String(d.dose).replace(".", ",")} ${String(d.unidade ?? "")}`.trim()
+    : typeof d.valor === "number" ? String(d.valor).replace(".", ",")
+    : typeof d.volume_ml === "number" ? `${String(d.volume_ml).replace(".", ",")} mL` : "";
+  const t = Date.parse(p.momento);
+  const hora = Number.isNaN(t) ? "" : new Intl.DateTimeFormat("pt-BR", { timeZone: fuso, hour: "2-digit", minute: "2-digit" }).format(new Date(t));
+  const partes = [hora, NOMES_DO_TIPO[p.tipo] && !nome ? NOMES_DO_TIPO[p.tipo] : nome, quanto].filter(Boolean);
+  return `${p.anulado ? "Exclusão: " : ""}${partes.join(" · ") || NOMES_DO_TIPO[p.tipo] || "Lançamento"}`;
+}
+
 /** O motivo legível de um "recusado", sem o prefixo técnico. */
 export function motivoLegivel(mensagem: string): string {
   const m = mensagem.match(/REGISTRO_INVALIDO:\s*(.+)/);
   if (m) return m[1].trim();
-  if (mensagem.includes("FOLHA_ENCERRADA")) return "A ficha foi encerrada; reabra para corrigir.";
+  if (mensagem.includes("FOLHA_ENCERRADA")) return MOTIVO_FICHA_ENCERRADA;
   if (/row-level security|42501/.test(mensagem)) return "Sem permissão para registrar nesta ficha.";
   return mensagem;
 }

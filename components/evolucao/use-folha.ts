@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import {
-  comCabecalhoPendente, esperaMs, gravarCabecalhoPendente, gravarFila, lerCabecalhoPendente, lerFila, semOsConfirmados,
+  comCabecalhoPendente, esperaMs, gravarCabecalhoPendente, gravarFila, lerCabecalhoPendente, lerFila, recusadoPorEncerramento, semOsConfirmados,
   type Pendente,
 } from "@/lib/evolucao/fila";
 import { vigentes, type Registro, type TipoDeRegistro, type Origem } from "@/lib/evolucao/registros";
@@ -94,6 +94,13 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
       filaRef.current = salva;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- a fila mora no aparelho, só existe depois de montar
       setPendentes(salva);
+      // RECUSADO DE ANTES (07/12/2026): a ficha aberta depois mostrava só o
+      // selo "Registro recusado", sem o motivo nem como resolver.
+      const recusados = salva.filter((x) => x.recusado);
+      if (recusados.length) {
+        setRecusa(recusados.length === 1 ? recusados[0].recusado! : `${recusados.length} lançamentos recusados. Veja abaixo.`);
+        setSincronia("erro");
+      }
     }
   }, [folhaInicial.id]);
 
@@ -483,6 +490,24 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     setAEncerrar(false);
   }, [folhaInicial.id]);
 
+  /** Tenta de novo os recusados (todos, ou só os que a ficha encerrada barrou). */
+  const reenviarRecusados = useCallback((soDaFichaEncerrada = false) => {
+    const alvo = (p: Pendente) => Boolean(p.recusado) && (!soDaFichaEncerrada || recusadoPorEncerramento(p));
+    if (!filaRef.current.some(alvo)) return;
+    mudarFila(filaRef.current.map((p) => alvo(p) ? { ...p, recusado: undefined, tentativas: 0 } : p));
+    setRecusa(null);
+    setSincronia("salvando");
+    void enviar();
+  }, [mudarFila, enviar]);
+
+  const descartarRecusado = useCallback((id: string) => {
+    mudarFila(filaRef.current.filter((p) => p.id !== id));
+    if (!filaRef.current.some((p) => p.recusado)) {
+      setRecusa(null);
+      setSincronia(filaRef.current.length ? "salvando" : "salvo");
+    }
+  }, [mudarFila]);
+
   const descartarRecusados = useCallback(() => {
     mudarFila(filaRef.current.filter((p) => !p.recusado));
     setRecusa(null);
@@ -493,6 +518,6 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     folha, setFolha, registros, aCriar, aEncerrar, pedirEncerramento, cancelarEncerramento, todos, atuais, idsPendentes, pendentes, sincronia, recusa, setRecusa,
     registrar, registrarLote, corrigir, excluir, gesto, desfazerUltimo, refazerUltimo,
     podeDesfazer: desfazer.length > 0, podeRefazer: refazer.length > 0,
-    mudarCabecalho, cabecalhoSalvo, recarregarTudo, descartarRecusados,
+    mudarCabecalho, cabecalhoSalvo, recarregarTudo, descartarRecusados, descartarRecusado, reenviarRecusados,
   };
 }
