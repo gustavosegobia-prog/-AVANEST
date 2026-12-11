@@ -277,22 +277,24 @@ describe("o que está a receber há tempo demais", () => {
     assert.equal(idadeDaReceita(receita("b", "2026-07-01", 100, 0, "2026-08-30"), HOJE), 6);
   });
 
-  it("separa o que ainda está no prazo do que já passou", () => {
-    // O plantão do mês passado que não caiu é normal; o de abril que não caiu é
-    // um telefonema a dar. Somados no mesmo número, o segundo desaparece.
+  it("separa o que ainda está no prazo do que já venceu", () => {
+    // Atrasado é o que tem VENCIMENTO e ele passou (11/12/2026): a mesma regra
+    // do Resumo e do "Vencidos" do grupo. O de abril sem vencimento fica a
+    // receber — a idade dele aparece no envelhecimento, não como atraso.
     const soma = somarComAtraso([
-      receita("a", "2026-08-20", 1000, 0),   // 16 dias — no prazo
-      receita("b", "2026-04-10", 2000, 0),   // 148 dias — atrasado
-      receita("c", "2026-03-01", 500, 500),  // velho, mas já recebido
+      receita("a", "2026-08-20", 1000, 0, "2026-09-20"), // vence depois de hoje
+      receita("b", "2026-04-10", 2000, 0, "2026-05-10"), // venceu
+      receita("c", "2026-03-01", 500, 500),               // velho, mas já recebido
+      receita("d", "2026-04-10", 700, 0),                 // sem vencimento: não é atraso
     ], HOJE);
-    assert.equal(soma.aReceber, 3000);
-    assert.equal(soma.noPrazo, 1000);
+    assert.equal(soma.aReceber, 3700);
     assert.equal(soma.atrasado, 2000);
+    assert.equal(soma.noPrazo, 1700);
     assert.equal(soma.recebido, 500);
   });
 
   it("o recebido em parte só atrasa o que sobrou", () => {
-    const soma = somarComAtraso([receita("a", "2026-04-10", 2000, 1500)], HOJE);
+    const soma = somarComAtraso([receita("a", "2026-04-10", 2000, 1500, "2026-05-10")], HOJE);
     assert.equal(soma.atrasado, 500);
     assert.equal(soma.noPrazo, 0);
   });
@@ -301,21 +303,20 @@ describe("o que está a receber há tempo demais", () => {
     // A conta não pode perder nem inventar dinheiro no caminho: é a mesma soma
     // de sempre, só partida em duas.
     const linhas = [
-      receita("a", "2026-08-20", 1000, 0), receita("b", "2026-04-10", 2000, 300),
-      receita("c", "2026-09-01", 700, 700), receita("d", "2026-06-30", 900, 0),
+      receita("a", "2026-08-20", 1000, 0), receita("b", "2026-04-10", 2000, 300, "2026-05-01"),
+      receita("c", "2026-09-01", 700, 700), receita("d", "2026-06-30", 900, 0, "2026-09-30"),
     ];
     const soma = somarComAtraso(linhas, HOJE);
     assert.equal(soma.noPrazo + soma.atrasado, soma.aReceber);
     assert.equal(soma.valor, somar(linhas).valor);
   });
 
-  it("o corte é o mesmo do envelhecimento do grupo: 60 dias", () => {
-    // Duas réguas para a mesma pergunta fariam a tela pessoal e a do serviço
-    // discordarem sobre o mesmo atraso.
-    const naLinha = somarComAtraso([receita("a", "2026-07-07", 100, 0)], HOJE); // 60 dias
-    assert.equal(naLinha.atrasado, 0, "60 dias ainda é no prazo");
-    const umDiaDepois = somarComAtraso([receita("a", "2026-07-06", 100, 0)], HOJE); // 61
-    assert.equal(umDiaDepois.atrasado, 100);
+  it("sem vencimento não há atraso presumido, por mais antigo que seja", () => {
+    // O gráfico do ano pintava setembro e outubro de vermelho (mais de 60 dias
+    // do serviço) enquanto o painel dizia "nada em atraso".
+    assert.equal(somarComAtraso([receita("a", "2025-01-06", 100, 0)], HOJE).atrasado, 0);
+    assert.equal(somarComAtraso([receita("a", "2026-07-06", 100, 0, HOJE)], HOJE).atrasado, 0, "vence hoje: ainda não venceu");
+    assert.equal(somarComAtraso([receita("a", "2026-07-06", 100, 0, "2026-09-04")], HOJE).atrasado, 100);
   });
 });
 

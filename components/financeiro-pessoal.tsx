@@ -74,6 +74,9 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
   const [filtro, setFiltro] = useState<{ chave: number; producao?: FiltroInicial; recebimentos?: FiltroInicial; passo?: PassoDoEnvio }>({ chave: 0 });
   // O filtro de hospital do cabeçalho recorta a Visão geral inteira.
   const [hospital, setHospital] = useState("");
+  // Recebimentos: "Pendente" e "Em atraso" são de todos os meses; só "Entrou
+  // na conta" é do mês. O seletor de mês não fica à mostra onde não vale.
+  const [vistaReceb, setVistaReceb] = useState<"aberto" | "atraso" | "recebidos">("aberto");
   const { oculto, alternar } = useValoresOcultos();
   const { itens, despesas, erro, hoje, recarregar } = useItensPessoais(perfilId, mes, nomeDoLocal);
   const devolvidos = itens ? pendenciasPessoais(itens, mes, hoje).devolvidos.length : 0;
@@ -83,8 +86,10 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
 
   const irPara = (t: TarefaPessoal, f?: Omit<typeof filtro, "chave">) => {
     setFiltro((x) => ({ chave: x.chave + 1, ...f }));
+    if (t === "recebimentos") setVistaReceb(f?.recebimentos?.vista ?? "aberto");
     setTarefa(t);
   };
+  const mesNaoVale = tarefa === "recebimentos" && vistaReceb !== "recebidos";
   const ir = (d: DestinoDoResumo) => {
     if (d.tarefa === "producao") irPara("producao", { producao: { situacao: d.situacao ?? "", hospital: d.hospital ?? hospital } });
     else if (d.tarefa === "recebimentos") irPara("recebimentos", { recebimentos: { vista: d.vista ?? "aberto" } });
@@ -99,7 +104,9 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
           <h1>{titulo}</h1>
         </div>
         <div className="finTopoAcoes">
-          <SeletorDeMes mes={mes} onMudar={setMes} compacto />
+          {mesNaoVale
+            ? <span className="finTodosOsMeses" title="Pendente e em atraso mostram todos os meses. O mês vale para “Entrou na conta”.">Todos os meses</span>
+            : <SeletorDeMes mes={mes} onMudar={setMes} compacto />}
           {tarefa === "visao" && hospitais.length > 1 && (
             <label className="finFiltroCampo finFiltroTopo"><span className="sr-only">Hospital</span>
               <select value={hospital} onChange={(e) => setHospital(e.target.value)} aria-label="Filtrar a visão geral por hospital">
@@ -153,7 +160,11 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
           )}
           {itens && tarefa === "recebimentos" && (
             <ListaDoMedico key={`r${filtro.chave}`} modo="recebimentos" titulo="Recebimentos por hospital" itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}
-              perfilId={perfilId} institutionId={institutionId} onMudou={recarregar} filtroInicial={filtro.recebimentos} />
+              perfilId={perfilId} institutionId={institutionId} onMudou={recarregar}
+              // A lista some enquanto recarrega (depois de registrar um
+              // recebimento) e volta montada de novo: ela retoma a vista ATUAL,
+              // a mesma que decide se o seletor de mês aparece.
+              filtroInicial={{ ...filtro.recebimentos, vista: vistaReceb }} onVista={setVistaReceb} />
           )}
           {itens && tarefa === "envios" && (
             <EnviosAoGrupo key={`e${filtro.chave}`} itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}

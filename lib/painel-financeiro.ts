@@ -143,13 +143,17 @@ export function composicao(
  * 22/11/2026: no InovaNest o SUS não paga e conta só pela quantidade; sem a
  * marca, cada anestesia do SUS aparecia como "sem valor", um preço a preencher.
  */
-export function marcarSemCobranca<T extends Receita>(
-  receitas: T[],
-  regras: { convenio: string; valor: number | string; ativo: boolean; gratuito?: boolean | null; procedimento?: string | null; hospital?: string | null }[],
-): T[] {
-  const gratuitos = new Set(regras
+type RegraDePreco = { convenio: string; valor: number | string; ativo: boolean; gratuito?: boolean | null; procedimento?: string | null; hospital?: string | null };
+
+/** As chaves (chaveDoPagador) dos convênios gratuitos da tabela de preços. */
+export function conveniosGratuitos(regras: ReadonlyArray<RegraDePreco>): Set<string> {
+  return new Set(regras
     .filter((r) => r.ativo && r.gratuito && Number(r.valor) === 0 && !r.procedimento && !r.hospital)
     .map((r) => chaveDoPagador(r.convenio)));
+}
+
+export function marcarSemCobranca<T extends Receita>(receitas: T[], regras: RegraDePreco[]): T[] {
+  const gratuitos = conveniosGratuitos(regras);
   if (!gratuitos.size) return receitas;
   return receitas.map((r) => (gratuitos.has(chaveDoPagador(r.pagador)) ? { ...r, semCobranca: true } : r));
 }
@@ -200,6 +204,33 @@ export function situacaoDosAtendimentos(
     // Sem cobrança não tem nada a receber: está concluído como o quitado.
     percentualConcluido: realizados ? Math.round(((quitados + semCobranca) / realizados) * 100) : null,
   };
+}
+
+// ── A situação de cada recebível (11/12/2026) ──────────────────────────────
+
+/**
+ * R$ 0,00 NÃO É "QUITADO". A lista de Recebimentos do grupo mostrava todo
+ * lançamento de saldo zero como quitado — e o de R$ 0,00 tem saldo zero sem
+ * que ninguém tenha pago nada. Três coisas diferentes, três nomes:
+ *   sem_valor    — falta o preço: é pendência de cadastro;
+ *   sem_cobranca — convênio gratuito da tabela (o SUS no InovaNest): nada a receber;
+ *   quitado      — tinha valor e ele foi todo recebido.
+ */
+export type SituacaoDoRecebivel = "sem_valor" | "sem_cobranca" | "quitado" | "parcial" | "a_receber";
+
+export const ROTULO_DO_RECEBIVEL: Record<SituacaoDoRecebivel, string> = {
+  sem_valor: "Sem valor",
+  sem_cobranca: "Sem cobrança",
+  quitado: "Quitado",
+  parcial: "Parcial",
+  a_receber: "A receber",
+};
+
+export function situacaoDoRecebivel(valor: number, recebido: number, gratuito: boolean): SituacaoDoRecebivel {
+  if (!(valor > 0)) return gratuito ? "sem_cobranca" : "sem_valor";
+  if (recebido >= valor) return "quitado";
+  if (recebido > 0) return "parcial";
+  return "a_receber";
 }
 
 // ── Recebimentos por convênio ──────────────────────────────────────────────

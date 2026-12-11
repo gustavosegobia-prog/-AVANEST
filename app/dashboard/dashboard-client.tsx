@@ -86,13 +86,14 @@ import { EtiquetaDeEscopo } from "@/components/admin-ui";
 import { indicadores as indicadoresDaEquipe, pendencias as pendenciasDaEquipe } from "@/lib/equipe";
 import { ENTIDADES_ADMINISTRATIVAS, type EventoDeAuditoria } from "@/lib/auditoria";
 import {
-  FAIXAS_DE_IDADE, envelhecimento, glosa, mesAnterior,
+  FAIXAS_DE_IDADE, chaveDoPagador, envelhecimento, glosa, mesAnterior,
   prazoMedioPorConvenio, projecaoPorPrazoHistorico, saldoAReceber, saldoVencido,
   totaisDoEnvelhecimento, variacao,
 } from "@/lib/financeiro-indicadores";
 import {
-  composicao, estadoDoFechamento, marcarSemCobranca, montarAtencao, proximosVencimentos, situacaoDosAtendimentos,
-  type Pendencia, type TipoDeComposicao,
+  ROTULO_DO_RECEBIVEL, composicao, conveniosGratuitos, estadoDoFechamento, marcarSemCobranca, montarAtencao,
+  proximosVencimentos, situacaoDoRecebivel, situacaoDosAtendimentos,
+  type Pendencia, type SituacaoDoRecebivel, type TipoDeComposicao,
 } from "@/lib/painel-financeiro";
 import {
   AreaInferior, AtencaoHoje, ContextoDaCompetencia, DetalheDaComposicao,
@@ -1531,7 +1532,10 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   const [priceValues,setPriceValues]=useState<Record<string,string>>({});
   const [values,setValues]=useState<Record<string,string>>({});
   const [methods,setMethods]=useState<Record<string,string>>({});
-  const [filtroReceb,setFiltroReceb]=useState<"todos"|"aberto"|"quitado">("todos");
+  const [filtroReceb,setFiltroReceb]=useState<"todos"|"aberto"|"quitado"|"sem_valor">("todos");
+  const gratuitos=useMemo(()=>conveniosGratuitos(convenioValores),[convenioValores]);
+  // Quantos lançamentos estão sem preço: pendência de cadastro, contada no chip.
+  const semValorNaLista=useMemo(()=>financeiro.filter(item=>situacaoDoRecebivel(Number(item.valor),Number(item.recebido),gratuitos.has(chaveDoPagador(item.convenio)))==="sem_valor").length,[financeiro,gratuitos]);
   const [novoConvenio,setNovoConvenio]=useState("");
   // Qual lançamento está com a confirmação de exclusão aberta. Um de cada vez.
   const [lancamentoAExcluir,setLancamentoAExcluir]=useState("");
@@ -1831,16 +1835,19 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   // com o mês anterior inteiro.
   const mesEncerrado=period<currentMonth;
   const kpisDoGrupo:Kpi[]=[
-    {id:"faturado",rotulo:"Faturamento confirmado",valor:valorVisivel(totalDoPainel.valor),
-      meta:`${nomeCurtoDoMes} · ${plural(situacaoDoMes.faturados,"atendimento","atendimentos")}${situacaoDoMes.semValor>0?` · ${situacaoDoMes.semValor} sem valor configurado`:""}${provisorioDoMes>0?` · + ${valorVisivel(provisorioDoMes)} provisório`:""}`,
+    // OS NOMES DIZEM A BASE (11/12/2026): produção pelo mês do serviço,
+    // entrada pela data em que o dinheiro entrou, pendente de todos os meses.
+    // "Aguardando conferência" é o mesmo nome aqui, na Produção e nos gráficos.
+    {id:"faturado",rotulo:"Produção confirmada",valor:valorVisivel(totalDoPainel.valor),
+      meta:`${nomeCurtoDoMes} · ${plural(situacaoDoMes.faturados,"atendimento","atendimentos")}${situacaoDoMes.semValor>0?` · ${situacaoDoMes.semValor} sem valor configurado`:""}${provisorioDoMes>0?` · + ${valorVisivel(provisorioDoMes)} aguardando conferência`:""}`,
       extra:!filtrando&&mesEncerrado?<Variacao atual={receitaTotal.valor} anterior={totalAnterior} oculto={oculto}/>:undefined,
-      titulo:"Pelo mês do serviço. O provisório (enviado e ainda não conferido) fica de fora.",
+      titulo:"Pelo mês do serviço. O que aguarda conferência (enviado e ainda não aprovado) fica de fora até ser aprovado.",
       onAbrir:()=>setComposicaoAberta("faturado")},
-    {id:"recebido",rotulo:"Recebido no mês",valor:valorVisivel(recebidoNoMes),
-      meta:`pela data em que entrou · ${plural(entradasDoMes.length,"entrada","entradas")}`,
+    {id:"recebido",rotulo:"Entrou no caixa no mês",valor:valorVisivel(recebidoNoMes),
+      meta:`${nomeCurtoDoMes} · pela data em que entrou · ${plural(entradasDoMes.length,"entrada","entradas")}`,
       onAbrir:()=>setGavetaDoKpi({titulo:`Recebido em ${nomeCurtoDoMes.toLowerCase()}`,subtitulo:"Pela data em que o dinheiro entrou no caixa do grupo.",movimentos:entradasDoMes})},
-    {id:"saldo",rotulo:"Saldo a receber",valor:valorVisivel(saldoAcumulado),
-      meta:`todos os meses · deste mês ${valorVisivel(aReceberDoMes)}`,
+    {id:"saldo",rotulo:"Pendente de todos os meses",valor:valorVisivel(saldoAcumulado),
+      meta:`da produção de ${nomeCurtoDoMes.toLowerCase()}: ${valorVisivel(aReceberDoMes)}`,
       titulo:"O que ainda não entrou. Não é saldo disponível em conta.",
       onAbrir:()=>setComposicaoAberta("aReceber")},
     {id:"vencido",rotulo:"Vencidos",valor:valorVisivel(vencidoDoPainel),tom:vencidoDoPainel>0?"perigo":undefined,
@@ -1853,7 +1860,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       onAbrir:()=>setTarefa("repasses")} as Kpi]),
     {id:"resultado",rotulo:"Resultado gerencial",tom:"parcial",
       valor:filtrando||despesasMes.length===0?"—":valorVisivel(totalDoPainel.valor-despesaTotal),
-      meta:filtrando?"não se aplica com filtro":despesasMes.length===0?"lance as despesas do mês para calcular":"faturamento confirmado − despesas lançadas",
+      meta:filtrando?"não se aplica com filtro":despesasMes.length===0?"lance as despesas do mês para calcular":"produção confirmada − despesas lançadas no mês",
       titulo:"Gerencial e parcial: não inclui repasses nem impostos ainda não lançados.",
       onAbrir:()=>setTarefa("resultado")},
   ];
@@ -2205,8 +2212,13 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
 
   // A barra de filtros fica logo acima da tabela que ela recorta (10/12/2026).
   const barraDeFiltros=escalaNoFinanceiro?null:(()=>{
-    const hospitais=[...new Set(receitas.map(r=>r.hospital).filter((h):h is string=>Boolean(h)))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
-    const medicos=perfis.filter(p=>receitas.some(r=>r.donoId===p.id)).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
+    // O filtro oferece todo hospital que aparece nas telas que ele recorta
+    // (11/12/2026): também o da produção que aguarda conferência e o das
+    // avaliações do mês. Antes só o da produção confirmada, e um hospital que
+    // só tinha envio a conferir (FUNDHOSPAR) aparecia na tabela e não no filtro.
+    const hospitais=[...new Set([...receitas,...provisorias].map(r=>r.hospital).concat(avaliacoesDoMes.map(a=>a.hospital))
+      .filter((h):h is string=>Boolean(h)&&h!=="Sem hospital"))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+    const medicos=perfis.filter(p=>receitas.some(r=>r.donoId===p.id)||provisorias.some(r=>r.donoId===p.id)).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
     return <div className="finFiltrosGrupo" role="group" aria-label="Filtros">
       <label className="finFiltroCampo"><span>Hospital</span><select value={filtroHospital} onChange={e=>setFiltroHospital(e.target.value)}><option value="">Todos</option>{hospitais.map(h=><option key={h} value={h}>{h}</option>)}</select></label>
       <label className="finFiltroCampo"><span>Médico</span><select value={filtroMedico} onChange={e=>setFiltroMedico(e.target.value)}><option value="">Todos</option>{medicos.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
@@ -2344,7 +2356,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       {tarefa==="recebimentos"&&<>
     <PainelRecolhivel chave="fin-recebimentos" titulo="Recebimentos">
       <div className="financeChips" role="group" aria-label="Filtrar recebimentos">
-        {([["todos","Todos"],["aberto","Em aberto"],["quitado","Quitados"]] as const).map(([valor,rotulo])=>
+        {([["todos","Todos"],["aberto","Em aberto"],["quitado","Quitados"],["sem_valor",`Sem valor${semValorNaLista?` (${semValorNaLista})`:""}`]] as const).map(([valor,rotulo])=>
           <button type="button" key={valor} className={filtroReceb===valor?"active":""} onClick={()=>setFiltroReceb(valor)}>{rotulo}</button>)}
       </div>
       {/* A LISTA FICAVA SEM MENSAGEM NENHUMA quando o filtro escolhido não
@@ -2354,15 +2366,17 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
           rodada existe para corrigir. Calculado numa variável, e não mais
           dentro do próprio `.map()`, para poder perguntar o tamanho ANTES de
           decidir o que desenhar. */}
-      {(() => { const listaFiltrada=financeiro
+      {(() => { const ordem:Record<SituacaoDoRecebivel,number>={a_receber:0,parcial:0,sem_valor:1,quitado:2,sem_cobranca:3};
+      const listaFiltrada=financeiro
         .filter(item=>{
-          const saldo=Math.max(0,Number(item.valor)-Number(item.recebido));
-          return filtroReceb==="todos"||(filtroReceb==="aberto"?saldo>0:saldo<=0);
+          const sit=situacaoDoRecebivel(Number(item.valor),Number(item.recebido),gratuitos.has(chaveDoPagador(item.convenio)));
+          return filtroReceb==="todos"||(filtroReceb==="aberto"?sit==="a_receber"||sit==="parcial":filtroReceb==="quitado"?sit==="quitado":sit==="sem_valor");
         })
-        // Em aberto primeiro: é neles que o financeiro age. Quitado é conferência.
+        // Em aberto primeiro: é neles que o financeiro age. Depois o que falta
+        // preço (pendência de cadastro); quitado e sem cobrança são conferência.
         .sort((a,b)=>{
-          const sa=Math.max(0,Number(a.valor)-Number(a.recebido))>0?0:1;
-          const sb=Math.max(0,Number(b.valor)-Number(b.recebido))>0?0:1;
+          const sa=ordem[situacaoDoRecebivel(Number(a.valor),Number(a.recebido),gratuitos.has(chaveDoPagador(a.convenio)))];
+          const sb=ordem[situacaoDoRecebivel(Number(b.valor),Number(b.recebido),gratuitos.has(chaveDoPagador(b.convenio)))];
           return sa-sb||b.created_at.localeCompare(a.created_at);
         });
       if(listaFiltrada.length===0) return <div className="emptyClinical compactEmpty">
@@ -2373,6 +2387,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
           // daquele tipo, e não ausência de uso.
           : filtroReceb==="aberto" ? "Nada em aberto agora. Tudo o que foi lançado já está quitado."
           : filtroReceb==="quitado" ? "Nada quitado ainda. Os pagamentos registrados aparecem aqui."
+          : filtroReceb==="sem_valor" ? "Nenhum lançamento sem valor. Todo atendimento tem preço."
           : "Nenhum lançamento encontrado."}
       </div>;
       return listaFiltrada.map(item=>{
@@ -2382,8 +2397,12 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         // e a tela não pode oferecer o que a regra recusa.
         const pagamentosDoItem=pagamentos.filter(pg=>pg.atendimento_id===item.id);
         const balance=Math.max(0,Number(item.valor)-Number(item.recebido));
-        const quitado=balance<=0;
-        const parcial=!quitado&&Number(item.recebido)>0;
+        // R$ 0,00 não é quitado (11/12/2026): sem valor é pendência de cadastro;
+        // convênio gratuito é "sem cobrança" (lib/painel-financeiro.ts).
+        const sit=situacaoDoRecebivel(Number(item.valor),Number(item.recebido),gratuitos.has(chaveDoPagador(item.convenio)));
+        const quitado=sit==="quitado"||sit==="sem_cobranca";
+        const semValor=sit==="sem_valor";
+        const parcial=sit==="parcial";
         const digitado=lerDinheiro(values[item.id]||"");
         // O botão só habilita quando o valor digitado é aceitável — antes ele
         // ficava aceso e só reclamava depois do clique.
@@ -2398,11 +2417,13 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
             <small>recebido {valorVisivel(item.recebido)}</small>
           </span>
           <span className="paymentSaldo">
-            <b className={quitado?"green":""}>{quitado?"quitado":valorVisivel(balance)}</b>
-            {!quitado&&<small>em aberto</small>}
+            <b className={quitado?"green":semValor?"amber":""}>{sit==="quitado"?"quitado":sit==="sem_cobranca"?"sem cobrança":semValor?"sem valor":valorVisivel(balance)}</b>
+            {!quitado&&!semValor&&<small>em aberto</small>}
           </span>
-          <span className={`statusChip ${quitado?"present":parcial?"waiting":"paused"}`}>{quitado?"Quitado":parcial?"Parcial":"A receber"}</span>
-          {quitado
+          <span className={`statusChip ${quitado?"present":semValor?"waiting":parcial?"waiting":"paused"}`}>{ROTULO_DO_RECEBIVEL[sit]}</span>
+          {semValor
+            ? <button type="button" className="paymentPago finLink" onClick={()=>setTarefa("lancamentos")}>Informar o valor em Lançamentos</button>
+            : quitado
             ? <span className="paymentPago">Nada a registrar</span>
             : <>
                 <input

@@ -88,6 +88,34 @@ export function nomeDoLocal(local: { nome: string; nome_fantasia?: string | null
 }
 
 /**
+ * OS NOMES DOS LOCAIS SEM REPETIÇÃO, PARA ESCOLHER NUMA LISTA (11/12/2026).
+ *
+ * Dois cadastros com o mesmo nome de exibição — "FUNDHOSPAR" escrito à mão e
+ * "FUNDAÇÃO HOSPITALAR…" com o fantasia FUNDHOSPAR — viravam duas opções
+ * iguais nos filtros e menus, e não havia como saber qual era qual. Quando o
+ * nome se repete, a razão social entra entre parênteses; sem ela, um número.
+ * O nome que não se repete fica como está.
+ */
+export function nomesSemRepeticao(locais: ReadonlyArray<{ id: string; nome: string; nome_fantasia?: string | null }>): Map<string, string> {
+  const chave = (t: string) => t.toLocaleLowerCase("pt-BR");
+  const conta = new Map<string, number>();
+  for (const l of locais) conta.set(chave(nomeDoLocal(l)), (conta.get(chave(nomeDoLocal(l))) ?? 0) + 1);
+  const vistos = new Map<string, number>();
+  const nomes = new Map<string, string>();
+  for (const l of locais) {
+    const base = nomeDoLocal(l);
+    const k = chave(base);
+    if ((conta.get(k) ?? 0) < 2) { nomes.set(l.id, base); continue; }
+    const razao = (l.nome ?? "").trim();
+    if (razao && chave(razao) !== k) { nomes.set(l.id, `${base} (${razao})`); continue; }
+    const n = (vistos.get(k) ?? 0) + 1;
+    vistos.set(k, n);
+    nomes.set(l.id, n === 1 ? base : `${base} (${n})`);
+  }
+  return nomes;
+}
+
+/**
  * O local do cookie ainda vale?
  *
  * Devolve o local quando ele está na lista de quem pode usá-lo, e null quando

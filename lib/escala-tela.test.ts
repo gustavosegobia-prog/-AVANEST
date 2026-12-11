@@ -163,3 +163,22 @@ test("escala: resumo só com plantões e horas; a legenda dos lugares vem depois
   const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /\.plantaoMetrics\.compacta\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
+
+// NOMES REPETIDOS NAS LISTAS (11/12/2026): dois cadastros "FUNDHOSPAR" viravam
+// duas opções iguais. Dados fictícios.
+test("locais: o nome que se repete ganha a razão social; sem ela, um número", async () => {
+  const { nomesSemRepeticao } = await import("./local-ativo.ts");
+  const n = nomesSemRepeticao([
+    { id: "a", nome: "Hospital Alfa" },
+    { id: "b", nome: "FUNDAÇÃO HOSPITALAR EXEMPLO", nome_fantasia: "HOSPX" },
+    { id: "c", nome: "HOSPX" },
+    { id: "d", nome: "Clínica Beta" }, { id: "e", nome: "clínica beta" },
+  ]);
+  assert.equal(n.get("a"), "Hospital Alfa");
+  assert.equal(n.get("b"), "HOSPX (FUNDAÇÃO HOSPITALAR EXEMPLO)");
+  assert.equal(n.get("c"), "HOSPX");
+  assert.equal(n.get("d"), "Clínica Beta");
+  assert.equal(n.get("e"), "clínica beta (2)");
+  assert.match(tela, /const nomeNaLista = useMemo\(\(\) => nomesSemRepeticao\(locais\), \[locais\]\);/);
+  assert.doesNotMatch(tela, /<option key=\{l\.id\} value=\{l\.id\}>\{nomeDoLocal\(l\)\}<\/option>/);
+});

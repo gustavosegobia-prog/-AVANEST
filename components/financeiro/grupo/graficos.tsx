@@ -119,7 +119,7 @@ export function GavetaDoGrupoAberta({ gaveta, nomeDoMedico, onFechar, acao }: {
   const linhas = gaveta.receitas
     ? gaveta.receitas.map(({ r, parte }) => ({
       chave: r.id, data: r.data, titulo: descricaoSemPaciente(r),
-      detalhe: [r.donoId ? nomeDoMedico(r.donoId) : null, r.pagador, r.hospital, r.provisoria ? "provisório" : null].filter(Boolean).join(" · "),
+      detalhe: [r.donoId ? nomeDoMedico(r.donoId) : null, r.pagador, r.hospital, r.provisoria ? "aguardando conferência" : null].filter(Boolean).join(" · "),
       valor: parte,
     }))
     : (gaveta.movimentos ?? []).map((m, k) => ({ chave: `${m.data}-${k}`, data: m.data, titulo: m.rotulo, detalhe: m.detalhe ?? "", valor: m.valor }));
@@ -190,8 +190,8 @@ export function GraficosDoGrupo({ confirmadas, provisorias, entradas, semDataDeE
   const nomeDoAgrupamento = por === "hospital" ? "Hospital" : "Convênio ou pagador";
 
   const serieProducao = [
-    { chave: "confirmado", rotulo: "Faturamento confirmado", cor: "var(--fin-serie-1)", valores: producao.map((m) => m.confirmado) },
-    { chave: "provisorio", rotulo: "Provisório (aguarda conferência)", cor: "var(--fin-previsto)", valores: producao.map((m) => m.provisorio) },
+    { chave: "confirmado", rotulo: "Produção confirmada", cor: "var(--fin-serie-1)", valores: producao.map((m) => m.confirmado) },
+    { chave: "provisorio", rotulo: "Aguardando conferência", cor: "var(--fin-previsto)", valores: producao.map((m) => m.provisorio) },
   ];
   const serieCaixa = [
     { chave: "entradas", rotulo: "Entradas", cor: "var(--fin-recebido)", valores: caixa.map((m) => m.entradas) },
@@ -218,13 +218,13 @@ export function GraficosDoGrupo({ confirmadas, provisorias, entradas, semDataDeE
           </>}
           legenda={series.map((s) => ({ rotulo: s.rotulo, cor: s.cor }))}
           tabela={modo === "producao"
-            ? { colunas: ["Mês", "Confirmado", "Provisório", "Lançamentos"], alinharDireita: [1, 2, 3],
+            ? { colunas: ["Mês", "Confirmada", "Aguardando conferência", "Lançamentos"], alinharDireita: [1, 2, 3],
               linhas: producao.map((m) => [mesLongo(m.mes), m.temRegistro ? f(m.confirmado) : "sem registro", m.temRegistro ? f(m.provisorio) : "—", m.quantidade]) }
             : { colunas: ["Mês", "Entradas", "Saídas", "Diferença"], alinharDireita: [1, 2, 3],
               linhas: caixa.map((m) => [mesLongo(m.mes), m.temRegistro ? f(m.entradas) : "sem registro", m.temRegistro ? f(m.saidas) : "—", m.temRegistro ? f(m.entradas - m.saidas) : "—"]) }}
           vazio={registros.every((x) => !x) ? "Sem registros neste período." : null}
           nota={modo === "producao"
-            ? (provisorias.length ? "Provisório: enviado pelos médicos e ainda não conferido. Só entra no faturamento depois da aprovação." : undefined)
+            ? (provisorias.length ? "Aguardando conferência: enviado pelos médicos e ainda não aprovado. Só soma na produção confirmada depois da aprovação." : undefined)
             : <>Entradas: pagamentos registrados nas avaliações e o dia em que o grupo marcou recebido nos envios e lançamentos.{semDataDeEntrada > 0 && <> {f(semDataDeEntrada)} marcados como recebidos sem data ficam fora.</>}</>}>
           <GraficoColunas formatar={f} series={series}
             semRegistro={registros.map((x, i) => (x ? -1 : i)).filter((i) => i >= 0)}
@@ -233,7 +233,7 @@ export function GraficosDoGrupo({ confirmadas, provisorias, entradas, semDataDeE
               const m = meses[i];
               if (modo === "producao") {
                 const lista = [...confirmadas, ...provisorias].filter((r) => r.competencia === m);
-                setGaveta({ titulo: `Produção de ${nomeDoMes(m)}`, subtitulo: "Pelo mês do serviço. Provisório marcado na linha.", receitas: lista.map((r) => ({ r, parte: r.valor })) });
+                setGaveta({ titulo: `Produção de ${nomeDoMes(m)}`, subtitulo: "Pelo mês do serviço. O que aguarda conferência vem marcado na linha.", receitas: lista.map((r) => ({ r, parte: r.valor })) });
               } else {
                 setGaveta({ titulo: `Entradas de ${nomeDoMes(m)}`, subtitulo: `Pela data em que o dinheiro entrou. Saídas do mês: ${f(caixa[i].saidas)}.`,
                   movimentos: entradas.filter((e) => e.data.startsWith(m)) });
@@ -271,12 +271,12 @@ export function GraficosDoGrupo({ confirmadas, provisorias, entradas, semDataDeE
               <button type="button" aria-pressed={medida === "quantidade"} onClick={() => setMedida("quantidade")}>Quantidade</button>
             </div>
           </>}
-          legenda={[{ rotulo: "Confirmado", cor: "var(--fin-serie-1)" }, { rotulo: "Provisório", cor: "var(--fin-previsto)" }]}
-          tabela={{ colunas: [nomeDoAgrupamento, "Confirmado", "Provisório"], alinharDireita: [1, 2],
+          legenda={[{ rotulo: "Confirmada", cor: "var(--fin-serie-1)" }, { rotulo: "Aguardando conferência", cor: "var(--fin-previsto)" }]}
+          tabela={{ colunas: [nomeDoAgrupamento, "Confirmada", "Aguardando conferência"], alinharDireita: [1, 2],
             linhas: agrupada.map((l) => [l.chave, medida === "valor" ? f(l.valor) : l.quantidade, medida === "valor" ? f(l.provisorioValor) : l.provisorioQtd]) }}
           vazio={agrupada.length === 0 ? `Nenhuma produção em ${nomeDoMes(mes)}.` : null}>
           <GraficoEmpilhado formatar={formatarMedida}
-            series={[{ chave: "confirmado", rotulo: "Confirmado", cor: "var(--fin-serie-1)" }, { chave: "provisorio", rotulo: "Provisório", cor: "var(--fin-previsto)" }]}
+            series={[{ chave: "confirmado", rotulo: "Confirmada", cor: "var(--fin-serie-1)" }, { chave: "provisorio", rotulo: "Aguardando conferência", cor: "var(--fin-previsto)" }]}
             linhas={agrupada.slice(0, 8).map((l) => ({ chave: l.chave, rotulo: l.chave,
               partes: medida === "valor" ? { confirmado: l.valor, provisorio: l.provisorioValor } : { confirmado: l.quantidade, provisorio: l.provisorioQtd } }))}
             onSelecionar={(chave) => {

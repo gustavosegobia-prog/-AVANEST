@@ -131,7 +131,7 @@ test("Recebimentos nunca fica em branco — todo filtro sem resultado explica po
   const tela = ler("app/dashboard/dashboard-client.tsx");
   const i = tela.indexOf('chave="fin-recebimentos"');
   assert.notEqual(i, -1, "não achei o painel de Recebimentos");
-  const painel = tela.slice(i, i + 2400);
+  const painel = tela.slice(i, i + 4200);
   assert.match(painel, /if\(listaFiltrada\.length===0\) return/,
     "Recebimentos voltou a não checar se a lista filtrada está vazia");
   // DUAS mensagens diferentes, e a diferença é a mesma de sempre: nunca
