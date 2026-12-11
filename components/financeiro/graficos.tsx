@@ -120,7 +120,9 @@ function Balao({ x, y, largura, children }: { x: number; y: number; largura: num
 
 export type SerieDeColunas = { chave: string; rotulo: string; cor: string; valores: number[] };
 
-export function GraficoColunas({ categorias, series, formatar, semRegistro = [], onSelecionar, rotuloDoBalao, altura = 220 }: {
+export function GraficoColunas({ categorias, series, formatar, semRegistro = [], onSelecionar, rotuloDoBalao, altura = 220, empilhado = false }: {
+  /** Uma coluna por mês com as séries umas sobre as outras (partes de um total). */
+  empilhado?: boolean;
   categorias: { chave: string; rotulo: string; rotuloLongo: string }[];
   series: SerieDeColunas[];
   formatar: Formatar;
@@ -133,13 +135,15 @@ export function GraficoColunas({ categorias, series, formatar, semRegistro = [],
   const [ref, largura] = useLargura<HTMLDivElement>();
   const [ativo, setAtivo] = useState<number | null>(null);
   const margem = { esq: 44, dir: 8, topo: 10, base: 26 };
-  const maximo = Math.max(1, ...series.flatMap((s) => s.valores));
+  const maximo = Math.max(1, ...(empilhado
+    ? categorias.map((_, i) => series.reduce((t, s) => t + (s.valores[i] ?? 0), 0))
+    : series.flatMap((s) => s.valores)));
   const { ate, marcas } = escala(maximo);
   const w = Math.max(0, largura - margem.esq - margem.dir);
   const h = altura - margem.topo - margem.base;
   const banda = categorias.length ? w / categorias.length : 0;
-  const barra = Math.min(24, Math.max(4, (banda * 0.7 - (series.length - 1) * 2) / series.length));
-  const grupo = barra * series.length + (series.length - 1) * 2;
+  const barra = empilhado ? Math.min(34, Math.max(6, banda * 0.6)) : Math.min(24, Math.max(4, (banda * 0.7 - (series.length - 1) * 2) / series.length));
+  const grupo = empilhado ? barra : barra * series.length + (series.length - 1) * 2;
   const y = (v: number) => margem.topo + h - (v / ate) * h;
   return (
     <div ref={ref} className="finGraficoArea" style={{ height: altura }} onPointerLeave={() => setAtivo(null)}>
@@ -158,7 +162,23 @@ export function GraficoColunas({ categorias, series, formatar, semRegistro = [],
               <g key={c.chave}>
                 {ativo === i && <rect x={margem.esq + banda * i} y={margem.topo} width={banda} height={h} className="finFaixaAtiva" />}
                 {vazio
-                  ? <text x={margem.esq + banda * i + banda / 2} y={y(0) - 6} textAnchor="middle" className="finTextoEixo">sem registro</text>
+                  ? <text x={margem.esq + banda * i + banda / 2} y={y(0) - 6} textAnchor="middle" className="finTextoEixo">{banda < 64 ? "—" : "sem registro"}</text>
+                  : empilhado ? (() => {
+                    // Partes de um total: de baixo para cima, 2px de folga
+                    // entre elas, e só o topo da pilha arredondado.
+                    let base = y(0);
+                    const ultima = series.reduce((u, s, k) => ((s.valores[i] ?? 0) > 0 ? k : u), -1);
+                    return series.map((s, k) => {
+                      const v = s.valores[i] ?? 0;
+                      if (v <= 0) return null;
+                      const alt = Math.max(1, (v / ate) * h);
+                      const topo = base - alt;
+                      const r = k === ultima ? Math.min(4, alt / 2, barra / 2) : 0;
+                      const caminho = `M${x0},${base} V${topo + r} Q${x0},${topo} ${x0 + r},${topo} H${x0 + barra - r} Q${x0 + barra},${topo} ${x0 + barra},${topo + r} V${base} Z`;
+                      base = topo - (k === ultima ? 0 : 2);
+                      return <path key={s.chave} className="finMarca" fill={s.cor} d={caminho} />;
+                    });
+                  })()
                   : series.map((s, k) => {
                     const v = s.valores[i] ?? 0;
                     const topo = y(v);
@@ -199,7 +219,8 @@ export function GraficoColunas({ categorias, series, formatar, semRegistro = [],
 
 // ── Rosca (composição) ────────────────────────────────────────────────────
 
-export type Fatia = { chave: string; rotulo: string; valor: number; cor: string; n?: number };
+/** `detalhe` substitui o "N itens" da legenda ("14 plantões"). */
+export type Fatia = { chave: string; rotulo: string; valor: number; cor: string; n?: number; detalhe?: string };
 
 export function GraficoRosca({ fatias, formatar, rotuloDoTotal, onSelecionar }: {
   fatias: Fatia[]; formatar: Formatar; rotuloDoTotal: string; onSelecionar?: (chave: string) => void;
@@ -239,7 +260,7 @@ export function GraficoRosca({ fatias, formatar, rotuloDoTotal, onSelecionar }: 
           <li key={f.chave} className={ativo === f.chave ? "ativo" : undefined}>
             <button type="button" onPointerEnter={() => setAtivo(f.chave)} onPointerLeave={() => setAtivo(null)} onClick={() => onSelecionar?.(f.chave)}>
               <i style={{ background: f.cor }} aria-hidden="true" />
-              <span>{f.rotulo}{f.n != null && <small> · {f.n} {f.n === 1 ? "item" : "itens"}</small>}</span>
+              <span>{f.rotulo}{f.detalhe ? <small className="finRoscaDetalhe">{f.detalhe}</small> : f.n != null && <small> · {f.n} {f.n === 1 ? "item" : "itens"}</small>}</span>
               <b>{formatar(f.valor)}</b>
               <em>{total > 0 ? `${Math.round((f.valor / total) * 100)}%` : "—"}</em>
             </button>
@@ -252,9 +273,11 @@ export function GraficoRosca({ fatias, formatar, rotuloDoTotal, onSelecionar }: 
 
 // ── Barras horizontais (por hospital, por convênio) ───────────────────────
 
-export function GraficoBarrasH({ linhas, formatar, onSelecionar, maximoDeLinhas = 8, cor = "var(--fin-serie-1)" }: {
+export function GraficoBarrasH({ linhas, formatar, onSelecionar, maximoDeLinhas = 8, cor = "var(--fin-serie-1)", mostrarDetalhe = false }: {
   linhas: { chave: string; rotulo: string; valor: number; cor?: string; detalhe?: string }[];
   formatar: Formatar; onSelecionar?: (chave: string) => void; maximoDeLinhas?: number; cor?: string;
+  /** O detalhe ("12 plantões") escrito embaixo do nome, e não só no balão. */
+  mostrarDetalhe?: boolean;
 }) {
   const visiveis = linhas.slice(0, maximoDeLinhas);
   const resto = linhas.slice(maximoDeLinhas);
@@ -267,7 +290,7 @@ export function GraficoBarrasH({ linhas, formatar, onSelecionar, maximoDeLinhas 
         <li key={l.chave}>
           <button type="button" disabled={!onSelecionar || l.chave === "__outros"} onClick={() => onSelecionar?.(l.chave)}
             aria-label={`${l.rotulo}: ${formatar(l.valor)}${"detalhe" in l && l.detalhe ? `, ${l.detalhe}` : ""}`} title={"detalhe" in l ? l.detalhe : undefined}>
-            <span className="finBarrasHRotulo">{l.rotulo}</span>
+            <span className="finBarrasHRotulo">{l.rotulo}{mostrarDetalhe && "detalhe" in l && l.detalhe && <small>{l.detalhe}</small>}</span>
             <span className="finBarrasHTrilho">
               <i className="finMarca" style={{ width: `${(l.valor / maximo) * 100}%`, background: ("cor" in l && l.cor) || cor }} />
             </span>

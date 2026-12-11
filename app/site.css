@@ -4836,8 +4836,25 @@ html[data-aparencia=azul]:has(.temaApp):not(:has(.clinicalShell)) body{
 /* Painéis: bordas finas, sem sombra. */
 
 /* A linha dos números: quatro valores lado a lado, uma borda só. */
+.finNumeros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0 0 16px;
+  border:1px solid var(--cor-borda);border-radius:var(--fin-raio);background:var(--cor-superficie);overflow:hidden}
+.finNumero{display:grid;align-content:start;gap:3px;min-width:0;padding:14px 18px;border:0;border-left:1px solid var(--cor-borda);
+  border-radius:0;background:transparent;box-shadow:none!important;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background var(--transicao)}
+.finNumero:first-child{border-left:0}
+.finNumero:hover{background:var(--cor-superficie-suave);border-color:var(--cor-borda)}
+.finNumero:focus-visible{outline:0;box-shadow:inset 0 0 0 2px var(--cor-marca)!important}
 /* Recebimentos "Pendente" e "Em atraso" não têm mês: o seletor dá lugar a este aviso (11/12/2026). */
-/* Cinco números (11/12/2026): entrou na conta, recebido pelo trabalho, a receber, previsto e atraso. */
+/* O RESUMO DO MÊS (11/12/2026): o total da escala do mês numa frase, a barra
+   recebido | falta receber | previsto que soma esse total, e embaixo o que
+   caiu na conta e de que mês era. Pelo mês do trabalho, como o dono conta. */
+.finTotalComposicao{display:flex;justify-content:space-between;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--cor-borda);font-size:14px}
+.finTotalComposicao b{font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+.finNumeroRotulo{font-size:13px;font-weight:500;color:var(--cor-tinta-fraca)}
+.finNumero strong{font-size:20px;line-height:1.25;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+.finNumeroMeta{font-size:12.5px;color:var(--cor-tinta-fraca);line-height:1.35}
+.finNumero.perigo strong{color:var(--cor-perigo)}
+.finNumero.previsto strong{font-weight:500;color:var(--cor-tinta)}
+.finNumero.previsto .finNumeroRotulo::after{content:" (ainda não realizado)";font-size:12px}
 
 /* A barra de filtros, numa linha acima da tabela. */
 
@@ -4872,6 +4889,12 @@ html[data-aparencia=azul]:has(.temaApp):not(:has(.clinicalShell)) body{
 /* Vence a regra antiga dos filhos do cartão (span:not(...)), que limitava a 42ch. */
 /* Um embaixo do outro só onde lado a lado não cabe bem. */
 @media(max-width:680px){
+  .finNumeros{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .finNumero:nth-child(odd){border-left:0}
+  .finNumero:nth-child(n+3){border-top:1px solid var(--cor-borda)}
+  .finNumero{padding:12px 14px}
+  .finNumero strong{font-size:18px}
+  .finNumero.previsto .finNumeroRotulo::after{content:""}
   /* Celular: o que foi e o valor na primeira linha; a data e a situação
      embaixo; o menu "⋯" à direita. */
 }
@@ -4899,6 +4922,7 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
 @keyframes finCrescerX{from{transform:scaleX(0)}}
 @keyframes finSurgir{from{opacity:0}}
 /* Rosca: o total no centro, valores e % na legenda (que também é botão). */
+/* "14 plantões" na linha de baixo do nome (11/12/2026): na mesma linha, o nome do hospital quebrava palavra por palavra. */
 /* Barras horizontais: rótulo, trilho e valor; o valor sempre escrito. */
 /* Tabelas simples (resumo por hospital, comparação, "Ver dados em tabela"). */
 /* O seletor único de ambiente, acima do título. */

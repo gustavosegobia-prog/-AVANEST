@@ -255,7 +255,7 @@ export const semVencimento = (i: ItemPessoal) => emAberto(i) && !i.vencimento;
  *                        qualquer mês de trabalho; é o que o gráfico mostra;
  *   recebidoDoTrabalho — do trabalho feito no mês, quanto já foi pago.
  */
-export type TipoDeIndicador = "entrou" | "recebidoDoTrabalho" | "aReceber" | "previsto" | "atraso";
+export type TipoDeIndicador = "realizado" | "entrou" | "recebidoDoTrabalho" | "aReceber" | "previsto" | "atraso";
 export type ValorComItens = { valor: number; itens: ItemPessoal[]; parte: (i: ItemPessoal) => number };
 
 /**
@@ -273,6 +273,9 @@ export function indicadoresPessoais(itens: ReadonlyArray<ItemPessoal>, mes: stri
     parte,
   });
   return {
+    // O trabalho já feito no mês: o que foi recebido dele mais o que falta
+    // receber (e o glosado, quando houver). Com o previsto, dá o total do mês.
+    realizado: montar(doMes.filter((i) => i.situacao !== "previsto"), (i) => i.valor),
     entrou: montar(itens.filter((i) => i.recebido > 0 && Boolean(i.recebidoEm?.startsWith(mes))), (i) => i.recebido),
     recebidoDoTrabalho: montar(doMes.filter((i) => i.recebido > 0), (i) => i.recebido),
     aReceber: montar(doMes.filter(emAberto), saldoDe),
@@ -543,4 +546,91 @@ export function numerosDoPeriodo(itens: ReadonlyArray<ItemPessoal>, de: string, 
     plantoes: noPeriodo.filter((i) => i.origem === "plantao").length,
     procedimentos: noPeriodo.filter((i) => i.origem === "producao").length,
   };
+}
+
+
+/**
+ * O RESUMO DO MÊS EM UMA FRASE (11/12/2026, pedido do dono: "o valor total de
+ * tantos plantões, tantos mil; produção, previsto, tanto recebido, tanto não
+ * recebido"). Total = feito + previsto; feito = recebido + a receber (+ glosado).
+ * Tudo do trabalho do mês, pela data do serviço.
+ */
+export function resumoDoMes(itens: ReadonlyArray<ItemPessoal>, mes: string) {
+  const doMes = itens.filter((i) => i.data.startsWith(mes));
+  const feitos = doMes.filter((i) => i.situacao !== "previsto");
+  const recebido = feitos.reduce((s, i) => s + i.recebido, 0);
+  const aReceber = feitos.filter(emAberto).reduce((s, i) => s + saldoDe(i), 0);
+  const realizado = feitos.reduce((s, i) => s + i.valor, 0);
+  const previsto = doMes.filter((i) => i.situacao === "previsto").reduce((s, i) => s + i.valor, 0);
+  return {
+    total: realizado + previsto,
+    realizado, recebido, aReceber, previsto,
+    // O que não é recebido nem a receber: o glosado (o convênio recusou).
+    glosado: Math.max(0, realizado - recebido - aReceber),
+    plantoes: doMes.filter((i) => i.origem === "plantao").length,
+    outros: doMes.filter((i) => i.origem !== "plantao").length,
+  };
+}
+
+// ── Tudo pelo MÊS DO TRABALHO (11/12/2026) ─────────────────────────────────
+// O dono soma a escala de dezembro e dá R$ 42 mil; os R$ 20 mil que caíram em
+// dezembro eram do trabalho de outubro. A Visão geral passa a falar a língua
+// dele: cada valor fica no mês em que o trabalho foi feito, e o que caiu na
+// conta aparece à parte, dizendo de que mês era.
+
+export type MesDoTrabalho = { mes: string; recebido: number; aReceber: number; previsto: number; glosado: number; itens: ItemPessoal[]; temRegistro: boolean };
+
+/** Por mês do trabalho: recebido, falta receber e previsto (empilham no total do mês). */
+export function producaoPorMesDoTrabalho(itens: ReadonlyArray<ItemPessoal>, meses: string[]): MesDoTrabalho[] {
+  const porMes = new Map<string, MesDoTrabalho>(meses.map((m) => [m, { mes: m, recebido: 0, aReceber: 0, previsto: 0, glosado: 0, itens: [], temRegistro: false }]));
+  for (const i of itens) {
+    const alvo = porMes.get(mesDe(i.data));
+    if (!alvo) continue;
+    alvo.itens.push(i);
+    alvo.temRegistro = true;
+    if (i.situacao === "previsto") { alvo.previsto += i.valor; continue; }
+    alvo.recebido += i.recebido;
+    if (emAberto(i)) alvo.aReceber += saldoDe(i);
+    else if (i.situacao === "glosado") alvo.glosado += Math.max(0, i.valor - i.recebido);
+  }
+  return [...porMes.values()];
+}
+
+export type ParteDaComposicao = { chave: string; rotulo: string; n: number; unidade: [string, string]; valor: number; previsto: number; itens: ItemPessoal[] };
+
+/**
+ * O mês por hospital: cada hospital com quantos plantões e quanto valem (os
+ * previstos inclusive, para a soma bater com o total da escala); depois os
+ * procedimentos e os outros lançamentos, cada tipo numa linha.
+ */
+export function composicaoPorHospital(itens: ReadonlyArray<ItemPessoal>, mes: string): ParteDaComposicao[] {
+  const doMes = itens.filter((i) => i.data.startsWith(mes));
+  const partes = new Map<string, ParteDaComposicao>();
+  const somarEm = (chave: string, rotulo: string, unidade: [string, string], i: ItemPessoal) => {
+    const p = partes.get(chave) ?? { chave, rotulo, n: 0, unidade, valor: 0, previsto: 0, itens: [] };
+    p.n += 1; p.valor += i.valor; p.itens.push(i);
+    if (i.situacao === "previsto") p.previsto += i.valor;
+    partes.set(chave, p);
+  };
+  for (const i of doMes) {
+    if (i.origem === "plantao") somarEm(`hospital:${i.hospital}`, i.hospital, ["plantão", "plantões"], i);
+    else if (i.origem === "producao") somarEm("fonte:procedimentos", "Procedimentos", ["procedimento", "procedimentos"], i);
+    else somarEm(`fonte:${i.tipo}`, i.titulo, ["lançamento", "lançamentos"], i);
+  }
+  const lista = [...partes.values()];
+  const hospitais = lista.filter((p) => p.chave.startsWith("hospital:")).sort((a, b) => b.valor - a.valor || a.rotulo.localeCompare(b.rotulo, "pt-BR"));
+  const outros = lista.filter((p) => !p.chave.startsWith("hospital:")).sort((a, b) => b.valor - a.valor);
+  return [...hospitais, ...outros];
+}
+
+/** O que caiu na conta no mês, agrupado pelo mês do trabalho de origem. */
+export function entrouPorMesDoTrabalho(itens: ReadonlyArray<ItemPessoal>, mes: string) {
+  const grupos = new Map<string, { mes: string; valor: number; itens: ItemPessoal[] }>();
+  for (const i of itens) {
+    if (i.recebido <= 0 || !i.recebidoEm?.startsWith(mes)) continue;
+    const g = grupos.get(mesDe(i.data)) ?? { mes: mesDe(i.data), valor: 0, itens: [] };
+    g.valor += i.recebido; g.itens.push(i);
+    grupos.set(g.mes, g);
+  }
+  return [...grupos.values()].sort((a, b) => b.mes.localeCompare(a.mes));
 }
