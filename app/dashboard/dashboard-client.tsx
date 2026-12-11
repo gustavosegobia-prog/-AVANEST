@@ -3227,7 +3227,7 @@ function AdminView({perfil,organizacao,perfis,auditoria,localAtivo=null,onRefres
     <section className="admTopo">
       <div>
         <h1>Administração</h1>
-        <p>{organizacao?.nome??"Organização"} · equipe, acessos, locais, documentos e plano.</p>
+        <p>{organizacao?.nome??"Organização"}</p>
       </div>
       {localAtivo&&<p className="admAvisoLocal" role="note">
         <Icone nome="alerta" tamanho={15}/><span>O local escolhido no topo (<b>{nomeDoLocal(localAtivo)}</b>) não filtra a Administração. Cada tela diz onde a configuração se aplica.</span>

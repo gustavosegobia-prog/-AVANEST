@@ -95,7 +95,6 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
         <div className="finTopoTitulo">
           {troca && <div className="finTopoAmbiente">{troca}</div>}
           <h1>Meu financeiro</h1>
-          <p>Só você vê. Os plantões vêm da escala; o resto vai ao grupo só se você enviar.</p>
         </div>
         <div className="finTopoAcoes">
           <SeletorDeMes mes={mes} onMudar={setMes} compacto />

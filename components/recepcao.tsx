@@ -273,7 +273,6 @@ export function RecepcaoView({
       <section className="clinicalWelcome recTopo">
         <div>
           <h1>Recepção</h1>
-          <p>Agenda, chegada e cadastro. Da parte clínica, só a segunda via da avaliação pré-anestésica concluída.</p>
         </div>
         {/* UMA AÇÃO SÓ NO TOPO, e ela faz tudo de uma vez: cadastra o paciente
             e marca a consulta. Se o CPF já existe, a própria janela oferece
@@ -303,11 +302,9 @@ export function RecepcaoView({
           <span className="sr-only">Buscar paciente</span>
           <Icone nome="busca" tamanho={18} />
           <input id="rec-busca" ref={buscaRef} value={busca} onChange={(e) => setBusca(e.target.value)}
-            placeholder="Nome, CPF ou telefone" autoComplete="off"
-            aria-describedby="rec-busca-dica" />
+            placeholder="Nome, CPF ou telefone" autoComplete="off" />
           {busca && <button type="button" className="recLimpar" onClick={() => { setBusca(""); buscaRef.current?.focus(); }} aria-label="Limpar busca"><Icone nome="fechar" tamanho={14} /></button>}
         </label>
-        <small id="rec-busca-dica">Digite ao menos 2 letras, ou 3 números do CPF ou do telefone.</small>
         {busca.trim().length >= 2 && (
           <div className="recResultados" aria-live="polite">
             {resultados.length === 0 ? (

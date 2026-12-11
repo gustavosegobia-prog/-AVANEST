@@ -2152,18 +2152,19 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
    */
   const mostraMetricas = aba === "escala" && escopo === "minha";
 
-  /** O que esta escala mostra, em uma frase. */
+  /**
+   * Só o que pede ação (10/12/2026: as legendas que só descreviam a tela, como
+   * "Todos os seus turnos, de todos os hospitais…", saíram a pedido do dono).
+   */
   const notaDaEscala = escopo === "minha"
-    ? "Todos os seus turnos, de todos os hospitais, num lugar só — inclusive os plantões só seus."
+    ? null
     : hospitalAtivo === "todos"
       // Sem item na coluna: só se chega aqui por hospital arquivado ou
       // organização sem local cadastrado. A frase diz o caminho de volta.
       ? "Nenhum hospital aberto — a escala está mostrando todos juntos. Escolha um hospital na coluna ao lado."
       : hospitalAtivo === "sem"
         ? "Plantões lançados sem hospital. Abra o dia e relance com o local para eles entrarem na escala certa."
-        : `Escala da equipe em ${locaisAtivos.find((l) => l.id === hospitalAtivo)
-            ? nomeDoLocal(locaisAtivos.find((l) => l.id === hospitalAtivo)!) : "—"}. `
-          + "Você edita apenas os seus turnos.";
+        : null;
 
   /**
    * Os turnos de um dia, agrupados por hospital E horário.
@@ -2665,7 +2666,6 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
         <section className="clinicalWelcome">
           <div>
             <h1>Escala</h1>
-            <p>{semEquipe ? "Seus plantões e o valor de cada turno." : "Seus plantões, o valor de cada turno e as trocas com a equipe."}</p>
           </div>
         </section>
       )}
@@ -2811,7 +2811,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
         <div className="financeConteudo">
       {aba === "escala" && (
         <>
-          <p className="plantaoEscopoNota">{notaDaEscala}</p>
+          {notaDaEscala && <p className="plantaoEscopoNota">{notaDaEscala}</p>}
 
           {/* Quem não aparece para escalar, e por quê.
               Sem esta linha, o coordenador abre a fila de nomes, não encontra
