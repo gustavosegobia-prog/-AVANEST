@@ -160,7 +160,11 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
           )}
           {itens && tarefa === "recebimentos" && (
             <ListaDoMedico key={`r${filtro.chave}`} modo="recebimentos" titulo="Recebimentos por hospital" itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}
-              perfilId={perfilId} institutionId={institutionId} onMudou={recarregar} filtroInicial={filtro.recebimentos} onVista={setVistaReceb} />
+              perfilId={perfilId} institutionId={institutionId} onMudou={recarregar}
+              // A lista some enquanto recarrega (depois de registrar um
+              // recebimento) e volta montada de novo: ela retoma a vista ATUAL,
+              // a mesma que decide se o seletor de mês aparece.
+              filtroInicial={{ ...filtro.recebimentos, vista: vistaReceb }} onVista={setVistaReceb} />
           )}
           {itens && tarefa === "envios" && (
             <EnviosAoGrupo key={`e${filtro.chave}`} itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}

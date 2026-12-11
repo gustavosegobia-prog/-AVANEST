@@ -63,6 +63,8 @@ test("Meu financeiro: entrou na conta (pela data) e recebido pelo trabalho do m�
   const f = ler("components/financeiro-pessoal.tsx");
   assert.match(f, /const mesNaoVale = tarefa === "recebimentos" && vistaReceb !== "recebidos";/);
   assert.match(f, />Todos os meses</);
+  // Ao recarregar, a lista volta na vista atual, e não na que abriu a tela.
+  assert.match(f, /filtroInicial=\{\{ \.\.\.filtro\.recebimentos, vista: vistaReceb \}\} onVista=\{setVistaReceb\}/);
 });
 
 test("atraso: uma regra só (vencimento passado) no Resumo, no gráfico do ano e nos Vencidos do grupo", () => {
