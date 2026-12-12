@@ -11,7 +11,7 @@ import {
 } from "@/lib/meu-financeiro-itens";
 import { SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista";
 import { nomeDoMes, somarMeses } from "@/components/financeiro/seletor-de-mes";
-import { ROTULO_DA_PRIORIDADE, centralDePendencias, type Pendencia } from "@/lib/pendencias-financeiras";
+import { ROTULO_DA_PRIORIDADE, centralDePendencias, valorGlosado, type Pendencia } from "@/lib/pendencias-financeiras";
 
 export type DestinoDoResumo =
   | { tarefa: "producao"; situacao?: "sem_valor"; hospital?: string }
@@ -172,6 +172,13 @@ export function NumerosDoMes({ itens, despesas = [], mes, hoje, onIr }: {
  * Pendências: só o que pede ação, em linhas discretas, abaixo da tabela.
  * Sem pendência, a seção não aparece.
  */
+/** O valor de cada item na gaveta: o mesmo que soma o número da pendência. */
+function parteDaPendencia(p: Pendencia): (i: ItemPessoal) => number {
+  if (p.tipo === "atrasados" || p.tipo === "parciais" || p.tipo === "sem_vencimento") return saldoDe;
+  if (p.tipo === "glosas") return valorGlosado;
+  return (i) => i.valor;
+}
+
 export function PendenciasDoMes({ itens, despesas = [], mes, hoje, temGrupo = false, onIr }: {
   itens: ItemPessoal[]; despesas?: DespesaSimples[]; mes: string; hoje: string;
   /** Com grupo, entram o que aguarda envio e o que aguarda conferência. */
@@ -211,7 +218,7 @@ export function PendenciasDoMes({ itens, despesas = [], mes, hoje, temGrupo = fa
       {aberta && (
         <ComposicaoPessoal rotulo={aberta.titulo.replace(/^./, (c) => c.toUpperCase())} semValor={aberta.valor === null}
           frase={`${aberta.n} · prioridade ${ROTULO_DA_PRIORIDADE[aberta.prioridade].toLowerCase()}`} escopo="" hoje={hoje}
-          numero={{ valor: aberta.valor ?? 0, itens: aberta.itens, parte: aberta.tipo === "atrasados" || aberta.tipo === "parciais" || aberta.tipo === "sem_vencimento" ? saldoDe : (i) => i.valor }}
+          numero={{ valor: aberta.valor ?? 0, itens: aberta.itens, parte: parteDaPendencia(aberta) }}
           acao={[aberta.acao, aberta.destino]} onFechar={() => setAberta(null)} onIr={(d) => { setAberta(null); onIr(d); }} />
       )}
     </section>

@@ -49,6 +49,19 @@ const soma = (l: ItemPessoal[], f: (i: ItemPessoal) => number) => l.reduce((s, i
 const maisAntigo = (l: ItemPessoal[], hoje: string) => (l.length ? Math.max(...l.map((i) => diasDesdeOServico(i, hoje))) : null);
 const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios);
 
+/** Quanto do item foi glosado: as glosas dos pagamentos, ou o que faltou num ato glosado. */
+export function valorGlosado(i: ItemPessoal) {
+  const dosPagamentos = (i.pagamentos ?? []).reduce((s, p) => s + p.glosa, 0);
+  if (dosPagamentos > 0) return dosPagamentos;
+  return i.situacao === "glosado" ? Math.max(0, i.valor - i.recebido) : 0;
+}
+
+/** Quando a glosa aconteceu: o pagamento que a trouxe; sem ele, o dia do serviço. */
+export function dataDaGlosa(i: ItemPessoal) {
+  const comGlosa = (i.pagamentos ?? []).filter((p) => p.glosa > 0).map((p) => p.data).sort();
+  return comGlosa.length ? comGlosa[comGlosa.length - 1] : i.data;
+}
+
 function somarDias(d: string, n: number) {
   const t = new Date(`${d}T00:00:00Z`);
   t.setUTCDate(t.getUTCDate() + n);
@@ -93,12 +106,12 @@ export function despesasProximas(despesas: ReadonlyArray<DespesaSimples>, hoje: 
   const ate = somarDias(hoje, dias);
   const saida: { despesa: DespesaSimples; data: string }[] = [];
   for (const d of ultima.values()) {
-    for (let k = 1; k <= 2; k++) {
-      const data = mesmoDiaMesesDepois(d.data, k);
-      if (data <= hoje || data > ate) continue;
-      const lancada = despesas.some((x) => x.descricao.trim().toLowerCase() === d.descricao.trim().toLowerCase() && x.data.slice(0, 7) === data.slice(0, 7));
-      if (!lancada) saida.push({ despesa: d, data });
-    }
+    // A próxima ocorrência depois de hoje, por mais antigo que seja o último lançamento.
+    let k = 1, data = mesmoDiaMesesDepois(d.data, 1);
+    while (data <= hoje && k < 240) data = mesmoDiaMesesDepois(d.data, ++k);
+    if (data <= hoje || data > ate) continue;
+    const lancada = despesas.some((x) => x.descricao.trim().toLowerCase() === d.descricao.trim().toLowerCase() && x.data.slice(0, 7) === data.slice(0, 7));
+    if (!lancada) saida.push({ despesa: d, data });
   }
   return saida.sort((a, b) => a.data.localeCompare(b.data));
 }
@@ -163,10 +176,11 @@ export function centralDePendencias(itens: ReadonlyArray<ItemPessoal>, despesas:
       acao: "Acompanhar envios", destino: { tarefa: "envios" }, itens: conferencia });
   }
 
-  // Glosas dos últimos 90 dias: ainda dá tempo de recorrer.
-  const glosas = itens.filter((i) => (i.situacao === "glosado" || (i.pagamentos ?? []).some((p) => p.glosa > 0)) && diasDesdeOServico(i, hoje) <= 90);
+  // Glosas dos últimos 90 dias, pela data da glosa: ainda dá tempo de recorrer.
+  const desde = somarDias(hoje, -90);
+  const glosas = itens.filter((i) => valorGlosado(i) > 0 && dataDaGlosa(i) >= desde);
   add({ tipo: "glosas", titulo: plural(glosas.length, "glosa recente para conferir ou recorrer", "glosas recentes para conferir ou recorrer"),
-    valor: soma(glosas, (i) => (i.pagamentos ?? []).reduce((s, p) => s + p.glosa, 0) || i.valor), prioridade: "media", dias: maisAntigo(glosas, hoje),
+    valor: soma(glosas, valorGlosado), prioridade: "media", dias: maisAntigo(glosas, hoje),
     acao: "Ver glosas", destino: { tarefa: "producao" }, itens: glosas });
 
   const duplas = possiveisDuplicidades(itens);

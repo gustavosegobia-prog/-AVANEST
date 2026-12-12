@@ -84,6 +84,23 @@ test("glosa recente aparece para conferir; a antiga, não", () => {
   assert.deepEqual(p.centralDePendencias([recente, antiga], [], "2026-12", HOJE).find((x) => x.tipo === "glosas")!.itens.map((i) => i.id), ["g1"]);
 });
 
+test("glosa parcial: o valor é o glosado, pela data da glosa (revisão do PR #243)", () => {
+  const pg = { recebimentoId: "r", data: "2026-12-01", forma: "pix", valor: 300, liquido: 300, desconto: 0, glosa: 100, itensNoPagamento: 1 };
+  // Serviço de junho, glosa registrada em dezembro: ainda é recente.
+  const i = m.aplicarPagamentos(anestesia("g", "2026-06-10", { situacao: "recebido", recebido_em: "2026-12-01" }), [pg]);
+  assert.equal(p.valorGlosado(i), 100);
+  assert.equal(p.dataDaGlosa(i), "2026-12-01");
+  const x = p.centralDePendencias([i], [], "2026-12", HOJE).find((y) => y.tipo === "glosas")!;
+  assert.deepEqual([x.n, x.valor], [1, 100]);
+  // A tela usa o mesmo valor na gaveta.
+  assert.match(ler("components/financeiro/pessoal/resumo.tsx"), /if \(p\.tipo === "glosas"\) return valorGlosado;/);
+});
+
+test("despesa recorrente esquecida há meses ainda avisa da próxima ocorrência", () => {
+  const assinatura = { id: "d1", data: "2026-07-15", descricao: "Assinatura", categoria: "Serviços", valor: 90, recorrente: true };
+  assert.deepEqual(p.despesasProximas([assinatura], HOJE).map((x) => x.data), ["2026-12-15"]);
+});
+
 test("sem nada pendente, a central fica vazia", () => {
   assert.deepEqual(p.centralDePendencias([plantao("pago", "2026-11-01", { situacao: "pago", pago_em: "2026-12-01" })], [], "2026-12", HOJE), []);
 });
