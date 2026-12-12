@@ -52,7 +52,8 @@ test("os itens que podem entrar: recebidos pelo grupo até o fim da competência
       env("repassado", { repassado_em: "2026-12-10" }), env("enviado", { envio_status: "enviado" }), env("travado")],
     lancamentos: [env("lanc")],
     grupo: [{ id: "g", medico_id: "m1", data: "2026-12-01", valor: 500, convenio: "B", situacao: "recebido", recebido_em: "2026-12-06", repasse_status: "pendente", repasse_valor: 300 },
-      { id: "g-sem-medico", medico_id: null, data: "2026-12-01", valor: 500, convenio: "B", situacao: "recebido", recebido_em: "2026-12-06", repasse_status: "pendente", repasse_valor: 0 }],
+      { id: "g-sem-medico", medico_id: null, data: "2026-12-01", valor: 500, convenio: "B", situacao: "recebido", recebido_em: "2026-12-06", repasse_status: "pendente", repasse_valor: 0 },
+      { id: "g-sem-repasse", medico_id: "m1", data: "2026-12-01", valor: 500, convenio: "B", situacao: "recebido", recebido_em: "2026-12-06", repasse_status: "sem_repasse", repasse_valor: 0 }],
     consultas: [{ id: "c", medico_id: "m1", convenio: "A", hospital: "H", valor: 300, recebido: 200, status: "aguardando", data_recebimento: "2026-12-07", created_at: "2026-12-01T12:00:00Z", repasse_status: "pendente" },
       { id: "c-nada", medico_id: "m1", convenio: "A", hospital: "H", valor: 300, recebido: 0, status: "aguardando", data_recebimento: null, created_at: "2026-12-01T12:00:00Z" }],
   }, "2026-12-31", new Set(["producao:travado"]), semLocal);

@@ -110,7 +110,7 @@ export function itensDisponiveis(fonte: {
     }
   }
   for (const x of fonte.grupo) {
-    if (!x.medico_id || x.situacao !== "recebido" || (x.recebido_em ?? x.data) > fimDaCompetencia || (x.repasse_status ?? "sem_repasse") === "pago") continue;
+    if (!x.medico_id || x.situacao !== "recebido" || (x.recebido_em ?? x.data) > fimDaCompetencia || x.repasse_status !== "pendente") continue;
     lista.push({ origem: "grupo", id: x.id, medicoId: x.medico_id, data: x.data, recebidoEm: x.recebido_em, convenio: x.convenio,
       hospital: hospital(x), base: numero(x.valor), repasseDoItem: numero(x.repasse_valor) > 0 ? numero(x.repasse_valor) : null });
   }

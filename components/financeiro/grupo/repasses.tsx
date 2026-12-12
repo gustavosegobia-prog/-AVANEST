@@ -60,7 +60,7 @@ export function RepassesDoGrupo({ mes, hoje, medicos, nomeDoMedico, nomeDoLocal,
       sb.from("lancamentos_pessoais").select(`${envCols},local_texto`).eq("envio_status", "aprovado").not("grupo_recebido_em", "is", null)
         .is("repassado_em", null).lte("grupo_recebido_em", fim).limit(5000),
       sb.from("lancamentos_do_grupo").select("id,medico_id,data,valor,convenio,local_id,local_texto,situacao,recebido_em,repasse_status,repasse_valor")
-        .eq("situacao", "recebido").neq("repasse_status", "pago").limit(5000),
+        .eq("situacao", "recebido").eq("repasse_status", "pendente").limit(5000),
     ]).then(([r, f, t, p, l, g]) => {
       if (!vivo) return;
       const falha = [r, f, t, p, l, g].find((x) => x.error)?.error;
