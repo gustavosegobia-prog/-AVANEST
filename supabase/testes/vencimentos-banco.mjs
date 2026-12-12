@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 
 const MIG = readFileSync(new URL("../migrations/202612120001_vencimentos_e_regras_de_pagamento.sql", import.meta.url), "utf8");
+// A correção da revisão do PR #241: data contratual de regra não passa por cima da manual.
+const MIG2 = readFileSync(new URL("../migrations/202612120002_data_manual_e_contratual_so_a_mao.sql", import.meta.url), "utf8");
 const db = new PGlite();
 
 const INST = { A: "10000000-0000-0000-0000-0000000000a1", B: "10000000-0000-0000-0000-0000000000b1" };
@@ -76,8 +78,10 @@ insert into public.lancamentos_pessoais (id, institution_id, perfil_id, data, ti
   ('${L.semData}', '${INST.A}', '${U.eu}', '2026-10-11', 'consulta', null);
 `);
 await db.exec(MIG);
+await db.exec(MIG2);
 await db.exec(MIG);
-console.log("ok  migração aplicada duas vezes");
+await db.exec(MIG2);
+console.log("ok  migrações aplicadas duas vezes");
 
 let passou = 0;
 const como = async (uid, sql, params = [], papel = "authenticated") => {
@@ -172,6 +176,24 @@ assert.deepEqual(await definir(U.eu, [{ origem: "plantao", id: P.semData, vencim
 assert.deepEqual(await dataDe("plantoes", P.semData), { v: null, o: null });
 ok("À mão: substitui a de regra, e apagar limpa data e origem juntas");
 
+// Regra marcada como contratual (fonte 'contratual'): também não passa por
+// cima da data digitada, nem de outra contratual; só da que veio de regra.
+assert.deepEqual(await definir(U.eu, [
+  { origem: "plantao", id: P.manual, vencimento: "2026-12-01", fonte: "contratual" },
+  { origem: "lancamento", id: L.semData, vencimento: "2026-12-01", fonte: "contratual" },
+  { origem: "lancamento", id: L.antigo, vencimento: "2026-12-01", fonte: "contratual" },
+  { origem: "plantao", id: P.deRegra, vencimento: "2026-12-05", fonte: "contratual" },
+]), { alterados: 1, preservados: 3, ignorados: 0 });
+assert.deepEqual(await dataDe("plantoes", P.manual), { v: "2026-11-15", o: "manual" });
+assert.deepEqual(await dataDe("lancamentos_pessoais", L.semData), { v: "2026-11-11", o: "contratual" });
+assert.deepEqual(await dataDe("lancamentos_pessoais", L.antigo), { v: "2026-11-10", o: null });
+assert.deepEqual(await dataDe("plantoes", P.deRegra), { v: "2026-12-05", o: "contratual" });
+// À mão, a pessoa troca até a contratual.
+assert.deepEqual(await definir(U.eu, [{ origem: "lancamento", id: L.semData, vencimento: "2026-12-10", fonte: "manual" }]),
+  { alterados: 1, preservados: 0, ignorados: 0 });
+assert.deepEqual(await dataDe("lancamentos_pessoais", L.semData), { v: "2026-12-10", o: "manual" });
+ok("Data contratual vinda de regra não troca data manual nem contratual; à mão, troca");
+
 await assert.rejects(definir(U.eu, [{ origem: "plantao", id: P.semData, vencimento: null, fonte: "regra" }]), /Só se apaga um vencimento à mão/);
 await assert.rejects(definir(U.eu, [{ origem: "despesa", id: P.semData, vencimento: "2026-11-01", fonte: "manual" }]), /Origem inválida/);
 await assert.rejects(definir(U.eu, [{ origem: "plantao", id: P.semData, vencimento: "2026-11-01", fonte: "estimado" }]), /Tipo de vencimento inválido/);
@@ -189,7 +211,7 @@ assert.deepEqual(await dataDe("plantoes", P.semData), { v: null, o: null }, "o l
 ok("Em lote: recusa lista inválida, quem não entrou e anônimo; tudo ou nada");
 
 const aud = await como(null, `select actor_id, tabela, acao, detalhes->>'alterados' as n from public.auditoria where acao = 'vencimentos_definidos' order by created_at`);
-assert.equal(aud.length, 4, "um registro por lote que mudou algo");
+assert.equal(aud.length, 6, "um registro por lote que mudou algo");
 assert.deepEqual(aud[1], { actor_id: U.eu, tabela: "vencimentos", acao: "vencimentos_definidos", n: "4" });
 assert.equal((await como(U.eu, `select id from public.auditoria`)).length, 0, "a auditoria não fica aberta a quem gravou");
 ok("Cada lote fica na auditoria, com quem fez e quantos mudou");

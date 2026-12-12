@@ -120,6 +120,14 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
             </label>
           )}
           <span className="finTopoDiscretas">
+            {/* Entrada fixa para as regras e os vencimentos: o aviso e as
+                pendências somem quando tudo tem data, e as regras continuam
+                precisando de ajuste (revisão do PR #241). */}
+            {(tarefa === "visao" || tarefa === "recebimentos") && (
+              <button type="button" className="finDiscreto" onClick={() => setVencimentos(true)}>
+                <Icone nome="calendario" tamanho={15} /> Vencimentos
+              </button>
+            )}
             <button type="button" className="finDiscreto" onClick={() => setExportar(true)}>
               <Icone nome="imprimir" tamanho={15} /> Exportar relatório
             </button>

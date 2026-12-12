@@ -157,6 +157,8 @@ test("a tela: o aviso e as pendências levam a 'Definir vencimentos'; o detalhe 
   assert.match(resumo, /onIr\(\{ tarefa: "vencimentos" \}\)/);
   assert.match(resumo, /acao: "Definir vencimentos", destino: \{ tarefa: "vencimentos" \}/);
   assert.match(ler("components/financeiro-pessoal.tsx"), /<DefinirVencimentos /);
+  assert.match(ler("components/financeiro-pessoal.tsx"), /setVencimentos\(true\)\}>\s*<Icone nome="calendario" tamanho=\{15\} \/> Vencimentos/,
+    "entrada fixa, mesmo quando tudo já tem vencimento");
   const ferramenta = ler("components/financeiro/pessoal/vencimentos.tsx");
   assert.match(ferramenta, /Revise antes de gravar/, "há uma etapa de revisão antes de gravar");
   assert.match(ferramenta, /definirVencimentos\(paraOBanco\)/);

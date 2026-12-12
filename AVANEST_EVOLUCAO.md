@@ -83,7 +83,8 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **Plantão e anestesia ganharam vencimento no banco** (migration `202612120001_vencimentos_e_regras_de_pagamento`, aplicada com autorização). Cada data diz de onde veio: **contratual**, **informada por você** ou **pela sua regra**. Nenhuma linha existente foi alterada; o vencimento antigo dos lançamentos à mão conta como "informado por você".
 - **Regras de pagamento por médico** (`regras_de_pagamento`): por hospital, pagador, convênio e tipo, combinados. Prazos: no dia, dias corridos, dias úteis (seg. a sex., sem feriados), dia fixo do mês, após o fechamento do mês e após a nota fiscal. Só o dono lê e mexe (RLS testado no PGlite).
 - **Ferramenta "Definir vencimentos"**, aberta pelo aviso de valores sem vencimento e pela lista de Pendências: mostra a data que cada regra dá, aceita data digitada, sugere regras pelo histórico real do pagador e só grava depois de uma tela de revisão.
-- **Gravação em lote no banco** (`definir_vencimentos`): só nos itens da própria pessoa, tudo ou nada, data de regra nunca troca data manual ou contratual, e cada lote fica na auditoria.
+- **Gravação em lote no banco** (`definir_vencimentos`): só nos itens da própria pessoa, tudo ou nada, e cada lote fica na auditoria. Data manual ou contratual só muda à mão: nenhuma data calculada passa por cima dela, nem a de regra marcada como contratual (correção `202612120002`, da revisão do PR #241).
+- **Entrada fixa "Vencimentos"** no topo da Visão geral e de Recebimentos, para ajustar as regras mesmo quando tudo já tem data.
 - **Detalhe do item** permite mudar ou tirar a data à mão; a linha da lista mostra "vence 04/11 (regra)".
 - Com vencimento gravado, plantão e anestesia passam a contar como **em atraso** quando a data passa. A estimativa pelo histórico continua só estimativa.
 
