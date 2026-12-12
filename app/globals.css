@@ -9952,6 +9952,8 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .finPainelMesAviso span{flex:1 1 260px}
 .finEstimativas{font-size:13px;color:var(--cor-tinta)}
 .finNumero.saida strong{color:var(--cor-tinta)}
+.finNumero.finNumeroFixo{cursor:default}
+.finNumero.finNumeroFixo:hover{background:transparent}
 /* O botão do suporte (68px no canto) não cobre o fim do financeiro. */
 .financeMain{padding-bottom:104px}
 @media(max-width:680px){.finPainelMes .finNumeros.tres{grid-template-columns:minmax(0,1fr)}.finPainelMes .finNumeros.tres .finNumero{border-left:0}.finPainelMes .finNumeros.tres .finNumero+.finNumero{border-top:1px solid var(--cor-borda)}}

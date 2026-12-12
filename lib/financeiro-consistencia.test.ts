@@ -60,6 +60,9 @@ test("Meu financeiro: o mês em três leituras (visão geral, competência, caix
   // Caixa: entradas, saídas e o resultado do período.
   assert.match(r, /rotulo: `Saiu em \$\{mesCurto\}`/);
   assert.match(r, /rotulo: "Resultado do período", valor: pm\.entrou\.valor - pm\.saidas/);
+  // O resultado não abre lista: nenhuma lista sozinha fecha com "entradas − saídas".
+  assert.match(r, /semLista: true \}/);
+  assert.match(r, /\{cartoes\.map\(\(c\) => c\.semLista \? \(/);
   // Os números: dados fictícios. Dezembro tem dois plantões (um feito, um
   // previsto); outubro foi pago em dezembro.
   const m = await import("./meu-financeiro-itens.ts");

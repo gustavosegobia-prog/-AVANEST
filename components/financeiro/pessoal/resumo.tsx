@@ -62,14 +62,16 @@ export function NumerosDoMes({ itens, despesas = [], mes, hoje, onIr }: {
   const contagem = contagemDaParte(r) || "nada lançado";
   const abrir = (rotulo: string, frase: string, numero: ValorComItens, acao: [string, DestinoDoResumo]) => setAberto({ rotulo, frase, numero, acao });
 
-  type Cartao = { chave: string; rotulo: string; valor: number; frase: string; meta: string; tom?: string; numero: ValorComItens; acao: [string, DestinoDoResumo]; direto?: DestinoDoResumo };
+  type Cartao = { chave: string; rotulo: string; valor: number; frase: string; meta: string; tom?: string; numero: ValorComItens; acao: [string, DestinoDoResumo]; direto?: DestinoDoResumo;
+    /** O resultado é conta de duas listas (entradas − saídas): não abre uma lista que não fecha com ele. */
+    semLista?: boolean };
   const cartoes: Cartao[] = modo === "caixa" ? [
     { chave: "entradas", rotulo: `Entrou na conta em ${mesCurto}`, valor: pm.entrou.valor, frase: "Pagamentos que caíram no mês, pela data do pagamento, de qualquer mês de trabalho.",
       meta: deOnde ? `do trabalho de ${deOnde}` : "nenhum pagamento com data neste mês", numero: pm.entrou, acao: ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "recebidos" }] },
     { chave: "saidas", rotulo: `Saiu em ${mesCurto}`, valor: pm.saidas, frase: "Despesas lançadas no mês, pela data da despesa.", tom: " saida",
       meta: plural(pm.nSaidas, "despesa", "despesas"), numero: pm.entrou, acao: ["Abrir Despesas", { tarefa: "despesas" }], direto: { tarefa: "despesas" } },
     { chave: "liquido", rotulo: "Resultado do período", valor: pm.entrou.valor - pm.saidas, frase: "Entradas menos saídas do mês. Não é saldo bancário: não há saldo inicial informado.",
-      tom: pm.entrou.valor - pm.saidas < 0 ? " perigo" : "", meta: "entradas − saídas", numero: pm.entrou, acao: ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "recebidos" }] },
+      tom: pm.entrou.valor - pm.saidas < 0 ? " perigo" : "", meta: `${f(pm.entrou.valor)} − ${f(pm.saidas)}`, numero: pm.entrou, acao: ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "recebidos" }], semLista: true },
   ] : [
     { chave: "realizada", rotulo: "Produção realizada", valor: pm.realizada.valor, frase: `Serviços feitos em ${mesCurto}, pela data do serviço.`,
       meta: `${plural(pm.realizada.itens.length, "item", "itens")} · ${variacaoEscrita(pm.realizada.valor, pm.anterior.realizada)} ${comparacao}`, numero: pm.realizada, acao: ["Ver na tabela", { tarefa: "producao" }] },
@@ -120,7 +122,13 @@ export function NumerosDoMes({ itens, despesas = [], mes, hoje, onIr }: {
           </div>
         ) : (
           <div className={`finNumeros${cartoes.length === 3 ? " tres" : ""}`}>
-            {cartoes.map((c) => (
+            {cartoes.map((c) => c.semLista ? (
+              <div key={c.chave} className={`finNumero finNumeroFixo${c.tom ?? ""}`} title={c.frase}>
+                <span className="finNumeroRotulo">{c.rotulo}</span>
+                <strong>{f(c.valor)}</strong>
+                <span className="finNumeroMeta">{c.meta}</span>
+              </div>
+            ) : (
               <button type="button" key={c.chave} className={`finNumero${c.tom ?? ""}`} title={c.frase}
                 onClick={() => (c.direto ? onIr(c.direto) : abrir(c.rotulo, c.frase, c.numero, c.acao))}
                 aria-label={`${c.rotulo}: ${f(c.valor)}. ${c.frase} Abrir a lista.`}>
