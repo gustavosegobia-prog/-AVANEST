@@ -152,6 +152,16 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - A glosa recuperada continua na central depois que o pagamento quita a avaliação (achado da revisão do PR #248): com o valor glosado registrado, aparece como "Paga depois da glosa".
 - **Complemento (migration `202612120009_historico_da_glosa_paga`, aplicada em 12/12/2026 com autorização):** o histórico passa a registrar também as mudanças feitas numa glosa já paga, pela mesma regra da central (em "glosa" ou com valor glosado registrado). Testado em PGlite (8 verificações). A central foi ao ar no PR #248.
 
+### Financeiro, fase 4.4 — repasses com regra por período e fechamento (12/12/2026)
+
+- **Modelo escolhido pelo dono:** o médico recebe um percentual do que o grupo recebeu, menos a taxa administrativa, menos a retenção, mais os ajustes, menos os adiantamentos. O repasse continua só depois que o grupo recebe.
+- **Regras por período:** uma regra geral do grupo ou uma por médico, cada uma com "vale a partir de". A do médico ganha da geral; vale a mais recente que já começou no mês. Para mudar, cria-se outra a partir da data nova: a antiga continua valendo para os meses anteriores (a regra não é editada, só criada ou removida).
+- **Fechamento por médico e por mês:** o grupo vê o que recebeu até o fim do mês e ainda não repassou, desmarca o que não entra, lança ajustes, adiantamentos e observação, e confere a prévia antes de confirmar. O fechamento guarda a regra e os itens como estavam: mudar a regra depois não altera o que já foi fechado. Um item só entra em um fechamento.
+- **A conta definitiva é do banco,** com os mesmos valores da prévia (testado com o mesmo cenário dos dois lados). Depois vem "Registrar pagamento" (marca os itens como repassados com a parte de cada um) ou "Desfazer" (só antes do pagamento, com motivo). Tudo vai para a auditoria.
+- **Demonstrativo do médico:** em "Meu financeiro → Repasses do grupo", cada médico vê só os próprios fechamentos: recebido pelo grupo, regra aplicada, parte, descontos, ajustes, líquido, já repassado e saldo pendente. Sem nome de paciente.
+- O painel antigo de repasses por avaliação continua, recolhido, como "Avulsos, por avaliação (sem fechamento)".
+- **Banco (migration `202612120010_fechamento_de_repasse`): aguardando autorização para aplicar.** Tabelas de regras, fechamentos e itens travados; funções `fechar_repasse`, `pagar_repasse` e `desfazer_fechamento_de_repasse`. Testado em PGlite (7 verificações: números, recusas, quem lê o quê, desfazer, pagar, auditoria e regras).
+
 ### Revisão de segurança — fase 1 do prompt mestre (12/12/2026)
 
 Feita só com leitura do banco de produção (nada alterado). O que foi conferido e o resultado:
@@ -181,7 +191,6 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 | Problema | Por que está em aberto |
 |---|---|
-| Glosas sem central própria; repasses sem regra versionada por fechamento | Precisa de modelagem no banco |
 | `globals.css` único e enorme, com muitas regras sobrepostas (aparecem conflitos de especificidade) | Precisa da consolidação em tokens e componentes (fase 2 do prompt mestre) |
 | Navegação diferente entre Financeiro, Escala, Admin e Área médica | Previsto na fase 3 do prompt mestre |
 
@@ -194,7 +203,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 1. Auditoria e confiabilidade (competência e caixa, composição, vencimentos, cenários) | **Publicada** (PR #240) |
 | 2. Design e experiência (componentes financeiros, gráficos, filtros) | Em parte: gráficos com tabela, gaveta, cores validadas e pagador clicável já publicados |
 | 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Pronta:** vencimentos, regras de pagamento e calendário (PR #241), recebimento parcial (#242), central de pendências (#243), insights (#244) e metas com simulador |
-| 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Bloqueada:** precisa de migrations com autorização |
+| 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Em andamento:** dez áreas e conferência (PR #246), fluxo do faturamento (#247), central de glosas (#248); repasses prontos, aguardando a migration; falta o resultado gerencial |
 | 5. Inteligência e validação (insights, conciliação, performance) | A fazer |
 
 ### Plataforma (prompt mestre AVANEST 2.0)
@@ -221,6 +230,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 - **Atraso é vencimento passado.** A idade de um valor (40 dias amarelo, mais de 60 vermelho) é outra medida e não vira atraso. A data provável pelo histórico é estimativa: só entra na projeção quando a pessoa marca, e nunca é tratada como atraso.
 - **Composição sempre fecha com o total.** Os procedimentos somam no hospital onde foram feitos, e o que não tem vínculo vai para "Sem hospital".
 - **Um repasse do grupo é uma só receita para o médico,** reconhecida na data do repasse. O "recebido pelo grupo" não é dinheiro do médico.
+- **Fechamento de repasse é um retrato:** guarda a regra e os itens do momento. Regra nova só vale para os fechamentos seguintes; o banco refaz a conta na confirmação e recusa item já fechado, não recebido ou de outro médico.
 - **Cores dos gráficos** em ordem fixa, validadas para claro, escuro e daltonismo com o validador de paleta.
 - **Prioridade da data de recebimento:** 1) contratual ou informada; 2) regra de pagamento; 3) estimativa do histórico; 4) sem previsão. Só as duas primeiras são gravadas; a estimativa nunca vira atraso (`lib/regras-de-pagamento.ts`).
 - **Regra mais específica ganha:** entre as regras que valem para um valor, vence a de maior prioridade; no empate, pagador > convênio > hospital > tipo. Nada é aplicado sem a revisão da pessoa.
@@ -244,6 +254,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 - Conferência do grupo e as dez áreas: `lib/conferencia-do-grupo.test.ts` e `lib/visao-geral-financeiro.test.ts`.
 - Fluxo do faturamento: `lib/fluxo-do-faturamento.test.ts`.
 - Central de glosas: `lib/central-de-glosas.test.ts` e `lib/glosa-com-recurso.test.ts`.
+- Repasses: `lib/repasses-do-grupo.test.ts` (regra do mês, itens disponíveis, prévia com os mesmos números do banco) e `lib/repasses-tela.test.ts` (sem paciente, médico só lê os próprios, gravação só pelas funções do banco).
 - Insights: `lib/insights-financeiros.test.ts` (período equivalente, base zero, amostra mínima, fechamento, pagador lento, valor por hora, sem serviço externo).
 - Segurança: `supabase/testes/seguranca-banco.mjs` (mostra a brecha da auditoria antes da correção e que ela fecha depois; `ficha_encerrada` só da própria organização).
 - Recebimentos: `lib/recebimentos-pessoais.test.ts` (parcela, caixa pelo líquido e competência pelo bruto, parcelas em meses diferentes, desconto, distribuição, resumo e pedido) e `supabase/testes/recebimentos-banco.mjs` (permissões, inteiro, parcelas, lote com retenção, desconto, glosa, recusas, estorno, auditoria).
@@ -252,5 +263,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Financeiro, fase 4 (grupo), próximos passos:** repasses com regra por período (guardada em cada fechamento) e o resultado gerencial.
+1. **Financeiro, fase 4 (grupo), próximos passos:** aplicar a migration dos repasses (com autorização) e publicar; depois o resultado gerencial (competência e caixa, sem contar duas vezes).
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.

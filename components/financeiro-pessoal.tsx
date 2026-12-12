@@ -15,6 +15,7 @@ import { AnalisesPessoais, GraficosPessoais } from "@/components/financeiro/pess
 import { DefinirVencimentos } from "@/components/financeiro/pessoal/vencimentos";
 import { CalendarioFinanceiro } from "@/components/financeiro/pessoal/calendario";
 import { MetasPessoais } from "@/components/financeiro/pessoal/metas";
+import { MeusRepasses } from "@/components/financeiro/pessoal/repasses";
 import { pendenciasPessoais, type PassoDoEnvio } from "@/lib/meu-financeiro-itens";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 
@@ -34,7 +35,7 @@ import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 // Os plantões são lidos da escala, sem cópia; anestesias e lançamentos vão
 // ao grupo só quando a pessoa escolhe, item por item.
 
-export type TarefaPessoal = "visao" | "producao" | "recebimentos" | "calendario" | "despesas" | "envios" | "analises" | "metas";
+export type TarefaPessoal = "visao" | "producao" | "recebimentos" | "calendario" | "despesas" | "envios" | "analises" | "metas" | "repasses";
 
 const TAREFAS: [TarefaPessoal, string, NomeDoIcone][] = [
   ["visao", "Visão geral", "painel"],
@@ -47,6 +48,8 @@ const TAREFAS: [TarefaPessoal, string, NomeDoIcone][] = [
   ["analises", "Análises", "grafico"],
   // Metas e simulador de plantões (fase 3, 12/12/2026): opcional.
   ["metas", "Metas", "estrela"],
+  // Os demonstrativos de repasse que o grupo fechou (fase 4, 12/12/2026). Só com grupo.
+  ["repasses", "Repasses do grupo", "troca"],
 ];
 
 /** A parte da tela da Escala que cada item mostra (components/plantoes.tsx, faturamento). */
@@ -55,14 +58,16 @@ export type ParteDaEscala = "producao" | "relatorios" | "grafico" | "despesas";
 /** Os destinos antigos (avisos, notificações) continuam chegando ao lugar certo. */
 function tarefaDe(pedido: string | null | undefined): TarefaPessoal {
   if (pedido === "recebimentos" || pedido === "envios" || pedido === "despesas" || pedido === "producao" || pedido === "analises"
-    || pedido === "calendario" || pedido === "metas") return pedido;
+    || pedido === "calendario" || pedido === "metas" || pedido === "repasses") return pedido;
   // A notificação de produção ("minhaproducao") abre a própria produção.
   if (pedido === "minhaproducao" || pedido === "producao-enviada") return "producao";
   // "resumo" e "meufinanceiro" (avisos antigos) abrem a Visão geral.
   return "visao";
 }
 
-export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInicial, troca, nomeDoGrupo = null, nomeDoLocal, conteudo, titulo = "Meu financeiro" }: {
+export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInicial, troca, nomeDoGrupo = null, nomeDoLocal, conteudo, titulo = "Meu financeiro", nomeDaPessoa = "Você" }: {
+  /** O nome de quem abre, para o demonstrativo de repasse. */
+  nomeDaPessoa?: string;
   /** "Financeiro do Dr. Gustavo" (components/financeiro/entrada.tsx, tituloDoFinanceiroPessoal). */
   titulo?: string;
   perfilId: string;
@@ -147,7 +152,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
       </section>
       <div className="financeLayout">
         <nav className="financeTarefas menuLateral" aria-label="Seções do Meu financeiro">
-          {TAREFAS.map(([id, rotulo, icone]) => (
+          {TAREFAS.filter(([id]) => id !== "repasses" || nomeDoGrupo).map(([id, rotulo, icone]) => (
             <button key={id} type="button" data-secao={id === "visao" ? "meufinanceiro" : `meu-${id}`}
               className={`finMenuDireto${tarefa === id ? " active" : ""}`}
               aria-current={tarefa === id ? "true" : undefined} onClick={() => irPara(id)}>
@@ -203,6 +208,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
               onMudou={recarregar} passoInicial={filtro.passo} />
           )}
           {tarefa === "despesas" && conteudo("despesas", mes, setMes)}
+          {tarefa === "repasses" && nomeDoGrupo && <MeusRepasses perfilId={perfilId} nomeDaPessoa={nomeDaPessoa} />}
         </div>
       </div>
       <NovoLancamento aberto={novo} onFechar={() => { setNovo(false); recarregar(); }} perfilId={perfilId} institutionId={institutionId}
