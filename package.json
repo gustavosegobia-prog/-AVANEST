@@ -11,7 +11,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "node --experimental-strip-types --test lib/*.test.ts lib/calculos/*.test.ts lib/evolucao/*.test.ts lib/intercorrencias/*.test.ts",
-    "test:banco": "node supabase/testes/honorarios-banco.mjs && node supabase/testes/aceites-banco.mjs && node supabase/testes/mapa-compartilhado-banco.mjs && node supabase/testes/producao-sozinha-banco.mjs && node supabase/testes/excluir-cadastro-banco.mjs && node supabase/testes/excluir-pessoa-banco.mjs && node supabase/testes/questionario-pre-banco.mjs && node supabase/testes/pagamento-pix-banco.mjs && node supabase/testes/vencimentos-banco.mjs && node supabase/testes/recebimentos-banco.mjs && node supabase/testes/seguranca-banco.mjs"
+    "test:banco": "node supabase/testes/honorarios-banco.mjs && node supabase/testes/aceites-banco.mjs && node supabase/testes/mapa-compartilhado-banco.mjs && node supabase/testes/producao-sozinha-banco.mjs && node supabase/testes/excluir-cadastro-banco.mjs && node supabase/testes/excluir-pessoa-banco.mjs && node supabase/testes/questionario-pre-banco.mjs && node supabase/testes/pagamento-pix-banco.mjs && node supabase/testes/vencimentos-banco.mjs && node supabase/testes/recebimentos-banco.mjs && node supabase/testes/seguranca-banco.mjs && node supabase/testes/metas-banco.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.3",
