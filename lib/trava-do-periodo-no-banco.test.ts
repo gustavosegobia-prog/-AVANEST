@@ -59,8 +59,9 @@ test("mês fechado recusa edição, exceto o acompanhamento do recurso de glosa"
     "a lista do que pode mudar com o mês fechado mudou");
   assert.match(sql, /\(to_jsonb\(new\) - v_livres\) is distinct from \(to_jsonb\(old\) - v_livres\)/,
     "a comparação que recusa edição em mês fechado sumiu");
-  assert.match(tela, /const soRecurso=Object\.keys\(changes\)\.every\(k=>k\.startsWith\("glosa_recurso_"\)\);/,
-    "a tela deixou de acompanhar a exceção do recurso de glosa");
+  // Desde a central de glosas (202612120008), também o motivo, a data e o valor recuperado.
+  assert.match(tela, /const soRecurso=Object\.keys\(changes\)\.every\(k=>k\.startsWith\("glosa_recurso_"\)\|\|\["glosa_motivo","glosa_identificada_em","glosa_recuperado"\]\.includes\(k\)\);/,
+    "a tela deixou de acompanhar a exceção do acompanhamento da glosa");
   assert.match(tela, /if\(item\?\.fechado_at&&!soRecurso\)/,
     "a tela deixou de recusar edição de valor em mês fechado");
 });
