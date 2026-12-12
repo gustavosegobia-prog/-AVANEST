@@ -16,7 +16,11 @@
 //     glosado − recuperado. Em aberto, ainda não é perda;
 //   — o recuperado nunca passa do glosado;
 //   — a taxa de recuperação olha só as que já terminaram;
-//   — os indicadores e os agrupamentos não levam nome de paciente.
+//   — os indicadores e os agrupamentos não levam nome de paciente;
+//   — a glosa recuperada continua aqui depois de paga (achado da revisão do PR
+//     #248): quando o dinheiro do recurso quita a avaliação, a situação passa a
+//     "pago", mas, com o valor glosado registrado, ela segue na central como
+//     terminada; sem o valor recuperado informado, quitar é ter recuperado tudo.
 
 export type SituacaoDoRecurso = "sem_recurso" | "em_recurso" | "aceito" | "negado";
 
@@ -43,6 +47,8 @@ export type Glosa = {
   apresentado: number; glosado: number; motivo: string | null; identificadaEm: string | null;
   recurso: SituacaoDoRecurso; prazo: string | null; recursoEnviadoEm: string | null; recursoMotivo: string | null;
   recuperado: number; perda: number; aberta: boolean;
+  /** Saiu de glosa e foi paga por inteiro depois (o recurso trouxe o dinheiro). */
+  quitada: boolean;
   /** Só para as abertas. */
   prazoSituacao: SituacaoDoPrazo | null;
 };
@@ -61,19 +67,26 @@ const recursoDe = (v: string | null | undefined): SituacaoDoRecurso =>
   v === "em_recurso" || v === "aceito" || v === "negado" ? v : "sem_recurso";
 
 export function glosaDe(i: AtendimentoComGlosa, hoje: string): Glosa | null {
-  if (i.status !== "glosa") return null;
+  const emGlosa = i.status === "glosa";
+  const glosadoInformado = numero(i.glosa_valor);
+  // Fora do estado "glosa", só fica a que tem o valor glosado registrado: sem
+  // ele, depois de paga não há como saber quanto foi glosado.
+  if (!emGlosa && (i.status === "cancelado" || !(glosadoInformado > 0))) return null;
   const apresentado = numero(i.valor);
-  const glosado = numero(i.glosa_valor) > 0 ? numero(i.glosa_valor) : Math.max(0, apresentado - numero(i.recebido));
+  const recebidoNoItem = numero(i.recebido);
+  const glosado = glosadoInformado > 0 ? glosadoInformado : Math.max(0, apresentado - recebidoNoItem);
+  const quitada = !emGlosa && (i.status === "pago" || (apresentado > 0 && recebidoNoItem >= apresentado));
   const recurso = recursoDe(i.glosa_recurso_status);
-  const aberta = recurso === "sem_recurso" || recurso === "em_recurso";
-  const recuperado = Math.min(glosado, Math.max(0, numero(i.glosa_recuperado)));
+  const aberta = !quitada && (recurso === "sem_recurso" || recurso === "em_recurso");
+  const informado = Math.max(0, numero(i.glosa_recuperado));
+  const recuperado = Math.min(glosado, informado > 0 ? informado : quitada ? glosado : 0);
   const prazo = i.glosa_recurso_prazo || null;
   return {
     id: i.id, patientId: i.patient_id ?? null, medicoId: i.medico_id, convenio: i.convenio || "Particular", hospital: i.hospital,
     competencia: competenciaDe(i), apresentado, glosado,
     motivo: i.glosa_motivo?.trim() || null, identificadaEm: i.glosa_identificada_em || null,
     recurso, prazo, recursoEnviadoEm: i.glosa_recurso_enviado_em || null, recursoMotivo: i.glosa_recurso_motivo?.trim() || null,
-    recuperado, perda: aberta ? 0 : Math.max(0, glosado - recuperado), aberta,
+    recuperado, perda: aberta ? 0 : Math.max(0, glosado - recuperado), aberta, quitada,
     prazoSituacao: !aberta ? null : !prazo ? "sem_prazo" : prazo < hoje ? "vencido" : prazo <= somarDias(hoje, 7) ? "vencendo" : "no_prazo",
   };
 }

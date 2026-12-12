@@ -121,6 +121,7 @@ export function CentralDeGlosas({ itens, mes, hoje, nomeDoMedico, nomeDoPaciente
           <li>Em aberto é a glosa sem desfecho (sem recurso ainda ou em recurso), menos o que já voltou.</li>
           <li>A perda definitiva só existe quando o recurso termina (aceito ou negado): glosado menos recuperado.</li>
           <li>A taxa de recuperação olha só as glosas que já terminaram.</li>
+          <li>Quando o dinheiro do recurso quita a avaliação, ela continua aqui como terminada (se o valor glosado foi registrado); sem o valor recuperado informado, conta como recuperado tudo o que entrou até quitar.</li>
           <li>O dinheiro recuperado, quando entra, é registrado como pagamento em Recebimentos; aqui fica o acompanhamento.</li>
           <li>Hoje a central cobre as avaliações cobradas pelo grupo; a glosa da produção é registrada pelo médico no financeiro pessoal dele.</li>
         </ul>
@@ -141,7 +142,7 @@ function LinhaDaGlosa({ g, valor, nomeDoMedico, nomeDoPaciente, podeVerHistorico
           <strong>{nomeDoPaciente(g.patientId)}</strong>
           <small>{g.convenio}{g.hospital ? ` · ${g.hospital}` : ""}{g.medicoId ? ` · ${nomeDoMedico(g.medicoId)}` : ""} · competência {g.competencia.slice(5, 7)}/{g.competencia.slice(0, 4)}</small>
         </div>
-        <span className={`finGlosaSituacao ${g.recurso}`}>{ROTULO_DO_RECURSO[g.recurso]}</span>
+        <span className={`finGlosaSituacao ${g.quitada ? "aceito" : g.recurso}`}>{g.quitada ? "Paga depois da glosa" : ROTULO_DO_RECURSO[g.recurso]}</span>
       </div>
       <p className="finGlosaValores">
         Apresentado {valor(g.apresentado)} · <b>Glosado {valor(g.glosado)}</b>

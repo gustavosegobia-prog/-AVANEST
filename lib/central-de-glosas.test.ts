@@ -76,3 +76,29 @@ test("período pela competência; sem nada, os índices ficam nulos e não zero"
   assert.equal(vazio.pct, null);
   assert.equal(vazio.taxaDeRecuperacao, null);
 });
+
+test("a glosa recuperada continua na central depois que o pagamento quita a avaliação", () => {
+  // O recurso deu certo, o dinheiro entrou e a avaliação passou a "pago".
+  const paga = at("r", { status: "pago", recebido: 300, glosa_valor: 300, glosa_recurso_status: "em_recurso" });
+  const g = glosaDe(paga, HOJE)!;
+  assert.equal(g.quitada, true);
+  assert.equal(g.aberta, false);
+  assert.equal(g.recuperado, 300, "sem o valor informado, quitar é ter recuperado tudo");
+  assert.equal(g.perda, 0);
+  const comInformado = glosaDe(at("s", { status: "pago", recebido: 300, glosa_valor: 300, glosa_recuperado: 250 }), HOJE)!;
+  assert.equal(comInformado.recuperado, 250, "o informado vale");
+  assert.equal(comInformado.perda, 50);
+  // Sem valor glosado registrado, depois de paga não há como saber: fica fora.
+  assert.equal(glosaDe(at("t", { status: "pago", recebido: 300 }), HOJE), null);
+  assert.equal(glosaDe(at("u", { status: "cancelado", glosa_valor: 300 }), HOJE), null);
+  const x = indicadoresDeGlosa([paga, at("v", { valor: 700 })], "2026-12", "2026-12", HOJE);
+  assert.deepEqual(x.glosado, { n: 1, valor: 300 });
+  assert.equal(x.recuperado, 300);
+  assert.equal(x.taxaDeRecuperacao, 1);
+});
+
+test("saiu de glosa mas ainda não foi paga: continua em aberto enquanto o recurso corre", () => {
+  const g = glosaDe(at("w", { status: "aguardando", glosa_valor: 200, glosa_recurso_status: "em_recurso" }), HOJE)!;
+  assert.equal(g.quitada, false);
+  assert.equal(g.aberta, true);
+});
