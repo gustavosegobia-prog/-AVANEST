@@ -74,7 +74,7 @@ export function FluxoDoFaturamento({ mes, hoje, consultas, nomeDoMedico, nomeDoL
       todas<EnviadoBruto>((a, b) => sb.from("lancamentos_pessoais").select(`${COLUNAS_DO_ENVIADO},local_texto`)
         .not("enviado_em", "is", null).gte("data", desde).order("data").range(a, b) as never),
       todas<LancamentoDoGrupoBruto>((a, b) => sb.from("lancamentos_do_grupo")
-        .select("id,medico_id,data,valor,situacao,local_id,local_texto,recebido_em,repasse_valor,repasse_status,created_at")
+        .select("id,medico_id,data,valor,situacao,local_id,local_texto,recebido_em,repasse_valor,repasse_status,repassado_em,created_at")
         .gte("data", desde).order("data").range(a, b) as never),
     ]).then(([p, l, g]) => {
       if (!vivo) return;
@@ -161,6 +161,7 @@ function PassoMarco({ chave, m, valor }: { chave: ChaveDoMarco; m: Marco; valor:
       <div>
         <strong>{info.rotulo}</strong>
         <span className="finFluxoNumeros"><b>{m.n}</b>{m.n > 0 && <> · {valor(m.valor)}</>}</span>
+        {m.parcial && m.parcial.n > 0 && <small>inclui {valor(m.parcial.valor)} de {plural(m.parcial.n, "pagamento parcial", "pagamentos parciais")} (o saldo segue em aguardando recebimento)</small>}
         {m.mediaDias !== null && <small>{info.tempo}: média de {plural(m.mediaDias, "dia", "dias")} ({plural(m.baseDaMedia, "item", "itens")})</small>}
       </div>
     </li>
@@ -172,8 +173,11 @@ function destinosDa(chave: ChaveDaEspera, e: Espera): Array<{ rotulo: string; ta
   switch (chave) {
     case "aguardando_conferencia": return [{ rotulo: "Conferir envios", tarefa: "conferir" }];
     case "aguardando_faturamento": return [{ rotulo: "Abrir avaliações a cobrar", tarefa: "lancamentos" }];
+    // Cada origem recebe baixa num lugar: o enviado em Produção a receber, o
+    // lançamento do grupo na lista dele, a avaliação em Recebimentos.
     case "aguardando_recebimento": return [
-      ...(tem("producao") || tem("lancamento") || tem("grupo") ? [{ rotulo: "Produção a receber", tarefa: "producao-enviada" }] : []),
+      ...(tem("producao") || tem("lancamento") ? [{ rotulo: "Produção a receber", tarefa: "producao-enviada" }] : []),
+      ...(tem("grupo") ? [{ rotulo: "Lançamentos do grupo", tarefa: "lancamentosgrupo" }] : []),
       ...(tem("consulta") ? [{ rotulo: "Recebimentos das avaliações", tarefa: "recebimentos" }] : []),
     ];
     case "repasse_devido": return [{ rotulo: "Abrir repasses", tarefa: "repasses" }];
@@ -214,8 +218,8 @@ function ListaDosMaisAntigos({ e, valor, nomeDoMedico }: { e: Espera; valor: (n:
         {mostrar.map((i) => (
           <li key={i.id}>
             <span><b>{dataCurta(i.data)}</b> · {i.medicoId ? nomeDoMedico(i.medicoId) : "Sem médico"}{i.hospital ? ` · ${i.hospital}` : ""}</span>
-            <small>{ROTULO_DA_FONTE[i.fonte]} · parado há {plural(i.dias, "dia", "dias")}</small>
-            <b className="num">{valor(i.valor)}</b>
+            <small>{ROTULO_DA_FONTE[i.fonte]} · parado há {plural(i.dias, "dia", "dias")}{i.valorNaEtapa < i.valor && i.recebidoValor > 0 ? ` · já entrou ${valor(i.recebidoValor)}` : ""}</small>
+            <b className="num">{valor(i.valorNaEtapa)}</b>
           </li>
         ))}
       </ul>

@@ -126,3 +126,29 @@ test("a tela: o fluxo abre a área Faturamento, sem nome de paciente, e só lê 
   assert.doesNotMatch(tela, /faturado_em/, "a data de faturamento do médico não entra no fluxo do grupo");
   assert.match(tela, /Aprovar não é receber/);
 });
+
+test("pagamento parcial da avaliação: o que entrou vai para o Recebido, e só o saldo aguarda", () => {
+  const parcial = daConsulta(consulta("c1", { notaEmitidaEm: "2026-12-05", recebido: 100, recebidoEm: "2026-12-09" }));
+  assert.equal(etapaAtual(parcial), "aguardando_recebimento");
+  const f = fluxoDoFaturamento([parcial], "2026-12-01", "2026-12-31", HOJE);
+  assert.equal(f.esperas.aguardando_recebimento.valor, 200, "300 − 100 que já entraram");
+  assert.equal(f.esperas.aguardando_recebimento.itens[0].valorNaEtapa, 200);
+  assert.equal(f.marcos.recebido.n, 0, "ainda não quitou");
+  assert.equal(f.marcos.recebido.valor, 100, "o dinheiro que entrou aparece no Recebido");
+  assert.deepEqual(f.marcos.recebido.parcial, { n: 1, valor: 100 });
+});
+
+test("lançamento do grupo: a data do repasse entra na média até o repasse", () => {
+  const g = doLancamentoDoGrupo(doGrupo("g1", { situacao: "recebido", recebido_em: "2026-12-06", repasse_valor: 200, repasse_status: "pago", repassado_em: "2026-12-10" }), semLocal);
+  const f = fluxoDoFaturamento([g], "2026-12-01", "2026-12-31", HOJE);
+  assert.equal(f.marcos.repasse_realizado.n, 1);
+  assert.equal(f.marcos.repasse_realizado.mediaDias, 4);
+  assert.equal(f.marcos.repasse_realizado.baseDaMedia, 1);
+});
+
+test("a tela: cada origem que aguarda recebimento leva à aba onde se dá a baixa dela", async () => {
+  const { readFileSync } = await import("node:fs");
+  const tela = readFileSync(new URL("../components/financeiro/grupo/fluxo.tsx", import.meta.url), "utf8");
+  assert.match(tela, /tem\("grupo"\) \? \[\{ rotulo: "Lançamentos do grupo", tarefa: "lancamentosgrupo" \}\]/);
+  assert.match(tela, /recebido_em,repasse_valor,repasse_status,repassado_em,created_at/);
+});

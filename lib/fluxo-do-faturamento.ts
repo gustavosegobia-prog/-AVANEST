@@ -55,8 +55,15 @@ export type ItemDoFluxo = {
   /** Passa por nota fiscal no grupo (só a avaliação). */
   faturavel: boolean;
   faturadoEm: string | null;
+  /** Recebido por inteiro. */
   recebido: boolean;
   recebidoEm: string | null;
+  /**
+   * Quanto já entrou (achado da revisão do PR #247): a avaliação pode ter
+   * pagamento parcial, e o que entrou não pode continuar contado como
+   * pendente. Para quem só tem "recebido ou não", é o valor ou zero.
+   */
+  recebidoValor: number;
   repasse: { valor: number; pago: boolean; pagoEm: string | null } | null;
   glosado: boolean;
   emRecurso: boolean;
@@ -97,6 +104,7 @@ export function doEnviado(fonte: "producao" | "lancamento", x: EnviadoBruto, nom
     aprovadoEm: status === "aprovado" ? dia(x.aprovado_em) ?? dia(x.enviado_em) : null,
     faturavel: false, faturadoEm: null,
     recebido: Boolean(x.grupo_recebido_em), recebidoEm: dia(x.grupo_recebido_em),
+    recebidoValor: x.grupo_recebido_em ? valor : 0,
     // O repasse é o que cabe ao médico; sem valor próprio, é o valor inteiro (a regra de hoje).
     repasse: { valor: numero(x.repasse_valor) || valor, pago: Boolean(x.repassado_em), pagoEm: dia(x.repassado_em) },
     glosado: false, emRecurso: false,
@@ -107,20 +115,25 @@ export function doEnviado(fonte: "producao" | "lancamento", x: EnviadoBruto, nom
 export type LancamentoDoGrupoBruto = {
   id: string; medico_id: string | null; data: string; valor: number | string | null; situacao: string | null;
   local_id?: string | null; local_texto?: string | null; recebido_em: string | null;
-  repasse_valor: number | string | null; repasse_status: string | null; created_at: string | null;
+  repasse_valor: number | string | null; repasse_status: string | null; repassado_em?: string | null; created_at: string | null;
 };
 
 /** O lançamento coletivo do administrador: entra já aprovado. */
 export function doLancamentoDoGrupo(x: LancamentoDoGrupoBruto, nomeDoLocal: (id: string | null) => string): ItemDoFluxo {
   const repasseValor = numero(x.repasse_valor);
+  const valor = numero(x.valor);
+  const recebido = x.situacao === "recebido" || Boolean(x.recebido_em);
   return {
-    id: `grupo:${x.id}`, fonte: "grupo", medicoId: x.medico_id, data: x.data, valor: numero(x.valor),
+    id: `grupo:${x.id}`, fonte: "grupo", medicoId: x.medico_id, data: x.data, valor,
     hospital: x.local_texto?.trim() || nomeDoLocal(x.local_id ?? null) || null,
     porConferencia: false, enviadoEm: null, aguardaConferencia: false, devolvido: false, devolvidoEm: null,
     aprovadoEm: dia(x.created_at) ?? x.data,
     faturavel: false, faturadoEm: null,
-    recebido: x.situacao === "recebido" || Boolean(x.recebido_em), recebidoEm: dia(x.recebido_em),
-    repasse: repasseValor > 0 ? { valor: repasseValor, pago: x.repasse_status === "pago", pagoEm: null } : null,
+    recebido, recebidoEm: dia(x.recebido_em), recebidoValor: recebido ? valor : 0,
+    // A data do repasse entra na média do tempo até o repasse (achado da revisão do PR #247).
+    repasse: repasseValor > 0
+      ? { valor: repasseValor, pago: x.repasse_status === "pago" || Boolean(x.repassado_em), pagoEm: dia(x.repassado_em) }
+      : null,
     glosado: false, emRecurso: false,
     cancelado: x.situacao === "cancelado",
   };
@@ -136,12 +149,15 @@ export type ConsultaDoFluxo = {
 /** A avaliação pré-anestésica cobrada pelo grupo: entra já aprovada e passa por nota. */
 export function daConsulta(c: ConsultaDoFluxo): ItemDoFluxo {
   const glosado = c.status === "glosa";
+  const valor = numero(c.valor);
+  const recebido = c.status === "pago" || (valor > 0 && c.recebido >= valor);
   return {
-    id: `consulta:${c.id}`, fonte: "consulta", medicoId: c.medicoId, hospital: c.hospital, data: c.data, valor: numero(c.valor),
+    id: `consulta:${c.id}`, fonte: "consulta", medicoId: c.medicoId, hospital: c.hospital, data: c.data, valor,
     porConferencia: false, enviadoEm: null, aguardaConferencia: false, devolvido: false, devolvidoEm: null,
     aprovadoEm: dia(c.criadoEm) ?? c.data,
     faturavel: true, faturadoEm: dia(c.notaEmitidaEm),
-    recebido: c.status === "pago" || (c.valor > 0 && c.recebido >= c.valor), recebidoEm: dia(c.recebidoEm),
+    recebido, recebidoEm: dia(c.recebidoEm),
+    recebidoValor: recebido ? Math.max(valor, numero(c.recebido)) : Math.max(0, Math.min(valor, numero(c.recebido))),
     repasse: c.repasseValor > 0 ? { valor: c.repasseValor, pago: c.repassePago, pagoEm: null } : null,
     // O mesmo critério da aba Glosas: aceito e negado fecham o caso.
     glosado, emRecurso: glosado && !["aceito", "negado"].includes(c.recursoStatus || "sem_recurso"),
@@ -183,7 +199,8 @@ function diasEntre(de: string, ate: string) {
 }
 const media = (l: number[]) => (l.length ? Math.round(l.reduce((s, x) => s + x, 0) / l.length) : null);
 
-export type ItemEsperando = ItemDoFluxo & { desde: string; dias: number };
+/** `valorNaEtapa`: o saldo no recebimento, o repasse no repasse devido, o valor nas outras. */
+export type ItemEsperando = ItemDoFluxo & { desde: string; dias: number; valorNaEtapa: number };
 export type Espera = {
   n: number; valor: number; mediaDias: number | null;
   maisAntigo: { desde: string; dias: number } | null;
@@ -192,6 +209,8 @@ export type Espera = {
 };
 export type Marco = {
   n: number; valor: number;
+  /** Só no "Recebido": pagamentos parciais já somados no valor, de itens que ainda não quitaram. */
+  parcial?: { n: number; valor: number };
   /** Média de dias desde o marco anterior (nula sem base). */
   mediaDias: number | null;
   /** Quantos itens entraram na média. */
@@ -211,11 +230,11 @@ export type FluxoDoFaturamento = {
 function espera(itens: ItemDoFluxo[], etapa: EtapaAtual, hoje: string, valorDe: (i: ItemDoFluxo) => number = (i) => i.valor): Espera {
   const lista = itens.map((i) => {
     const desde = desdeQuando(i, etapa);
-    return { ...i, desde, dias: diasEntre(desde, hoje) };
-  }).sort((a, b) => a.desde.localeCompare(b.desde) || b.valor - a.valor);
+    return { ...i, desde, dias: diasEntre(desde, hoje), valorNaEtapa: valorDe(i) };
+  }).sort((a, b) => a.desde.localeCompare(b.desde) || b.valorNaEtapa - a.valorNaEtapa);
   return {
     n: lista.length,
-    valor: lista.reduce((s, i) => s + valorDe(i), 0),
+    valor: lista.reduce((s, i) => s + i.valorNaEtapa, 0),
     mediaDias: media(lista.map((i) => i.dias)),
     maisAntigo: lista[0] ? { desde: lista[0].desde, dias: lista[0].dias } : null,
     itens: lista,
@@ -233,6 +252,9 @@ export function fluxoDoFaturamento(todos: ReadonlyArray<ItemDoFluxo>, de: string
   const vivos = itens.filter((i) => !i.cancelado);
   const por = (e: EtapaAtual) => itens.filter((i) => etapaAtual(i) === e);
   const repasseDe = (i: ItemDoFluxo) => i.repasse?.valor ?? 0;
+  const saldoDe = (i: ItemDoFluxo) => Math.max(0, i.valor - i.recebidoValor);
+  const parciais = vivos.filter((i) => !i.recebido && i.recebidoValor > 0);
+  const recebidos = vivos.filter((i) => i.recebido);
   const glosados = por("glosado");
   const concluidos = por("concluido");
   const cancelados = por("cancelado");
@@ -241,13 +263,18 @@ export function fluxoDoFaturamento(todos: ReadonlyArray<ItemDoFluxo>, de: string
       enviada: marco(vivos.filter((i) => i.porConferencia), (i) => [i.data, i.enviadoEm]),
       aprovada: marco(vivos.filter((i) => i.aprovadoEm), (i) => [i.porConferencia ? i.enviadoEm : null, i.aprovadoEm]),
       faturado: marco(vivos.filter((i) => i.faturavel && i.faturadoEm), (i) => [i.aprovadoEm, i.faturadoEm]),
-      recebido: marco(vivos.filter((i) => i.recebido), (i) => [i.faturadoEm ?? i.aprovadoEm, i.recebidoEm]),
+      // O valor do "Recebido" é o dinheiro que entrou: o dos quitados e o parcial dos que ainda não quitaram.
+      recebido: {
+        ...marco(recebidos, (i) => [i.faturadoEm ?? i.aprovadoEm, i.recebidoEm], (i) => i.recebidoValor),
+        valor: [...recebidos, ...parciais].reduce((s, i) => s + i.recebidoValor, 0),
+        parcial: { n: parciais.length, valor: parciais.reduce((s, i) => s + i.recebidoValor, 0) },
+      },
       repasse_realizado: marco(vivos.filter((i) => i.recebido && i.repasse?.pago), (i) => [i.recebidoEm, i.repasse?.pagoEm ?? null], repasseDe),
     },
     esperas: {
       aguardando_conferencia: espera(por("aguardando_conferencia"), "aguardando_conferencia", hoje),
       aguardando_faturamento: espera(por("aguardando_faturamento"), "aguardando_faturamento", hoje),
-      aguardando_recebimento: espera(por("aguardando_recebimento"), "aguardando_recebimento", hoje),
+      aguardando_recebimento: espera(por("aguardando_recebimento"), "aguardando_recebimento", hoje, saldoDe),
       repasse_devido: espera(por("repasse_devido"), "repasse_devido", hoje, repasseDe),
     },
     devolvido: espera(por("devolvido"), "devolvido", hoje),
