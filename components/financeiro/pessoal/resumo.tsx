@@ -6,12 +6,12 @@ import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { useFocoPreso, useTravaDeRolagem } from "@/components/admin-ui";
 import {
-  semVencimento,
-  contagemDaParte, painelDoMes, pendenciasPessoais, resumoDoMes, resumoSemVencimento, saldoDe, somar, variacaoEscrita,
+  contagemDaParte, painelDoMes, resumoDoMes, resumoSemVencimento, saldoDe, somar, variacaoEscrita,
   type DespesaSimples, type ItemPessoal, type ValorComItens,
 } from "@/lib/meu-financeiro-itens";
 import { SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista";
 import { nomeDoMes, somarMeses } from "@/components/financeiro/seletor-de-mes";
+import { ROTULO_DA_PRIORIDADE, centralDePendencias, type Pendencia } from "@/lib/pendencias-financeiras";
 
 export type DestinoDoResumo =
   | { tarefa: "producao"; situacao?: "sem_valor"; hospital?: string }
@@ -172,50 +172,57 @@ export function NumerosDoMes({ itens, despesas = [], mes, hoje, onIr }: {
  * Pendências: só o que pede ação, em linhas discretas, abaixo da tabela.
  * Sem pendência, a seção não aparece.
  */
-export function PendenciasDoMes({ itens, mes, hoje, onIr }: {
-  itens: ItemPessoal[]; mes: string; hoje: string; onIr: (d: DestinoDoResumo) => void;
+export function PendenciasDoMes({ itens, despesas = [], mes, hoje, temGrupo = false, onIr }: {
+  itens: ItemPessoal[]; despesas?: DespesaSimples[]; mes: string; hoje: string;
+  /** Com grupo, entram o que aguarda envio e o que aguarda conferência. */
+  temGrupo?: boolean;
+  onIr: (d: DestinoDoResumo) => void;
 }) {
   const { mascara } = useValoresOcultos();
-  const p = pendenciasPessoais(itens, mes, hoje);
-  const atraso = somar(p.atrasados, (i) => Math.max(0, i.valor - i.recebido));
-  const linhas: { n: number; texto: string; acao: string; destino: DestinoDoResumo; tom: "atencao" | "perigo" }[] = [];
-  if (p.devolvidos.length) linhas.push({ n: p.devolvidos.length, tom: "perigo",
-    texto: p.devolvidos.length === 1 ? "lançamento devolvido pelo grupo" : "lançamentos devolvidos pelo grupo",
-    acao: "Corrigir e reenviar", destino: { tarefa: "envios", passo: "devolvido" } });
-  if (p.atrasados.length) linhas.push({ n: p.atrasados.length, tom: "perigo",
-    texto: `${p.atrasados.length === 1 ? "valor em atraso" : "valores em atraso"}, ${mascara(dinheiro(atraso))}`,
-    acao: "Acompanhar cobrança", destino: { tarefa: "recebimentos", vista: "atraso" } });
-  // Sem vencimento não é atraso, mas deixa o controle de atrasos cego (fase 3).
-  const semData = itens.filter(semVencimento);
-  if (semData.length) linhas.push({ n: semData.length, tom: "atencao",
-    texto: `${semData.length === 1 ? "valor a receber sem vencimento" : "valores a receber sem vencimento"}, ${mascara(dinheiro(somar(semData, saldoDe)))}`,
-    acao: "Definir vencimentos", destino: { tarefa: "vencimentos" } });
-  if (p.semValor.length) linhas.push({ n: p.semValor.length, tom: "atencao",
-    texto: `${p.semValor.length === 1 ? "lançamento sem valor" : "lançamentos sem valor"} em ${nomeDoMes(mes).split(" de ")[0]}`,
-    acao: "Revisar valores", destino: { tarefa: "producao", situacao: "sem_valor" } });
-  if (p.semHospital.length) linhas.push({ n: p.semHospital.length, tom: "atencao",
-    texto: `${p.semHospital.length === 1 ? "lançamento sem hospital" : "lançamentos sem hospital"} em ${nomeDoMes(mes).split(" de ")[0]}`,
-    acao: "Completar cadastro", destino: { tarefa: "producao", hospital: "Sem hospital" } });
-  if (!linhas.length) return null;
+  const [aberta, setAberta] = useState<Pendencia | null>(null);
+  // A central de pendências (fase 3, seção 9): urgência primeiro, depois o dinheiro.
+  const lista = centralDePendencias(itens, despesas, mes, hoje, { temGrupo });
+  if (!lista.length) return null;
+  const tempo = (p: Pendencia) => p.dias === null ? ""
+    : p.tipo === "despesas_proximas" ? (p.dias <= 0 ? "vence hoje" : p.dias === 1 ? "vence amanhã" : `vence em ${p.dias} dias`)
+      : p.dias <= 0 ? "de hoje" : p.dias === 1 ? "há 1 dia" : `há ${p.dias} dias`;
   return (
     <section className="finSecao" aria-labelledby="fin-pendencias">
-      <h2 id="fin-pendencias" className="finSecaoTitulo">Pendências</h2>
-      <ul className="finPendencias">
-        {linhas.map((x) => (
-          <li key={x.texto} className={x.tom}>
+      <h2 id="fin-pendencias" className="finSecaoTitulo">Pendências <small>{lista.length} {lista.length === 1 ? "tipo" : "tipos"}, da mais urgente para a menos</small></h2>
+      <ul className="finPendencias finCentral">
+        {lista.map((x) => (
+          <li key={x.tipo} className={x.prioridade === "alta" ? "perigo" : x.prioridade === "baixa" ? "baixa" : undefined}>
             <span className="finPendenciaN">{x.n}</span>
-            <span className="finPendenciaTexto">{x.texto}</span>
-            <button type="button" className="finLink" onClick={() => onIr(x.destino)}>{x.acao}</button>
+            <span className="finPendenciaTexto">
+              <span>{x.titulo}</span>
+              <small>
+                <b className={`finPrioridade ${x.prioridade}`}>{ROTULO_DA_PRIORIDADE[x.prioridade]}</b>
+                {x.valor !== null && x.valor > 0 ? ` · ${mascara(dinheiro(x.valor))}` : x.valor === null ? " · valor a informar" : ""}
+                {tempo(x) ? ` · ${x.tipo === "despesas_proximas" ? "" : "o mais antigo "}${tempo(x)}` : ""}
+              </small>
+            </span>
+            <span className="finPendenciaAcoes">
+              {x.itens.length > 0 && <button type="button" className="finLink" onClick={() => setAberta(x)}>Ver</button>}
+              <button type="button" className="finLink" onClick={() => onIr(x.destino)}>{x.acao}</button>
+            </span>
           </li>
         ))}
       </ul>
+      {aberta && (
+        <ComposicaoPessoal rotulo={aberta.titulo.replace(/^./, (c) => c.toUpperCase())} semValor={aberta.valor === null}
+          frase={`${aberta.n} · prioridade ${ROTULO_DA_PRIORIDADE[aberta.prioridade].toLowerCase()}`} escopo="" hoje={hoje}
+          numero={{ valor: aberta.valor ?? 0, itens: aberta.itens, parte: aberta.tipo === "atrasados" || aberta.tipo === "parciais" || aberta.tipo === "sem_vencimento" ? saldoDe : (i) => i.valor }}
+          acao={[aberta.acao, aberta.destino]} onFechar={() => setAberta(null)} onIr={(d) => { setAberta(null); onIr(d); }} />
+      )}
     </section>
   );
 }
 
 /** A gaveta que abre ao tocar num número: os itens exatos que o somam. */
-function ComposicaoPessoal({ rotulo, frase, escopo, numero, hoje, acao, onFechar, onIr }: {
+function ComposicaoPessoal({ rotulo, frase, escopo, numero, hoje, acao, onFechar, onIr, semValor = false }: {
   rotulo: string; frase: string; escopo: string; numero: ValorComItens; hoje: string;
+  /** Pendência de valor a informar: o título não mostra "R$ 0,00". */
+  semValor?: boolean;
   acao: [string, DestinoDoResumo]; onFechar: () => void; onIr: (d: DestinoDoResumo) => void;
 }) {
   const { mascara } = useValoresOcultos();
@@ -228,8 +235,8 @@ function ComposicaoPessoal({ rotulo, frase, escopo, numero, hoje, acao, onFechar
         onClick={(e) => e.stopPropagation()}>
         <header>
           <div>
-            <h2 id="fin-composicao">{rotulo}: {mascara(dinheiro(numero.valor))}</h2>
-            <p>{frase} {escopo}.</p>
+            <h2 id="fin-composicao">{semValor ? rotulo : `${rotulo}: ${mascara(dinheiro(numero.valor))}`}</h2>
+            <p>{frase}{escopo ? ` ${escopo}` : ""}.</p>
           </div>
           <button type="button" data-foco-inicial className="pfGavetaFechar" onClick={onFechar} aria-label="Fechar">
             <Icone nome="fechar" tamanho={18} />

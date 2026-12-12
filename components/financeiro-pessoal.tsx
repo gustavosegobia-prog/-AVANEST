@@ -160,7 +160,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
             {hospital && <p className="finNotaSecao">Mostrando só {hospital}. As despesas não têm hospital e aparecem inteiras no gráfico de evolução e na projeção.</p>}
             <GraficosPessoais itens={daVisao} despesas={despesas} mes={mes} hoje={hoje}
               onAbrirProducao={(h) => irPara("producao", { producao: { hospital: h ?? hospital } })} />
-            <PendenciasDoMes itens={daVisao} mes={mes} hoje={hoje} onIr={ir} />
+            <PendenciasDoMes itens={daVisao} despesas={despesas} mes={mes} hoje={hoje} temGrupo={Boolean(nomeDoGrupo)} onIr={ir} />
             {/* A tabela "Produção do mês por hospital" saiu daqui (11/12/2026): o
                 cartão "<mês> por hospital" já diz quantos plantões e quanto, e a
                 tabela com a receber/previsto/recebido mora em Produção. */}

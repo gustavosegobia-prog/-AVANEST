@@ -10398,6 +10398,17 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
   .finVencFiltro{display:flex;width:100%}
   .finVencModo{grid-column:1/-1}
 }
+/* Central de pendências (fase 3): prioridade, valor, idade e as duas ações. */
+.finSecaoTitulo small{margin-left:8px;font-size:12.5px;font-weight:500;color:var(--cor-tinta-fraca)}
+.finCentral .finPendenciaTexto{display:grid;gap:2px;min-width:0}
+.finCentral .finPendenciaTexto small{font-size:12.5px;font-weight:500;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.finCentral li.baixa .finPendenciaN::before{background:var(--cor-tinta-fraca)}
+.finPrioridade{font-weight:650}
+.finPrioridade.alta{color:var(--cor-perigo-forte)}
+.finPrioridade.media{color:var(--cor-tinta)}
+.finPrioridade.baixa{color:var(--cor-tinta-fraca)}
+.finPendenciaAcoes{display:flex;align-items:center;gap:14px;flex:none}
+@media (max-width:640px){.finCentral li .finPendenciaAcoes{grid-column:2;justify-self:start}}
 /* Registrar pagamento (fase 3): parcial, em lote, com retenção, taxa, desconto ou glosa. */
 .finPagCampos{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 .finPagCampos input,.finPagCampos select{width:100%}
