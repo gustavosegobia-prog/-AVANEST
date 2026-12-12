@@ -4956,3 +4956,10 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
 /* A escolha do Financeiro já mora no quadro: sem um segundo fundo dentro dele. */
 
 /* A escolha da aparência, no menu do perfil: três botões lado a lado. */
+/* Destaque da conferência do grupo (fase 4): no alto da Visão geral, antes dos
+   indicadores, quando há produção enviada e ainda não aprovada. Âmbar de
+   atenção na borda da esquerda; os números em três colunas que descem no
+   celular. */
+/* A coluna do título do Financeiro não pode crescer pelo conteúdo: um nome de
+   grupo comprido no seletor de ambiente empurrava a tela para o lado no
+   celular. Com minmax(0,1fr), o nome corta com reticências. */

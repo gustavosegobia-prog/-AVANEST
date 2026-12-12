@@ -451,7 +451,7 @@ export default async function DashboardPage({
           .gte("data", dozeMesesAtras)
       : Promise.resolve({ data: [] }),
     needsFinanceData
-      ? supabase.from("lancamentos_pessoais").select("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto,envio_status,vencimento")
+      ? supabase.from("lancamentos_pessoais").select("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto,envio_status,vencimento,enviado_em")
           .not("enviado_em", "is", null).gte("data", dozeMesesAtras)
       : Promise.resolve({ data: [] }),
     needsFinanceData
@@ -465,7 +465,7 @@ export default async function DashboardPage({
     // O hospital de cada anestesia enviada, para o filtro por hospital do
     // Financeiro do grupo (a função producao_do_periodo não devolve o local).
     needsFinanceData
-      ? supabase.from("producao_do_dia").select("id,local_id,envio_status,grupo_recebido_em").not("enviado_em", "is", null).gte("data", dozeMesesAtras)
+      ? supabase.from("producao_do_dia").select("id,local_id,envio_status,grupo_recebido_em,enviado_em").not("enviado_em", "is", null).gte("data", dozeMesesAtras)
       : Promise.resolve({ data: [] }),
 
     // Os convênios da organização para o cadastro de paciente. A tabela de
@@ -622,12 +622,12 @@ export default async function DashboardPage({
           local_id: (l.local_id as string) ?? null, local_texto: (l.local_texto as string) ?? null,
           // Enviado e ainda não conferido: produção provisória (10/12/2026).
           envio_status: (l.envio_status as string) ?? null, vencimento: (l.vencimento as string) ?? null,
-          recebido_em: (l.grupo_recebido_em as string) ?? null })),
+          recebido_em: (l.grupo_recebido_em as string) ?? null, enviado_em: (l.enviado_em as string) ?? null })),
       ]}
       enviosAguardando={(producaoAguardando ?? 0) + (lancamentosAguardando ?? 0)}
       localDaProducao={Object.fromEntries(((locaisDaProducao ?? []) as { id: string; local_id: string | null }[]).map((x) => [x.id, x.local_id]))}
-      envioDaProducao={Object.fromEntries(((locaisDaProducao ?? []) as { id: string; envio_status: string | null; grupo_recebido_em: string | null }[])
-        .map((x) => [x.id, { status: x.envio_status, recebidoEm: x.grupo_recebido_em }]))}
+      envioDaProducao={Object.fromEntries(((locaisDaProducao ?? []) as { id: string; envio_status: string | null; grupo_recebido_em: string | null; enviado_em: string | null }[])
+        .map((x) => [x.id, { status: x.envio_status, recebidoEm: x.grupo_recebido_em, enviadoEm: x.enviado_em }]))}
       // O "atualizado em" do Financeiro: o momento em que ESTA leitura do
       // banco aconteceu. Um router.refresh() refaz a leitura e o carimbo.
       carregadoEm={new Date().toISOString()}

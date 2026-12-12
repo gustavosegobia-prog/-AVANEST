@@ -28,26 +28,29 @@ const IDS_DE_SEMPRE = [
   "fechamento", "extrato", "valores",
 ];
 
-// 10/12/2026 (prompt unificado, docs/financeiro-dois-ambientes.md): cinco
-// seções — Visão geral, Produção e conferência, Cobranças e recebimentos,
-// Despesas e repasses, Análises e fechamento — com abas, e Configurações à
-// parte. Nenhuma aba antiga some.
-test("a navegação do grupo tem as cinco seções do pedido, sem perder nenhuma aba antiga", () => {
+// 12/12/2026 (fase 4, seção 15 do prompt do financeiro): as dez áreas —
+// Visão geral, Produção e conferência, Faturamento, Cobranças e recebimentos,
+// Glosas, Despesas, Repasses médicos, Análises e fechamento, Relatórios e, à
+// parte, Configurações. Nenhuma aba antiga some.
+test("a navegação do grupo tem as dez áreas do pedido, sem perder nenhuma aba antiga", () => {
   const tela = ler("app/dashboard/dashboard-client.tsx");
   const i = tela.indexOf("const secoesDoFinanceiro");
   assert.notEqual(i, -1, "não achei as seções do Financeiro");
-  const nav = tela.slice(i, i + 3600);
+  const nav = tela.slice(i, tela.indexOf("const secaoAtual=", i));
   for (const [id, rotulo] of [
-    ["visao-geral", "Visão geral"], ["producao-e-conferencia", "Produção e conferência"], ["cobrancas", "Cobranças e recebimentos"],
-    ["despesas-e-repasses", "Despesas e repasses"], ["analises-e-fechamento", "Análises e fechamento"],
+    ["visao-geral", "Visão geral"], ["producao-e-conferencia", "Produção e conferência"], ["faturamento-do-grupo", "Faturamento"],
+    ["cobrancas", "Cobranças e recebimentos"], ["central-de-glosas", "Glosas"], ["despesas-do-grupo", "Despesas"],
+    ["repasses-medicos", "Repasses médicos"], ["analises-e-fechamento", "Análises e fechamento"], ["relatorios-do-grupo", "Relatórios"],
   ]) {
     assert.match(nav, new RegExp(`\\["${id}","${rotulo}",`), `sumiu a seção "${rotulo}"`);
   }
   // As abas do grupo: a produção por médico e hospital, a conferência e o recebimento da produção.
-  for (const id of ["producao-grupo", "conferir", "producao-enviada", "lancamentosgrupo", "analises"]) assert.match(nav, new RegExp(`\\["${id}",`));
+  for (const id of ["producao-grupo", "conferir", "producao-enviada", "lancamentosgrupo", "analises", "relatorios"]) assert.match(nav, new RegExp(`\\["${id}",`));
   // A antiga aba "producao" cai na Visão geral.
   assert.match(tela, /useState\(tarefaInicial==="producao"\?"visao-geral":tarefaInicial\?\?"visao-geral"\)/);
   const navEConfig = nav + tela.slice(tela.indexOf('aria-label="Seções do Financeiro"'), tela.indexOf('aria-label="Seções do Financeiro"') + 2500);
+  // Configurações continua à parte, no pé do menu.
+  assert.match(navEConfig, /<span className="finMenuSecundario">Configurações<\/span>/);
   for (const id of IDS_DE_SEMPRE) {
     assert.ok(navEConfig.includes(`["${id}",`) || navEConfig.includes(`data-secao="${id}"`),
       `a aba "${id}" sumiu da navegação — algo que apontava para ela quebrou`);

@@ -165,7 +165,7 @@ test("receita do grupo: lançamentos do grupo e pessoais enviados, sem cancelado
   assert.equal(deLancamento({ id: "2", fonte: "grupo", tipo: "anestesia", data: "2026-12-02", valor: 1, situacao: "a_receber", recebido: false, dono: null })?.origem, "producao");
   assert.equal(deLancamento({ id: "3", fonte: "grupo", tipo: "consulta", data: "2026-12-02", valor: 1, situacao: "cancelado", recebido: false, dono: null }), null);
   const pagina = ler("app/dashboard/page.tsx");
-  assert.match(pagina, /from\("lancamentos_pessoais"\)\.select\("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto,envio_status,vencimento"\)\s*\.not\("enviado_em", "is", null\)/);
+  assert.match(pagina, /from\("lancamentos_pessoais"\)\.select\("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto,envio_status,vencimento,enviado_em"\)\s*\.not\("enviado_em", "is", null\)/);
   // Enviado e não conferido é provisório: fica fora do faturamento confirmado.
   const prov = deLancamento({ id: "4", fonte: "pessoal", tipo: "honorario", data: "2026-12-02", valor: 300, situacao: "a_receber", recebido: false, dono: "m2", envio_status: "enviado" });
   assert.equal(prov?.provisoria, true);

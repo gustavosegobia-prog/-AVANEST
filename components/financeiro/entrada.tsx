@@ -85,10 +85,11 @@ export function SeletorDeAmbiente({ ambiente, nomeDoGrupo, onTrocar }: {
   return (
     <div className="finAmbiente" role="group" aria-label="Ambiente do financeiro">
       <button type="button" aria-pressed={ambiente === "meu"} onClick={() => ambiente !== "meu" && onTrocar("meu")}>
-        <Icone nome="pessoa" tamanho={14} /> Meu financeiro
+        <Icone nome="pessoa" tamanho={14} /> <span>Meu financeiro</span>
       </button>
       <button type="button" aria-pressed={ambiente === "grupo"} onClick={() => ambiente !== "grupo" && onTrocar("grupo")} title={nomeDoGrupo}>
-        <Icone nome="grupo" tamanho={14} /> Grupo — {curto}
+        {/* O texto num span: só assim o nome comprido termina em reticências. */}
+        <Icone nome="grupo" tamanho={14} /> <span>Grupo — {curto}</span>
       </button>
     </div>
   );

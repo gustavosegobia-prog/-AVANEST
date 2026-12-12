@@ -128,6 +128,13 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **Simulador de plantões:** meta, o já garantido, valor por hora (com a média de cada hospital nos últimos 6 meses) ou valor fechado, duração, despesa por plantão e quantos plantões ainda cabem. Responde quantos plantões a mais e se cabem. É só uma conta: nada é criado na escala.
 - Meta anual busca o ano inteiro (1º de janeiro a 31 de dezembro) só dentro da aba Metas, somado ao que a tela já tem; os outros números da tela continuam com a janela de sempre (achado da revisão automática do PR #245).
 
+### Financeiro, fase 4.1 — as dez áreas do grupo e o destaque da conferência (12/12/2026)
+
+- **Menu do Financeiro do grupo em dez áreas** (seção 15 do prompt): Visão geral; em **Operação**, Produção e conferência, Faturamento, Cobranças e recebimentos e Glosas; em **Gestão**, Despesas, Repasses médicos, Análises e fechamento e Relatórios; e Configurações no pé. Nenhuma aba sumiu nem mudou de id; Faturamento (avaliações a cobrar, notas fiscais, lotes, por convênio) e Glosas saíram de dentro de Cobranças, e Despesas e Repasses viraram áreas próprias.
+- **Destaque da conferência no alto da Visão geral**, antes dos indicadores, quando há produção enviada e ainda não aprovada: quantos são, o que é do mês escolhido e o de todos os meses, o envio mais antigo e há quantos dias espera (contados da data do envio, no fuso de Brasília, e não da data do atendimento), os valores conhecidos e quantos estão sem valor configurado, e por que ainda não entram na produção confirmada. Respeita os filtros de hospital e médico; quando o servidor conta envios mais antigos que a janela de 12 meses da tela, diz isso.
+- **Relatórios** virou área do menu (a planilha do mês e o relatório de fechamento); o "Exportar relatório" do alto leva até ela.
+- Celular: o nome comprido do grupo no seletor de ambiente empurrava a tela para o lado; agora corta com reticências.
+
 ### Revisão de segurança — fase 1 do prompt mestre (12/12/2026)
 
 Feita só com leitura do banco de produção (nada alterado). O que foi conferido e o resultado:
@@ -149,8 +156,9 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 **E-mail e celular dos colegas — decidido pelo dono em 12/12/2026: cada pessoa vê só os próprios.** Antes, qualquer membro da organização lia o e-mail e o celular dos colegas pela tabela de perfis (sem vazamento entre organizações, mas contra a minimização). Agora:
 - **Código (pronto):** a lista da equipe não traz mais o e-mail dos colegas (só o da própria pessoa, que vem do login); o reenvio de convite tira o e-mail da conta pelo servidor; o cancelamento da assinatura usa o e-mail do login. Na tela da equipe, quem tem conta aparece sem o e-mail, com a nota "Só a própria pessoa vê". `lib/perfis-contato.test.ts` impede que o código volte a pedir essas colunas pela sessão.
-- **Banco (migration `202612120006_contato_so_do_proprio`, aguardando autorização para aplicar):** tira o SELECT de `email` e `celular` da sessão (privilégio de coluna); o resto de perfis continua igual. O servidor e as funções do sistema seguem lendo (avisos por e-mail, relatório diário, WhatsApp). As duas funções do financeiro do grupo que liam o perfil inteiro (`excluir_lancamento_financeiro`, `estornar_pagamento_financeiro`) passam a ler só as quatro colunas que usam. Coluna nova em perfis precisa de `grant select` na mesma migração. Testado em `supabase/testes/contato-banco.mjs` (10 verificações).
-- A ordem importa: primeiro publicar o código, depois aplicar a migration (o código novo funciona com e sem ela).
+- **Banco (migration `202612120006_contato_so_do_proprio`, aplicada em 12/12/2026 com autorização):** tira o SELECT de `email` e `celular` da sessão (privilégio de coluna); o resto de perfis continua igual. O servidor e as funções do sistema seguem lendo (avisos por e-mail, relatório diário, WhatsApp). As duas funções do financeiro do grupo que liam o perfil inteiro (`excluir_lancamento_financeiro`, `estornar_pagamento_financeiro`) passam a ler só as quatro colunas que usam. Coluna nova em perfis precisa de `grant select` na mesma migração. Testado em `supabase/testes/contato-banco.mjs` (10 verificações).
+- **Complemento (migration `202612120007_contato_fora_dos_retornos`, aplicada em 12/12/2026 com autorização):** achado da revisão do PR #246 — `admin_atualizar_perfil` e `definir_na_escala` devolviam a linha inteira do colega, com e-mail e celular. Agora devolvem sem os dois quando o cadastro não é o de quem chama (a tela só usa o erro). Testado em `supabase/testes/contato-retornos-banco.mjs` (5 verificações). Ficou como está, de propósito: a auditoria da exclusão de uma pessoa guarda o e-mail de quem saiu, para saber quem foi removido.
+- Publicado na ordem certa: o código foi para o ar no PR #245 e a migration foi aplicada depois. Conferido no banco de verdade: a sessão vê os 15 perfis da organização com nome e CRM, e o pedido de e-mail é recusado ("permission denied"); o servidor continua lendo.
 
 ### Em aberto
 
@@ -216,6 +224,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
   5. repasse que vira uma só receita.
 - Central de pendências: `lib/pendencias-financeiras.test.ts`.
 - Metas: `lib/metas-financeiras.test.ts` e `supabase/testes/metas-banco.mjs`.
+- Conferência do grupo e as dez áreas: `lib/conferencia-do-grupo.test.ts` e `lib/visao-geral-financeiro.test.ts`.
 - Insights: `lib/insights-financeiros.test.ts` (período equivalente, base zero, amostra mínima, fechamento, pagador lento, valor por hora, sem serviço externo).
 - Segurança: `supabase/testes/seguranca-banco.mjs` (mostra a brecha da auditoria antes da correção e que ela fecha depois; `ficha_encerrada` só da própria organização).
 - Recebimentos: `lib/recebimentos-pessoais.test.ts` (parcela, caixa pelo líquido e competência pelo bruto, parcelas em meses diferentes, desconto, distribuição, resumo e pedido) e `supabase/testes/recebimentos-banco.mjs` (permissões, inteiro, parcelas, lote com retenção, desconto, glosa, recusas, estorno, auditoria).
@@ -224,6 +233,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **E-mail e celular só para a própria pessoa:** publicar o código e, depois, aplicar a migration `202612120006` (com autorização).
-2. **Financeiro, fase 4 (grupo):** menu em 10 áreas, conferência, faturamento, central de glosas, repasses com regra por período e resultado do grupo.
-3. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
+1. **Financeiro, fase 4 (grupo), próximos passos:** o fluxo do faturamento (as etapas com quantidade, valor e tempo em cada uma), a central de glosas com recurso e recuperação, repasses com regra por período (guardada em cada fechamento) e o resultado gerencial.
+2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
