@@ -189,7 +189,7 @@ export function DefinirVencimentos({ itens, hoje, perfilId, institutionId, nomeD
                   </ul>
                 )}
               {editando && (
-                <FormDaRegra key={editando.id ?? "nova"} inicial={editando} opcoes={opcoes} itens={lista} ocupado={ocupado}
+                <FormDaRegra key={editando.id ?? "nova"} inicial={editando} opcoes={opcoes} itens={lista} ocupado={ocupado} nomeDoLocal={nomeDoLocal}
                   onSalvar={(r) => void gravarRegra(r)} onCancelar={() => setEditando(null)} />
               )}
               {!editando && pistas.length > 0 && (
@@ -223,7 +223,7 @@ export function DefinirVencimentos({ itens, hoje, perfilId, institutionId, nomeD
                     <button key={f} type="button" aria-pressed={filtro === f} onClick={() => setFiltro(f)}>{rotulo}</button>
                   ))}
                 </div>
-                {visiveis.length > 0 && (
+                {visiveis.some((l) => dataDa(l)) && (
                   <label className="finVencTodos">
                     <input type="checkbox" checked={todasVisiveisMarcadas} onChange={(e) => marcar(visiveis, e.target.checked)} />
                     Marcar todos os que têm data ({visiveis.filter((l) => dataDa(l)).length})
@@ -314,8 +314,9 @@ function Revisao({ lista, linhas, digitadas, total }: {
   );
 }
 
-function FormDaRegra({ inicial, opcoes, itens, ocupado, onSalvar, onCancelar }: {
+function FormDaRegra({ inicial, opcoes, itens, ocupado, nomeDoLocal, onSalvar, onCancelar }: {
   inicial: RegraNova;
+  nomeDoLocal: (id: string | null) => string;
   opcoes: ReturnType<typeof opcoesDosItens>;
   itens: ItemPessoal[];
   ocupado: boolean;
@@ -327,7 +328,7 @@ function FormDaRegra({ inicial, opcoes, itens, ocupado, onSalvar, onCancelar }: 
   const hospital = r.local_id ? `id:${r.local_id}` : r.local_texto ? `t:${r.local_texto}` : "";
   // O hospital digitado numa regra antiga pode não estar mais entre os itens: continua na lista.
   const hospitais = opcoes.hospitais.some((h) => (h.localId ? `id:${h.localId}` : `t:${h.nome}`) === hospital) || !hospital
-    ? opcoes.hospitais : [...opcoes.hospitais, { localId: r.local_id, nome: r.local_texto ?? "Hospital", n: 0 }];
+    ? opcoes.hospitais : [...opcoes.hospitais, { localId: r.local_id, nome: r.local_texto ?? (nomeDoLocal(r.local_id) || "Hospital cadastrado"), n: 0 }];
   const pagadores = r.pagador && !opcoes.pagadores.some((p) => normalizarNome(p.nome) === normalizarNome(r.pagador))
     ? [...opcoes.pagadores, { nome: r.pagador, n: 0 }] : opcoes.pagadores;
   const convenios = r.convenio && !opcoes.convenios.some((c) => normalizarNome(c.nome) === normalizarNome(r.convenio))
