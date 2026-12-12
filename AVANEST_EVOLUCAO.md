@@ -135,6 +135,14 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **Relatórios** virou área do menu (a planilha do mês e o relatório de fechamento); o "Exportar relatório" do alto leva até ela.
 - Celular: o nome comprido do grupo no seletor de ambiente empurrava a tela para o lado; agora corta com reticências.
 
+### Financeiro, fase 4.2 — o fluxo do faturamento do grupo (12/12/2026)
+
+- **Nova aba "Fluxo do faturamento"**, a primeira da área Faturamento (seção 16 do prompt): onde está cada real, do envio ao repasse, pela data do atendimento, no mês escolhido ou nos últimos 12 meses, respeitando os filtros de hospital e médico.
+- **Marcos** (o que já aconteceu, com o tempo médio desde o anterior): produção enviada, aprovada, faturada (nota emitida), recebida pelo grupo, repasse realizado. **Esperas** (onde está parado agora): aguardando conferência, faturamento, recebimento e repasse — cada uma com quantidade, valor, média de dias parada, o mais antigo, a lista dos mais antigos (sem nome de paciente) e o botão para a aba onde se resolve.
+- **Fora do caminho:** devolvidos para correção (com o médico), glosas (e quantas em recurso) e cancelados (fora das contas).
+- **Só o que o grupo registra:** a data de faturamento que o médico marca no financeiro pessoal não entra; no grupo, só a avaliação passa por nota fiscal. O lançamento do grupo e a avaliação entram já aprovados.
+- **Duas regras garantidas por teste:** aprovar não gera recebimento (o aprovado vai para "aguardando recebimento"), e o repasse só fica devido depois que o grupo recebe (a regra de exigibilidade de hoje).
+
 ### Revisão de segurança — fase 1 do prompt mestre (12/12/2026)
 
 Feita só com leitura do banco de produção (nada alterado). O que foi conferido e o resultado:
@@ -225,6 +233,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 - Central de pendências: `lib/pendencias-financeiras.test.ts`.
 - Metas: `lib/metas-financeiras.test.ts` e `supabase/testes/metas-banco.mjs`.
 - Conferência do grupo e as dez áreas: `lib/conferencia-do-grupo.test.ts` e `lib/visao-geral-financeiro.test.ts`.
+- Fluxo do faturamento: `lib/fluxo-do-faturamento.test.ts`.
 - Insights: `lib/insights-financeiros.test.ts` (período equivalente, base zero, amostra mínima, fechamento, pagador lento, valor por hora, sem serviço externo).
 - Segurança: `supabase/testes/seguranca-banco.mjs` (mostra a brecha da auditoria antes da correção e que ela fecha depois; `ficha_encerrada` só da própria organização).
 - Recebimentos: `lib/recebimentos-pessoais.test.ts` (parcela, caixa pelo líquido e competência pelo bruto, parcelas em meses diferentes, desconto, distribuição, resumo e pedido) e `supabase/testes/recebimentos-banco.mjs` (permissões, inteiro, parcelas, lote com retenção, desconto, glosa, recusas, estorno, auditoria).
@@ -233,5 +242,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Financeiro, fase 4 (grupo), próximos passos:** o fluxo do faturamento (as etapas com quantidade, valor e tempo em cada uma), a central de glosas com recurso e recuperação, repasses com regra por período (guardada em cada fechamento) e o resultado gerencial.
+1. **Financeiro, fase 4 (grupo), próximos passos:** a central de glosas com recurso e recuperação, repasses com regra por período (guardada em cada fechamento) e o resultado gerencial.
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.

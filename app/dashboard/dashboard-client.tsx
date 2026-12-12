@@ -74,6 +74,8 @@ import { LancamentosDoGrupo, LancamentosEnviados } from "@/components/financeiro
 import { FilaDeConferencia, ProducaoPorMedicoEHospital, RepassesDoMes, type LinhaDaProducao } from "@/components/financeiro/grupo/paineis";
 import { GavetaDoGrupoAberta, GraficosDoGrupo, KpisDoGrupo, ProximosVencimentosDoGrupo, useRepassesDoMes, type GavetaDoGrupo, type Kpi } from "@/components/financeiro/grupo/graficos";
 import { DestaqueDaConferencia } from "@/components/financeiro/grupo/conferencia";
+import { FluxoDoFaturamento } from "@/components/financeiro/grupo/fluxo";
+import type { ConsultaDoFluxo } from "@/lib/fluxo-do-faturamento";
 import { resumoDaConferencia } from "@/lib/conferencia-do-grupo";
 import { carteiraPorFaixa, entradasDoGrupo, semPacienteNasReceitas, type LinhaDeRepasse } from "@/lib/graficos-do-grupo";
 import { buscarCep, cepCompleto, enderecoEscrito } from "@/lib/cep";
@@ -1885,6 +1887,15 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   // Para os painéis do grupo (09/12/2026). Estáveis, para não refazer as buscas a cada render.
   const nomeDoMedico=useCallback((id:string)=>perfis.find(p=>p.id===id)?.nome??"Médico",[perfis]);
   const semLocal=useCallback(()=>"",[]);
+  // As avaliações cobradas pelo grupo, no formato do fluxo do faturamento (sem nome de paciente).
+  const consultasDoFluxo=useMemo<ConsultaDoFluxo[]>(()=>financeiro.map(i=>{
+    const paciente=patientMap.get(i.patient_id);
+    return {id:i.id,medicoId:i.medico_id,hospital:i.hospital||paciente?.hospital||null,
+      data:paciente?.data_consulta||i.created_at.slice(0,10),valor:Number(i.valor)||0,recebido:Number(i.recebido)||0,status:i.status,
+      notaEmitidaEm:i.nota_emitida_at??null,recebidoEm:i.data_recebimento,criadoEm:i.created_at,
+      repasseValor:Number(i.repasse_valor)||0,repassePago:i.repasse_status==="pago",recursoStatus:i.glosa_recurso_status??null};
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- patientMap é refeito a cada render a partir de pacientes
+  }),[financeiro,pacientes]);
   // As avaliações do mês, por médico e hospital, para a Produção por médico e hospital.
   const avaliacoesDoMes:LinhaDaProducao[]=useMemo(()=>periodItems.filter(i=>i.status!=="cancelado").map(i=>{
     const paciente=patientMap.get(i.patient_id);
@@ -2186,6 +2197,8 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         ["lancamentosgrupo","Lançamentos do grupo"],
       ]],
     ["faturamento-do-grupo","Faturamento","nota",[
+      // O fluxo vem primeiro: é o retrato de onde está cada real (seção 16).
+      ["fluxo","Fluxo do faturamento"],
       ["lancamentos","Avaliações a cobrar",pendingPatients.length],
       ["notas","Notas fiscais",noteAlerts.length],
       ["lotes","Lotes de cobrança"],
@@ -2567,6 +2580,9 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       {tarefa==="lancamentosgrupo"&&<LancamentosDoGrupo institutionId={perfil.institution_id} mes={period} locais={locais}
         medicos={perfis.filter(p=>p.status==="ativo"&&!EQUIPE_DE_APOIO.includes(p.role)).map(p=>({id:p.id,nome:p.nome}))} onMudou={onRefresh}/>}
       {tarefa==="minhaproducao"&&escalaNoFinanceiro?.("producao",period,setPeriod)}
+      {tarefa==="fluxo"&&<>{barraDeFiltros}<FluxoDoFaturamento mes={period} hoje={hojeIso} consultas={consultasDoFluxo}
+        nomeDoMedico={nomeDoMedico} nomeDoLocal={nomeDoLocal??semLocal} filtroHospital={filtroHospital} filtroMedico={filtroMedico}
+        valor={valorVisivel} onIr={t=>irPara(t)}/></>}
       {/* RELATÓRIOS (fase 4, 12/12/2026): o que antes era a janela "Exportar
           relatório" vira uma área do menu, com o mês de referência no alto. */}
       {tarefa==="relatorios"&&<section className="clinicalPanel" aria-labelledby="fin-relatorios">

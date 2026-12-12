@@ -4963,3 +4963,6 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
 /* A coluna do título do Financeiro não pode crescer pelo conteúdo: um nome de
    grupo comprido no seletor de ambiente empurrava a tela para o lado no
    celular. Com minmax(0,1fr), o nome corta com reticências. */
+/* Fluxo do faturamento do grupo (fase 4): uma trilha vertical. Os marcos (o
+   que já aconteceu) são linhas com um ponto; as esperas (onde está parado)
+   são cartões — âmbar quando há algo parado, apagados quando não há. */
