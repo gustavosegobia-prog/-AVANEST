@@ -10664,3 +10664,28 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
   border:1px solid var(--cor-borda);border-radius:var(--raio-1)}
 .userMenuLista .menuAparencia button{height:32px;justify-content:center;padding:0;font-size:13px;font-weight:650}
 .userMenuLista .menuAparencia button[aria-checked=true]{background:var(--cor-marca);color:#fff}
+/* Destaque da conferência do grupo (fase 4): no alto da Visão geral, antes dos
+   indicadores, quando há produção enviada e ainda não aprovada. Âmbar de
+   atenção na borda da esquerda; os números em três colunas que descem no
+   celular. */
+.finConfDestaque{display:grid;gap:12px;margin-bottom:16px;padding:16px 18px;border:1px solid var(--cor-borda);
+  border-left:4px solid var(--cor-atencao);border-radius:var(--fin-raio,10px);background:var(--cor-superficie)}
+.finConfDestaqueTopo{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.finConfDestaqueTopo h2{margin:0;font-size:16.5px;line-height:1.3;color:var(--cor-tinta)}
+.finConfDestaqueTopo p{margin:3px 0 0;font-size:13.5px;color:var(--cor-tinta-fraca)}
+.finConfDestaqueNumeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0}
+.finConfDestaqueNumeros>div{display:grid;gap:2px;align-content:start;padding:10px 12px;border-radius:9px;background:var(--cor-superficie-suave)}
+.finConfDestaqueNumeros dt{font-size:12.5px;font-weight:650;color:var(--cor-tinta-fraca)}
+.finConfDestaqueNumeros dd{margin:0;font-size:14px;color:var(--cor-tinta);font-variant-numeric:tabular-nums}
+.finConfDestaqueNumeros dd b{font-size:17px}
+.finConfDestaqueNumeros dd.finConfSemValor{font-size:12.5px;font-weight:650;color:var(--cor-atencao)}
+.finConfDestaque .finNotaPainel{margin:0}
+@media (max-width:640px){.finConfDestaqueTopo .outlineClinical{width:100%}}
+/* A coluna do título do Financeiro não pode crescer pelo conteúdo: um nome de
+   grupo comprido no seletor de ambiente empurrava a tela para o lado no
+   celular. Com minmax(0,1fr), o nome corta com reticências. */
+.finTopoTitulo{grid-template-columns:minmax(0,1fr)}
+.finAmbiente button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.finAmbiente button>svg{flex:none}
+.finConfDestaqueTopo h2{font-weight:750}
+.finConfDestaque .finNotaPainel{padding:0}

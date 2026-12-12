@@ -275,19 +275,19 @@ export function passosDoTutorial(papel: Papel): Etapa[] {
       area: "financeiro",
       alvo: '[data-secao="cobrancas"]',
       titulo: "Operação: o dia a dia",
-      texto: "Em Cobranças e recebimentos, as abas: Recebimentos mostra o que ainda falta receber e registra a baixa. Avaliações a cobrar traz o que veio da recepção, agrupado por convênio. Notas fiscais avisa quando uma nota passa de quinze dias sem pagamento.",
+      texto: "Em Faturamento, Avaliações a cobrar traz o que veio da recepção, agrupado por convênio, e Notas fiscais avisa quando uma nota passa de quinze dias sem pagamento. Em Cobranças e recebimentos, Recebimentos mostra o que ainda falta receber e registra a baixa. Glosas acompanha o recurso e o prazo de cada glosa.",
     });
     etapas.push({
       area: "financeiro",
-      alvo: '[data-secao="despesas-e-repasses"]',
+      alvo: '[data-secao="despesas"]',
       titulo: "Despesas, lotes e repasses",
-      texto: `Em Despesas e repasses, Contas e despesas é o outro lado do caixa: aluguel, material, imposto — sem elas não é fluxo de caixa, é faturamento.${solo ? "" : " Em Produção e conferência, a Conferência dos envios é a fila do que os colegas enviaram, para aprovar ou devolver (até lá, aparece como provisório, fora do faturamento); Por médico e hospital junta avaliações, produção e lançamentos. Repasses aos médicos divide o que cabe a cada um."}`,
+      texto: `Em Despesas, Contas e despesas é o outro lado do caixa: aluguel, material, imposto — sem elas não é fluxo de caixa, é faturamento.${solo ? "" : " Em Produção e conferência, a Conferência dos envios é a fila do que os colegas enviaram, para aprovar ou devolver (até lá, aparece como provisório, fora do faturamento); Por médico e hospital junta avaliações, produção e lançamentos. Em Repasses médicos, Repasses aos médicos divide o que cabe a cada um."}`,
     });
     etapas.push({
       area: "financeiro",
       alvo: '[data-secao="analises-e-fechamento"]',
       titulo: "Análise: os números do mês",
-      texto: "Em Análises e fechamento: Resultado do mês mostra o resultado gerencial parcial — faturamento confirmado menos despesas lançadas, que não é lucro nem saldo em caixa. Origem da receita mostra as fontes. Gráficos e indicadores reúne a evolução, os vencimentos e as glosas.",
+      texto: "Em Análises e fechamento: Resultado do mês mostra o resultado gerencial parcial — faturamento confirmado menos despesas lançadas, que não é lucro nem saldo em caixa. Origem da receita mostra as fontes. Gráficos e indicadores reúne a evolução, os vencimentos e as glosas. Em Relatórios ficam a planilha do mês e o relatório de fechamento.",
     });
     etapas.push({
       area: "financeiro",

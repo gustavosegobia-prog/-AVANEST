@@ -73,10 +73,11 @@ import { EntradaDoFinanceiro, SeletorDeAmbiente, nomeCurtoDoGrupo, tituloDoFinan
 import { LancamentosDoGrupo, LancamentosEnviados } from "@/components/financeiro/paineis-do-grupo";
 import { FilaDeConferencia, ProducaoPorMedicoEHospital, RepassesDoMes, type LinhaDaProducao } from "@/components/financeiro/grupo/paineis";
 import { GavetaDoGrupoAberta, GraficosDoGrupo, KpisDoGrupo, ProximosVencimentosDoGrupo, useRepassesDoMes, type GavetaDoGrupo, type Kpi } from "@/components/financeiro/grupo/graficos";
+import { DestaqueDaConferencia } from "@/components/financeiro/grupo/conferencia";
+import { resumoDaConferencia } from "@/lib/conferencia-do-grupo";
 import { carteiraPorFaixa, entradasDoGrupo, semPacienteNasReceitas, type LinhaDeRepasse } from "@/lib/graficos-do-grupo";
 import { buscarCep, cepCompleto, enderecoEscrito } from "@/lib/cep";
 import { SeletorDeMes } from "@/components/financeiro/seletor-de-mes";
-import { Dialogo } from "@/components/financeiro/dialogo";
 import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
 import { EquipeEAcessos, FILTROS_LIMPOS, useDadosDaEquipe, type Filtros } from "@/components/admin-equipe";
 import { NovaPessoa, PainelDaPessoa } from "@/components/admin-pessoa";
@@ -1575,7 +1576,6 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   // Filtros do Resumo do grupo, da produção e da conferência (09/12/2026).
   const [filtroHospital,setFiltroHospital]=useState("");
   const [filtroMedico,setFiltroMedico]=useState("");
-  const [exportando,setExportando]=useState(false);
   const patientMap=new Map(pacientes.map(p=>[p.id,p]));
   const perfilMap=new Map(perfis.map(p=>[p.id,p]));
   const evaluationMap=new Map<string,Avaliacao>();
@@ -2167,10 +2167,14 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   }
 
   // AS CINCO SEÇÕES DO FINANCEIRO DO GRUPO (10/12/2026, prompt unificado):
-  // Visão geral; Produção e conferência; Cobranças e recebimentos; Despesas e
-  // repasses; Análises e fechamento. Cada uma com as suas abas; o número ao
-  // lado é só o que pede ação. Declaradas como ["id","Rótulo"...]: o teste do
-  // tutorial procura os alvos assim.
+  // AS DEZ ÁREAS DO GRUPO (fase 4, seção 15 do prompt, 12/12/2026): Visão
+  // geral; Produção e conferência; Faturamento; Cobranças e recebimentos;
+  // Glosas; Despesas; Repasses médicos; Análises e fechamento; Relatórios; e
+  // Configurações, à parte no pé do menu. Agrupadas em Operação e Gestão para
+  // o menu não virar uma lista comprida. Cada uma com as suas abas; o número
+  // ao lado é só o que pede ação. OS IDS DAS ABAS NÃO MUDARAM (o resto do
+  // arquivo navega por `setTarefa("recebimentos")`, e os avisos também).
+  // Declaradas como ["id","Rótulo"...]: o teste do tutorial procura os alvos assim.
   type Aba=[string,string,number?];
   const secoesDoFinanceiro:[string,string,NomeDoIcone,Aba[]][]=[
     ["visao-geral","Visão geral","painel",[["visao-geral","Visão geral"]]],
@@ -2181,33 +2185,35 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         ["conferir","Conferência dos envios",enviosAguardando],
         ["lancamentosgrupo","Lançamentos do grupo"],
       ]],
+    ["faturamento-do-grupo","Faturamento","nota",[
+      ["lancamentos","Avaliações a cobrar",pendingPatients.length],
+      ["notas","Notas fiscais",noteAlerts.length],
+      ["lotes","Lotes de cobrança"],
+      ["faturamento","Por convênio"],
+    ]],
     ["cobrancas","Cobranças e recebimentos","dinheiro",[
       ["recebimentos","Recebimentos",financeiro.filter(i=>Number(i.valor)-Number(i.recebido)>0).length],
-      ["lancamentos","Avaliações a cobrar",pendingPatients.length],
       ...(escalaNoFinanceiro?[]:[["producao-enviada","Produção a receber"]] as Aba[]),
       ...(escalaNoFinanceiro&&contaIndividual
         ?[["meusplantoes","Plantões",plantoesDaReceita.filter(p=>p.situacao==="realizado"||p.situacao==="faturado").length]] as Aba[]
         :[]),
-      ["notas","Notas fiscais",noteAlerts.length],
-      ["lotes","Lotes de cobrança"],
-      ["faturamento","Por convênio"],
-      // O contador é o que está vencido há mais de 90 dias: o que pede ação hoje.
       // O contador é o vencido há mais de 90 dias, pelo vencimento: o que pede ação hoje.
       ["idade","Cobranças em atraso",new Set(carteiraDoGrupo.faixas[4].itens.map(r=>r.pagador)).size],
-      ["glosas","Glosas",glosasParaRecurso.length],
       ["extrato","Extrato de pagamentos"],
     ]],
-    ["despesas-e-repasses","Despesas e repasses","troca",[
-      ["despesas","Contas e despesas",faltamRecorrentes.length],
-      ["repasses","Repasses aos médicos"],
-    ]],
+    ["central-de-glosas","Glosas","alerta",[["glosas","Glosas",glosasParaRecurso.length]]],
+    ["despesas-do-grupo","Despesas","etiqueta",[["despesas","Contas e despesas",faltamRecorrentes.length]]],
+    ["repasses-medicos","Repasses médicos","troca",[["repasses","Repasses aos médicos"]]],
     ["analises-e-fechamento","Análises e fechamento","grafico",[
       ["analises","Gráficos e indicadores"],
       ["resultado","Resultado do mês"],
       ["origem","Origem da receita"],
       ["fechamento","Fechamento do mês"],
     ]],
+    ["relatorios-do-grupo","Relatórios","imprimir",[["relatorios","Relatórios"]]],
   ];
+  // O título de grupo que aparece no menu antes da área (só no computador).
+  const grupoDoMenu:Record<string,string>={"producao-e-conferencia":"Operação","producao-solo":"Operação","despesas-do-grupo":"Gestão"};
   const secaoAtual=secoesDoFinanceiro.find(([,,,abas])=>abas.some(([a])=>a===tarefa))??null;
 
   // A barra de filtros fica logo acima da tabela que ela recorta (10/12/2026).
@@ -2242,7 +2248,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       <div className="finTopoAcoes">
         <SeletorDeMes mes={period} onMudar={setPeriod} compacto/>
         <span className="finTopoDiscretas">
-          <button type="button" className="finDiscreto" onClick={()=>setExportando(true)}><Icone nome="imprimir" tamanho={15}/> Exportar relatório</button>
+          <button type="button" className="finDiscreto" onClick={()=>setTarefa("relatorios")}><Icone nome="imprimir" tamanho={15}/> Exportar relatório</button>
           <OlhoValores oculto={oculto} onAlternar={alternar}/>
         </span>
         {escalaNoFinanceiro
@@ -2252,14 +2258,6 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
             : <button type="button" className="primaryClinical finAcaoPrincipal" onClick={()=>setTarefa("lancamentosgrupo")}>+ Lançamento do grupo</button>}
       </div>
     </section>
-    <Dialogo aberto={exportando} onFechar={()=>setExportando(false)} titulo="Exportar relatório" descricao={`Mês de referência: ${NOMES_MES[Number(period.slice(5,7))-1]??""} de ${period.slice(0,4)}.`}>
-      <div className="finExportar">
-        <div className="finExportarLinha"><span><strong>Lançamentos do mês (CSV)</strong><small>Avaliações com convênio, hospital, valor, recebido, nota e lote. Abre no Excel.</small></span>
-          <button type="button" className="primaryClinical" disabled={!periodItems.length} onClick={exportCsv}>Baixar CSV</button></div>
-        <div className="finExportarLinha"><span><strong>Relatório de fechamento</strong><small>Faturado, recebido, pendente, glosas, despesas, resultado e repasses do mês.</small></span>
-          <button type="button" className="outlineClinical" onClick={exportarFechamento}>Baixar fechamento</button></div>
-      </div>
-    </Dialogo>
     {message&&<p className={message.includes("não foi")?"clinicalError":"financeSuccess"}>{message}</p>}
     {gavetaDoKpi&&<GavetaDoGrupoAberta gaveta={gavetaDoKpi} nomeDoMedico={nomeDoMedico} onFechar={()=>setGavetaDoKpi(null)}
       acao={{rotulo:"Abrir o extrato de pagamentos",onClick:()=>setTarefa("extrato")}}/>}
@@ -2280,12 +2278,15 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         {secoesDoFinanceiro.map(([id,rotulo,icone,abas])=>{
           const ativa=abas.some(([a])=>a===tarefa);
           const pendentes=abas.reduce((acc,[,,n])=>acc+(n??0),0);
-          return <button type="button" key={id} data-secao={abas.length===1?abas[0][0]:id}
-            className={`finMenuDireto${ativa?" active":""}`} aria-current={ativa?"true":undefined}
-            onClick={()=>setTarefa(abas[0][0])}>
-            <Icone nome={icone} tamanho={18}/><span>{rotulo}</span>
-            {pendentes>0&&<b className="financeTarefaContador">{pendentes}</b>}
-          </button>;
+          return <Fragment key={id}>
+            {grupoDoMenu[id]&&<span className="finMenuSecundario finMenuGrupo">{grupoDoMenu[id]}</span>}
+            <button type="button" data-secao={abas.length===1?abas[0][0]:id}
+              className={`finMenuDireto${ativa?" active":""}`} aria-current={ativa?"true":undefined}
+              onClick={()=>setTarefa(abas[0][0])}>
+              <Icone nome={icone} tamanho={18}/><span>{rotulo}</span>
+              {pendentes>0&&<b className="financeTarefaContador">{pendentes}</b>}
+            </button>
+          </Fragment>;
         })}
         <span className="finMenuSecundario">Configurações</span>
         <button type="button" data-secao="valores" className={`finMenuDireto finMenuPequeno${tarefa==="valores"?" active":""}`}
@@ -2312,6 +2313,12 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
           de conferência, os próximos vencimentos e as pendências. Nenhum nome
           de paciente aparece aqui. */}
       {barraDeFiltros}
+      {/* O que aguarda conferência vem ANTES dos indicadores (seção 15): sem
+          isto, 104 envios a conferir conviviam com uma produção confirmada
+          zerada, sem a tela dizer por quê. */}
+      {!escalaNoFinanceiro&&<DestaqueDaConferencia resumo={resumoDaConferencia(provisoriasDoPainel,period,hojeIso)}
+        totalNoServidor={enviosAguardando} nomeDoMes={nomeCurtoDoMes} filtrando={filtrando} valor={valorVisivel}
+        onConferir={()=>setTarefa("conferir")}/>}
       <KpisDoGrupo kpis={kpisDoGrupo}/>
       {(convenioValores.length>0||todasAsReceitas.length>0||despesas.length>0)
         ?<GraficosDoGrupo confirmadas={receitasDoPainel} provisorias={provisoriasDoPainel} entradas={entradasDoPainel}
@@ -2560,6 +2567,18 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       {tarefa==="lancamentosgrupo"&&<LancamentosDoGrupo institutionId={perfil.institution_id} mes={period} locais={locais}
         medicos={perfis.filter(p=>p.status==="ativo"&&!EQUIPE_DE_APOIO.includes(p.role)).map(p=>({id:p.id,nome:p.nome}))} onMudou={onRefresh}/>}
       {tarefa==="minhaproducao"&&escalaNoFinanceiro?.("producao",period,setPeriod)}
+      {/* RELATÓRIOS (fase 4, 12/12/2026): o que antes era a janela "Exportar
+          relatório" vira uma área do menu, com o mês de referência no alto. */}
+      {tarefa==="relatorios"&&<section className="clinicalPanel" aria-labelledby="fin-relatorios">
+        <div className="panelTitle"><h2 id="fin-relatorios">Relatórios</h2></div>
+        <p className="finNotaPainel">Mês de referência: {NOMES_MES[Number(period.slice(5,7))-1]??""} de {period.slice(0,4)}. Troque o mês no alto da tela.</p>
+        <div className="finExportar">
+          <div className="finExportarLinha"><span><strong>Lançamentos do mês (CSV)</strong><small>Avaliações com convênio, hospital, valor, recebido, nota e lote. Abre no Excel.</small></span>
+            <button type="button" className="primaryClinical" disabled={!periodItems.length} onClick={exportCsv}>Baixar CSV</button></div>
+          <div className="finExportarLinha"><span><strong>Relatório de fechamento</strong><small>Faturado, recebido, pendente, glosas, despesas, resultado e repasses do mês.</small></span>
+            <button type="button" className="outlineClinical" onClick={exportarFechamento}>Baixar fechamento</button></div>
+        </div>
+      </section>}
       {tarefa==="meusplantoes"&&escalaNoFinanceiro?.("plantoes",period,setPeriod)}
 
       {tarefa==="lotes"&&<>
