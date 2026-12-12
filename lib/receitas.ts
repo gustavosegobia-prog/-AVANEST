@@ -15,6 +15,8 @@
 // Aqui elas viram um tipo só. O resto da tela — total, por origem, por
 // profissional — trabalha sobre `Receita` e não sabe de onde cada linha veio.
 
+import { dataLocal } from "./data-local.ts";
+
 export type Origem = "consulta" | "producao" | "plantao" | "outros";
 
 export const ROTULO_ORIGEM: Record<Origem, string> = {
@@ -84,6 +86,12 @@ export type Receita = {
   provisoria?: boolean;
   /** O dia em que o dinheiro entrou no caixa do grupo, quando registrado. */
   recebidoEm?: string | null;
+  /**
+   * AAAA-MM-DD em que o médico enviou ao grupo (fase 4, 12/12/2026). A espera
+   * na conferência conta daqui, e não da data do atendimento: uma anestesia de
+   * setembro enviada ontem espera há um dia, e não há cem.
+   */
+  enviadoEm?: string | null;
 };
 
 const numero = (v: unknown) => {
@@ -141,6 +149,8 @@ export type ProducaoBruta = {
   /** O passo do envio (envio_status), para separar o provisório. */
   envio_status?: string | null;
   grupo_recebido_em?: string | null;
+  /** Quando foi enviada ao grupo (timestamptz). */
+  enviado_em?: string | null;
 };
 
 /**
@@ -166,6 +176,7 @@ export function deProducao(item: ProducaoBruta): Receita | null {
     hospital: item.local_nome?.trim() || null,
     provisoria: item.envio_status === "enviado",
     recebidoEm: item.grupo_recebido_em ?? null,
+    enviadoEm: item.enviado_em ? dataLocal(new Date(item.enviado_em)) : null,
   };
 }
 
@@ -188,6 +199,8 @@ export type LancamentoBruto = {
   envio_status?: string | null;
   recebido_em?: string | null;
   vencimento?: string | null;
+  /** Do pessoal enviado: quando foi enviado ao grupo (timestamptz). */
+  enviado_em?: string | null;
 };
 
 export function deLancamento(item: LancamentoBruto): Receita | null {
@@ -209,6 +222,7 @@ export function deLancamento(item: LancamentoBruto): Receita | null {
     vencimento: item.vencimento ?? null,
     provisoria: item.fonte === "pessoal" && item.envio_status === "enviado",
     recebidoEm: item.recebido_em ?? null,
+    enviadoEm: item.enviado_em ? dataLocal(new Date(item.enviado_em)) : null,
   };
 }
 

@@ -46,7 +46,7 @@ export function DestaqueDaConferencia({ resumo, totalNoServidor, nomeDoMes, filt
         </div>
         {maisAntiga && (
           <div>
-            <dt>{foraDaJanela > 0 ? "Mais antigo nos 12 meses" : "Mais antigo"}</dt>
+            <dt>{foraDaJanela > 0 ? "Envio mais antigo nos 12 meses" : "Envio mais antigo"}</dt>
             <dd><b>{dataCurta(maisAntiga.data)}</b></dd>
             <dd>{maisAntiga.dias === 0 ? "enviado hoje" : `espera há ${plural(maisAntiga.dias, "dia", "dias")}`}</dd>
           </div>

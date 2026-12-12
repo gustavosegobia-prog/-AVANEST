@@ -7,13 +7,15 @@
 // não dizia isso no alto. Esta conta separa o que a pessoa precisa ver para
 // entender a diferença:
 //   — o que é da competência escolhida e o que é de todos os meses;
-//   — o envio mais antigo (há quantos dias espera);
+//   — o envio mais antigo e há quantos dias espera, contados da data do ENVIO
+//     (enviadoEm), e não da data do atendimento (achado da revisão do PR #246:
+//     uma anestesia de setembro enviada ontem não espera há cem dias);
 //   — quanto já tem valor conhecido e quantos estão sem valor configurado.
 // Só lê a lista de provisórias que a tela já monta (lib/receitas.ts).
 
 import type { Receita } from "./receitas.ts";
 
-type Provisoria = Pick<Receita, "data" | "competencia" | "valor" | "semCobranca">;
+type Provisoria = Pick<Receita, "data" | "competencia" | "valor" | "semCobranca" | "enviadoEm">;
 
 export type ParteDaConferencia = { n: number; valor: number; semValor: number };
 
@@ -38,7 +40,12 @@ function diasEntre(de: string, ate: string) {
 
 export function resumoDaConferencia(provisorias: ReadonlyArray<Provisoria>, mes: string, hoje: string): ResumoDaConferencia {
   const doMes = provisorias.filter((r) => r.competencia === mes);
-  const antiga = provisorias.reduce<string | null>((m, r) => (m === null || r.data < m ? r.data : m), null);
+  // Sem a data do envio (não deveria faltar: só entra aqui o que foi enviado),
+  // vale a do atendimento, que é a mais antiga possível.
+  const antiga = provisorias.reduce<string | null>((m, r) => {
+    const desde = r.enviadoEm ?? r.data;
+    return m === null || desde < m ? desde : m;
+  }, null);
   return {
     todos: { ...parte(provisorias), meses: new Set(provisorias.map((r) => r.competencia)).size },
     doMes: parte(doMes),

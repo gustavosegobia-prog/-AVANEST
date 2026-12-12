@@ -391,7 +391,7 @@ export function DashboardClient({
   /** O hospital (local_id) de cada anestesia enviada, para o filtro por hospital. */
   localDaProducao?: Record<string, string | null>;
   /** O passo do envio e o dia em que o grupo recebeu, de cada anestesia enviada. */
-  envioDaProducao?: Record<string, { status: string | null; recebidoEm: string | null }>;
+  envioDaProducao?: Record<string, { status: string | null; recebidoEm: string | null; enviadoEm?: string | null }>;
   /** A chave pública do VAPID. Vazia = push não configurado, e o convite some. */
   chavePush?: string;
   /** Onde a pessoa está atendendo agora. Null quando a organização ainda não cadastrou nenhum local. */
@@ -1523,7 +1523,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   enviosAguardando?:number;
   /** O local de cada anestesia enviada (id → local_id), para o filtro por hospital. */
   localDaProducao?:Record<string,string|null>;
-  envioDaProducao?:Record<string,{status:string|null;recebidoEm:string|null}>;
+  envioDaProducao?:Record<string,{status:string|null;recebidoEm:string|null;enviadoEm?:string|null}>;
   /** O nome curto do grupo, para o título "Financeiro do grupo — INOVANEST". Nulo na conta individual. */
   nomeDoGrupo?:string|null}) {
   const [busy,setBusy]=useState("");
@@ -1641,7 +1641,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       const r=deConsulta({...item,hospital:item.hospital||paciente?.hospital||null},paciente?.nome);
       if(r) lista.push(r);
     }
-    for(const item of producaoDaReceita){ const e=envioDaProducao[item.id]; const r=deProducao({...item,local_nome:nomeDoLocal?.(localDaProducao[item.id]??null)||null,envio_status:e?.status??null,grupo_recebido_em:e?.recebidoEm??null}); if(r) lista.push(r); }
+    for(const item of producaoDaReceita){ const e=envioDaProducao[item.id]; const r=deProducao({...item,local_nome:nomeDoLocal?.(localDaProducao[item.id]??null)||null,envio_status:e?.status??null,grupo_recebido_em:e?.recebidoEm??null,enviado_em:e?.enviadoEm??null}); if(r) lista.push(r); }
     // Só na conta individual: lá não há "dinheiro de cada um" a separar.
     for(const item of plantoesDaReceita){ const r=dePlantao(item); if(r) lista.push(r); }
     // O lançamento do grupo e o pessoal ENVIADO (09/12/2026): cada um com a sua
