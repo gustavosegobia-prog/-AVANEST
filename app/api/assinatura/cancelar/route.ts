@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     })
     : null;
   const { data: perfil } = await supabase
-    .from("perfis").select("institution_id, nome, email").eq("id", user.id).maybeSingle();
+    .from("perfis").select("institution_id, nome").eq("id", user.id).maybeSingle();
 
   let cobrancaEncerrada = true;
   let aviso: string | undefined;
@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
     try {
       await avisarODono(admin, supabase, {
         institutionId: perfil?.institution_id ?? null,
-        quem: perfil ? { nome: String(perfil.nome ?? ""), email: String(perfil.email ?? "") } : null,
+        quem: perfil ? { nome: String(perfil.nome ?? ""), email: String(user.email ?? "") } : null,
         motivo, acessoAte, cobrancaEncerrada,
       });
     } catch (e) {

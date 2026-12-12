@@ -44,11 +44,11 @@ export async function POST(request: NextRequest) {
   }
 
   const { data: alvo } = await supabase
-    .from("perfis").select("id,institution_id,nome,email,role,status,sem_acesso").eq("id", perfilId).maybeSingle();
+    .from("perfis").select("id,institution_id,nome,role,status,sem_acesso").eq("id", perfilId).maybeSingle();
   if (!alvo || alvo.institution_id !== actor.institution_id) {
     return NextResponse.json({ error: "Pessoa não encontrada nesta organização." }, { status: 404 });
   }
-  if (alvo.sem_acesso || !alvo.email) {
+  if (alvo.sem_acesso) {
     return NextResponse.json({ error: "Este cadastro não tem conta de acesso, então não há convite para reenviar." }, { status: 400 });
   }
   if (alvo.status !== "ativo") {
@@ -63,7 +63,10 @@ export async function POST(request: NextRequest) {
     { auth: { autoRefreshToken: false, persistSession: false } });
 
   const { data: conta } = await admin.auth.admin.getUserById(alvo.id);
-  if (!conta?.user) {
+  // O e-mail vem da conta, pelo servidor: quem administra não lê o e-mail dos
+  // colegas (cada um vê só o próprio, 202612120006).
+  const emailDoAlvo = conta?.user?.email ?? "";
+  if (!conta?.user || !emailDoAlvo) {
     return NextResponse.json({ error: "Não foi possível encontrar a conta desta pessoa." }, { status: 404 });
   }
   if (conta.user.email_confirmed_at || conta.user.last_sign_in_at) {
@@ -75,7 +78,7 @@ export async function POST(request: NextRequest) {
   }
 
   const redirectTo = new URL("/auth/callback?next=/atualizar-senha", request.nextUrl.origin).toString();
-  const { error } = await admin.auth.admin.inviteUserByEmail(alvo.email, {
+  const { error } = await admin.auth.admin.inviteUserByEmail(emailDoAlvo, {
     redirectTo,
     data: { nome: alvo.nome, institution_id: alvo.institution_id, role: alvo.role },
   });
@@ -89,7 +92,7 @@ export async function POST(request: NextRequest) {
     entidade: "perfil",
     entidade_id: alvo.id,
     acao: "convite_reenviado",
-    detalhes: { nome: alvo.nome, email: alvo.email },
+    detalhes: { nome: alvo.nome },
   });
 
   return NextResponse.json({ ok: true });

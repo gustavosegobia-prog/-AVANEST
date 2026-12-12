@@ -147,7 +147,10 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 1. **Auditoria com autor forjado:** a regra de gravação aceitava um registro com `actor_id` de outra pessoa, desde que o `user_id` fosse de quem gravava. Correção: quem grava é sempre quem fez. Nada do que o app grava hoje é afetado (0 de 5.371 registros dos últimos 30 dias fogem da regra).
 2. **`ficha_encerrada` sem a organização:** dizia, para qualquer pessoa logada, se uma ficha de outra organização estava encerrada (pelo código da ficha, que não dá para adivinhar). Correção: só responde sobre a própria organização.
 
-**Decisão do dono, sem correção feita:** qualquer membro da organização consegue ler o **e-mail e o celular** dos colegas pela tabela de perfis. Não é vazamento entre organizações, mas vai contra a minimização da LGPD. Opções: deixar como está (diretório da equipe), mostrar o contato só para administradores, ou só para quem monta a escala.
+**E-mail e celular dos colegas — decidido pelo dono em 12/12/2026: cada pessoa vê só os próprios.** Antes, qualquer membro da organização lia o e-mail e o celular dos colegas pela tabela de perfis (sem vazamento entre organizações, mas contra a minimização). Agora:
+- **Código (pronto):** a lista da equipe não traz mais o e-mail dos colegas (só o da própria pessoa, que vem do login); o reenvio de convite tira o e-mail da conta pelo servidor; o cancelamento da assinatura usa o e-mail do login. Na tela da equipe, quem tem conta aparece sem o e-mail, com a nota "Só a própria pessoa vê". `lib/perfis-contato.test.ts` impede que o código volte a pedir essas colunas pela sessão.
+- **Banco (migration `202612120006_contato_so_do_proprio`, aguardando autorização para aplicar):** tira o SELECT de `email` e `celular` da sessão (privilégio de coluna); o resto de perfis continua igual. O servidor e as funções do sistema seguem lendo (avisos por e-mail, relatório diário, WhatsApp). As duas funções do financeiro do grupo que liam o perfil inteiro (`excluir_lancamento_financeiro`, `estornar_pagamento_financeiro`) passam a ler só as quatro colunas que usam. Coluna nova em perfis precisa de `grant select` na mesma migração. Testado em `supabase/testes/contato-banco.mjs` (10 verificações).
+- A ordem importa: primeiro publicar o código, depois aplicar a migration (o código novo funciona com e sem ela).
 
 ### Em aberto
 
@@ -221,6 +224,6 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Decisão do dono:** quem pode ver e-mail e celular dos colegas.
+1. **E-mail e celular só para a própria pessoa:** publicar o código e, depois, aplicar a migration `202612120006` (com autorização).
 2. **Financeiro, fase 4 (grupo):** menu em 10 áreas, conferência, faturamento, central de glosas, repasses com regra por período e resultado do grupo.
 3. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.

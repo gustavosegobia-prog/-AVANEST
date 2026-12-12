@@ -268,7 +268,7 @@ export function PainelDaPessoa({
     const r = await resposta.json().catch(() => ({}));
     setOcupado(false);
     if (!resposta.ok) setErroGeral(r.error ?? "Não foi possível reenviar o convite.");
-    else setAviso(`Convite reenviado para ${pessoa.email}.`);
+    else setAviso(`Convite reenviado para ${pessoa.nome}.`);
   }
 
   const prof = profissao(depois);
@@ -311,8 +311,8 @@ export function PainelDaPessoa({
           </label>
           <div className="clinicalField">
             <span>E-mail de acesso</span>
-            <p className="admValorFixo">{pessoa.sem_acesso ? "Sem conta de acesso — não há e-mail." : pessoa.email || "—"}</p>
-            {!pessoa.sem_acesso && <small className="admAjuda">É o login da pessoa e não muda por aqui.</small>}
+            <p className="admValorFixo">{pessoa.sem_acesso ? "Sem conta de acesso — não há e-mail." : pessoa.email || "Só a própria pessoa vê."}</p>
+            {!pessoa.sem_acesso && <small className="admAjuda">É o login da pessoa e não muda por aqui. Por privacidade, o e-mail e o celular de cada um ficam visíveis só para a própria pessoa.</small>}
           </div>
           <label className="clinicalField">
             <span>Atua como médico(a)?</span>
