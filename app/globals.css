@@ -10398,6 +10398,19 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
   .finVencFiltro{display:flex;width:100%}
   .finVencModo{grid-column:1/-1}
 }
+/* Insights (fase 3): até três frases, cada uma com a conta e os dados. */
+.finInsights{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.finInsight{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:12px;padding:12px 16px;
+  border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px);background:var(--cor-superficie)}
+.finInsight>svg{margin-top:2px;color:var(--cor-marca)}
+.finInsight.bom>svg{color:var(--fin-recebido)}
+.finInsight.atencao>svg{color:var(--cor-atencao)}
+.finInsight p{margin:0;font-size:14px;line-height:1.45;color:var(--cor-tinta)}
+.finInsight details{margin-top:4px}
+.finInsight summary{font-size:12.5px;color:var(--cor-tinta-fraca);cursor:pointer}
+.finInsight details p{margin-top:4px;font-size:12.5px;color:var(--cor-tinta-fraca)}
+.finInsight .finLink{white-space:nowrap}
+@media (max-width:640px){.finInsight{grid-template-columns:auto minmax(0,1fr)}.finInsight .finLink{grid-column:2;justify-self:start}}
 /* Central de pendências (fase 3): prioridade, valor, idade e as duas ações. */
 .finSecaoTitulo small{margin-left:8px;font-size:12.5px;font-weight:500;color:var(--cor-tinta-fraca)}
 .finCentral .finPendenciaTexto{display:grid;gap:2px;min-width:0}

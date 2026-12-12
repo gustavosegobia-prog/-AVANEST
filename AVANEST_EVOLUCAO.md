@@ -115,6 +115,12 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **Detalhe do item** permite mudar ou tirar a data à mão; a linha da lista mostra "vence 04/11 (regra)".
 - Com vencimento gravado, plantão e anestesia passam a contar como **em atraso** quando a data passa. A estimativa pelo histórico continua só estimativa.
 
+### Financeiro, fase 3 — insights financeiros (12/12/2026)
+
+- Nova seção **"O que os seus números mostram"** na Visão geral, com até três frases, as mais relevantes primeiro: pagador pagando mais devagar que o normal, produção contra o mesmo período do mês anterior, quanto o mês fecha com os plantões já agendados, valor médio por hora nos últimos três meses e hospital que mais paga por hora no mês.
+- Cada frase tem "Como foi calculado" (a base da conta) e "Ver os dados" (os itens que a originaram).
+- Conta determinística, só com os dados da pessoa e sem serviço externo. Sem porcentagem sobre base zero; amostra pequena não vira tendência (mínimos de 3 a 5 itens por comparação); período equivalente (dias 1 a N de cada mês). O que já é pendência não se repete aqui.
+
 ### Revisão de segurança — fase 1 do prompt mestre (12/12/2026)
 
 Feita só com leitura do banco de produção (nada alterado). O que foi conferido e o resultado:
@@ -199,6 +205,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
   4. R$ 30.825 por hospital;
   5. repasse que vira uma só receita.
 - Central de pendências: `lib/pendencias-financeiras.test.ts`.
+- Insights: `lib/insights-financeiros.test.ts` (período equivalente, base zero, amostra mínima, fechamento, pagador lento, valor por hora, sem serviço externo).
 - Segurança: `supabase/testes/seguranca-banco.mjs` (mostra a brecha da auditoria antes da correção e que ela fecha depois; `ficha_encerrada` só da própria organização).
 - Recebimentos: `lib/recebimentos-pessoais.test.ts` (parcela, caixa pelo líquido e competência pelo bruto, parcelas em meses diferentes, desconto, distribuição, resumo e pedido) e `supabase/testes/recebimentos-banco.mjs` (permissões, inteiro, parcelas, lote com retenção, desconto, glosa, recusas, estorno, auditoria).
 - Calendário financeiro: `lib/calendario-financeiro.test.ts` (dia de cada evento, estimativas só quando pedidas, recorrentes, atrasos anteriores, grade do mês, sem nome de paciente).
@@ -207,5 +214,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 ## 6. Próximas etapas
 
 1. **Decisão do dono:** quem pode ver e-mail e celular dos colegas.
-2. **Financeiro, fase 3 (resto):** insights financeiros (sem banco); metas e simulador de plantões (precisa de tabela nova).
+2. **Financeiro, fase 3 (resto):** metas e simulador de plantões (precisa de tabela nova).
 3. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
