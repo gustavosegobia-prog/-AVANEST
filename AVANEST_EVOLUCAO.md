@@ -130,7 +130,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | Arquivos guardados | Anexos e fotos do questionário: privados e separados por organização. Só os logotipos são públicos |
 | Códigos de link (convite e questionário) | Fortes: 256 bits aleatórios |
 
-**Brechas encontradas e a correção preparada** (migração `202612120004_auditoria_e_ficha_sem_brecha`, testada no PGlite, **aguardando aprovação para aplicar**):
+**Brechas encontradas e corrigidas** (migração `202612120004_auditoria_e_ficha_sem_brecha`, testada no PGlite e **aplicada em 12/12/2026 com aprovação**; conferido no banco depois):
 1. **Auditoria com autor forjado:** a regra de gravação aceitava um registro com `actor_id` de outra pessoa, desde que o `user_id` fosse de quem gravava. Correção: quem grava é sempre quem fez. Nada do que o app grava hoje é afetado (0 de 5.371 registros dos últimos 30 dias fogem da regra).
 2. **`ficha_encerrada` sem a organização:** dizia, para qualquer pessoa logada, se uma ficha de outra organização estava encerrada (pelo código da ficha, que não dá para adivinhar). Correção: só responde sobre a própria organização.
 
@@ -160,7 +160,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 | Fase | Trabalho | Situação |
 |---|---|---|
-| 1 | Auditoria, segurança e integridade dos dados | Inventário e revisão de segurança feitos (ver "Revisão de segurança"). Duas correções aguardando aprovação; uma decisão de privacidade com o dono |
+| 1 | Auditoria, segurança e integridade dos dados | Inventário e revisão de segurança feitos (ver "Revisão de segurança"); as duas brechas encontradas foram corrigidas. Falta uma decisão de privacidade do dono (contato dos colegas) |
 | 2 | Design System e componentes globais | A fazer |
 | 3 | Navegação e página inicial | A fazer |
 | 4 | Recepção e questionário | A fazer (melhorias anteriores já publicadas: busca por palavra, CEP e cadastro pela busca) |
@@ -199,13 +199,13 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
   4. R$ 30.825 por hospital;
   5. repasse que vira uma só receita.
 - Central de pendências: `lib/pendencias-financeiras.test.ts`.
+- Segurança: `supabase/testes/seguranca-banco.mjs` (mostra a brecha da auditoria antes da correção e que ela fecha depois; `ficha_encerrada` só da própria organização).
 - Recebimentos: `lib/recebimentos-pessoais.test.ts` (parcela, caixa pelo líquido e competência pelo bruto, parcelas em meses diferentes, desconto, distribuição, resumo e pedido) e `supabase/testes/recebimentos-banco.mjs` (permissões, inteiro, parcelas, lote com retenção, desconto, glosa, recusas, estorno, auditoria).
 - Calendário financeiro: `lib/calendario-financeiro.test.ts` (dia de cada evento, estimativas só quando pedidas, recorrentes, atrasos anteriores, grade do mês, sem nome de paciente).
 - Vencimentos e regras: `lib/regras-de-pagamento.test.ts` (datas, prioridade, preservação das datas manuais, os 54 valores sem vencimento) e `supabase/testes/vencimentos-banco.mjs` (RLS, gravação em lote, auditoria).
 
 ## 6. Próximas etapas
 
-1. **Aprovação do dono** para aplicar a migração de segurança `202612120004` (auditoria sem autor forjado e `ficha_encerrada` só da própria organização). O arquivo e o teste ficam fora do repositório até ela ser aplicada.
-2. **Decisão do dono:** quem pode ver e-mail e celular dos colegas.
-3. **Financeiro, fase 3 (resto):** insights financeiros (sem banco); metas e simulador de plantões (precisa de tabela nova).
-4. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
+1. **Decisão do dono:** quem pode ver e-mail e celular dos colegas.
+2. **Financeiro, fase 3 (resto):** insights financeiros (sem banco); metas e simulador de plantões (precisa de tabela nova).
+3. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
