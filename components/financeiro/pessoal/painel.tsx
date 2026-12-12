@@ -11,9 +11,11 @@ import { SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista
 import { DetalheDoItem } from "@/components/financeiro/pessoal/detalhe";
 import { ultimoDiaDoMes } from "@/lib/data-local";
 import {
-  composicaoPorHospital, emAtraso, mesesEntre, porHospital, previsaoPessoal, producaoPorMesDoTrabalho,
-  semPaciente, somar, type DespesaSimples, type FonteDaReceita, type ItemPessoal, type ParteDaComposicao,
+  composicaoPorHospital, diasDesdeOServico, emAtraso, faixaDoPrazo, mesesEntre, pendentesDoPagador, podeReceber, porHospital,
+  previsaoPessoal, producaoPorMesDoTrabalho, realizadoHa, saldoDe, semPaciente, somar,
+  type DespesaSimples, type FaixaDoPrazo, type FonteDaReceita, type ItemPessoal, type ParteDaComposicao,
 } from "@/lib/meu-financeiro-itens";
+import { registrarRecebimento } from "@/components/financeiro/pessoal/dados";
 import * as analises from "@/lib/meu-financeiro-itens";
 
 // A VISÃO GERAL DO MEU FINANCEIRO (10/12/2026; 11/12/2026 pelo mês do
@@ -239,9 +241,91 @@ export function ResumoPorHospital({ itens, mes, hoje, onAbrir }: {
 export { emAtraso };
 
 /** Análises: valor por hora, prazo por pagador e comparação de períodos equivalentes. */
-export function AnalisesPessoais({ itens, mes, hoje, grafico }: {
-  itens: ItemPessoal[]; mes: string; hoje: string; grafico: React.ReactNode;
+/** A cor de cada faixa de prazo: até 39 dias, 40 a 60 (amarelo), mais de 60 (vermelho). */
+const COR_DA_FAIXA: Record<FaixaDoPrazo, string> = { normal: "var(--fin-serie-1)", atencao: "var(--fin-pendente)", perigo: "var(--fin-atraso)" };
+
+/**
+ * O PAGADOR ABERTO NUMA GAVETA (11/12/2026, pedido do dono): tocar em
+ * "Mamborê, 50 e poucos dias" mostra o que ainda falta receber dele, do mais
+ * antigo para o mais novo, com os dias em cor (40 amarelo, 60 vermelho), e dá
+ * baixa ali mesmo: "Recebi" em cada um ou "Recebi todos", na data escolhida.
+ * O que já foi enviado ao grupo não aparece com botão: a baixa é do grupo.
+ */
+function GavetaDoPagador({ pagador, resumo, itens, hoje, onFechar, onMudou }: {
+  pagador: string; resumo: string; itens: ItemPessoal[]; hoje: string; onFechar: () => void; onMudou: () => void;
 }) {
+  const { mascara } = useValoresOcultos();
+  const caixa = useRef<HTMLElement>(null);
+  useFocoPreso(true, caixa, onFechar);
+  useTravaDeRolagem(true);
+  const [dia, setDia] = useState(hoje);
+  const [ocupado, setOcupado] = useState(false);
+  const [recado, setRecado] = useState<{ texto: string; erro?: boolean } | null>(null);
+  const pendentes = pendentesDoPagador(itens, pagador);
+  const daBaixa = pendentes.filter(podeReceber);
+  async function receber(lista: ItemPessoal[]) {
+    if (!lista.length || !dia) return;
+    setOcupado(true); setRecado(null);
+    const erro = await registrarRecebimento(lista, dia);
+    setOcupado(false);
+    if (erro) { setRecado({ texto: "Não foi possível registrar agora. Confira a conexão e tente de novo.", erro: true }); return; }
+    setRecado({ texto: lista.length === 1 ? "Recebimento registrado." : `${lista.length} recebimentos registrados.` });
+    onMudou();
+  }
+  return (
+    <div className="pfGaveta" role="presentation" onClick={onFechar}>
+      <aside ref={caixa} className="pfGavetaPainel" role="dialog" aria-modal="true" aria-labelledby="fin-pagador" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <div><h2 id="fin-pagador">{pagador}</h2><p>{resumo}</p></div>
+          <button type="button" data-foco-inicial className="pfGavetaFechar" onClick={onFechar} aria-label="Fechar"><Icone nome="fechar" tamanho={18} /></button>
+        </header>
+        <div className="pfGavetaCorpo">
+          <h3>Falta receber · {pendentes.length} {pendentes.length === 1 ? "item" : "itens"} · {mascara(dinheiro(somar(pendentes, saldoDe)))}</h3>
+          {recado && <p className={recado.erro ? "clinicalError" : "financeSuccess"} role="status">{recado.texto}</p>}
+          {pendentes.length === 0 ? <p className="pfVazio">Nada a receber deste pagador agora.</p> : (
+            <ul className="finItens finItensGaveta finItensPagador">
+              {pendentes.map((i) => {
+                const s = semPaciente(i);
+                const faixa = faixaDoPrazo(diasDesdeOServico(i, hoje));
+                return (
+                  <li key={i.chave} className="finItem">
+                    <span className="finItemData">{dataCurta(i.data)}</span>
+                    <span className="finItemQuem"><strong>{s.titulo}</strong><small>{s.detalhe}</small>
+                      {/* A mesma regra de Recebimentos: vermelho também quando o vencimento informado já passou. */}
+                      <small className={`finDias faixa-${faixa}${emAtraso(i, hoje) ? " atraso" : ""}`}>{realizadoHa(i.data, hoje)}</small></span>
+                    <span className="finItemSelos">
+                      {podeReceber(i)
+                        ? <button type="button" className="outlineClinical compact" disabled={ocupado} onClick={() => void receber([i])}>Recebi</button>
+                        : <span className="finSelo finSelo-fin-previsto" title="Enviado ao grupo: quem dá a baixa é o grupo, quando o dinheiro entrar.">Com o grupo</span>}
+                    </span>
+                    <span className="finItemValor num">{mascara(dinheiro(saldoDe(i)))}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        <div className="pfGavetaRodape">
+          {daBaixa.length > 0 && <>
+            <label className="finFiltroCampo"><span>Data do recebimento</span>
+              <input type="date" value={dia} max={hoje} onChange={(e) => setDia(e.target.value)} /></label>
+            <button type="button" className="primaryClinical" disabled={ocupado || !dia} onClick={() => void receber(daBaixa)}>
+              {ocupado ? "Registrando…" : daBaixa.length === 1 ? "Recebi este" : `Recebi todos (${daBaixa.length})`}
+            </button>
+          </>}
+          <button type="button" className="outlineClinical" onClick={onFechar}>Fechar</button>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+export function AnalisesPessoais({ itens, mes, hoje, grafico, onMudou }: {
+  itens: ItemPessoal[]; mes: string; hoje: string; grafico: React.ReactNode;
+  /** Depois de dar baixa pela gaveta do pagador, recarrega os números. */
+  onMudou: () => void;
+}) {
+  const [pagador, setPagador] = useState<string | null>(null);
   const { mascara } = useValoresOcultos();
   const f = (n: number) => mascara(dinheiro(n));
   const [janela, setJanela] = useState<"mes" | "12">("mes");
@@ -266,12 +350,18 @@ export function AnalisesPessoais({ itens, mes, hoje, grafico }: {
           vazio={hora.length ? null : "Nenhum plantão realizado com valor e horas neste período."}>
           <GraficoBarrasH formatar={f} cor="var(--fin-plantoes)" linhas={hora.map((h) => ({ chave: h.hospital, rotulo: h.hospital, valor: h.porHora, detalhe: `${h.n} plantões, ${h.horas} h` }))} />
         </CartaoDeGrafico>
-        <CartaoDeGrafico titulo="Prazo de recebimento por pagador" subtitulo="Últimos 12 meses · dias entre o serviço e o recebimento registrado"
-          tabela={{ colunas: ["Pagador", "Recebimentos", "Média (dias)", "Mediana (dias)", "Valor"], alinharDireita: [1, 2, 3, 4],
-            linhas: prazo.map((x) => [x.pagador, x.n, Math.round(x.media), x.mediana, f(x.valor)]) }}
+        <CartaoDeGrafico titulo="Prazo de recebimento por pagador" subtitulo="Últimos 12 meses · dias entre o serviço e o recebimento · toque no pagador para ver o que falta receber e dar baixa"
+          legenda={[{ rotulo: "Até 39 dias", cor: COR_DA_FAIXA.normal }, { rotulo: "40 a 60 dias", cor: COR_DA_FAIXA.atencao }, { rotulo: "Mais de 60 dias", cor: COR_DA_FAIXA.perigo }]}
+          tabela={{ colunas: ["Pagador", "Recebimentos", "Média (dias)", "Mediana (dias)", "Valor", "Falta receber"], alinharDireita: [1, 2, 3, 4, 5],
+            linhas: prazo.map((x) => [x.pagador, x.n, Math.round(x.media), x.mediana, f(x.valor), f(somar(pendentesDoPagador(itens, x.pagador), saldoDe))]) }}
           vazio={prazo.length ? null : "Nenhum recebimento com data registrada nos últimos 12 meses."}>
-          <GraficoBarrasH formatar={(n) => `${Math.round(n)} dias`} cor="var(--fin-serie-1)"
-            linhas={prazo.map((x) => ({ chave: x.pagador, rotulo: x.pagador, valor: x.media, detalhe: `${x.n} recebimentos, mediana ${x.mediana} dias` }))} />
+          <GraficoBarrasH formatar={(n) => `${Math.round(n)} dias`} mostrarDetalhe
+            linhas={prazo.map((x) => {
+              const abertos = pendentesDoPagador(itens, x.pagador);
+              return { chave: x.pagador, rotulo: x.pagador, valor: x.media, cor: COR_DA_FAIXA[faixaDoPrazo(Math.round(x.media))],
+                detalhe: abertos.length ? `${abertos.length} a receber · ${f(somar(abertos, saldoDe))}` : `${x.n} recebimentos` };
+            })}
+            onSelecionar={setPagador} />
         </CartaoDeGrafico>
       </div>
       <section className="finSecao" aria-labelledby="fin-comparacao">
@@ -292,6 +382,11 @@ export function AnalisesPessoais({ itens, mes, hoje, grafico }: {
         </div>
       </section>
       <section className="finSecao" aria-label="O ano mês a mês">{grafico}</section>
+      {pagador && (() => {
+        const x = prazo.find((y) => y.pagador === pagador);
+        return <GavetaDoPagador pagador={pagador} itens={itens} hoje={hoje} onMudou={onMudou} onFechar={() => setPagador(null)}
+          resumo={x ? `Prazo médio de ${Math.round(x.media)} dias (mediana ${x.mediana}) em ${x.n} recebimentos nos últimos 12 meses.` : ""} />;
+      })()}
     </>
   );
 }

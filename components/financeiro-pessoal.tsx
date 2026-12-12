@@ -158,7 +158,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
             </details>
           </>}
           {itens && tarefa === "analises" && (
-            <AnalisesPessoais itens={itens} mes={mes} hoje={hoje} grafico={conteudo("grafico", mes, setMes)} />
+            <AnalisesPessoais itens={itens} mes={mes} hoje={hoje} grafico={conteudo("grafico", mes, setMes)} onMudou={recarregar} />
           )}
           {itens && tarefa === "recebimentos" && (
             <ListaDoMedico key={`r${filtro.chave}`} modo="recebimentos" titulo="Recebimentos por hospital" itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}
