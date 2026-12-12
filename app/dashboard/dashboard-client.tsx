@@ -2567,7 +2567,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         período, prévia, ajustes, adiantamentos, pagamento e demonstrativo. */}
     {!escalaNoFinanceiro&&<RepassesDoGrupo mes={period} hoje={hojeIso} nomeDoMedico={nomeDoMedico} nomeDoLocal={nomeDoLocal??semLocal}
       medicos={perfis.filter(p=>p.status==="ativo"&&p.atuacao_medica!==false).map(p=>({id:p.id,nome:p.nome}))}
-      consultas={financeiro} valor={valorVisivel}/>}
+      consultas={financeiro} valor={valorVisivel} onMudou={onRefresh}/>}
     {/* O repasse avulso de cada avaliação (o jeito de antes) continua aqui,
         fechado por padrão: o caminho novo é o fechamento acima. */}
     <PainelRecolhivel chave="fin-repasses" titulo="Repasses aos anestesiologistas" legenda="Avulsos, por avaliação (sem fechamento)" abrePadrao={false}>{financeiro.filter(i=>Number(i.repasse_valor)>0).map(item=>{

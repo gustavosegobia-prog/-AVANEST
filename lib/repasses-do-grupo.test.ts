@@ -42,6 +42,19 @@ test("percentual abaixo de 100 e repasse próprio maior que o recebido", () => {
   assert.equal(p.itens[0].parte, 300, "333,33 × 90% = 299,997 → 300,00");
   assert.equal(p.itens[1].parte, 100, "o repasse próprio não passa do recebido");
   assert.equal(centavos(2.675), 2.68, "metade para longe do zero, como no Postgres");
+  // Achado da revisão do PR #249: 201,50 × 5% é 10,075 no Postgres (decimal
+  // exato) e 10,07499… no ponto flutuante. Os dois têm de dar R$ 10,08.
+  assert.equal(centavos(201.5 * 5 / 100), 10.08);
+  assert.equal(centavos(-201.5 * 5 / 100), -10.08);
+  assert.equal(centavos(1.005), 1.01);
+  assert.equal(centavos(0.1 + 0.2), 0.3);
+  assert.equal(centavos(1234567.125), 1234567.13);
+  assert.equal(centavos(10.074), 10.07);
+  assert.equal(centavos(0), 0);
+  const pv = previaDoFechamento([{ origem: "producao", id: "x", medicoId: "m1", data: "2026-12-01", recebidoEm: "2026-12-05", convenio: "A", hospital: "H", base: 201.5, repasseDoItem: null }],
+    { percentual: 5, taxaAdministrativa: 0, retencao: 0, origem: "grupo", vigenteDe: "2026-01-01" }, [], 0);
+  assert.equal(pv.parte, 10.08);
+  assert.equal(pv.liquido, 10.08);
 });
 
 test("os itens que podem entrar: recebidos pelo grupo até o fim da competência, sem repasse e fora de outro fechamento", () => {

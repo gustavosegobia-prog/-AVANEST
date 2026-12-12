@@ -72,9 +72,15 @@ const numero = (v: unknown) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-/** Arredonda em centavos como o round(x, 2) do Postgres (metade para longe do zero). */
+/**
+ * Arredonda em centavos como o round(x, 2) do Postgres (metade para longe do
+ * zero). O Postgres conta em decimal exato; aqui, 201,50 × 5% dá 10,07499…
+ * no ponto flutuante. Os centavos passam por 12 algarismos significativos
+ * antes de arredondar, o que devolve o 1007,5 exato e o R$ 10,08 do banco.
+ */
 export function centavos(x: number) {
-  return Math.sign(x) * Math.round((Math.abs(x) + Number.EPSILON) * 100) / 100;
+  const emCentavos = Number((Math.abs(x) * 100).toPrecision(12));
+  return Math.sign(x) * Math.round(emCentavos) / 100;
 }
 
 export type LinhaDoEnviado = {

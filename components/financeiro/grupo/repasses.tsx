@@ -30,7 +30,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 const dataCurta = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
 const pct = (x: number) => x.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
-export function RepassesDoGrupo({ mes, hoje, medicos, nomeDoMedico, nomeDoLocal, consultas, valor }: {
+export function RepassesDoGrupo({ mes, hoje, medicos, nomeDoMedico, nomeDoLocal, consultas, valor, onMudou }: {
   mes: string; hoje: string;
   /** Quem pode receber repasse (os médicos da organização). */
   medicos: Array<{ id: string; nome: string }>;
@@ -38,6 +38,8 @@ export function RepassesDoGrupo({ mes, hoje, medicos, nomeDoMedico, nomeDoLocal,
   nomeDoLocal: (id: string | null) => string;
   consultas: LinhaDaConsulta[];
   valor: (n: number) => string;
+  /** Recarrega o resto do financeiro depois de fechar, pagar ou desfazer. */
+  onMudou?: () => void;
 }) {
   const fim = ultimoDiaDoMes(mes);
   const [versao, setVersao] = useState(0);
@@ -93,7 +95,9 @@ export function RepassesDoGrupo({ mes, hoje, medicos, nomeDoMedico, nomeDoLocal,
     setRecado(null);
     const { error } = await fn();
     if (error) { setRecado({ texto: error.message, erro: true }); return false; }
-    setRecado({ texto: ok }); recarregar(); return true;
+    // Pagar e desfazer mudam o repasse das avaliações e da produção, que o
+    // resto do financeiro também mostra: recarrega a tela inteira, não só este painel.
+    setRecado({ texto: ok }); recarregar(); onMudou?.(); return true;
   }
 
   return (
