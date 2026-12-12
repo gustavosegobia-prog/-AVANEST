@@ -1,12 +1,14 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Icone } from "@/components/icone";
 import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { useFocoPreso, useTravaDeRolagem } from "@/components/admin-ui";
 import { SeloDoEnvio, SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista";
 import { ROTULO_DA_FONTE, emAtraso, realizadoHa, saldoDe, semPaciente, type ItemPessoal } from "@/lib/meu-financeiro-itens";
+import { ROTULO_DA_ORIGEM, origemDoVencimento } from "@/lib/regras-de-pagamento";
+import { definirVencimentos } from "@/components/financeiro/pessoal/dados";
 
 // O DETALHE DE UM ITEM (10/12/2026): painel lateral no computador e tela
 // inteira no celular (o mesmo .pfGavetaPainel). Fechar devolve a pessoa ao
@@ -36,8 +38,10 @@ export function historicoDoItem(i: ItemPessoal, hoje: string): Evento[] {
   return ev;
 }
 
-export function DetalheDoItem({ item: i, hoje, comPaciente, onFechar, acoes }: {
+export function DetalheDoItem({ item: i, hoje, comPaciente, onFechar, acoes, onMudou }: {
   item: ItemPessoal; hoje: string;
+  /** Com ele, o vencimento pode ser mudado à mão aqui mesmo (fase 3). */
+  onMudou?: () => void;
   /** Na Produção o nome aparece; nas visões gerais, não. */
   comPaciente: boolean;
   onFechar: () => void;
@@ -69,7 +73,10 @@ export function DetalheDoItem({ item: i, hoje, comPaciente, onFechar, acoes }: {
             <div><dt>Hospital</dt><dd>{i.hospital}</dd></div>
             <div><dt>Quem paga</dt><dd>{i.pagador || "Não informado"}</dd></div>
             <div><dt>Data do serviço</dt><dd>{dataCurta(i.data)}{i.turno ? ` · ${i.turno}` : ""}{i.horas ? ` · ${i.horas} h` : ""}</dd></div>
-            <div><dt>Vencimento</dt><dd>{i.vencimento ? dataCurta(i.vencimento) : ha ? `Não informado · ${ha}` : "Não informado"}</dd></div>
+            <div><dt>Vencimento</dt><dd>{i.vencimento
+              ? <>{dataCurta(i.vencimento)} <small className="finVencOrigem">{ROTULO_DA_ORIGEM[origemDoVencimento(i)!]}</small></>
+              : ha ? `Não informado · ${ha}` : "Não informado"}
+              {onMudou && i.situacao !== "recebido" && i.situacao !== "sem_cobranca" && <MudarVencimento item={i} onMudou={onMudou} />}</dd></div>
           </dl>
           <h3 className="finDetalheTitulo">Valores</h3>
           <dl className="finDetalheValores">
@@ -100,5 +107,31 @@ export function DetalheDoItem({ item: i, hoje, comPaciente, onFechar, acoes }: {
         </div>
       </aside>
     </div>
+  );
+}
+
+/** Mudar a data à mão: vira vencimento "informado por você" e nenhuma regra passa por cima. */
+function MudarVencimento({ item: i, onMudou }: { item: ItemPessoal; onMudou: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [data, setData] = useState(i.vencimento ?? "");
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState("");
+  async function gravar(vencimento: string | null) {
+    setOcupado(true); setErro("");
+    const r = await definirVencimentos([{ origem: i.origem, id: i.id, vencimento, fonte: "manual" }]);
+    setOcupado(false);
+    if (r.erro || !r.alterados) { setErro(r.erro || "Não foi possível mudar este vencimento."); return; }
+    setAberto(false);
+    onMudou();
+  }
+  if (!aberto) return <button type="button" className="finLink finVencMudar" onClick={() => setAberto(true)}>{i.vencimento ? "Mudar" : "Informar"}</button>;
+  return (
+    <span className="finVencEditor">
+      <input type="date" value={data} min="2000-01-01" max="2100-12-31" aria-label="Novo vencimento" onChange={(e) => setData(e.target.value)} />
+      <button type="button" className="primaryClinical compact" disabled={ocupado || !data} onClick={() => void gravar(data)}>{ocupado ? "Salvando…" : "Salvar"}</button>
+      {i.vencimento && <button type="button" className="outlineClinical compact" disabled={ocupado} onClick={() => void gravar(null)}>Tirar a data</button>}
+      <button type="button" className="finLink" disabled={ocupado} onClick={() => setAberto(false)}>Cancelar</button>
+      {erro && <small className="clinicalError" role="alert">{erro}</small>}
+    </span>
   );
 }

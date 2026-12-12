@@ -12,6 +12,8 @@ import { EnviosAoGrupo } from "@/components/financeiro/pessoal/envios";
 import { NovoLancamento } from "@/components/financeiro/pessoal/novo-lancamento";
 import { ExportarRelatorio } from "@/components/financeiro/pessoal/exportar";
 import { AnalisesPessoais, GraficosPessoais } from "@/components/financeiro/pessoal/painel";
+import { DefinirVencimentos } from "@/components/financeiro/pessoal/vencimentos";
+import { CalendarioFinanceiro } from "@/components/financeiro/pessoal/calendario";
 import { pendenciasPessoais, type PassoDoEnvio } from "@/lib/meu-financeiro-itens";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 
@@ -23,18 +25,21 @@ import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 //   Visão geral      — como está o mês (números, quatro gráficos, pendências)
 //   Produção         — o que eu fiz, item por item (aqui aparece o paciente)
 //   Recebimentos     — o que falta cair e o que já caiu
+//   Calendário       — o dinheiro por dia: entrou, vence, venceu, despesas
 //   Despesas         — o que eu gastei
 //   Envios ao grupo  — o que mandei ao grupo e em que passo está
 //   Análises         — valor por hora, prazo por pagador, comparação
 // Os plantões são lidos da escala, sem cópia; anestesias e lançamentos vão
 // ao grupo só quando a pessoa escolhe, item por item.
 
-export type TarefaPessoal = "visao" | "producao" | "recebimentos" | "despesas" | "envios" | "analises";
+export type TarefaPessoal = "visao" | "producao" | "recebimentos" | "calendario" | "despesas" | "envios" | "analises";
 
 const TAREFAS: [TarefaPessoal, string, NomeDoIcone][] = [
   ["visao", "Visão geral", "painel"],
   ["producao", "Produção", "calendario"],
   ["recebimentos", "Recebimentos", "dinheiro"],
+  // O dinheiro por dia (fase 3, 12/12/2026): separado da agenda da Escala.
+  ["calendario", "Calendário", "calendario"],
   ["despesas", "Despesas", "assinatura"],
   ["envios", "Envios ao grupo", "enviar"],
   ["analises", "Análises", "grafico"],
@@ -45,7 +50,8 @@ export type ParteDaEscala = "producao" | "relatorios" | "grafico" | "despesas";
 
 /** Os destinos antigos (avisos, notificações) continuam chegando ao lugar certo. */
 function tarefaDe(pedido: string | null | undefined): TarefaPessoal {
-  if (pedido === "recebimentos" || pedido === "envios" || pedido === "despesas" || pedido === "producao" || pedido === "analises") return pedido;
+  if (pedido === "recebimentos" || pedido === "envios" || pedido === "despesas" || pedido === "producao" || pedido === "analises"
+    || pedido === "calendario") return pedido;
   // A notificação de produção ("minhaproducao") abre a própria produção.
   if (pedido === "minhaproducao" || pedido === "producao-enviada") return "producao";
   // "resumo" e "meufinanceiro" (avisos antigos) abrem a Visão geral.
@@ -71,6 +77,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
   const [mes, setMes] = useState(mesAtual());
   const [novo, setNovo] = useState(false);
   const [exportar, setExportar] = useState(false);
+  const [vencimentos, setVencimentos] = useState(false);
   const [filtro, setFiltro] = useState<{ chave: number; producao?: FiltroInicial; recebimentos?: FiltroInicial; passo?: PassoDoEnvio }>({ chave: 0 });
   // O filtro de hospital do cabeçalho recorta a Visão geral inteira.
   const [hospital, setHospital] = useState("");
@@ -94,6 +101,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
     if (d.tarefa === "producao") irPara("producao", { producao: { situacao: d.situacao ?? "", hospital: d.hospital ?? hospital } });
     else if (d.tarefa === "recebimentos") irPara("recebimentos", { recebimentos: { vista: d.vista ?? "aberto" } });
     else if (d.tarefa === "despesas") irPara("despesas");
+    else if (d.tarefa === "vencimentos") setVencimentos(true);
     else irPara("envios", { passo: d.passo });
   };
 
@@ -117,6 +125,14 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
             </label>
           )}
           <span className="finTopoDiscretas">
+            {/* Entrada fixa para as regras e os vencimentos: o aviso e as
+                pendências somem quando tudo tem data, e as regras continuam
+                precisando de ajuste (revisão do PR #241). */}
+            {(tarefa === "visao" || tarefa === "recebimentos") && (
+              <button type="button" className="finDiscreto" onClick={() => setVencimentos(true)}>
+                <Icone nome="calendario" tamanho={15} /> Vencimentos
+              </button>
+            )}
             <button type="button" className="finDiscreto" onClick={() => setExportar(true)}>
               <Icone nome="imprimir" tamanho={15} /> Exportar relatório
             </button>
@@ -169,6 +185,10 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
               // a mesma que decide se o seletor de mês aparece.
               filtroInicial={{ ...filtro.recebimentos, vista: vistaReceb }} onVista={setVistaReceb} />
           )}
+          {itens && tarefa === "calendario" && (
+            // Remonta a cada mês: a semana aberta volta para a de hoje (ou a primeira).
+            <CalendarioFinanceiro key={mes} itens={itens} despesas={despesas} mes={mes} hoje={hoje} onIr={ir} />
+          )}
           {itens && tarefa === "envios" && (
             <EnviosAoGrupo key={`e${filtro.chave}`} itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}
               onMudou={recarregar} passoInicial={filtro.passo} />
@@ -178,6 +198,12 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
       </div>
       <NovoLancamento aberto={novo} onFechar={() => { setNovo(false); recarregar(); }} perfilId={perfilId} institutionId={institutionId}
         mes={mes} locais={locais} onLancou={recarregar} onDespesa={() => irPara("despesas")} />
+      {vencimentos && (
+        // Fica montada enquanto os números recarregam depois de gravar: o
+        // recado do que foi gravado continua à vista.
+        <DefinirVencimentos itens={itens} hoje={hoje} perfilId={perfilId} institutionId={institutionId}
+          nomeDoLocal={nomeDoLocal} onFechar={() => setVencimentos(false)} onMudou={recarregar} />
+      )}
       <ExportarRelatorio aberto={exportar} onFechar={() => setExportar(false)} itens={itens} mes={mes} hoje={hoje}
         folhasDaProducao={exportar ? conteudo("relatorios", mes, setMes) : null} />
     </div>

@@ -10,13 +10,14 @@ import {
   itemDeLancamento, itemDePlantao, itemDeProducao,
   type ItemPessoal, type LancamentoCru, type PlantaoCru, type ProducaoCru,
 } from "@/lib/meu-financeiro-itens";
+import { COLUNAS_DA_REGRA, type RegraDePagamento, type VencimentoParaGravar } from "@/lib/regras-de-pagamento";
 
 // Os dados do Meu financeiro: só os da própria pessoa. O banco já devolve só
 // o dela (RLS); o `.eq("perfil_id")` deixa isso escrito aqui também.
 
-const COLUNAS_DO_PLANTAO = "id,data,valor,horas,situacao,local_id,local_texto,privado,faturado_em,hora_inicio,hora_fim,valor_informado,pago_em";
-const COLUNAS_DA_PRODUCAO = "id,data,paciente,convenio,pagador,procedimento,valor,situacao,local_id,honorario_situacao,valor_recebido,faturado_em,recebido_em,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
-const COLUNAS_DO_LANCAMENTO = "id,data,tipo,descricao,convenio,valor,vencimento,situacao,recebido_em,local_id,local_texto,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
+const COLUNAS_DO_PLANTAO = "id,data,valor,horas,situacao,local_id,local_texto,privado,faturado_em,hora_inicio,hora_fim,valor_informado,pago_em,vencimento,vencimento_origem";
+const COLUNAS_DA_PRODUCAO = "id,data,paciente,convenio,pagador,procedimento,valor,situacao,local_id,honorario_situacao,valor_recebido,faturado_em,recebido_em,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em,vencimento,vencimento_origem";
+const COLUNAS_DO_LANCAMENTO = "id,data,tipo,descricao,convenio,valor,vencimento,vencimento_origem,situacao,recebido_em,local_id,local_texto,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
 
 type Resposta<T> = { data: T[] | null; error: { message: string; code?: string } | null };
 
@@ -203,4 +204,63 @@ export async function baixarFolhaDaNota({ perfilId, institutionId, hospital, mes
   });
   baixarXLSX(nomeDaFolhaDaNota(hospital, mes), linhas, "Nota fiscal");
   return "";
+}
+
+// ── Vencimentos e regras de pagamento (202612120001) ──────────────────────
+
+/** As regras de pagamento da pessoa. Só o dono lê (RLS). */
+export function useRegrasDePagamento(perfilId: string) {
+  const [estado, setEstado] = useState<{ regras: RegraDePagamento[]; erro: string; versao: number } | null>(null);
+  const [versao, setVersao] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    void createClient().from("regras_de_pagamento").select(COLUNAS_DA_REGRA).eq("perfil_id", perfilId)
+      .order("created_at").then(({ data, error }) => {
+        if (!vivo) return;
+        setEstado({
+          regras: ((data ?? []) as RegraDePagamento[]).map((r) => ({ ...r, dias: Number(r.dias) || 0, prioridade: Number(r.prioridade) || 0 })),
+          erro: error ? "Não foi possível carregar as suas regras de pagamento." : "",
+          versao,
+        });
+      });
+    return () => { vivo = false; };
+  }, [perfilId, versao]);
+  const recarregar = useCallback(() => setVersao((v) => v + 1), []);
+  return { regras: estado?.regras ?? null, erro: estado?.erro ?? "", recarregar };
+}
+
+export type RegraNova = Omit<RegraDePagamento, "id" | "ativo" | "created_at"> & { id?: string };
+
+export async function salvarRegra(regra: RegraNova, perfilId: string, institutionId: string) {
+  const sb = createClient();
+  const campos = {
+    local_id: regra.local_id, local_texto: regra.local_texto?.trim() || null,
+    pagador: regra.pagador?.trim() || null, convenio: regra.convenio?.trim() || null, tipo: regra.tipo,
+    modo: regra.modo, dias: regra.dias, dia_do_mes: regra.modo === "dia_fixo" ? regra.dia_do_mes : null,
+    meses_depois: regra.meses_depois, contratual: regra.contratual, prioridade: regra.prioridade,
+    observacoes: regra.observacoes?.trim() || null,
+  };
+  const { error } = regra.id
+    ? await sb.from("regras_de_pagamento").update(campos).eq("id", regra.id)
+    : await sb.from("regras_de_pagamento").insert({ ...campos, perfil_id: perfilId, institution_id: institutionId });
+  return error ? "Não foi possível salvar a regra agora. Confira a conexão e tente de novo." : "";
+}
+
+export async function apagarRegra(id: string) {
+  const { error } = await createClient().from("regras_de_pagamento").delete().eq("id", id);
+  return error ? "Não foi possível remover a regra agora." : "";
+}
+
+/**
+ * Grava os vencimentos conferidos na tela, em um lote só (tudo ou nada). O
+ * banco nunca troca uma data manual ou contratual por uma de regra.
+ */
+export async function definirVencimentos(lista: VencimentoParaGravar[]) {
+  if (!lista.length) return { alterados: 0, preservados: 0, ignorados: 0, erro: "" };
+  const { data, error } = await createClient().rpc("definir_vencimentos", { p_itens: lista });
+  const r = (data ?? {}) as { alterados?: number; preservados?: number; ignorados?: number };
+  return {
+    alterados: Number(r.alterados) || 0, preservados: Number(r.preservados) || 0, ignorados: Number(r.ignorados) || 0,
+    erro: error ? "Não foi possível gravar os vencimentos agora. Nada foi alterado; tente de novo." : "",
+  };
 }

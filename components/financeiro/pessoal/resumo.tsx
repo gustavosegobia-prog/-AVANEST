@@ -6,6 +6,7 @@ import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { useFocoPreso, useTravaDeRolagem } from "@/components/admin-ui";
 import {
+  semVencimento,
   contagemDaParte, painelDoMes, pendenciasPessoais, resumoDoMes, resumoSemVencimento, saldoDe, somar, variacaoEscrita,
   type DespesaSimples, type ItemPessoal, type ValorComItens,
 } from "@/lib/meu-financeiro-itens";
@@ -16,7 +17,9 @@ export type DestinoDoResumo =
   | { tarefa: "producao"; situacao?: "sem_valor"; hospital?: string }
   | { tarefa: "recebimentos"; vista?: "aberto" | "atraso" | "recebidos" }
   | { tarefa: "envios"; passo?: "devolvido" }
-  | { tarefa: "despesas" };
+  | { tarefa: "despesas" }
+  /** A ferramenta "Definir vencimentos" (fase 3, 12/12/2026). */
+  | { tarefa: "vencimentos" };
 
 const MES_CURTO = (mes: string) => nomeDoMes(mes).split(" de ")[0].replace(/^./, (c) => c.toUpperCase());
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -152,6 +155,7 @@ export function NumerosDoMes({ itens, despesas = [], mes, hoje, onIr }: {
             </span>
             <button type="button" className="finLink" onClick={() => abrir("Sem vencimento", "Valores a receber sem data de vencimento informada.",
               { valor: sv.valor, itens: sv.itens, parte: saldoDe }, ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "aberto" }])}>Ver os {sv.n}</button>
+            <button type="button" className="primaryClinical compact" onClick={() => onIr({ tarefa: "vencimentos" })}>Definir vencimentos</button>
           </p>
         )}
       </section>
@@ -181,6 +185,11 @@ export function PendenciasDoMes({ itens, mes, hoje, onIr }: {
   if (p.atrasados.length) linhas.push({ n: p.atrasados.length, tom: "perigo",
     texto: `${p.atrasados.length === 1 ? "valor em atraso" : "valores em atraso"}, ${mascara(dinheiro(atraso))}`,
     acao: "Acompanhar cobrança", destino: { tarefa: "recebimentos", vista: "atraso" } });
+  // Sem vencimento não é atraso, mas deixa o controle de atrasos cego (fase 3).
+  const semData = itens.filter(semVencimento);
+  if (semData.length) linhas.push({ n: semData.length, tom: "atencao",
+    texto: `${semData.length === 1 ? "valor a receber sem vencimento" : "valores a receber sem vencimento"}, ${mascara(dinheiro(somar(semData, saldoDe)))}`,
+    acao: "Definir vencimentos", destino: { tarefa: "vencimentos" } });
   if (p.semValor.length) linhas.push({ n: p.semValor.length, tom: "atencao",
     texto: `${p.semValor.length === 1 ? "lançamento sem valor" : "lançamentos sem valor"} em ${nomeDoMes(mes).split(" de ")[0]}`,
     acao: "Revisar valores", destino: { tarefa: "producao", situacao: "sem_valor" } });
