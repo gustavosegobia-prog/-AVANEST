@@ -303,7 +303,7 @@ export default async function DashboardPage({
       : Promise.resolve({ data: [], error: null }),
     needsFinanceData ? supabase.from("financeiro_atendimentos").select("*").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
     needsFinanceData ? supabase.from("financeiro_pagamentos").select("*").order("paid_at", { ascending: false }) : Promise.resolve({ data: [] }),
-    needsProfiles ? supabase.from("perfis").select("id,institution_id,nome,email,role,status,crm,rqe,permissoes,sem_acesso,na_escala,escalista,cor_escala,created_at,updated_at,atuacao_medica,pausada_motivo").order("nome") : Promise.resolve({ data: [] }),
+    needsProfiles ? supabase.from("perfis").select("id,institution_id,nome,role,status,crm,rqe,permissoes,sem_acesso,na_escala,escalista,cor_escala,created_at,updated_at,atuacao_medica,pausada_motivo").order("nome") : Promise.resolve({ data: [] }),
     needsAdminData ? supabase.from("auditoria").select("id,actor_id,entidade,entidade_id,acao,detalhes,created_at").order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
     needsFinanceData ? supabase.from("financeiro_periodos").select("*").order("periodo", { ascending: false }) : Promise.resolve({ data: [] }),
     // A recepção também precisa: é a lista de convênios do cadastro do
@@ -590,7 +590,9 @@ export default async function DashboardPage({
       agendamentos={agendamentos ?? []}
       financeiro={financeiro ?? []}
       pagamentos={pagamentos ?? []}
-      perfis={perfis ?? []}
+      // O e-mail dos colegas não vem (cada um vê só o próprio, 202612120006):
+      // o da própria pessoa é o do login.
+      perfis={(perfis ?? []).map((p) => ({ ...p, email: p.id === user.id ? user.email ?? null : null }))}
       trocasEsperando={trocasEsperando ?? 0}
       testeAte={testeAte}
       abaDaEscala={abaDaEscala}

@@ -121,6 +121,13 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - Cada frase tem "Como foi calculado" (a base da conta) e "Ver os dados" (os itens que a originaram).
 - Conta determinística, só com os dados da pessoa e sem serviço externo. Sem porcentagem sobre base zero; amostra pequena não vira tendência (mínimos de 3 a 5 itens por comparação); período equivalente (dias 1 a N de cada mês). O que já é pendência não se repete aqui.
 
+### Financeiro, fase 3 — metas e simulador de plantões (12/12/2026)
+
+- **Nova aba "Metas"** no Meu financeiro, opcional. Metas de produção bruta, produção líquida (menos despesas), horas de plantão, valor médio por hora e limite de despesas, por mês ou por ano (tabela `metas_pessoais`, migration `202612120005`, aplicada com autorização; só o dono vê).
+- Cada meta mostra o realizado, o quanto falta, a porcentagem, os dias restantes, o que já está agendado (tracejado na barra), a projeção "se nada mudar" e quantos plantões a mais seriam precisos, pela média real dos últimos 90 dias. Quando os agendados bastam, diz isso.
+- **Simulador de plantões:** meta, o já garantido, valor por hora (com a média de cada hospital nos últimos 6 meses) ou valor fechado, duração, despesa por plantão e quantos plantões ainda cabem. Responde quantos plantões a mais e se cabem. É só uma conta: nada é criado na escala.
+- Meta anual busca o ano inteiro (1º de janeiro a 31 de dezembro) só dentro da aba Metas, somado ao que a tela já tem; os outros números da tela continuam com a janela de sempre (achado da revisão automática do PR #245).
+
 ### Revisão de segurança — fase 1 do prompt mestre (12/12/2026)
 
 Feita só com leitura do banco de produção (nada alterado). O que foi conferido e o resultado:
@@ -140,7 +147,10 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 1. **Auditoria com autor forjado:** a regra de gravação aceitava um registro com `actor_id` de outra pessoa, desde que o `user_id` fosse de quem gravava. Correção: quem grava é sempre quem fez. Nada do que o app grava hoje é afetado (0 de 5.371 registros dos últimos 30 dias fogem da regra).
 2. **`ficha_encerrada` sem a organização:** dizia, para qualquer pessoa logada, se uma ficha de outra organização estava encerrada (pelo código da ficha, que não dá para adivinhar). Correção: só responde sobre a própria organização.
 
-**Decisão do dono, sem correção feita:** qualquer membro da organização consegue ler o **e-mail e o celular** dos colegas pela tabela de perfis. Não é vazamento entre organizações, mas vai contra a minimização da LGPD. Opções: deixar como está (diretório da equipe), mostrar o contato só para administradores, ou só para quem monta a escala.
+**E-mail e celular dos colegas — decidido pelo dono em 12/12/2026: cada pessoa vê só os próprios.** Antes, qualquer membro da organização lia o e-mail e o celular dos colegas pela tabela de perfis (sem vazamento entre organizações, mas contra a minimização). Agora:
+- **Código (pronto):** a lista da equipe não traz mais o e-mail dos colegas (só o da própria pessoa, que vem do login); o reenvio de convite tira o e-mail da conta pelo servidor; o cancelamento da assinatura usa o e-mail do login. Na tela da equipe, quem tem conta aparece sem o e-mail, com a nota "Só a própria pessoa vê". `lib/perfis-contato.test.ts` impede que o código volte a pedir essas colunas pela sessão.
+- **Banco (migration `202612120006_contato_so_do_proprio`, aguardando autorização para aplicar):** tira o SELECT de `email` e `celular` da sessão (privilégio de coluna); o resto de perfis continua igual. O servidor e as funções do sistema seguem lendo (avisos por e-mail, relatório diário, WhatsApp). As duas funções do financeiro do grupo que liam o perfil inteiro (`excluir_lancamento_financeiro`, `estornar_pagamento_financeiro`) passam a ler só as quatro colunas que usam. Coluna nova em perfis precisa de `grant select` na mesma migração. Testado em `supabase/testes/contato-banco.mjs` (10 verificações).
+- A ordem importa: primeiro publicar o código, depois aplicar a migration (o código novo funciona com e sem ela).
 
 ### Em aberto
 
@@ -158,7 +168,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 |---|---|
 | 1. Auditoria e confiabilidade (competência e caixa, composição, vencimentos, cenários) | **Publicada** (PR #240) |
 | 2. Design e experiência (componentes financeiros, gráficos, filtros) | Em parte: gráficos com tabela, gaveta, cores validadas e pagador clicável já publicados |
-| 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Em andamento:** vencimentos, regras de pagamento e calendário publicados (PR #241); recebimento parcial, em lote e com desconto pronto (banco aplicado; tela aguardando autorização). Faltam central de pendências completa, insights e metas |
+| 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Pronta:** vencimentos, regras de pagamento e calendário (PR #241), recebimento parcial (#242), central de pendências (#243), insights (#244) e metas com simulador |
 | 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Bloqueada:** precisa de migrations com autorização |
 | 5. Inteligência e validação (insights, conciliação, performance) | A fazer |
 
@@ -205,6 +215,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
   4. R$ 30.825 por hospital;
   5. repasse que vira uma só receita.
 - Central de pendências: `lib/pendencias-financeiras.test.ts`.
+- Metas: `lib/metas-financeiras.test.ts` e `supabase/testes/metas-banco.mjs`.
 - Insights: `lib/insights-financeiros.test.ts` (período equivalente, base zero, amostra mínima, fechamento, pagador lento, valor por hora, sem serviço externo).
 - Segurança: `supabase/testes/seguranca-banco.mjs` (mostra a brecha da auditoria antes da correção e que ela fecha depois; `ficha_encerrada` só da própria organização).
 - Recebimentos: `lib/recebimentos-pessoais.test.ts` (parcela, caixa pelo líquido e competência pelo bruto, parcelas em meses diferentes, desconto, distribuição, resumo e pedido) e `supabase/testes/recebimentos-banco.mjs` (permissões, inteiro, parcelas, lote com retenção, desconto, glosa, recusas, estorno, auditoria).
@@ -213,6 +224,6 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Decisão do dono:** quem pode ver e-mail e celular dos colegas.
-2. **Financeiro, fase 3 (resto):** metas e simulador de plantões (precisa de tabela nova).
+1. **E-mail e celular só para a própria pessoa:** publicar o código e, depois, aplicar a migration `202612120006` (com autorização).
+2. **Financeiro, fase 4 (grupo):** menu em 10 áreas, conferência, faturamento, central de glosas, repasses com regra por período e resultado do grupo.
 3. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.

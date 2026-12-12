@@ -190,7 +190,7 @@ export function EquipeEAcessos({
                     <span className="admPessoa">
                       <span className="avatar" aria-hidden="true">{p.nome.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase()}</span>
                       <span><strong>{p.nome}</strong>
-                        <small>{p.sem_acesso ? "sem e-mail" : p.email || "sem e-mail"}{p.crm ? ` · ${formatarCRM(p.crm)}` : ""}</small></span>
+                        <small>{[p.sem_acesso ? "sem conta de acesso" : p.email, p.crm ? formatarCRM(p.crm) : ""].filter(Boolean).join(" · ")}</small></span>
                     </span>
                   </td>
                   <td data-rotulo="Profissão">
@@ -267,7 +267,7 @@ function ConvitesPendentes({
     });
     const r = await resposta.json().catch(() => ({}));
     setOcupado("");
-    setRetorno(resposta.ok ? { tipo: "ok", texto: `Convite reenviado para ${p.email}.` } : { tipo: "erro", texto: r.error ?? "Não foi possível reenviar." });
+    setRetorno(resposta.ok ? { tipo: "ok", texto: `Convite reenviado para ${p.nome}.` } : { tipo: "erro", texto: r.error ?? "Não foi possível reenviar." });
   }
 
   async function renovar(c: ConviteCompleto) {
@@ -322,7 +322,7 @@ function ConvitesPendentes({
           {pessoasPendentes.map((p) => {
             const l = logins?.get(p.id);
             return <li key={p.id}>
-              <span><strong>{p.nome}</strong><small>{p.email} · {rotuloDaFuncao(p.role)}{l?.convidado_em ? ` · enviado em ${dataBr(l.convidado_em)}` : ""}</small></span>
+              <span><strong>{p.nome}</strong><small>{rotuloDaFuncao(p.role)}{l?.convidado_em ? ` · enviado em ${dataBr(l.convidado_em)}` : ""}</small></span>
               <span className="admAcesso convite_pendente">Pendente</span>
               {podeAdministrar && <span className="admAcoesConvite">
                 <button type="button" className="outlineClinical" disabled={Boolean(ocupado)} onClick={() => void reenviar(p)}>{ocupado === p.id ? "Enviando…" : "Reenviar e-mail"}</button>

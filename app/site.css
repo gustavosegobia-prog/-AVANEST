@@ -4920,6 +4920,7 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
 /* O seletor único de ambiente, acima do título. */
 /* O detalhe do item: painel lateral, tela inteira no celular. */
 /* Definir vencimentos (fase 3): regras de pagamento, sugestões e revisão antes de gravar. */
+/* Metas e simulador (fase 3): barra com o feito e o agendado; o simulador só calcula. */
 /* Insights (fase 3): até três frases, cada uma com a conta e os dados. */
 /* Central de pendências (fase 3): prioridade, valor, idade e as duas ações. */
 /* Registrar pagamento (fase 3): parcial, em lote, com retenção, taxa, desconto ou glosa. */
