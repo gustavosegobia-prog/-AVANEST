@@ -155,7 +155,8 @@ test("como a tela escreve a regra", () => {
 test("a tela: o aviso e as pendências levam a 'Definir vencimentos'; o detalhe deixa mudar a data à mão", () => {
   const resumo = ler("components/financeiro/pessoal/resumo.tsx");
   assert.match(resumo, /onIr\(\{ tarefa: "vencimentos" \}\)/);
-  assert.match(resumo, /acao: "Definir vencimentos", destino: \{ tarefa: "vencimentos" \}/);
+  // A central de pendências (fase 3) leva a 'Definir vencimentos'.
+  assert.match(ler("lib/pendencias-financeiras.ts"), /acao: "Definir vencimentos", destino: \{ tarefa: "vencimentos" \}/);
   assert.match(ler("components/financeiro-pessoal.tsx"), /<DefinirVencimentos /);
   assert.match(ler("components/financeiro-pessoal.tsx"), /setVencimentos\(true\)\}>\s*<Icone nome="calendario" tamanho=\{15\} \/> Vencimentos/,
     "entrada fixa, mesmo quando tudo já tem vencimento");

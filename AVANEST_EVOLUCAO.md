@@ -106,6 +106,12 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **O "Recebi" de sempre** passou a usar a mesma função (um pagamento por item), então tudo fica no histórico e na auditoria.
 - Item enviado ao grupo continua fora: quem dá baixa nele é o grupo.
 - A lista não some mais enquanto recarrega depois de gravar: o recado do que foi feito continua à vista.
+
+### Financeiro, fase 3 — central de pendências (12/12/2026)
+
+- A seção **Pendências** da Visão geral virou uma central com até 13 tipos: devolvidos pelo grupo, valores em atraso, pagamentos parciais, sem vencimento, plantões sem valor, procedimentos sem honorário, lançamentos sem hospital, nota fiscal pendente, produção aguardando envio, envios aguardando conferência, glosas recentes, possíveis duplicidades e despesas recorrentes que vencem em 7 dias.
+- Cada uma mostra a quantidade, o valor envolvido (ou "valor a informar"), a prioridade, há quanto tempo espera o item mais antigo, um **Ver** com os itens e o botão para resolver. A ordem é por urgência e, no empate, por dinheiro.
+- Para não virar alarme falso: "sem nota" só aparece no hospital onde a pessoa já emite nota; envio e conferência só para quem tem grupo; a duplicidade é dita como possível e nunca apagada sozinha.
 - **Detalhe do item** permite mudar ou tirar a data à mão; a linha da lista mostra "vence 04/11 (regra)".
 - Com vencimento gravado, plantão e anestesia passam a contar como **em atraso** quando a data passa. A estimativa pelo histórico continua só estimativa.
 
@@ -172,6 +178,7 @@ Regras que valem para todas as fases, conforme os dois prompts:
   3. 54 valores sem vencimento, somando R$ 64.875;
   4. R$ 30.825 por hospital;
   5. repasse que vira uma só receita.
+- Central de pendências: `lib/pendencias-financeiras.test.ts`.
 - Recebimentos: `lib/recebimentos-pessoais.test.ts` (parcela, caixa pelo líquido e competência pelo bruto, parcelas em meses diferentes, desconto, distribuição, resumo e pedido) e `supabase/testes/recebimentos-banco.mjs` (permissões, inteiro, parcelas, lote com retenção, desconto, glosa, recusas, estorno, auditoria).
 - Calendário financeiro: `lib/calendario-financeiro.test.ts` (dia de cada evento, estimativas só quando pedidas, recorrentes, atrasos anteriores, grade do mês, sem nome de paciente).
 - Vencimentos e regras: `lib/regras-de-pagamento.test.ts` (datas, prioridade, preservação das datas manuais, os 54 valores sem vencimento) e `supabase/testes/vencimentos-banco.mjs` (RLS, gravação em lote, auditoria).
@@ -179,6 +186,6 @@ Regras que valem para todas as fases, conforme os dois prompts:
 ## 6. Próximas etapas
 
 1. **Autorização do dono** para publicar o recebimento parcial, em lote e com desconto (o banco já está aplicado).
-2. **Financeiro, fase 3 (resto):** central de pendências completa e insights (sem banco); metas e simulador de plantões (precisa de tabela nova).
+2. **Financeiro, fase 3 (resto):** insights financeiros (sem banco); metas e simulador de plantões (precisa de tabela nova).
 3. **Prompt mestre, fase 1:** revisão de RLS e permissões por perfil com testes no PGlite (`npm run test:banco`), sem tocar em produção.
 4. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
