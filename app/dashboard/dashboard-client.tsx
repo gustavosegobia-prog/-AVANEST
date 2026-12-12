@@ -75,6 +75,7 @@ import { FilaDeConferencia, ProducaoPorMedicoEHospital, RepassesDoMes, type Linh
 import { GavetaDoGrupoAberta, GraficosDoGrupo, KpisDoGrupo, ProximosVencimentosDoGrupo, useRepassesDoMes, type GavetaDoGrupo, type Kpi } from "@/components/financeiro/grupo/graficos";
 import { DestaqueDaConferencia } from "@/components/financeiro/grupo/conferencia";
 import { FluxoDoFaturamento } from "@/components/financeiro/grupo/fluxo";
+import { CentralDeGlosas } from "@/components/financeiro/grupo/glosas";
 import type { ConsultaDoFluxo } from "@/lib/fluxo-do-faturamento";
 import { resumoDaConferencia } from "@/lib/conferencia-do-grupo";
 import { carteiraPorFaixa, entradasDoGrupo, semPacienteNasReceitas, type LinhaDeRepasse } from "@/lib/graficos-do-grupo";
@@ -256,6 +257,8 @@ type Avaliacao = { id: string; patient_id: string; created_by?: string | null; s
 type Agendamento = { id:string; patient_id:string; avaliacao_id:string|null; data:string; horario:string|null; status:string; hospital:string|null; procedimento:string|null; convenio:string|null; observacoes:string|null; created_at:string; updated_at:string };
 type Financeiro = { id:string; institution_id:string; patient_id:string; avaliacao_id:string|null; medico_id:string|null; convenio:string; hospital:string|null; valor:number; recebido:number; status:string; nota_fiscal:string|null; nota_emitida_at?:string|null; nota_vencimento_at?:string|null; nota_reprogramada_at?:string|null; lote:string|null; data_recebimento:string|null; repasse_valor:number; repasse_status:string; glosa_valor?:number;
   glosa_recurso_status?:string; glosa_recurso_prazo?:string|null; glosa_recurso_motivo?:string|null;
+  /** A central de glosas (202612120008). */
+  glosa_motivo?:string|null; glosa_identificada_em?:string|null; glosa_recurso_enviado_em?:string|null; glosa_recuperado?:number|string|null;
   periodo?:string|null; fechado_at?:string|null; observacoes:string|null; created_at:string };
 type Pagamento = { id:string; atendimento_id:string; valor:number; metodo:string; referencia:string|null; paid_at:string };
 type PerfilGerenciado = { id:string; institution_id:string; nome:string; email:string|null; role:string; status:string; crm:string|null; rqe:string|null; permissoes:string[]|null; sem_acesso?:boolean; na_escala?:boolean; escalista?:boolean; cor_escala?:number|null; created_at:string; updated_at:string;
@@ -2031,7 +2034,9 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
     // O acompanhamento do recurso de glosa passa com o mês fechado — a
     // resposta do convênio chega meses depois, e não muda número nenhum. É a
     // mesma lista que o gatilho trava_financeiro_atendimentos deixa passar.
-    const soRecurso=Object.keys(changes).every(k=>k.startsWith("glosa_recurso_"));
+    // E, desde a central de glosas (202612120008), o motivo, a data em que a
+    // glosa apareceu e o valor recuperado.
+    const soRecurso=Object.keys(changes).every(k=>k.startsWith("glosa_recurso_")||["glosa_motivo","glosa_identificada_em","glosa_recuperado"].includes(k));
     if(item?.fechado_at&&!soRecurso){setMessage("Este período está fechado e não pode mais ser alterado.");return}
     setBusy(id); setMessage(""); const {error}=await createClient().from("financeiro_atendimentos").update({...changes,updated_at:new Date().toISOString()}).eq("id",id);
     setBusy(""); if(error)setMessage(`Não foi possível atualizar: ${error.message}`);else onRefresh();
@@ -2515,58 +2520,12 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       }); })()}
     </PainelRecolhivel>
       </>}
-      {tarefa==="glosas"&&<>
-    {/* GLOSA ATÉ AQUI ERA SÓ STATUS E VALOR — nada sobre o que acontece
-        depois. Um recurso tem prazo (perde o direito depois de um certo
-        número de dias), motivo (o que se está alegando) e desfecho: aceito,
-        negado, ou ainda em análise. Os "sem_recurso"/"em_recurso" aparecem
-        primeiro — são os que ainda pedem alguma ação; aceito/negado ficam
-        depois, como histórico do que já foi decidido. */}
-    <PainelRecolhivel chave="fin-glosas" titulo="Glosas em recurso" abrePadrao>
-      {glosasPrazoVencendo.length>0&&
-        <p className="financeNota alerta"><Icone nome="alerta" tamanho={15}/> {plural(glosasPrazoVencendo.length,"recurso com prazo vencido ou vencendo","recursos com prazo vencido ou vencendo")} nos próximos 7 dias.</p>}
-      {(() => {
-        const todasGlosas=financeiro.filter(i=>i.status==="glosa").sort((a,b)=>{
-          const resolvidoA=["aceito","negado"].includes(a.glosa_recurso_status||"sem_recurso")?1:0;
-          const resolvidoB=["aceito","negado"].includes(b.glosa_recurso_status||"sem_recurso")?1:0;
-          return resolvidoA-resolvidoB||Number(b.glosa_valor||0)-Number(a.glosa_valor||0);
-        });
-        if(todasGlosas.length===0) return <div className="emptyClinical compactEmpty">Nenhuma glosa registrada. Elas aparecem aqui quando um lançamento é marcado como &quot;Glosa&quot; em Lançamentos.</div>;
-        return todasGlosas.map(item=>{
-          const patient=patientMap.get(item.patient_id);
-          const valorGlosado=Number(item.glosa_valor)||Math.max(0,Number(item.valor)-Number(item.recebido));
-          const prazoVencido=Boolean(item.glosa_recurso_prazo&&item.glosa_recurso_prazo<=prazoRecursoLimite
-            &&!["aceito","negado"].includes(item.glosa_recurso_status||"sem_recurso"));
-          return <div className="financeItemRow" key={item.id}>
-            <div>
-              <strong>{patient?.nome||"Paciente"}</strong>
-              <small>{item.convenio}{item.hospital?` · ${item.hospital}`:""} · Glosado: {mascara(money(valorGlosado))}</small>
-            </div>
-            <div className="glosaRecursoFields">
-              <label className="inlineMoney"><span>Recurso</span>
-                <select value={item.glosa_recurso_status||"sem_recurso"} onChange={e=>updateItem(item.id,{glosa_recurso_status:e.target.value})}>
-                  <option value="sem_recurso">Sem recurso ainda</option>
-                  <option value="em_recurso">Em recurso</option>
-                  <option value="aceito">Aceito pelo convênio</option>
-                  <option value="negado">Negado</option>
-                </select>
-              </label>
-              <label className="inlineMoney"><span>Prazo do recurso</span>
-                <input type="date" className={prazoVencido?"financeSmallInput alerta":"financeSmallInput"}
-                  defaultValue={item.glosa_recurso_prazo||""}
-                  onBlur={e=>updateItem(item.id,{glosa_recurso_prazo:e.target.value||null})}/>
-              </label>
-              <label className="inlineMoney"><span>Motivo do recurso</span>
-                <input className="financeSmallInput" defaultValue={item.glosa_recurso_motivo||""}
-                  placeholder="O que está sendo alegado"
-                  onBlur={e=>updateItem(item.id,{glosa_recurso_motivo:e.target.value||null})}/>
-              </label>
-            </div>
-          </div>;
-        });
-      })()}
-    </PainelRecolhivel>
-      </>}
+      {/* A CENTRAL DE GLOSAS (fase 4, seção 17, 12/12/2026): substitui a lista
+          "Glosas em recurso". Grava pelo mesmo updateItem, que deixa passar o
+          acompanhamento da glosa com o mês fechado (como o gatilho do banco). */}
+      {tarefa==="glosas"&&<CentralDeGlosas itens={financeiro} mes={period} hoje={hojeIso} nomeDoMedico={nomeDoMedico}
+        nomeDoPaciente={id=>(id&&patientMap.get(id)?.nome)||"Paciente"} valor={valorVisivel}
+        podeVerHistorico={["admin","owner"].includes(perfil.role)} onSalvar={(id,mudanca)=>void updateItem(id,mudanca)}/>}
       {tarefa==="notas"&&<>
     <PainelRecolhivel chave="fin-notas" className="noteAlerts" titulo="Notas fiscais para acompanhamento" abrePadrao={noteAlerts.length>0}>{noteAlerts.length?noteAlerts.map(item=>{const patient=patientMap.get(item.patient_id);const due=item.nota_vencimento_at||somarDias(item.nota_emitida_at,15);return <div className="noteAlertRow" key={item.id}><span><strong>NF {item.nota_fiscal}</strong><small>{item.convenio} · {patient?.nome||"Paciente"} · verificar pagamento desde {brDate(due)}</small></span><button className="paymentButton" disabled={busy===item.id} onClick={()=>{setTarefa("recebimentos");setMessage("Informe o valor recebido abaixo para confirmar a baixa da nota.");/* o alvo da rolagem vive na seção de Recebimentos: sem trocar de seção antes, getElementById não acha nada e o botão não faz coisa alguma */ requestAnimationFrame(()=>document.getElementById(`recebimento-${item.id}`)?.scrollIntoView({behavior:"smooth",block:"center"}))}}>Dar baixa</button><button className="outlineClinical" disabled={busy===item.id} onClick={()=>reprogramNote(item)}>+15 dias</button></div>}):<div className="emptyClinical compactEmpty">Nenhuma nota vencida para acompanhamento.</div>}</PainelRecolhivel>
       </>}

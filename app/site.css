@@ -404,7 +404,10 @@ a,button,input,select,textarea,label,summary,[role=button]{touch-action:manipula
    o aviso real do rodapé logo abaixo dele. */
 /* Três campos, não os seis de .financeItemFields (desenhado para a linha de
    Lançamentos) — reaproveitar aquele gabarito deixaria três campos largos
-   demais espremidos numa grade pensada para outra coisa. */.financeFootnote{color:var(--cor-tinta-fraca);font-size:12px}
+   demais espremidos numa grade pensada para outra coisa. */
+.glosaRecursoFields{display:grid;gap:10px;align-items:end;grid-template-columns:1.3fr 1fr 1.7fr}
+@media(max-width:900px){.glosaRecursoFields{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.glosaRecursoFields{grid-template-columns:1fr}}.financeFootnote{color:var(--cor-tinta-fraca);font-size:12px}
 
 /* Documentos clínicos e impressão */.paperPatientGrid{display:grid;grid-template-columns:1.8fr repeat(6,1fr);border:1px solid #222}.paperPatientGrid span{min-height:50px;padding:6px;border-right:1px solid #aaa}.paperPatientGrid span:last-child{border-right:0}.paperPatientGrid b{display:block}.paperColumns{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:8px 12px}.paperColumns p{margin:0}/* A assinatura desce até o rodapé da folha em vez de ficar colada no último
    parágrafo. margin-top:auto só empurra dentro de um container flex — por
@@ -4966,3 +4969,7 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
 /* Fluxo do faturamento do grupo (fase 4): uma trilha vertical. Os marcos (o
    que já aconteceu) são linhas com um ponto; as esperas (onde está parado)
    são cartões — âmbar quando há algo parado, apagados quando não há. */
+/* Central de glosas (fase 4): quatro números no alto, os agrupamentos sem
+   nome de paciente e a lista de trabalho, um cartão por glosa. */
+/* A tabela rola dentro dela no celular, sem empurrar a tela; o nome do
+   convênio não quebra no meio da palavra. */

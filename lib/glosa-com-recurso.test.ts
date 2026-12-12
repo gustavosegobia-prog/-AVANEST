@@ -55,26 +55,27 @@ test("a aba Glosas existe na navegação, com o contador de glosas em aberto", (
     "a aba Glosas sumiu da navegação, ou parou de mostrar o contador certo");
 });
 
-test("o painel de Glosas resolve recurso, prazo e motivo por lançamento", () => {
-  const i = tela.indexOf('chave="fin-glosas"');
-  assert.notEqual(i, -1, "não achei o painel de Glosas em recurso");
-  const painel = tela.slice(i, i + 3000);
-  assert.match(painel, /updateItem\(item\.id,\{glosa_recurso_status:e\.target\.value\}\)/,
-    "o select de status do recurso deixou de gravar via updateItem");
-  assert.match(painel, /updateItem\(item\.id,\{glosa_recurso_prazo:e\.target\.value\|\|null\}\)/,
-    "o campo de prazo deixou de gravar via updateItem");
-  assert.match(painel, /updateItem\(item\.id,\{glosa_recurso_motivo:e\.target\.value\|\|null\}\)/,
-    "o campo de motivo deixou de gravar via updateItem");
-  assert.match(painel, /aceito","negado"\]\.includes\(a\.glosa_recurso_status/,
-    "a lista deixou de separar recurso resolvido de recurso em aberto");
+// 12/12/2026 (fase 4): a lista "Glosas em recurso" virou a Central de glosas
+// (components/financeiro/grupo/glosas.tsx). As garantias continuam as mesmas.
+const central = ler("components/financeiro/grupo/glosas.tsx");
+
+test("a central de glosas grava recurso, prazo e motivo por lançamento, pelo updateItem", () => {
+  assert.match(tela, /\{tarefa==="glosas"&&<CentralDeGlosas itens=\{financeiro\}/, "a aba Glosas deixou de abrir a central");
+  assert.match(tela, /onSalvar=\{\(id,mudanca\)=>void updateItem\(id,mudanca\)\}/, "a central deixou de gravar via updateItem");
+  assert.match(central, /onSalvar\(g\.id, \{ glosa_recurso_status: e\.target\.value as SituacaoDoRecurso \}\)/, "o select de status do recurso deixou de gravar");
+  assert.match(central, /onSalvar\(g\.id, \{ glosa_recurso_prazo: e\.target\.value \|\| null \}\)/, "o campo de prazo deixou de gravar");
+  assert.match(central, /onSalvar\(g\.id, \{ glosa_recurso_motivo: v \}\)/, "o campo de motivo do recurso deixou de gravar");
+  // As abertas primeiro, as que terminaram depois (lib/central-de-glosas.ts, ordenarGlosas).
+  const conta = ler("lib/central-de-glosas.ts");
+  assert.match(conta, /if \(a\.aberta !== b\.aberta\) return a\.aberta \? -1 : 1;/, "a lista deixou de separar recurso resolvido de recurso em aberto");
+  // O mês fechado deixa passar o acompanhamento da glosa, como o gatilho do banco.
+  assert.match(tela, /k\.startsWith\("glosa_recurso_"\)\|\|\["glosa_motivo","glosa_identificada_em","glosa_recuperado"\]\.includes\(k\)/);
 });
 
 test("glosa com prazo vencido ou vencendo em 7 dias soa o alerta", () => {
   assert.match(tela,
     /const prazoRecursoLimite=somarDias\(todayIso,7\);/,
     "sumiu o cálculo do limite de 7 dias para o alerta de prazo");
-  const i = tela.indexOf('chave="fin-glosas"');
-  const painel = tela.slice(i, i + 800);
-  assert.match(painel, /glosasPrazoVencendo\.length>0&&/,
-    "o painel de Glosas deixou de checar prazo vencendo antes de mostrar o alerta");
+  assert.match(central, /const alerta = x\.abertas\.vencido \+ x\.abertas\.vencendo;/, "a central deixou de contar os prazos vencidos e vencendo");
+  assert.match(central, /\{alerta > 0 && \(/, "a central deixou de mostrar o alerta de prazo");
 });

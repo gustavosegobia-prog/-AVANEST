@@ -143,6 +143,14 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **Só o que o grupo registra:** a data de faturamento que o médico marca no financeiro pessoal não entra; no grupo, só a avaliação passa por nota fiscal. O lançamento do grupo e a avaliação entram já aprovados.
 - **Duas regras garantidas por teste:** aprovar não gera recebimento (o aprovado vai para "aguardando recebimento"), e o repasse só fica devido depois que o grupo recebe (a regra de exigibilidade de hoje).
 
+### Financeiro, fase 4.3 — a central de glosas (12/12/2026)
+
+- **A aba Glosas virou a Central de glosas** (seção 17 do prompt), pela competência do mês ou dos últimos 12 meses.
+- **Indicadores, sem nome de paciente:** glosado e o percentual sobre o faturado; em aberto (sem desfecho, menos o que já voltou) com os prazos vencidos e vencendo; recuperado e a taxa de recuperação (só das que terminaram); perda definitiva (glosado − recuperado, quando o recurso termina). E as glosas por convênio e por motivo.
+- **Lista de trabalho:** cada glosa com paciente (para achar a guia), convênio, hospital, médico e competência; apresentado, glosado, recuperado e perda; campos de identificada em, motivo da glosa, recurso, prazo, recurso apresentado em, motivo do recurso e valor recuperado; e o **histórico** de cada mudança (quem, quando, antes e depois), visível para dono e administradores.
+- **Banco (migration `202612120008_central_de_glosas`, aplicada em 12/12/2026 com autorização):** os campos motivo da glosa, identificada em, recurso apresentado em e valor recuperado; a trava do mês fechado deixa passar esses campos, como já deixava os do recurso; e um gatilho grava cada mudança da glosa na auditoria. Testado em PGlite (7 verificações).
+- A glosa recuperada continua na central depois que o pagamento quita a avaliação (achado da revisão do PR #248): com o valor glosado registrado, aparece como "Paga depois da glosa".
+
 ### Revisão de segurança — fase 1 do prompt mestre (12/12/2026)
 
 Feita só com leitura do banco de produção (nada alterado). O que foi conferido e o resultado:
@@ -234,6 +242,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 - Metas: `lib/metas-financeiras.test.ts` e `supabase/testes/metas-banco.mjs`.
 - Conferência do grupo e as dez áreas: `lib/conferencia-do-grupo.test.ts` e `lib/visao-geral-financeiro.test.ts`.
 - Fluxo do faturamento: `lib/fluxo-do-faturamento.test.ts`.
+- Central de glosas: `lib/central-de-glosas.test.ts` e `lib/glosa-com-recurso.test.ts`.
 - Insights: `lib/insights-financeiros.test.ts` (período equivalente, base zero, amostra mínima, fechamento, pagador lento, valor por hora, sem serviço externo).
 - Segurança: `supabase/testes/seguranca-banco.mjs` (mostra a brecha da auditoria antes da correção e que ela fecha depois; `ficha_encerrada` só da própria organização).
 - Recebimentos: `lib/recebimentos-pessoais.test.ts` (parcela, caixa pelo líquido e competência pelo bruto, parcelas em meses diferentes, desconto, distribuição, resumo e pedido) e `supabase/testes/recebimentos-banco.mjs` (permissões, inteiro, parcelas, lote com retenção, desconto, glosa, recusas, estorno, auditoria).
@@ -242,5 +251,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Financeiro, fase 4 (grupo), próximos passos:** a central de glosas com recurso e recuperação, repasses com regra por período (guardada em cada fechamento) e o resultado gerencial.
+1. **Financeiro, fase 4 (grupo), próximos passos:** repasses com regra por período (guardada em cada fechamento) e o resultado gerencial.
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
