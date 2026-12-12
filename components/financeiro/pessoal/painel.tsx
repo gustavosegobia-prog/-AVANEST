@@ -11,9 +11,9 @@ import { SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista
 import { DetalheDoItem } from "@/components/financeiro/pessoal/detalhe";
 import { ultimoDiaDoMes } from "@/lib/data-local";
 import {
-  composicaoPorHospital, diasDesdeOServico, emAtraso, faixaDoPrazo, mesesEntre, pendentesDoPagador, podeReceber, porHospital,
+  composicaoDoMes, contagemDaParte, diasDesdeOServico, emAtraso, faixaDoPrazo, mesesEntre, pendentesDoPagador, podeReceber, porHospital,
   previsaoPessoal, producaoPorMesDoTrabalho, realizadoHa, saldoDe, semPaciente, somar,
-  type DespesaSimples, type FaixaDoPrazo, type FonteDaReceita, type ItemPessoal, type ParteDaComposicao,
+  type DespesaSimples, type DimensaoDaComposicao, type FaixaDoPrazo, type FonteDaReceita, type ItemPessoal, type ParteDaComposicao,
 } from "@/lib/meu-financeiro-itens";
 import { registrarRecebimento } from "@/components/financeiro/pessoal/dados";
 import * as analises from "@/lib/meu-financeiro-itens";
@@ -38,13 +38,17 @@ const dataLonga = (d: string) => new Intl.DateTimeFormat("pt-BR", { day: "2-digi
  * procedimentos em laranja; os outros lançamentos em rosa. Com mais de seis
  * fatias a rosca vira barras (GraficoRosca).
  */
-const CORES_DOS_HOSPITAIS = ["var(--graf-1)", "var(--graf-4)", "var(--graf-2)", "var(--graf-3)"];
+const CORES_DAS_PARTES = ["var(--graf-1)", "var(--graf-4)", "var(--graf-2)", "var(--graf-3)", "var(--fin-procedimentos)", "var(--fin-outras)"];
 function corDaParte(p: ParteDaComposicao, todas: ParteDaComposicao[]) {
-  if (p.chave === "fonte:procedimentos") return "var(--fin-procedimentos)";
-  if (!p.chave.startsWith("hospital:")) return "var(--fin-outras)";
-  const k = todas.filter((x) => x.chave.startsWith("hospital:")).indexOf(p);
-  return CORES_DOS_HOSPITAIS[k % CORES_DOS_HOSPITAIS.length];
+  // O que não tem lugar ("Sem hospital", "Pagador não informado") é cinza.
+  if (p.rotulo === "Sem hospital" || p.rotulo === "Pagador não informado") return "var(--fin-previsto)";
+  // Por tipo de serviço, a cor é do tipo: plantões azul, procedimentos laranja.
+  if (p.chave === "tipo:Plantões") return "var(--fin-plantoes)";
+  if (p.chave === "tipo:Procedimentos") return "var(--fin-procedimentos)";
+  const k = todas.filter((x) => x.rotulo !== "Sem hospital" && x.rotulo !== "Pagador não informado").indexOf(p);
+  return CORES_DAS_PARTES[Math.max(0, k) % CORES_DAS_PARTES.length];
 }
+const DIMENSOES: [DimensaoDaComposicao, string][] = [["hospital", "Hospital"], ["tipo", "Tipo de serviço"], ["pagador", "Pagador"]];
 
 export type Gaveta = { titulo: string; subtitulo: string; itens: ItemPessoal[]; parte?: (i: ItemPessoal) => number; extra?: { rotulo: string; valor: number }[] };
 
@@ -122,11 +126,13 @@ export function GraficosPessoais({ itens, despesas, mes, hoje, onAbrirProducao }
   const porMes = useMemo(() => producaoPorMesDoTrabalho(itens, meses), [itens, meses]);
   const temGlosa = porMes.some((m) => m.glosado > 0);
   const despesasPorMes = useMemo(() => new Map(meses.map((m) => [m, despesas.filter((d) => d.data.startsWith(m)).reduce((t, d) => t + d.valor, 0)])), [despesas, meses]);
-  const composicao = useMemo(() => composicaoPorHospital(itens, mes), [itens, mes]);
+  const [por, setPor] = useState<DimensaoDaComposicao>("hospital");
+  const [comEstimativas, setComEstimativas] = useState(false);
+  const composicao = useMemo(() => composicaoDoMes(itens, mes, por), [itens, mes, por]);
   const totalDoMes = composicao.reduce((t, p) => t + p.valor, 0);
-  const previsao = useMemo(() => previsaoPessoal(itens, despesas, hoje, dias), [itens, despesas, hoje, dias]);
+  const previsao = useMemo(() => previsaoPessoal(itens, despesas, hoje, dias, { incluirEstimados: comEstimativas }), [itens, despesas, hoje, dias, comEstimativas]);
   const semRegistro = porMes.map((m, i) => (m.temRegistro || (despesasPorMes.get(m.mes) ?? 0) > 0 ? -1 : i)).filter((i) => i >= 0);
-  const unidade = (p: ParteDaComposicao) => `${p.n} ${p.n === 1 ? p.unidade[0] : p.unidade[1]}`;
+  const unidade = (p: ParteDaComposicao) => contagemDaParte(p);
 
   return (
     <>
@@ -169,8 +175,12 @@ export function GraficosPessoais({ itens, despesas, mes, hoje, onAbrirProducao }
             pizza de antes, agora com uma fatia por hospital ("tantos plantões,
             tanto valor") e os procedimentos numa fatia só. Com os previstos,
             para a soma bater com o total da escala do mês. */}
-        <CartaoDeGrafico titulo="Composição da receita" subtitulo={`${nomeDoMes(mes)} · por hospital · plantões feitos e previstos · R$`}
-          tabela={{ colunas: ["Onde", "Quantos", "Valor", "Ainda previsto", "%"], alinharDireita: [1, 2, 3, 4],
+        <CartaoDeGrafico titulo="Composição da receita"
+          subtitulo={`${nomeDoMes(mes)} · por ${por === "hospital" ? "hospital (os procedimentos somam no hospital onde foram feitos)" : por === "tipo" ? "tipo de serviço" : "pagador"} · feitos e previstos · R$`}
+          controles={<div className="finSegmento pequeno" role="group" aria-label="Agrupar por">
+            {DIMENSOES.map(([id, rotulo]) => <button key={id} type="button" aria-pressed={por === id} onClick={() => setPor(id)}>{rotulo}</button>)}
+          </div>}
+          tabela={{ colunas: [por === "hospital" ? "Hospital" : por === "tipo" ? "Tipo" : "Pagador", "Quantos", "Valor", "Ainda previsto", "%"], alinharDireita: [1, 2, 3, 4],
             linhas: [...composicao.map((p) => [p.rotulo, unidade(p), f(p.valor), p.previsto ? f(p.previsto) : "—", totalDoMes ? `${Math.round((p.valor / totalDoMes) * 100)}%` : "—"]), ["Total", "", f(totalDoMes), "", ""]] }}
           vazio={composicao.length === 0 ? `Nada lançado em ${nomeDoMes(mes)} ainda.` : totalDoMes === 0 ? "Há lançamentos no mês, mas sem valor informado: veja Pendências." : null}>
           <GraficoRosca formatar={f} rotuloDoTotal="Total do mês"
@@ -185,17 +195,27 @@ export function GraficosPessoais({ itens, despesas, mes, hoje, onAbrirProducao }
       <div className="finGraficosLinha">
         <CartaoDeGrafico titulo="Movimentação líquida projetada"
           subtitulo={`Últimos 30 dias e próximos ${dias} · R$ · não é saldo bancário: não há saldo inicial informado`}
-          controles={<div className="finSegmento pequeno" role="group" aria-label="Horizonte">
-            {([30, 60, 90] as const).map((d) => <button key={d} type="button" aria-pressed={dias === d} onClick={() => setDias(d)}>{d} dias</button>)}
-          </div>}
-          legenda={[{ rotulo: "Realizado", cor: "var(--fin-serie-1)", tipo: "linha" }, { rotulo: "Projetado", cor: "var(--fin-serie-1)", tipo: "tracejada" }]}
+          controles={<>
+            <div className="finSegmento pequeno" role="group" aria-label="Horizonte">
+              {([30, 60, 90] as const).map((d) => <button key={d} type="button" aria-pressed={dias === d} onClick={() => setDias(d)}>{d} dias</button>)}
+            </div>
+            {previsao.estimados.length > 0 && (
+              <label className="finMarcarTodos finEstimativas">
+                <input type="checkbox" checked={comEstimativas} onChange={(e) => setComEstimativas(e.target.checked)} />
+                Incluir {previsao.estimados.length} {previsao.estimados.length === 1 ? "valor estimado" : "valores estimados"} pelo histórico ({f(previsao.estimados.reduce((t, x) => t + saldoDe(x.item), 0))})
+              </label>
+            )}
+          </>}
+          legenda={[{ rotulo: "Realizado", cor: "var(--fin-serie-1)", tipo: "linha" }, { rotulo: comEstimativas ? "Projetado (com estimativas)" : "Projetado", cor: "var(--fin-serie-1)", tipo: "tracejada" }]}
           tabela={{ colunas: ["Dia", "Entradas", "Saídas", "Acumulado", ""], alinharDireita: [1, 2, 3],
             linhas: previsao.pontos.filter((p) => p.entradas || p.saidas).map((p) => [dataLonga(p.dia), f(p.entradas), f(p.saidas), f(p.acumulado), p.projetado ? "projetado" : "realizado"]) }}
           vazio={previsao.pontos.every((p) => !p.entradas && !p.saidas) ? "Nada com data nos últimos 30 dias nem previsto adiante. Informe o vencimento nos lançamentos a receber para eles entrarem na projeção." : null}
           nota={<>
-            Entram na projeção só valores com data prevista: o vencimento do que falta receber e as despesas lançadas ou recorrentes.
+            Entram na projeção os valores com data: o vencimento do que falta receber e as despesas lançadas ou recorrentes
+            {comEstimativas ? ", e, marcadas, as datas prováveis pelo histórico de cada pagador (estimativa, não pagamento garantido)" : ""}.
             {previsao.plantoesSemData.length > 0 && <> {previsao.plantoesSemData.length} {previsao.plantoesSemData.length === 1 ? "plantão previsto" : "plantões previstos"} ({f(somar(previsao.plantoesSemData))}) ficam fora: não têm data de pagamento.</>}
-            {previsao.semVencimentoNaFila.length > 0 && <> {previsao.semVencimentoNaFila.length} a receber sem vencimento também ficam fora.</>}
+            {!comEstimativas && previsao.estimados.length > 0 && <> {previsao.estimados.length} a receber sem vencimento têm data provável pelo histórico e ficam fora até você marcar acima.</>}
+            {previsao.semPrevisao.length > 0 && <> {previsao.semPrevisao.length} a receber ({f(previsao.semPrevisao.reduce((t, i) => t + saldoDe(i), 0))}) não têm vencimento nem histórico suficiente do pagador: ficam fora de qualquer projeção.</>}
           </>}>
           <GraficoLinha formatar={f} rotuloDoX={dataLonga}
             pontos={previsao.pontos.map((p) => ({ x: p.dia, y: p.acumulado, projetado: p.projetado,

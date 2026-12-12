@@ -93,6 +93,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
   const ir = (d: DestinoDoResumo) => {
     if (d.tarefa === "producao") irPara("producao", { producao: { situacao: d.situacao ?? "", hospital: d.hospital ?? hospital } });
     else if (d.tarefa === "recebimentos") irPara("recebimentos", { recebimentos: { vista: d.vista ?? "aberto" } });
+    else if (d.tarefa === "despesas") irPara("despesas");
     else irPara("envios", { passo: d.passo });
   };
 
@@ -139,7 +140,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
           {erro && <p className="clinicalError" role="alert">{erro}</p>}
           {!itens && tarefa !== "despesas" && <div className="emptyClinical">Carregando os seus números…</div>}
           {itens && daVisao && tarefa === "visao" && <>
-            <NumerosDoMes itens={daVisao} mes={mes} hoje={hoje} onIr={ir} />
+            <NumerosDoMes itens={daVisao} despesas={despesas} mes={mes} hoje={hoje} onIr={ir} />
             {hospital && <p className="finNotaSecao">Mostrando só {hospital}. As despesas não têm hospital e aparecem inteiras no gráfico de evolução e na projeção.</p>}
             <GraficosPessoais itens={daVisao} despesas={despesas} mes={mes} hoje={hoje}
               onAbrirProducao={(h) => irPara("producao", { producao: { hospital: h ?? hospital } })} />

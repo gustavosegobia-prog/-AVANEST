@@ -1,100 +1,155 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icone } from "@/components/icone";
 import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { useFocoPreso, useTravaDeRolagem } from "@/components/admin-ui";
 import {
-  entrouPorMesDoTrabalho, indicadoresPessoais, pendenciasPessoais, resumoDoMes, somar,
-  type ItemPessoal, type TipoDeIndicador, type ValorComItens,
+  contagemDaParte, painelDoMes, pendenciasPessoais, resumoDoMes, resumoSemVencimento, saldoDe, somar, variacaoEscrita,
+  type DespesaSimples, type ItemPessoal, type ValorComItens,
 } from "@/lib/meu-financeiro-itens";
 import { SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista";
-import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
+import { nomeDoMes, somarMeses } from "@/components/financeiro/seletor-de-mes";
 
 export type DestinoDoResumo =
   | { tarefa: "producao"; situacao?: "sem_valor"; hospital?: string }
   | { tarefa: "recebimentos"; vista?: "aberto" | "atraso" | "recebidos" }
-  | { tarefa: "envios"; passo?: "devolvido" };
+  | { tarefa: "envios"; passo?: "devolvido" }
+  | { tarefa: "despesas" };
 
 const MES_CURTO = (mes: string) => nomeDoMes(mes).split(" de ")[0].replace(/^./, (c) => c.toUpperCase());
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-type Aberto = { tipo: TipoDeIndicador; rotulo: string; frase: string; numero?: ValorComItens };
+type Aberto = { rotulo: string; frase: string; numero: ValorComItens; acao: [string, DestinoDoResumo] };
+type Modo = "visao" | "competencia" | "caixa";
+const MODOS: [Modo, string][] = [["visao", "Visão geral"], ["competencia", "Competência"], ["caixa", "Caixa"]];
+const CHAVE_DO_MODO = "avanest:financeiro-modo";
+
+function lerModo(): Modo {
+  try { const v = localStorage.getItem(CHAVE_DO_MODO); return v === "competencia" || v === "caixa" ? v : "visao"; } catch { return "visao"; }
+}
 
 /**
- * O RESUMO DO MÊS, NA LÍNGUA DE QUEM FAZ A ESCALA (11/12/2026). Cinco números
- * lado a lado não se explicavam ("entrou na conta", "recebido pelo trabalho",
- * "a receber da produção"...). Agora é uma frase só, pelo mês do trabalho:
- *   Dezembro: 30 plantões · R$ 42.900 (o total da escala do mês)
- *   [ recebido | falta receber | previsto ]   — a barra soma o total
- * e embaixo, à parte, o que caiu na conta no mês e DE QUE MÊS era.
- * Tocar em qualquer valor abre a lista exata que o soma.
+ * O PAINEL DO MÊS EM TRÊS LEITURAS (12/12/2026, revisão do financeiro).
+ *
+ * Visão geral — quatro números, cada um dizendo o que conta: produção
+ *   realizada e prevista (pela data do serviço), o que entrou na conta (pela
+ *   data do pagamento) e o que falta receber de todos os meses.
+ * Competência — a produção do mês, pela data do serviço: recebido dela, o que
+ *   falta, o previsto e o glosado, numa barra que soma o total.
+ * Caixa — o dinheiro que se mexeu no mês, pela data: entradas, saídas e o
+ *   líquido, e de que mês de trabalho veio cada entrada.
+ * Os dois regimes nunca se somam: são duas perguntas sobre o mesmo dinheiro.
+ * Tocar em qualquer número abre a lista exata que o soma.
  */
-export function NumerosDoMes({ itens, mes, hoje, onIr }: {
-  itens: ItemPessoal[]; mes: string; hoje: string; onIr: (d: DestinoDoResumo) => void;
+export function NumerosDoMes({ itens, despesas = [], mes, hoje, onIr }: {
+  itens: ItemPessoal[]; despesas?: DespesaSimples[]; mes: string; hoje: string; onIr: (d: DestinoDoResumo) => void;
 }) {
   const { mascara } = useValoresOcultos();
   const f = (n: number) => mascara(dinheiro(n));
   const [aberto, setAberto] = useState<Aberto | null>(null);
+  const [modo, setModoBruto] = useState<Modo>("visao");
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- a preferência mora no aparelho, só existe depois de montar
+  useEffect(() => { setModoBruto(lerModo()); }, []);
+  const setModo = (m: Modo) => { setModoBruto(m); try { localStorage.setItem(CHAVE_DO_MODO, m); } catch { /* sem armazenamento */ } };
   const r = resumoDoMes(itens, mes);
-  const numeros = indicadoresPessoais(itens, mes, hoje);
-  const caiu = entrouPorMesDoTrabalho(itens, mes);
-  const caiuTotal = caiu.reduce((s, g) => s + g.valor, 0);
-  const mesCurto = MES_CURTO(mes);
-  const partes: { tipo: TipoDeIndicador; classe: string; rotulo: string; valor: number; frase: string }[] = [
-    { tipo: "recebidoDoTrabalho", classe: "recebido", rotulo: "Recebido", valor: r.recebido, frase: `Do trabalho de ${mesCurto.toLowerCase()}, o que já foi pago.` },
-    { tipo: "aReceber", classe: "pendente", rotulo: "Falta receber", valor: r.aReceber, frase: `Trabalho já feito em ${mesCurto.toLowerCase()} e ainda não pago.` },
-    { tipo: "previsto", classe: "previsto", rotulo: "Previsto", valor: r.previsto, frase: "Plantões da escala que ainda não aconteceram." },
+  const pm = painelDoMes(itens, despesas, mes, hoje);
+  const sv = resumoSemVencimento(itens, hoje);
+  const mesCurto = MES_CURTO(mes).toLowerCase();
+  const comparacao = pm.anterior.parcial ? `vs. ${MES_CURTO(somarMeses(mes, -1)).toLowerCase()}, mesmos dias` : `vs. ${MES_CURTO(somarMeses(mes, -1)).toLowerCase()}`;
+  const deOnde = pm.entrouPorMes.map((g) => `${g.mes === mes ? "deste mês" : MES_CURTO(g.mes).toLowerCase()} ${f(g.valor)}`).join(" · ");
+  const contagem = contagemDaParte(r) || "nada lançado";
+  const abrir = (rotulo: string, frase: string, numero: ValorComItens, acao: [string, DestinoDoResumo]) => setAberto({ rotulo, frase, numero, acao });
+
+  type Cartao = { chave: string; rotulo: string; valor: number; frase: string; meta: string; tom?: string; numero: ValorComItens; acao: [string, DestinoDoResumo]; direto?: DestinoDoResumo };
+  const cartoes: Cartao[] = modo === "caixa" ? [
+    { chave: "entradas", rotulo: `Entrou na conta em ${mesCurto}`, valor: pm.entrou.valor, frase: "Pagamentos que caíram no mês, pela data do pagamento, de qualquer mês de trabalho.",
+      meta: deOnde ? `do trabalho de ${deOnde}` : "nenhum pagamento com data neste mês", numero: pm.entrou, acao: ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "recebidos" }] },
+    { chave: "saidas", rotulo: `Saiu em ${mesCurto}`, valor: pm.saidas, frase: "Despesas lançadas no mês, pela data da despesa.", tom: " saida",
+      meta: plural(pm.nSaidas, "despesa", "despesas"), numero: pm.entrou, acao: ["Abrir Despesas", { tarefa: "despesas" }], direto: { tarefa: "despesas" } },
+    { chave: "liquido", rotulo: "Resultado do período", valor: pm.entrou.valor - pm.saidas, frase: "Entradas menos saídas do mês. Não é saldo bancário: não há saldo inicial informado.",
+      tom: pm.entrou.valor - pm.saidas < 0 ? " perigo" : "", meta: "entradas − saídas", numero: pm.entrou, acao: ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "recebidos" }] },
+  ] : [
+    { chave: "realizada", rotulo: "Produção realizada", valor: pm.realizada.valor, frase: `Serviços feitos em ${mesCurto}, pela data do serviço.`,
+      meta: `${plural(pm.realizada.itens.length, "item", "itens")} · ${variacaoEscrita(pm.realizada.valor, pm.anterior.realizada)} ${comparacao}`, numero: pm.realizada, acao: ["Ver na tabela", { tarefa: "producao" }] },
+    { chave: "entrou", rotulo: `Entrou na conta em ${mesCurto}`, valor: pm.entrou.valor, frase: "Pagamentos que caíram no mês, de qualquer mês de trabalho.",
+      meta: deOnde ? `do trabalho de ${deOnde}` : "nenhum pagamento com data neste mês", numero: pm.entrou, acao: ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "recebidos" }] },
+    { chave: "pendente", rotulo: "A receber", valor: pm.pendenteTotal.valor, frase: "Pendente de todos os meses (últimos 24).",
+      meta: `todos os meses · da produção de ${mesCurto}: ${f(pm.saldoDaCompetencia.valor)}`, numero: pm.pendenteTotal, acao: ["Registrar recebimento", { tarefa: "recebimentos", vista: "aberto" }] },
+    { chave: "prevista", rotulo: "Produção prevista", valor: pm.prevista.valor, frase: `Plantões agendados até o fim de ${mesCurto}, ainda não realizados.`, tom: " previsto",
+      meta: plural(pm.prevista.itens.length, "item agendado", "itens agendados"), numero: pm.prevista, acao: ["Ver na tabela", { tarefa: "producao" }] },
   ];
-  const contagem = [r.plantoes ? plural(r.plantoes, "plantão", "plantões") : "", r.outros ? plural(r.outros, "outro lançamento", "outros lançamentos") : ""].filter(Boolean).join(" · ") || "nada lançado";
+
   return (
     <>
-      <section className="finResumoMes" aria-label={`Resumo de ${nomeDoMes(mes)}`}>
-        <div className="finResumoMesTopo">
-          <span className="finResumoMesNome">{nomeDoMes(mes).replace(/^./, (c) => c.toUpperCase())}</span>
-          <strong className="finResumoMesTotal">{f(r.total)}</strong>
-          <span className="finResumoMesConta">{contagem}{r.previsto > 0 ? ` · já feito ${f(r.realizado)}` : ""}</span>
+      <section className="finPainelMes" aria-label={`Resumo de ${nomeDoMes(mes)}`}>
+        <div className="finPainelMesTopo">
+          <div className="finSegmento" role="group" aria-label="Como ler o mês">
+            {MODOS.map(([id, rotulo]) => <button key={id} type="button" aria-pressed={modo === id} onClick={() => setModo(id)}>{rotulo}</button>)}
+          </div>
+          <span className="finPainelMesTotal">
+            {modo === "caixa"
+              ? <>Movimentação de {mesCurto}, <b>pela data do pagamento</b></>
+              : <>Produção total de {mesCurto}: <b>{f(pm.total)}</b> · {contagem}</>}
+          </span>
         </div>
-        {r.total > 0 && (
-          <div className="finResumoMesBarra" role="img"
-            aria-label={partes.map((p) => `${p.rotulo} ${f(p.valor)}`).join(", ")}>
-            {partes.map((p) => p.valor > 0 && <span key={p.tipo} className={p.classe} style={{ flexGrow: p.valor }} />)}
-            {r.glosado > 0 && <span className="glosado" style={{ flexGrow: r.glosado }} />}
+
+        {modo === "competencia" ? (
+          <div className="finResumoMes finResumoMesEmbutido">
+            <span className="finResumoMesNome">Pela data do serviço: tudo o que foi e será feito em {mesCurto}</span>
+            <strong className="finResumoMesTotal">{f(r.total)}</strong>
+            {r.total > 0 && (
+              <div className="finResumoMesBarra" role="img" aria-label={`Recebido ${f(r.recebido)}, falta receber ${f(r.aReceber)}, previsto ${f(r.previsto)}`}>
+                {r.recebido > 0 && <span className="recebido" style={{ flexGrow: r.recebido }} />}
+                {r.aReceber > 0 && <span className="pendente" style={{ flexGrow: r.aReceber }} />}
+                {r.previsto > 0 && <span className="previsto" style={{ flexGrow: r.previsto }} />}
+                {r.glosado > 0 && <span className="glosado" style={{ flexGrow: r.glosado }} />}
+              </div>
+            )}
+            <div className="finResumoMesPartes">
+              <button type="button" className="finResumoMesParte recebido" onClick={() => abrir(`Recebido da produção de ${mesCurto}`, "Do trabalho do mês, o que já foi pago, em qualquer data.", pm.recebidoDaProducao, ["Ver na tabela", { tarefa: "producao" }])}>
+                <i aria-hidden="true" /><span>Recebido da produção de {mesCurto}</span><b>{f(r.recebido)}</b></button>
+              <button type="button" className="finResumoMesParte pendente" onClick={() => abrir(`Pendente da produção de ${mesCurto}`, "Trabalho feito no mês e ainda não pago.", pm.saldoDaCompetencia, ["Registrar recebimento", { tarefa: "recebimentos", vista: "aberto" }])}>
+                <i aria-hidden="true" /><span>Falta receber</span><b>{f(r.aReceber)}</b></button>
+              <button type="button" className="finResumoMesParte previsto" onClick={() => abrir("Previsto para o restante do mês", "Plantões agendados, ainda não realizados.", pm.prevista, ["Ver na tabela", { tarefa: "producao" }])}>
+                <i aria-hidden="true" /><span>Previsto para o restante do mês</span><b>{f(r.previsto)}</b></button>
+              {r.glosado > 0 && <span className="finResumoMesParte glosado"><i aria-hidden="true" /><span>Glosado</span><b>{f(r.glosado)}</b></span>}
+            </div>
+            {pm.faturada > 0 && <p className="finPainelMesNota">Com nota fiscal emitida: {f(pm.faturada)}.</p>}
+          </div>
+        ) : (
+          <div className={`finNumeros${cartoes.length === 3 ? " tres" : ""}`}>
+            {cartoes.map((c) => (
+              <button type="button" key={c.chave} className={`finNumero${c.tom ?? ""}`} title={c.frase}
+                onClick={() => (c.direto ? onIr(c.direto) : abrir(c.rotulo, c.frase, c.numero, c.acao))}
+                aria-label={`${c.rotulo}: ${f(c.valor)}. ${c.frase} Abrir a lista.`}>
+                <span className="finNumeroRotulo">{c.rotulo}</span>
+                <strong>{f(c.valor)}</strong>
+                <span className="finNumeroMeta">{c.meta}</span>
+              </button>
+            ))}
           </div>
         )}
-        <div className="finResumoMesPartes">
-          {partes.map((p) => (
-            <button type="button" key={p.tipo} className={`finResumoMesParte ${p.classe}`} title={p.frase}
-              onClick={() => setAberto({ tipo: p.tipo, rotulo: `${p.rotulo} — ${mesCurto.toLowerCase()}`, frase: p.frase })}
-              aria-label={`${p.rotulo}: ${f(p.valor)}. ${p.frase} Abrir a lista.`}>
-              <i aria-hidden="true" /><span>{p.rotulo}{p.tipo === "previsto" ? " (ainda não feito)" : ""}</span><b>{f(p.valor)}</b>
-            </button>
-          ))}
-          {r.glosado > 0 && <span className="finResumoMesParte glosado"><i aria-hidden="true" /><span>Glosado</span><b>{f(r.glosado)}</b></span>}
-        </div>
-        <div className="finResumoMesRodape">
-          <span className="finResumoMesCaiu">
-            <button type="button" className="finLink" onClick={() => setAberto({ tipo: "entrou", rotulo: `Caiu na conta em ${mesCurto.toLowerCase()}`, frase: "Pagamentos que caíram no mês, de qualquer mês de trabalho." })}>
-              Caiu na conta em {mesCurto.toLowerCase()}: <b>{f(caiuTotal)}</b>
-            </button>
-            {caiu.length > 0 && <span> {caiu.map((g) => `${g.mes === mes ? "deste mês" : `do trabalho de ${MES_CURTO(g.mes).toLowerCase()}`} ${f(g.valor)}`).join(" · ")}</span>}
-          </span>
-          {numeros.atraso.valor > 0 && (
-            <button type="button" className="finLink finPerigo" onClick={() => setAberto({ tipo: "atraso", rotulo: "Em atraso", frase: "Não pago depois do vencimento informado, de todos os meses." })}>
-              Em atraso: <b>{f(numeros.atraso.valor)}</b>
-            </button>
-          )}
-        </div>
+
+        {/* SEM VENCIMENTO, O ATRASO NÃO APARECE (12/12/2026): o painel dizia
+            "nada em atraso" com dezenas de valores sem data. Agora diz que o
+            controle está incompleto, quanto é, e quanto tem data provável. */}
+        {modo !== "caixa" && sv.n > 0 && (
+          <p className="finPainelMesAviso" role="status">
+            <Icone nome="alerta" tamanho={15} />
+            <span>
+              <b>{plural(sv.n, "valor a receber ainda não tem", "valores a receber ainda não têm")} vencimento</b> ({f(sv.valor)}): o controle de atrasos está incompleto.
+              {sv.estimados > 0 && <> {sv.estimados} {sv.estimados === 1 ? "tem" : "têm"} data provável pelo histórico do pagador ({f(sv.valorEstimado)}).</>}
+            </span>
+            <button type="button" className="finLink" onClick={() => abrir("Sem vencimento", "Valores a receber sem data de vencimento informada.",
+              { valor: sv.valor, itens: sv.itens, parte: saldoDe }, ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "aberto" }])}>Ver os {sv.n}</button>
+          </p>
+        )}
       </section>
       {aberto && (
-        <ComposicaoPessoal rotulo={aberto.rotulo} frase={aberto.frase}
-          escopo={aberto.tipo === "atraso" ? "Últimos 24 meses" : nomeDoMes(mes)}
-          numero={numeros[aberto.tipo]} hoje={hoje} onFechar={() => setAberto(null)}
-          acao={aberto.tipo === "atraso" ? ["Abrir Recebimentos", { tarefa: "recebimentos", vista: "atraso" }]
-            : aberto.tipo === "aReceber" ? ["Registrar recebimento", { tarefa: "recebimentos", vista: "aberto" }]
-              : aberto.tipo === "entrou" ? ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "recebidos" }]
-                : ["Ver na tabela", { tarefa: "producao" }]}
+        <ComposicaoPessoal rotulo={aberto.rotulo} frase={aberto.frase} escopo={nomeDoMes(mes)}
+          numero={aberto.numero} hoje={hoje} onFechar={() => setAberto(null)} acao={aberto.acao}
           onIr={(d) => { setAberto(null); onIr(d); }} />
       )}
     </>

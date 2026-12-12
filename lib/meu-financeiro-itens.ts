@@ -433,7 +433,8 @@ export type PontoDaPrevisao = { dia: string; acumulado: number; projetado: boole
  * mês). Plantão futuro é previsão de produção, sem data de pagamento: fica
  * fora da linha e é dito à parte.
  */
-export function previsaoPessoal(itens: ReadonlyArray<ItemPessoal>, despesas: ReadonlyArray<DespesaSimples>, hoje: string, dias: number) {
+export function previsaoPessoal(itens: ReadonlyArray<ItemPessoal>, despesas: ReadonlyArray<DespesaSimples>, hoje: string, dias: number,
+  opcoes: { incluirEstimados?: boolean } = {}) {
   const inicio = somarDiasISO(hoje, -30);
   const fim = somarDiasISO(hoje, dias);
   const entradas = new Map<string, number>();
@@ -444,6 +445,19 @@ export function previsaoPessoal(itens: ReadonlyArray<ItemPessoal>, despesas: Rea
     if ((i.situacao === "a_receber" || i.situacao === "parcial") && i.vencimento && i.vencimento > hoje && i.vencimento <= fim) {
       soma(entradas, i.vencimento, Math.max(0, i.valor - i.recebido));
     }
+  }
+  // As estimativas pelo histórico (12/12/2026), só quando a pessoa pede: o
+  // valor sem vencimento entra na data provável do pagador; a que já passou
+  // da data provável fica para amanhã ("pode cair a qualquer momento").
+  const historico = historicoDosPagadores(itens, hoje);
+  const estimados: { item: ItemPessoal; data: string; estimativa: Estimativa }[] = [];
+  for (const i of itens) {
+    const e = estimativaDeRecebimento(i, historico);
+    if (!e) continue;
+    const data = e.data > hoje ? e.data : somarDiasISO(hoje, 1);
+    if (data > fim) continue;
+    estimados.push({ item: i, data, estimativa: e });
+    if (opcoes.incluirEstimados) soma(entradas, data, saldoDe(i));
   }
   for (const d of despesas) if (d.data >= inicio && d.data <= fim) soma(saidas, d.data, d.valor);
   // A recorrente vira previsão no mesmo dia dos meses seguintes, enquanto não
@@ -473,7 +487,9 @@ export function previsaoPessoal(itens: ReadonlyArray<ItemPessoal>, despesas: Rea
   const plantoesSemData = itens.filter((i) => i.situacao === "previsto" && i.data > hoje && i.data <= fim);
   const vencidosSemNovaData = itens.filter((i) => emAtraso(i, hoje));
   const semVencimentoNaFila = itens.filter((i) => semVencimento(i));
-  return { pontos, recorrentes, plantoesSemData, vencidosSemNovaData, semVencimentoNaFila };
+  // Sem vencimento e sem base no histórico: fora de qualquer projeção.
+  const semPrevisao = semVencimentoNaFila.filter((i) => !estimativaDeRecebimento(i, historico));
+  return { pontos, recorrentes, plantoesSemData, vencidosSemNovaData, semVencimentoNaFila, estimados, semPrevisao };
 }
 
 function somarDiasISO(d: string, n: number) {
@@ -568,7 +584,8 @@ export function resumoDoMes(itens: ReadonlyArray<ItemPessoal>, mes: string) {
     // O que não é recebido nem a receber: o glosado (o convênio recusou).
     glosado: Math.max(0, realizado - recebido - aReceber),
     plantoes: doMes.filter((i) => i.origem === "plantao").length,
-    outros: doMes.filter((i) => i.origem !== "plantao").length,
+    procedimentos: doMes.filter((i) => i.origem === "producao").length,
+    outros: doMes.filter((i) => i.origem === "lancamento").length,
   };
 }
 
@@ -596,32 +613,49 @@ export function producaoPorMesDoTrabalho(itens: ReadonlyArray<ItemPessoal>, mese
   return [...porMes.values()];
 }
 
-export type ParteDaComposicao = { chave: string; rotulo: string; n: number; unidade: [string, string]; valor: number; previsto: number; itens: ItemPessoal[] };
+export type DimensaoDaComposicao = "hospital" | "tipo" | "pagador";
+
+export type ParteDaComposicao = {
+  chave: string; rotulo: string; n: number;
+  plantoes: number; procedimentos: number; outros: number;
+  valor: number; previsto: number; itens: ItemPessoal[];
+};
+
+/** "14 plantões · 2 procedimentos": o que forma a parte, escrito. */
+export function contagemDaParte(p: Pick<ParteDaComposicao, "plantoes" | "procedimentos" | "outros">) {
+  const t = (n: number, um: string, varios: string) => (n ? `${n} ${n === 1 ? um : varios}` : "");
+  return [t(p.plantoes, "plantão", "plantões"), t(p.procedimentos, "procedimento", "procedimentos"), t(p.outros, "outro lançamento", "outros lançamentos")]
+    .filter(Boolean).join(" · ");
+}
+
+const NOME_DO_TIPO_DE_SERVICO = (i: ItemPessoal) =>
+  i.origem === "plantao" ? "Plantões" : i.origem === "producao" ? "Procedimentos" : i.titulo;
 
 /**
- * O mês por hospital: cada hospital com quantos plantões e quanto valem (os
- * previstos inclusive, para a soma bater com o total da escala); depois os
- * procedimentos e os outros lançamentos, cada tipo numa linha.
+ * A COMPOSIÇÃO DO MÊS (11/12/2026; revisão de 12/12/2026), por hospital, por
+ * tipo de serviço ou por pagador. Por hospital, os procedimentos feitos no
+ * hospital somam no total DELE (plantões R$ 28.825 + procedimentos R$ 2.000
+ * = R$ 30.825), e o que não tem hospital vai para "Sem hospital": hospital e
+ * procedimento não são categorias do mesmo nível. Com os previstos, para a
+ * soma bater com o total do mês; a soma das partes é sempre o total.
  */
-export function composicaoPorHospital(itens: ReadonlyArray<ItemPessoal>, mes: string): ParteDaComposicao[] {
-  const doMes = itens.filter((i) => i.data.startsWith(mes));
+export function composicaoDoMes(itens: ReadonlyArray<ItemPessoal>, mes: string, por: DimensaoDaComposicao = "hospital"): ParteDaComposicao[] {
   const partes = new Map<string, ParteDaComposicao>();
-  const somarEm = (chave: string, rotulo: string, unidade: [string, string], i: ItemPessoal) => {
-    const p = partes.get(chave) ?? { chave, rotulo, n: 0, unidade, valor: 0, previsto: 0, itens: [] };
+  for (const i of itens) {
+    if (!i.data.startsWith(mes)) continue;
+    const rotulo = por === "hospital" ? (i.hospital || "Sem hospital") : por === "tipo" ? NOME_DO_TIPO_DE_SERVICO(i) : (i.pagador || "Pagador não informado");
+    const p = partes.get(rotulo) ?? { chave: `${por}:${rotulo}`, rotulo, n: 0, plantoes: 0, procedimentos: 0, outros: 0, valor: 0, previsto: 0, itens: [] };
     p.n += 1; p.valor += i.valor; p.itens.push(i);
+    if (i.origem === "plantao") p.plantoes += 1; else if (i.origem === "producao") p.procedimentos += 1; else p.outros += 1;
     if (i.situacao === "previsto") p.previsto += i.valor;
-    partes.set(chave, p);
-  };
-  for (const i of doMes) {
-    if (i.origem === "plantao") somarEm(`hospital:${i.hospital}`, i.hospital, ["plantão", "plantões"], i);
-    else if (i.origem === "producao") somarEm("fonte:procedimentos", "Procedimentos", ["procedimento", "procedimentos"], i);
-    else somarEm(`fonte:${i.tipo}`, i.titulo, ["lançamento", "lançamentos"], i);
+    partes.set(rotulo, p);
   }
-  const lista = [...partes.values()];
-  const hospitais = lista.filter((p) => p.chave.startsWith("hospital:")).sort((a, b) => b.valor - a.valor || a.rotulo.localeCompare(b.rotulo, "pt-BR"));
-  const outros = lista.filter((p) => !p.chave.startsWith("hospital:")).sort((a, b) => b.valor - a.valor);
-  return [...hospitais, ...outros];
+  const semLugar = (p: ParteDaComposicao) => p.rotulo === "Sem hospital" || p.rotulo === "Pagador não informado";
+  return [...partes.values()].sort((a, b) => Number(semLugar(a)) - Number(semLugar(b)) || b.valor - a.valor || a.rotulo.localeCompare(b.rotulo, "pt-BR"));
 }
+
+/** A composição de 11/12/2026, agora com os procedimentos dentro do hospital. */
+export const composicaoPorHospital = (itens: ReadonlyArray<ItemPessoal>, mes: string) => composicaoDoMes(itens, mes, "hospital");
 
 /** O que caiu na conta no mês, agrupado pelo mês do trabalho de origem. */
 export function entrouPorMesDoTrabalho(itens: ReadonlyArray<ItemPessoal>, mes: string) {
@@ -652,4 +686,106 @@ export const diasDesdeOServico = (i: ItemPessoal, hoje: string) => (i.data > hoj
 /** O que falta receber de um pagador, do mais antigo para o mais novo. */
 export function pendentesDoPagador(itens: ReadonlyArray<ItemPessoal>, pagador: string) {
   return itens.filter((i) => i.pagador === pagador && emAberto(i)).sort((a, b) => a.data.localeCompare(b.data));
+}
+
+
+// ── O painel do mês: competência e caixa, sem misturar (12/12/2026) ────────
+// Competência é a data do SERVIÇO; caixa é a data do PAGAMENTO. Os dois nunca
+// se somam como se fossem receitas diferentes: "entrou na conta em dezembro"
+// e "produção de dezembro" são perguntas diferentes sobre o mesmo dinheiro.
+
+/** A variação entre dois períodos, sem percentual enganoso sobre base zero. */
+export function variacaoEscrita(atual: number, anterior: number): string {
+  if (anterior <= 0) return atual > 0 ? "novo" : "—";
+  const v = Math.round(((atual - anterior) / anterior) * 100);
+  return `${v > 0 ? "+" : ""}${v}%`;
+}
+
+export type PainelDoMes = {
+  realizada: ValorComItens; prevista: ValorComItens; total: number;
+  recebidoDaProducao: ValorComItens; saldoDaCompetencia: ValorComItens; faturada: number;
+  entrou: ValorComItens; entrouPorMes: { mes: string; valor: number }[];
+  pendenteTotal: ValorComItens; saidas: number; nSaidas: number;
+  anterior: { realizada: number; entrou: number; rotulo: string; parcial: boolean };
+};
+
+export function painelDoMes(itens: ReadonlyArray<ItemPessoal>, despesas: ReadonlyArray<DespesaSimples>, mes: string, hoje: string): PainelDoMes {
+  const k = indicadoresPessoais(itens, mes, hoje);
+  const doMes = itens.filter((i) => i.data.startsWith(mes));
+  const p = periodosEquivalentes(mes, hoje);
+  const realizadaEm = (de: string, ate: string) => itens.filter((i) => i.data >= de && i.data <= ate && i.situacao !== "previsto").reduce((s, i) => s + i.valor, 0);
+  const entrouEm = (de: string, ate: string) => itens.filter((i) => i.recebidoEm && i.recebidoEm >= de && i.recebidoEm <= ate).reduce((s, i) => s + i.recebido, 0);
+  const gastos = despesas.filter((d) => d.data.startsWith(mes));
+  return {
+    realizada: k.realizado,
+    prevista: k.previsto,
+    total: k.realizado.valor + k.previsto.valor,
+    recebidoDaProducao: k.recebidoDoTrabalho,
+    saldoDaCompetencia: k.aReceber,
+    faturada: doMes.filter((i) => i.notaEmitida).reduce((s, i) => s + i.valor, 0),
+    entrou: k.entrou,
+    entrouPorMes: entrouPorMesDoTrabalho(itens, mes).map((g) => ({ mes: g.mes, valor: g.valor })),
+    pendenteTotal: {
+      valor: itens.filter(emAberto).reduce((s, i) => s + saldoDe(i), 0),
+      itens: itens.filter(emAberto).sort((a, b) => a.data.localeCompare(b.data)),
+      parte: saldoDe,
+    },
+    saidas: gastos.reduce((s, d) => s + d.valor, 0),
+    nSaidas: gastos.length,
+    anterior: {
+      realizada: realizadaEm(p.anterior.de, p.anterior.ate),
+      entrou: entrouEm(p.anterior.de, p.anterior.ate),
+      rotulo: p.rotulo,
+      parcial: p.parcial,
+    },
+  };
+}
+
+// ── Sem vencimento: a previsão pelo histórico (12/12/2026) ─────────────────
+// Plantão e procedimento não têm vencimento no banco: sem ele não há atraso a
+// apontar, e a projeção de caixa ficava vazia. Aqui a data PROVÁVEL sai do
+// histórico real do pagador (a mediana dos dias entre o serviço e o
+// pagamento). É estimativa, e é dita como estimativa: nunca vira atraso.
+
+export type HistoricoDoPagador = { mediana: number; n: number; variacao: number };
+
+/** O prazo real de cada pagador, dos recebimentos dos últimos 12 meses. */
+export function historicoDosPagadores(itens: ReadonlyArray<ItemPessoal>, hoje: string): Map<string, HistoricoDoPagador> {
+  const desde = somarDiasISO(hoje, -365);
+  const dias = new Map<string, number[]>();
+  for (const i of itens) {
+    if (!i.recebidoEm || i.recebido <= 0 || i.recebidoEm < desde) continue;
+    dias.set(i.pagador, [...(dias.get(i.pagador) ?? []), diasEmAberto(i.data, i.recebidoEm)]);
+  }
+  const mapa = new Map<string, HistoricoDoPagador>();
+  for (const [pagador, ds] of dias) {
+    const o = [...ds].sort((a, b) => a - b);
+    mapa.set(pagador, { mediana: o[Math.floor(o.length / 2)], n: o.length, variacao: o[o.length - 1] - o[0] });
+  }
+  return mapa;
+}
+
+export type Estimativa = { data: string; confianca: "alta" | "media"; base: HistoricoDoPagador };
+
+/**
+ * A data provável de um valor em aberto SEM vencimento: o dia do serviço mais
+ * a mediana do pagador. Só com pelo menos 3 pagamentos na base; "alta" com 8
+ * ou mais e pouca variação. Sem base, não há previsão — e isso é dito.
+ */
+export function estimativaDeRecebimento(i: ItemPessoal, historico: Map<string, HistoricoDoPagador>): Estimativa | null {
+  if (!semVencimento(i)) return null;
+  const h = historico.get(i.pagador);
+  if (!h || h.n < 3) return null;
+  return { data: somarDiasISO(i.data, h.mediana), confianca: h.n >= 8 && h.variacao <= 30 ? "alta" : "media", base: h };
+}
+
+/** O resumo do que está sem vencimento: quantos, quanto, e quanto tem previsão pelo histórico. */
+export function resumoSemVencimento(itens: ReadonlyArray<ItemPessoal>, hoje: string) {
+  const historico = historicoDosPagadores(itens, hoje);
+  const sem = itens.filter(semVencimento);
+  const comEstimativa = sem.filter((i) => estimativaDeRecebimento(i, historico));
+  return {
+    n: sem.length, valor: sem.reduce((s, i) => s + saldoDe(i), 0), itens: sem,
+    estimados: comEstimativa.length, valorEstimado: comEstimativa.reduce((s, i) => s + saldoDe(i), 0),
+  };
 }

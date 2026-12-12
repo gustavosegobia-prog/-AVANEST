@@ -9936,6 +9936,25 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .pfGavetaCorpo .finItens.finItensPagador .finItem .finItemQuem strong,.pfGavetaCorpo .finItens.finItensPagador .finItem .finItemQuem small{white-space:normal;overflow:visible;text-overflow:clip}
 .pfGavetaCorpo .finItens.finItensPagador .finItem .finItemValor{grid-column:3;grid-row:1}
 .pfGavetaCorpo .finItens.finItensPagador .finItem .finItemSelos{grid-column:2 / span 2;grid-row:2;display:flex;justify-content:flex-start}
+/* O PAINEL DO MÊS EM TRÊS LEITURAS (12/12/2026): Visão geral | Competência |
+   Caixa, com o total do mês ao lado; e o aviso do que está sem vencimento. */
+.finPainelMes{display:grid;gap:12px;margin:0 0 16px}
+.finPainelMesTopo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.finPainelMesTotal{font-size:14px;color:var(--cor-tinta)}
+.finPainelMesTotal b{font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+.finPainelMes .finNumeros{margin:0}
+.finPainelMes .finNumeros.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+.finResumoMesEmbutido{margin:0}
+.finPainelMesNota{margin:0;font-size:13px;color:var(--cor-tinta-fraca)}
+.finPainelMesAviso{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;padding:10px 14px;border-radius:var(--fin-raio);
+  background:color-mix(in srgb,var(--cor-atencao) 12%,var(--cor-superficie));border:1px solid color-mix(in srgb,var(--cor-atencao) 40%,transparent);font-size:13.5px;color:var(--cor-tinta)}
+.finPainelMesAviso svg{color:var(--cor-atencao);flex:none}
+.finPainelMesAviso span{flex:1 1 260px}
+.finEstimativas{font-size:13px;color:var(--cor-tinta)}
+.finNumero.saida strong{color:var(--cor-tinta)}
+/* O botão do suporte (68px no canto) não cobre o fim do financeiro. */
+.financeMain{padding-bottom:104px}
+@media(max-width:680px){.finPainelMes .finNumeros.tres{grid-template-columns:minmax(0,1fr)}.finPainelMes .finNumeros.tres .finNumero{border-left:0}.finPainelMes .finNumeros.tres .finNumero+.finNumero{border-top:1px solid var(--cor-borda)}}
 /* O RESUMO DO MÊS (11/12/2026): o total da escala do mês numa frase, a barra
    recebido | falta receber | previsto que soma esse total, e embaixo o que
    caiu na conta e de que mês era. Pelo mês do trabalho, como o dono conta. */
