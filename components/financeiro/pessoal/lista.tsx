@@ -6,10 +6,11 @@ import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { Dialogo } from "@/components/financeiro/dialogo";
 import { DetalheDoItem } from "@/components/financeiro/pessoal/detalhe";
+import { RegistrarPagamento } from "@/components/financeiro/pessoal/pagamento";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 import {
   ROTULO_DO_PASSO, ROTULO_FINANCEIRO, diasDesdeOServico, emAtraso, faixaDoPrazo, filtrarItens, passoDoEnvio, podeEmitirNota, podeReceber,
-  porHospital, realizadoHa, saldoDe, saiDoGrupo, somar, temAcao, vaiAoGrupo,
+  entrouEntre, porHospital, realizadoHa, saldoDe, saiDoGrupo, somar, temAcao, vaiAoGrupo,
   type Categoria, type ItemPessoal, type LinhaDoHospital, type PassoDoEnvio, type SituacaoFinanceira,
 } from "@/lib/meu-financeiro-itens";
 import {
@@ -170,6 +171,9 @@ function LinhaDoItem({ i, hoje, marcado, onMarcar, selecionavel, acoes }: {
             {/* O vencimento e de onde ele veio (fase 3): contrato, digitado ou regra. */}
             {i.vencimento ? ` · ${i.vencimento < hoje ? "venceu" : "vence"} ${dataCurta(i.vencimento)}${i.vencimentoOrigem === "regra" ? " (regra)" : i.vencimentoOrigem === "contratual" ? " (contrato)" : ""}` : ""}</small>
         )}
+        {i.situacao === "parcial" && i.pagamentos?.length ? (
+          <small>recebido {mascara(dinheiro(i.recebido))}{i.abatido ? ` · abatido ${mascara(dinheiro(i.abatido))}` : ""} · falta {mascara(dinheiro(saldoDe(i)))}</small>
+        ) : null}
         {i.envio === "devolvido" && i.motivo && <small className="finMotivo">Devolvido: {i.motivo}</small>}
         {i.origem === "lancamento" && i.envio === null && <small>Fica só no seu financeiro: as avaliações do grupo entram sozinhas no dele.</small>}
       </span>
@@ -247,6 +251,8 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [recado, setRecado] = useState<{ texto: string; erro?: boolean; envios?: boolean } | null>(null);
   const [confirmar, setConfirmar] = useState<null | "enviar" | "retirar" | "receber" | "nota">(null);
+  // O pagamento detalhado (fase 3): parcial, em lote, com retenção, taxa, desconto ou glosa.
+  const [pagamento, setPagamento] = useState<ItemPessoal[] | null>(null);
   const [dia, setDia] = useState(hoje);
   const [ocupado, setOcupado] = useState(false);
 
@@ -256,7 +262,8 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
   // nome mostrava valores diferentes em cada tela.
   const base = useMemo(() => {
     if (modo === "producao") return itens.filter((i) => i.data.startsWith(mes));
-    if (vista === "recebidos") return itens.filter((i) => i.recebido > 0 && Boolean(i.recebidoEm?.startsWith(mes)));
+    // Pelo que caiu na conta no mês: cada parcela no mês em que caiu (fase 3).
+    if (vista === "recebidos") return itens.filter((i) => entrouEntre(i, `${mes}-01`, `${mes}-31`) > 0);
     return itens.filter((i) => (i.situacao === "a_receber" || i.situacao === "parcial") && saldoDe(i) > 0
       && (vista === "aberto" || emAtraso(i, hoje)));
   }, [modo, itens, mes, vista, hoje]);
@@ -325,15 +332,22 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
 
   const totalEscolhido = somar(marcadosNaTela);
   const filtrosAtivos = [situacao, envio].filter(Boolean).length;
-  const totalVisivel = modo === "producao" || vista === "recebidos" ? somar(visiveis, (i) => (vista === "recebidos" ? i.recebido : i.valor)) : somar(visiveis, saldoDe);
+  const totalVisivel = modo === "producao" || vista === "recebidos"
+    ? somar(visiveis, (i) => (vista === "recebidos" ? entrouEntre(i, `${mes}-01`, `${mes}-31`) : i.valor)) : somar(visiveis, saldoDe);
   const acoesDo = (i: ItemPessoal): AcaoDoMenu[] => [
     { rotulo: "Ver detalhes", onClick: () => setDetalhe(i) },
     ...(i.semValor && i.doMedico && i.situacao !== "sem_cobranca" && i.situacao !== "glosado" ? [{ rotulo: "Informar valor", onClick: () => setEditandoValor(i.chave) }] : []),
-    ...(podeReceber(i) ? [{ rotulo: "Registrar recebimento", onClick: () => abrirParaUm(i, "receber") }] : []),
+    ...(podeReceber(i) ? [{ rotulo: "Registrar recebimento", onClick: () => abrirParaUm(i, "receber") },
+      { rotulo: "Pagamento parcial ou com desconto", onClick: () => setPagamento([i]) }] : []),
     ...(podeEmitirNota(i) ? [{ rotulo: "Registrar nota fiscal", onClick: () => abrirParaUm(i, "nota") }] : []),
     ...(vaiAoGrupo(i) && nomeDoGrupo ? [{ rotulo: "Enviar ao grupo", onClick: () => abrirParaUm(i, "enviar") }] : []),
     ...(saiDoGrupo(i) ? [{ rotulo: "Retirar do grupo", onClick: () => abrirParaUm(i, "retirar") }] : []),
-    ...(i.situacao === "recebido" && i.doMedico ? [{ rotulo: "Desfazer recebimento", onClick: () => void acaoNaLinha(desfazerRecebimento(i), "Recebimento desfeito.") }] : []),
+    ...(i.situacao === "recebido" && i.doMedico ? [{ rotulo: "Desfazer recebimento", onClick: () => {
+      // Um pagamento que cobre vários itens volta inteiro: a tela avisa antes.
+      const maior = Math.max(1, ...(i.pagamentos ?? []).map((p) => p.itensNoPagamento));
+      if (maior > 1 && !window.confirm(`Este recebimento faz parte de um pagamento que cobre ${maior} itens. Desfazer devolve todos a "a receber". Continuar?`)) return;
+      void acaoNaLinha(desfazerRecebimento(i), "Recebimento desfeito.");
+    } }] : []),
     ...(i.origem === "lancamento" && i.situacao !== "recebido" && (i.envio === null || i.envio === "nao_enviado" || i.envio === "devolvido")
       ? [{ rotulo: i.envio === null || i.envio === "nao_enviado" ? "Apagar lançamento" : "Cancelar lançamento", perigo: true, onClick: () => {
         const nunca = i.envio === null || i.envio === "nao_enviado";
@@ -441,6 +455,9 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
           <span className="finBarraAcoes">
             {paraNota.length > 0 && <button type="button" className="outlineClinical" onClick={() => { setDia(hoje); setConfirmar("nota"); }}>Nota fiscal ({paraNota.length})</button>}
             {paraRetirar.length > 0 && <button type="button" className="outlineClinical" onClick={() => setConfirmar("retirar")}>Retirar do grupo ({paraRetirar.length})</button>}
+            {paraReceber.length > 0 && modo === "recebimentos" && (
+              <button type="button" className="outlineClinical" onClick={() => setPagamento(paraReceber)}>Um pagamento para os {paraReceber.length}</button>
+            )}
             {paraReceber.length > 0 && (
               <button type="button" className={modo === "recebimentos" ? "primaryClinical" : "outlineClinical"} onClick={() => { setDia(hoje); setConfirmar("receber"); }}>
                 Registrar recebimento ({paraReceber.length})
@@ -474,10 +491,20 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
         )}
         <ResumoDosItens lista={confirmar === "enviar" ? paraEnviar : confirmar === "retirar" ? paraRetirar : confirmar === "receber" ? paraReceber : paraNota}
           parte={confirmar === "receber" ? saldoDe : undefined} />
+        {confirmar === "receber" && paraReceber.length > 0 && (
+          <p className="finNotaPainel">
+            Caiu só uma parte, ou veio com imposto retido, taxa, desconto ou glosa?{" "}
+            <button type="button" className="finLink" onClick={() => { const lista = paraReceber; fecharJanela(); setPagamento(lista); }}>Detalhar o pagamento</button>
+          </p>
+        )}
         {confirmar === "enviar" && escolhidos.length > paraEnviar.length && (
           <p className="finNotaPainel">{escolhidos.length - paraEnviar.length} dos selecionados não vão: plantões da escala o grupo já vê, e o que já está no grupo não se envia de novo.</p>
         )}
       </Dialogo>
+      {pagamento && (
+        <RegistrarPagamento itens={pagamento} hoje={hoje} onFechar={() => setPagamento(null)}
+          onFeito={(texto) => { setPagamento(null); setMarcados(new Set()); setRecado({ texto }); onMudou(); }} />
+      )}
       {detalhe && <DetalheDoItem item={detalhe} hoje={hoje} comPaciente onFechar={() => setDetalhe(null)} onMudou={onMudou}
         acoes={acoesDo(detalhe).filter((a) => a.rotulo !== "Ver detalhes" && !a.perigo).slice(0, 2)
           .map((a) => ({ rotulo: a.rotulo, onClick: () => { setDetalhe(null); a.onClick(); } }))} />}

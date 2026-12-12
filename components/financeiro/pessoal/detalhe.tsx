@@ -6,9 +6,10 @@ import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { useFocoPreso, useTravaDeRolagem } from "@/components/admin-ui";
 import { SeloDoEnvio, SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista";
-import { ROTULO_DA_FONTE, emAtraso, realizadoHa, saldoDe, semPaciente, type ItemPessoal } from "@/lib/meu-financeiro-itens";
+import { ROTULO_DA_FONTE, emAtraso, entradasDe, realizadoHa, saldoDe, semPaciente, type ItemPessoal, type PagamentoDoItem } from "@/lib/meu-financeiro-itens";
+import { ROTULO_DA_FORMA, type FormaDoPagamento } from "@/lib/recebimentos-pessoais";
 import { ROTULO_DA_ORIGEM, origemDoVencimento } from "@/lib/regras-de-pagamento";
-import { definirVencimentos } from "@/components/financeiro/pessoal/dados";
+import { definirVencimentos, estornarRecebimento } from "@/components/financeiro/pessoal/dados";
 
 // O DETALHE DE UM ITEM (10/12/2026): painel lateral no computador e tela
 // inteira no celular (o mesmo .pfGavetaPainel). Fechar devolve a pessoa ao
@@ -33,7 +34,13 @@ export function historicoDoItem(i: ItemPessoal, hoje: string): Evento[] {
   if (i.envio === "recebido_grupo" || i.envio === "repassado") ev.push({ data: null, texto: "Aprovado e recebido pelo grupo" });
   if (i.envio === "repassado") ev.push({ data: null, texto: "Repasse registrado pelo grupo" });
   if (i.envio === "glosado") ev.push({ data: null, texto: "Glosado pelo convênio" });
-  if (i.recebido > 0) ev.push({ data: i.recebidoEm, texto: i.situacao === "parcial" ? "Recebimento parcial registrado" : "Recebimento registrado" });
+  // Com pagamentos registrados (fase 3), cada um aparece no dia em que caiu.
+  if (i.pagamentos?.length) {
+    for (const p of i.pagamentos) {
+      const partes = [p.valor ? `Pagamento de ${dinheiro(p.valor)}` : "", p.desconto ? `desconto de ${dinheiro(p.desconto)}` : "", p.glosa ? `glosa de ${dinheiro(p.glosa)}` : ""].filter(Boolean);
+      ev.push({ data: p.data, texto: `${partes.join(", ").replace(/^./, (c) => c.toUpperCase())} registrado` });
+    }
+  } else if (i.recebido > 0) ev.push({ data: i.recebidoEm, texto: i.situacao === "parcial" ? "Recebimento parcial registrado" : "Recebimento registrado" });
   if (emAtraso(i, hoje)) ev.push({ data: i.vencimento, texto: "Venceu sem pagamento" });
   return ev;
 }
@@ -82,8 +89,12 @@ export function DetalheDoItem({ item: i, hoje, comPaciente, onFechar, acoes, onM
           <dl className="finDetalheValores">
             <div><dt>Valor</dt><dd className="num">{i.semValor && i.situacao !== "sem_cobranca" ? "Sem valor configurado" : mascara(dinheiro(i.valor))}</dd></div>
             <div><dt>Recebido</dt><dd className="num">{mascara(dinheiro(i.recebido))}{i.recebidoEm ? <small> em {dataCurta(i.recebidoEm)}</small> : null}</dd></div>
+            {/* Com retenção ou taxa, caiu menos do que foi pago (fase 3). */}
+            {i.pagamentos?.length ? <div><dt>Caiu na conta</dt><dd className="num">{mascara(dinheiro(entradasDe(i).reduce((s, e) => s + e.valor, 0)))}</dd></div> : null}
+            {i.abatido ? <div><dt>Desconto e glosa</dt><dd className="num">{mascara(dinheiro(i.abatido))}</dd></div> : null}
             <div><dt>Falta receber</dt><dd className="num">{i.situacao === "previsto" ? "Ainda não realizado" : mascara(dinheiro(saldoDe(i)))}</dd></div>
           </dl>
+          {i.pagamentos?.length ? <PagamentosDoItem pagamentos={i.pagamentos} onMudou={onMudou} /> : null}
           <h3 className="finDetalheTitulo">Compartilhamento com o grupo</h3>
           <p className="finDetalheTexto">
             {i.daEscalaDoGrupo ? "Plantão da escala do grupo: o grupo já o vê, sem envio."
@@ -134,4 +145,43 @@ function MudarVencimento({ item: i, onMudou }: { item: ItemPessoal; onMudou: () 
       {erro && <small className="clinicalError" role="alert">{erro}</small>}
     </span>
   );
+}
+
+/** Os pagamentos do item, com o estorno de cada um (o que ele quitou volta a "a receber"). */
+function PagamentosDoItem({ pagamentos, onMudou }: { pagamentos: PagamentoDoItem[]; onMudou?: () => void }) {
+  const { mascara } = useValoresOcultos();
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [erro, setErro] = useState("");
+  async function estornar(p: PagamentoDoItem) {
+    const aviso = p.itensNoPagamento > 1
+      ? `Este pagamento cobre ${p.itensNoPagamento} itens. Estornar devolve a "a receber" o que ele quitou em todos eles. Continuar?`
+      : "Estornar este pagamento? O valor volta a ficar a receber.";
+    if (!window.confirm(aviso)) return;
+    setOcupado(p.recebimentoId); setErro("");
+    const e = await estornarRecebimento(p.recebimentoId, "Estornado pela pessoa");
+    setOcupado(null);
+    if (e) { setErro(e); return; }
+    onMudou?.();
+  }
+  return <>
+    <h3 className="finDetalheTitulo">Pagamentos</h3>
+    {erro && <p className="clinicalError" role="alert">{erro}</p>}
+    <ul className="finDetalhePagamentos">
+      {pagamentos.map((p) => (
+        <li key={p.recebimentoId}>
+          <span className="finDetalhePagData">{dataCurta(p.data)}</span>
+          <span className="finDetalhePagQuem">
+            <strong className="num">{mascara(dinheiro(p.valor))}</strong>
+            <small>{[ROTULO_DA_FORMA[p.forma as FormaDoPagamento] ?? p.forma,
+              p.liquido < p.valor ? `caiu ${mascara(dinheiro(p.liquido))}` : "",
+              p.desconto ? `desconto ${mascara(dinheiro(p.desconto))}` : "",
+              p.glosa ? `glosa ${mascara(dinheiro(p.glosa))}` : "",
+              p.itensNoPagamento > 1 ? `junto com mais ${p.itensNoPagamento - 1}` : ""].filter(Boolean).join(" · ")}</small>
+          </span>
+          {onMudou && <button type="button" className="finLink" disabled={ocupado !== null} onClick={() => void estornar(p)}>
+            {ocupado === p.recebimentoId ? "Estornando…" : "Estornar"}</button>}
+        </li>
+      ))}
+    </ul>
+  </>;
 }

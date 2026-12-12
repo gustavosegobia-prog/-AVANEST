@@ -93,6 +93,13 @@ export type ItemPessoal = {
   vencimentoOrigem?: OrigemDoVencimento | null;
   /** O convênio, quando há (anestesia e lançamento): critério das regras de pagamento. */
   convenio?: string | null;
+  /**
+   * Os pagamentos que abateram este item (202612120003): parcelas, baixa em
+   * lote, desconto, retenção e glosa. Sem eles, vale o recebido de sempre.
+   */
+  pagamentos?: PagamentoDoItem[];
+  /** Desconto e glosa parcial: abatem o valor sem dinheiro. */
+  abatido?: number;
   /** Null para o que não vai ao grupo: plantão e avaliação à mão. */
   envio: StatusDoEnvio | null;
   motivo: string | null;
@@ -251,7 +258,62 @@ export function semPaciente(i: ItemPessoal) {
   return { titulo: procedimento ? `Anestesia — ${procedimento}` : "Anestesia", detalhe: [...resto, i.hospital].filter(Boolean).join(" · ") };
 }
 
-export const saldoDe = (i: ItemPessoal) => Math.max(0, i.valor - i.recebido);
+export const saldoDe = (i: ItemPessoal) => Math.max(0, i.valor - i.recebido - (i.abatido ?? 0));
+
+// ── Pagamentos: parcial, em lote, com desconto (fase 3, 12/12/2026) ─────────
+
+/** Um pagamento que abateu o item: o bruto (valor), o que caiu (líquido) e o abatido sem dinheiro. */
+export type PagamentoDoItem = {
+  recebimentoId: string; data: string; forma: string;
+  valor: number; liquido: number; desconto: number; glosa: number;
+  /** Quantos itens o mesmo pagamento cobre (estornar desfaz todos). */
+  itensNoPagamento: number;
+};
+
+/**
+ * Junta ao item os pagamentos dele. O banco já quitou o que chegou ao valor;
+ * aqui o item ganha o recebido de verdade (o bruto pago), o abatido e a
+ * situação "parcialmente recebido" quando falta parte. Item quitado por um
+ * caminho antigo (sem pagamento registrado) continua como era.
+ */
+export function aplicarPagamentos(i: ItemPessoal, pagamentos: ReadonlyArray<PagamentoDoItem>): ItemPessoal {
+  if (!pagamentos.length) return i;
+  const lista = [...pagamentos].sort((a, b) => a.data.localeCompare(b.data));
+  const pago = lista.reduce((s, p) => s + p.valor, 0);
+  const abatido = lista.reduce((s, p) => s + p.desconto + p.glosa, 0);
+  const ultimo = lista[lista.length - 1].data;
+  if (i.situacao === "recebido" || i.situacao === "glosado") {
+    // Quitado no banco: o que não veio de um pagamento registrado foi recebido na data do item.
+    const recebido = Math.max(pago, i.valor - abatido);
+    return { ...i, pagamentos: lista, abatido, recebido, recebidoEm: i.recebidoEm ?? ultimo, situacao: recebido > 0 ? "recebido" : "glosado" };
+  }
+  if (i.situacao === "a_receber" || i.situacao === "parcial") {
+    return { ...i, pagamentos: lista, abatido, recebido: pago, recebidoEm: pago > 0 ? ultimo : null, situacao: "parcial" };
+  }
+  return { ...i, pagamentos: lista };
+}
+
+export type EntradaDoItem = { data: string; valor: number };
+
+/**
+ * O que CAIU NA CONTA por causa do item, em cada data: o líquido de cada
+ * pagamento (retenção e taxa não caem). Sem pagamentos registrados, o
+ * recebido inteiro na data do recebimento, como sempre foi.
+ */
+export function entradasDe(i: ItemPessoal): EntradaDoItem[] {
+  if (!i.pagamentos?.length) return i.recebidoEm && i.recebido > 0 ? [{ data: i.recebidoEm, valor: i.recebido }] : [];
+  const e = i.pagamentos.filter((p) => p.liquido > 0).map((p) => ({ data: p.data, valor: p.liquido }));
+  // Quitado por um caminho antigo depois de um parcial: o resto caiu na data do item.
+  const resto = i.recebido - i.pagamentos.reduce((s, p) => s + p.valor, 0);
+  if (resto > 0.005 && i.recebidoEm) e.push({ data: i.recebidoEm, valor: resto });
+  return e;
+}
+
+/** Quanto do item caiu na conta entre duas datas (inclusive). */
+export function entrouEntre(i: ItemPessoal, de: string, ate: string) {
+  return entradasDe(i).reduce((s, e) => s + (e.data >= de && e.data <= ate ? e.valor : 0), 0);
+}
+const entrouNoMes = (i: ItemPessoal, mes: string) => entrouEntre(i, `${mes}-01`, `${mes}-31`);
 const emAberto = (i: ItemPessoal) => (i.situacao === "a_receber" || i.situacao === "parcial") && saldoDe(i) > 0;
 
 /**
@@ -296,7 +358,8 @@ export function indicadoresPessoais(itens: ReadonlyArray<ItemPessoal>, mes: stri
     // O trabalho já feito no mês: o que foi recebido dele mais o que falta
     // receber (e o glosado, quando houver). Com o previsto, dá o total do mês.
     realizado: montar(doMes.filter((i) => i.situacao !== "previsto"), (i) => i.valor),
-    entrou: montar(itens.filter((i) => i.recebido > 0 && Boolean(i.recebidoEm?.startsWith(mes))), (i) => i.recebido),
+    // O que caiu na conta no mês: o líquido de cada pagamento (fase 3).
+    entrou: montar(itens.filter((i) => entrouNoMes(i, mes) > 0), (i) => entrouNoMes(i, mes)),
     recebidoDoTrabalho: montar(doMes.filter((i) => i.recebido > 0), (i) => i.recebido),
     aReceber: montar(doMes.filter(emAberto), saldoDe),
     previsto: montar(doMes.filter((i) => i.situacao === "previsto"), (i) => i.valor),
@@ -401,9 +464,14 @@ export function evolucaoPessoal(itens: ReadonlyArray<ItemPessoal>, despesas: Rea
   let semData = 0;
   for (const i of itens) {
     if (i.recebido <= 0) continue;
-    if (!i.recebidoEm) { semData += i.recebido; continue; }
-    const alvo = porMes.get(mesDe(i.recebidoEm));
-    if (alvo) { alvo.recebido += i.recebido; alvo.itens.push(i); }
+    const entradas = entradasDe(i);
+    if (!entradas.length) { semData += i.recebido; continue; }
+    for (const e of entradas) {
+      const alvo = porMes.get(mesDe(e.data));
+      if (!alvo) continue;
+      alvo.recebido += e.valor;
+      if (!alvo.itens.includes(i)) alvo.itens.push(i);
+    }
   }
   for (const d of despesas) {
     const alvo = porMes.get(mesDe(d.data));
@@ -434,7 +502,7 @@ export function receitaPorHospital(itens: ReadonlyArray<ItemPessoal>, de: string
   for (const i of itens) {
     const conta = base === "producao"
       ? i.situacao !== "previsto" && i.data >= de && i.data <= ate ? i.valor : 0
-      : i.recebidoEm && i.recebidoEm >= de && i.recebidoEm <= ate ? i.recebido : 0;
+      : entrouEntre(i, de, ate);
     if (conta <= 0) continue;
     const l = mapa.get(i.hospital) ?? { hospital: i.hospital, valor: 0, itens: [] };
     l.valor += conta; l.itens.push(i);
@@ -461,9 +529,9 @@ export function previsaoPessoal(itens: ReadonlyArray<ItemPessoal>, despesas: Rea
   const saidas = new Map<string, number>();
   const soma = (m: Map<string, number>, d: string, v: number) => m.set(d, (m.get(d) ?? 0) + v);
   for (const i of itens) {
-    if (i.recebidoEm && i.recebidoEm >= inicio && i.recebidoEm <= hoje) soma(entradas, i.recebidoEm, i.recebido);
+    for (const e of entradasDe(i)) if (e.data >= inicio && e.data <= hoje) soma(entradas, e.data, e.valor);
     if ((i.situacao === "a_receber" || i.situacao === "parcial") && i.vencimento && i.vencimento > hoje && i.vencimento <= fim) {
-      soma(entradas, i.vencimento, Math.max(0, i.valor - i.recebido));
+      soma(entradas, i.vencimento, saldoDe(i));
     }
   }
   // As estimativas pelo histórico (12/12/2026), só quando a pessoa pede: o
@@ -578,7 +646,7 @@ export function numerosDoPeriodo(itens: ReadonlyArray<ItemPessoal>, de: string, 
   const noPeriodo = itens.filter((i) => i.data >= de && i.data <= ate && i.situacao !== "previsto");
   return {
     realizado: noPeriodo.reduce((s, i) => s + i.valor, 0),
-    recebido: itens.filter((i) => i.recebidoEm && i.recebidoEm >= de && i.recebidoEm <= ate).reduce((s, i) => s + i.recebido, 0),
+    recebido: itens.reduce((s, i) => s + entrouEntre(i, de, ate), 0),
     plantoes: noPeriodo.filter((i) => i.origem === "plantao").length,
     procedimentos: noPeriodo.filter((i) => i.origem === "producao").length,
   };
@@ -627,8 +695,10 @@ export function producaoPorMesDoTrabalho(itens: ReadonlyArray<ItemPessoal>, mese
     alvo.temRegistro = true;
     if (i.situacao === "previsto") { alvo.previsto += i.valor; continue; }
     alvo.recebido += i.recebido;
+    // Desconto e glosa parcial (fase 3) não são recebido nem a receber: somam no glosado.
+    alvo.glosado += i.abatido ?? 0;
     if (emAberto(i)) alvo.aReceber += saldoDe(i);
-    else if (i.situacao === "glosado") alvo.glosado += Math.max(0, i.valor - i.recebido);
+    else if (i.situacao === "glosado" && !i.pagamentos?.length) alvo.glosado += Math.max(0, i.valor - i.recebido);
   }
   return [...porMes.values()];
 }
@@ -681,9 +751,10 @@ export const composicaoPorHospital = (itens: ReadonlyArray<ItemPessoal>, mes: st
 export function entrouPorMesDoTrabalho(itens: ReadonlyArray<ItemPessoal>, mes: string) {
   const grupos = new Map<string, { mes: string; valor: number; itens: ItemPessoal[] }>();
   for (const i of itens) {
-    if (i.recebido <= 0 || !i.recebidoEm?.startsWith(mes)) continue;
+    const v = entrouNoMes(i, mes);
+    if (v <= 0) continue;
     const g = grupos.get(mesDe(i.data)) ?? { mes: mesDe(i.data), valor: 0, itens: [] };
-    g.valor += i.recebido; g.itens.push(i);
+    g.valor += v; g.itens.push(i);
     grupos.set(g.mes, g);
   }
   return [...grupos.values()].sort((a, b) => b.mes.localeCompare(a.mes));
@@ -734,7 +805,7 @@ export function painelDoMes(itens: ReadonlyArray<ItemPessoal>, despesas: Readonl
   const doMes = itens.filter((i) => i.data.startsWith(mes));
   const p = periodosEquivalentes(mes, hoje);
   const realizadaEm = (de: string, ate: string) => itens.filter((i) => i.data >= de && i.data <= ate && i.situacao !== "previsto").reduce((s, i) => s + i.valor, 0);
-  const entrouEm = (de: string, ate: string) => itens.filter((i) => i.recebidoEm && i.recebidoEm >= de && i.recebidoEm <= ate).reduce((s, i) => s + i.recebido, 0);
+  const entrouEm = (de: string, ate: string) => itens.reduce((s, i) => s + entrouEntre(i, de, ate), 0);
   const gastos = despesas.filter((d) => d.data.startsWith(mes));
   return {
     realizada: k.realizado,
