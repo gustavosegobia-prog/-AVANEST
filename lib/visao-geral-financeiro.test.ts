@@ -45,7 +45,7 @@ test("a navegação do grupo tem as dez áreas do pedido, sem perder nenhuma aba
     assert.match(nav, new RegExp(`\\["${id}","${rotulo}",`), `sumiu a seção "${rotulo}"`);
   }
   // As abas do grupo: a produção por médico e hospital, a conferência e o recebimento da produção.
-  for (const id of ["producao-grupo", "conferir", "producao-enviada", "lancamentosgrupo", "analises", "relatorios"]) assert.match(nav, new RegExp(`\\["${id}",`));
+  for (const id of ["producao-grupo", "conferir", "producao-enviada", "lancamentosgrupo", "analises", "relatorios", "fluxo"]) assert.match(nav, new RegExp(`\\["${id}",`));
   // A antiga aba "producao" cai na Visão geral.
   assert.match(tela, /useState\(tarefaInicial==="producao"\?"visao-geral":tarefaInicial\?\?"visao-geral"\)/);
   const navEConfig = nav + tela.slice(tela.indexOf('aria-label="Seções do Financeiro"'), tela.indexOf('aria-label="Seções do Financeiro"') + 2500);

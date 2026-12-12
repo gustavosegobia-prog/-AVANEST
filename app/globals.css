@@ -10689,3 +10689,49 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
 .finAmbiente button>svg{flex:none}
 .finConfDestaqueTopo h2{font-weight:750}
 .finConfDestaque .finNotaPainel{padding:0}
+/* Fluxo do faturamento do grupo (fase 4): uma trilha vertical. Os marcos (o
+   que já aconteceu) são linhas com um ponto; as esperas (onde está parado)
+   são cartões — âmbar quando há algo parado, apagados quando não há. */
+.finFluxo{display:grid;gap:14px;padding-bottom:20px}
+.finFluxo>:not(.panelTitle){margin-inline:20px}
+.finFluxo .panelTitle{flex-wrap:wrap;gap:10px}
+.finFluxoResumo{margin:0;font-size:14.5px;color:var(--cor-tinta);font-variant-numeric:tabular-nums}
+.finFluxoResumo span{color:var(--cor-tinta-fraca)}
+.finFluxoTrilha{position:relative;display:grid;gap:8px;margin:0;padding:0 0 0 26px;list-style:none}
+.finFluxoTrilha::before{content:"";position:absolute;left:8px;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--cor-borda)}
+.finFluxoMarco{position:relative;padding:4px 0}
+.finFluxoMarco>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.finFluxoPonto{position:absolute;left:-23px;top:8px;width:12px;height:12px;border-radius:50%;background:var(--cor-marca);box-shadow:0 0 0 3px var(--cor-superficie)}
+.finFluxoMarco.vazio .finFluxoPonto{background:var(--cor-borda)}
+.finFluxoMarco strong{font-size:14.5px;color:var(--cor-tinta)}
+.finFluxoMarco small{flex-basis:100%;font-size:12.5px;color:var(--cor-tinta-fraca)}
+.finFluxoNumeros{font-size:14px;color:var(--cor-tinta);font-variant-numeric:tabular-nums}
+.finFluxoNumeros b{font-size:15.5px}
+.finFluxoEspera{position:relative;display:grid;gap:6px;padding:12px 14px;border:1px solid var(--cor-borda);border-left:4px solid var(--cor-atencao);
+  border-radius:var(--fin-raio,10px);background:var(--cor-superficie)}
+.finFluxoEspera::before{content:"";position:absolute;left:-23px;top:16px;width:12px;height:12px;border-radius:3px;background:var(--cor-atencao);box-shadow:0 0 0 3px var(--cor-superficie)}
+.finFluxoEspera.vazio{border-left-color:var(--cor-borda);background:transparent}
+.finFluxoEspera.vazio::before{background:var(--cor-borda)}
+.finFluxoEsperaTopo{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.finFluxoEsperaTopo strong{font-size:15px;color:var(--cor-tinta)}
+.finFluxoEspera small{font-size:12.5px;color:var(--cor-tinta-fraca)}
+.finFluxoEspera small.finFluxoNota{font-style:italic}
+.finFluxoAcoes{display:flex;flex-wrap:wrap;gap:8px}
+.finFluxoLista summary{font-size:13px;font-weight:650;color:var(--cor-marca);cursor:pointer}
+.finFluxoLista ul{display:grid;gap:0;margin:8px 0 0;padding:0;list-style:none}
+.finFluxoLista li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-top:1px solid var(--cor-borda)}
+.finFluxoLista li span{font-size:13.5px;color:var(--cor-tinta);min-width:0;overflow-wrap:anywhere}
+.finFluxoLista li small{grid-column:1;font-size:12px}
+.finFluxoLista li .num{grid-column:2;grid-row:1 / span 2;align-self:center;font-size:13.5px;font-variant-numeric:tabular-nums}
+.finFluxoSub{margin:6px 0 0;font-size:14px;color:var(--cor-tinta)}
+.finFluxoDesvios{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.finFluxoDesvio{display:grid;align-content:start;gap:4px;padding:12px 14px;border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px);background:var(--cor-superficie-suave)}
+.finFluxoDesvio strong{font-size:14px;color:var(--cor-tinta)}
+.finFluxoDesvio p{margin:0;font-size:14px;color:var(--cor-tinta);font-variant-numeric:tabular-nums}
+.finFluxoDesvio small{font-size:12.5px;color:var(--cor-tinta-fraca)}
+.finFluxoDesvio .outlineClinical{justify-self:start;margin-top:4px}
+.finFluxoComo summary{font-size:13px;color:var(--cor-tinta-fraca);cursor:pointer}
+.finFluxoComo ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.5;color:var(--cor-tinta-fraca)}
+@media (max-width:640px){.finFluxo>:not(.panelTitle){margin-inline:14px}.finFluxoAcoes .outlineClinical{flex:1 1 100%}}
+.finFluxo .finNotaPainel{padding:0}
+.finFluxoAcoes .outlineClinical{height:auto;min-height:38px;white-space:normal;text-align:center;line-height:1.25;padding-block:8px}
