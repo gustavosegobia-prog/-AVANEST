@@ -85,6 +85,15 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **Ferramenta "Definir vencimentos"**, aberta pelo aviso de valores sem vencimento e pela lista de Pendências: mostra a data que cada regra dá, aceita data digitada, sugere regras pelo histórico real do pagador e só grava depois de uma tela de revisão.
 - **Gravação em lote no banco** (`definir_vencimentos`): só nos itens da própria pessoa, tudo ou nada, e cada lote fica na auditoria. Data manual ou contratual só muda à mão: nenhuma data calculada passa por cima dela, nem a de regra marcada como contratual (correção `202612120002`, da revisão do PR #241).
 - **Entrada fixa "Vencimentos"** no topo da Visão geral e de Recebimentos, para ajustar as regras mesmo quando tudo já tem data.
+
+### Financeiro, fase 3 — calendário financeiro (12/12/2026)
+
+- **Nova seção "Calendário"** no Meu financeiro: o dinheiro por dia, separado da agenda da Escala (plantão e anotação pessoal não entram).
+- Mostra o que **entrou** (data do recebimento), o que **vence**, o que **venceu sem pagamento** e as **despesas** (lançadas e as recorrentes ainda não lançadas).
+- Três visões: **Mês** (grade com o total de cada semana), **Semana** (dia a dia, com o resumo da semana) e **Lista**. Tocar num dia abre o que há nele, com atalho para Recebimentos ou Despesas.
+- O resumo do mês diz também o que venceu em meses anteriores e continua em aberto.
+- As **datas prováveis pelo histórico** só aparecem quando a pessoa marca, tracejadas e escritas como estimativa; nunca viram atraso.
+- No celular, a grade mostra só os marcadores coloridos; os valores ficam no dia aberto.
 - **Detalhe do item** permite mudar ou tirar a data à mão; a linha da lista mostra "vence 04/11 (regra)".
 - Com vencimento gravado, plantão e anestesia passam a contar como **em atraso** quando a data passa. A estimativa pelo histórico continua só estimativa.
 
@@ -105,7 +114,7 @@ Regras que valem para todas as fases, conforme os dois prompts:
 |---|---|
 | 1. Auditoria e confiabilidade (competência e caixa, composição, vencimentos, cenários) | **Publicada** (PR #240) |
 | 2. Design e experiência (componentes financeiros, gráficos, filtros) | Em parte: gráficos com tabela, gaveta, cores validadas e pagador clicável já publicados |
-| 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Em andamento:** vencimentos e regras de pagamento prontos (banco aplicado; tela aguardando autorização para publicar). Faltam recebimento parcial/agrupado, calendário financeiro e metas |
+| 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Em andamento:** vencimentos, regras de pagamento e calendário financeiro prontos (banco aplicado; tela aguardando autorização para publicar). Faltam recebimento parcial/agrupado e metas |
 | 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Bloqueada:** precisa de migrations com autorização |
 | 5. Inteligência e validação (insights, conciliação, performance) | A fazer |
 
@@ -151,11 +160,12 @@ Regras que valem para todas as fases, conforme os dois prompts:
   3. 54 valores sem vencimento, somando R$ 64.875;
   4. R$ 30.825 por hospital;
   5. repasse que vira uma só receita.
+- Calendário financeiro: `lib/calendario-financeiro.test.ts` (dia de cada evento, estimativas só quando pedidas, recorrentes, atrasos anteriores, grade do mês, sem nome de paciente).
 - Vencimentos e regras: `lib/regras-de-pagamento.test.ts` (datas, prioridade, preservação das datas manuais, os 54 valores sem vencimento) e `supabase/testes/vencimentos-banco.mjs` (RLS, gravação em lote, auditoria).
 
 ## 6. Próximas etapas
 
-1. **Autorização do dono** para publicar a tela dos vencimentos e regras de pagamento (o banco já está aplicado).
-2. **Financeiro, fase 3 (resto):** recebimento parcial, agrupado e com desconto ou retenção (precisa de migration com autorização); calendário financeiro; metas.
+1. **Autorização do dono** para publicar o PR #241: vencimentos, regras de pagamento e calendário financeiro (o banco já está aplicado).
+2. **Financeiro, fase 3 (resto):** recebimento parcial, agrupado e com desconto ou retenção (precisa de migration com autorização); metas e simulador de plantões.
 3. **Prompt mestre, fase 1:** revisão de RLS e permissões por perfil com testes no PGlite (`npm run test:banco`), sem tocar em produção.
 4. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.

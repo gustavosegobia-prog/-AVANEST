@@ -10398,6 +10398,81 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
   .finVencFiltro{display:flex;width:100%}
   .finVencModo{grid-column:1/-1}
 }
+/* Calendário financeiro (fase 3): o dinheiro por dia. A cor fica no marcador; o valor, na cor do texto. */
+.finCal{display:grid;gap:14px;padding-bottom:20px}
+.finCal>:not(.panelTitle){margin-inline:20px}
+.finCalTopo{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.finCalProvaveis{font-size:13px}
+.finCalResumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin:0;border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px);background:var(--cor-superficie);overflow:hidden}
+.finCalResumo div{display:grid;align-content:start;gap:2px;padding:12px 16px;border-right:1px solid var(--cor-borda)}
+.finCalResumo div:last-child{border-right:0}
+.finCalResumo dt{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--cor-tinta-fraca)}
+.finCalResumo dt::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--marca,var(--cor-tinta-fraca))}
+.finCalResumo dd{margin:0;font-size:19px;font-weight:650;color:var(--cor-tinta-forte)}
+.finCalResumo small{font-size:12px;color:var(--cor-tinta-fraca)}
+.finCalResumo .entrou,.finCalMarca.entrou,.finCalSemana .entrou{--marca:var(--fin-recebido)}
+.finCalResumo .vence,.finCalMarca.vence,.finCalSemana .vence{--marca:var(--fin-pendente)}
+.finCalResumo .atraso,.finCalMarca.atraso,.finCalSemana .atraso{--marca:var(--fin-atraso)}
+.finCalResumo .sai,.finCalMarca.sai,.finCalSemana .sai{--marca:var(--fin-despesa)}
+.finCalResumo .provavel,.finCalMarca.provavel,.finCalSemana .provavel{--marca:var(--fin-previsto)}
+.finCalNota{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0;font-size:13px;color:var(--cor-tinta)}
+.finCalGrade{display:grid;gap:0;border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px);background:var(--cor-superficie);overflow:hidden}
+.finCalLinha{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(92px,.9fr);border-bottom:1px solid var(--cor-borda)}
+.finCalLinha:last-of-type{border-bottom:0}
+.finCalCabeca span{padding:8px 10px;font-size:12px;font-weight:650;color:var(--cor-tinta-fraca);text-align:left;background:var(--cor-superficie-suave)}
+.finCalDia,.finCalVazio,.finCalSemana{min-height:92px;border:0;border-right:1px solid var(--cor-borda);background:none}
+.finCalVazio{background:color-mix(in srgb,var(--cor-superficie-suave) 60%,transparent)}
+.finCalDia{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:7px 8px;font:inherit;text-align:left;color:var(--cor-tinta);cursor:pointer}
+.finCalDia:hover:not(:disabled){background:var(--cor-superficie-suave)}
+.finCalDia:focus-visible{outline:0;box-shadow:inset 0 0 0 2px var(--cor-marca)}
+.finCalDia:disabled{cursor:default}
+.finCalNumero{font-size:12.5px;font-weight:650;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.finCalDia.hoje .finCalNumero{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--cor-marca);color:#fff}
+.finCalMarcas{display:grid;gap:2px}
+.finCalMarca{display:inline-flex;align-items:center;gap:5px;min-width:0;font-size:12px;font-weight:600;color:var(--cor-tinta);font-variant-numeric:tabular-nums;white-space:nowrap}
+.finCalMarca i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--marca)}
+.finCalMarca.provavel i{background:transparent;border:2px dashed var(--marca);width:9px;height:9px}
+.finCalMarca span{overflow:hidden;text-overflow:ellipsis}
+.finCalSemana{display:grid;align-content:center;gap:3px;padding:7px 10px;border-right:0;background:var(--cor-superficie-suave);font-size:12px;font-variant-numeric:tabular-nums}
+.finCalSemana b{display:flex;align-items:center;gap:5px;font-weight:650;color:var(--cor-tinta)}
+.finCalSemana b::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--marca)}
+.finCalSemana small{color:var(--cor-tinta-fraca)}
+.finCalLegenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;padding:10px 12px;list-style:none;border-top:1px solid var(--cor-borda)}
+.finCalLegenda .finCalMarca{font-weight:500;color:var(--cor-tinta-fraca)}
+.finCalNavSemana{display:flex;align-items:center;gap:12px}
+.finCalNavSemana strong{font-size:14px;font-variant-numeric:tabular-nums}
+.finCalSemanas{display:grid;gap:10px}
+.finCalResumoSemana{margin:0;font-size:13.5px;line-height:1.5;color:var(--cor-tinta)}
+.finCalResumoSemana b{font-variant-numeric:tabular-nums}
+.finCalDias{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.finCalDias h3{margin:0 0 6px;font-size:13px;font-weight:650;color:var(--cor-tinta-forte)}
+.finCalDias li.hoje h3{color:var(--cor-marca)}
+.finCalNada{margin:0;font-size:12.5px;color:var(--cor-tinta-fraca)}
+.finCalEventos{margin:0;padding:0;list-style:none;border:1px solid var(--cor-borda);border-radius:10px;background:var(--cor-superficie)}
+.finCalEvento{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--cor-borda)}
+.finCalEvento:last-child{border-bottom:0}
+.finCalEventoQuem{display:grid;gap:2px;min-width:0}
+.finCalEventoQuem strong{font-size:13.5px;font-weight:600;color:var(--cor-tinta-forte);overflow-wrap:anywhere}
+.finCalEventoQuem small{font-size:12px;color:var(--cor-tinta-fraca);overflow-wrap:anywhere}
+.finCalEventoValor{font-size:13.5px;font-weight:650;white-space:nowrap;color:var(--cor-tinta-forte)}
+.finCalEvento.atraso .finCalEventoQuem small:first-letter{color:var(--cor-perigo-forte)}
+.pfGavetaCorpo .finCalResumoSemana{margin-bottom:10px}
+@media (max-width:760px){
+  .finCalLinha{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .finCalSemana,.finCalSemanaCab{display:none!important}
+  .finCalDia,.finCalVazio{min-height:58px}
+  .finCalDia{padding:5px 3px;align-items:center;gap:3px}
+  .finCalCabeca span{padding:6px 2px;text-align:center;font-size:11px}
+  .finCalDia:nth-child(7),.finCalVazio:nth-child(7){border-right:0}
+  .finCalMarcas{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
+  .finCalMarca span{display:none}
+  .finCalMarca i{width:7px;height:7px}
+  .finCalResumo{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .finCalResumo div{border-bottom:1px solid var(--cor-borda)}
+  .finCalResumo div:nth-child(even){border-right:0}
+  .finCalResumo dd{font-size:16px}
+  .finCal>:not(.panelTitle){margin-inline:12px}
+}
 /* Sub-abas do grupo: em vez de um menu lateral comprido. */
 .finSubAbas{display:flex;gap:2px;margin:0 0 16px;border-bottom:1px solid var(--cor-borda);overflow-x:auto;scrollbar-width:none}
 .finSubAbas button{flex:none;min-height:40px;padding:0 11px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;
