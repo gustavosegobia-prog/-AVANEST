@@ -14,6 +14,7 @@ import { ExportarRelatorio } from "@/components/financeiro/pessoal/exportar";
 import { AnalisesPessoais, GraficosPessoais } from "@/components/financeiro/pessoal/painel";
 import { DefinirVencimentos } from "@/components/financeiro/pessoal/vencimentos";
 import { CalendarioFinanceiro } from "@/components/financeiro/pessoal/calendario";
+import { MetasPessoais } from "@/components/financeiro/pessoal/metas";
 import { pendenciasPessoais, type PassoDoEnvio } from "@/lib/meu-financeiro-itens";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 
@@ -29,10 +30,11 @@ import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 //   Despesas         — o que eu gastei
 //   Envios ao grupo  — o que mandei ao grupo e em que passo está
 //   Análises         — valor por hora, prazo por pagador, comparação
+//   Metas            — metas do mês e do ano, e o simulador de plantões
 // Os plantões são lidos da escala, sem cópia; anestesias e lançamentos vão
 // ao grupo só quando a pessoa escolhe, item por item.
 
-export type TarefaPessoal = "visao" | "producao" | "recebimentos" | "calendario" | "despesas" | "envios" | "analises";
+export type TarefaPessoal = "visao" | "producao" | "recebimentos" | "calendario" | "despesas" | "envios" | "analises" | "metas";
 
 const TAREFAS: [TarefaPessoal, string, NomeDoIcone][] = [
   ["visao", "Visão geral", "painel"],
@@ -43,6 +45,8 @@ const TAREFAS: [TarefaPessoal, string, NomeDoIcone][] = [
   ["despesas", "Despesas", "assinatura"],
   ["envios", "Envios ao grupo", "enviar"],
   ["analises", "Análises", "grafico"],
+  // Metas e simulador de plantões (fase 3, 12/12/2026): opcional.
+  ["metas", "Metas", "estrela"],
 ];
 
 /** A parte da tela da Escala que cada item mostra (components/plantoes.tsx, faturamento). */
@@ -51,7 +55,7 @@ export type ParteDaEscala = "producao" | "relatorios" | "grafico" | "despesas";
 /** Os destinos antigos (avisos, notificações) continuam chegando ao lugar certo. */
 function tarefaDe(pedido: string | null | undefined): TarefaPessoal {
   if (pedido === "recebimentos" || pedido === "envios" || pedido === "despesas" || pedido === "producao" || pedido === "analises"
-    || pedido === "calendario") return pedido;
+    || pedido === "calendario" || pedido === "metas") return pedido;
   // A notificação de produção ("minhaproducao") abre a própria produção.
   if (pedido === "minhaproducao" || pedido === "producao-enviada") return "producao";
   // "resumo" e "meufinanceiro" (avisos antigos) abrem a Visão geral.
@@ -189,6 +193,9 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
           {itens && tarefa === "calendario" && (
             // Remonta a cada mês: a semana aberta volta para a de hoje (ou a primeira).
             <CalendarioFinanceiro key={mes} itens={itens} despesas={despesas} mes={mes} hoje={hoje} onIr={ir} />
+          )}
+          {itens && tarefa === "metas" && (
+            <MetasPessoais itens={itens} despesas={despesas} mes={mes} hoje={hoje} perfilId={perfilId} institutionId={institutionId} />
           )}
           {itens && tarefa === "envios" && (
             <EnviosAoGrupo key={`e${filtro.chave}`} itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}

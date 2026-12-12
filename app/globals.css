@@ -10398,6 +10398,34 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
   .finVencFiltro{display:flex;width:100%}
   .finVencModo{grid-column:1/-1}
 }
+/* Metas e simulador (fase 3): barra com o feito e o agendado; o simulador só calcula. */
+.finMetas{display:grid;gap:14px;padding-bottom:20px}
+.finMetas>:not(.panelTitle){margin-inline:20px}
+.finMetasLista{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.finMeta{display:grid;gap:6px;padding:14px 16px;border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px);background:var(--cor-superficie);--meta:var(--cor-marca)}
+.finMeta.atingida{--meta:var(--fin-recebido)}
+.finMeta.limite{--meta:var(--fin-despesa)}
+.finMeta.estourou{--meta:var(--fin-atraso)}
+.finMetaTopo{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.finMetaTopo strong{font-size:14px;font-weight:650;color:var(--cor-tinta-forte)}
+.finMetaAcoes{display:flex;gap:14px}
+.finMetaNumeros{margin:0;font-size:14px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.finMetaNumeros b{font-size:20px;font-weight:650;color:var(--cor-tinta-forte)}
+.finMetaNumeros span{font-weight:650;color:var(--cor-tinta)}
+.finMetaBarra{position:relative;height:10px;border-radius:999px;background:var(--cor-superficie-suave);overflow:hidden}
+.finMetaBarra span{position:absolute;top:0;bottom:0;left:0;border-radius:999px}
+.finMetaBarra .feito{background:var(--meta)}
+.finMetaBarra .agendado{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--meta) 45%,transparent) 0 4px,color-mix(in srgb,var(--meta) 20%,transparent) 4px 8px);border-radius:0 999px 999px 0}
+.finMetaFrase{margin:0;font-size:13.5px;line-height:1.45;color:var(--cor-tinta)}
+.finMeta details summary{font-size:12.5px;color:var(--cor-tinta-fraca);cursor:pointer}
+.finMeta details p{margin:4px 0 0;font-size:12.5px;color:var(--cor-tinta-fraca)}
+.finMetaForm .finVencCampos select,.finMetaForm .finVencCampos input{width:100%}
+.finMetaNova{justify-self:start}
+.finSimulador{padding:16px;border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px);background:var(--cor-superficie-suave)}
+.finSimulador h3{margin:0;font-size:14px;font-weight:650;color:var(--cor-tinta-forte)}
+.finSimulador .finVencCampos input,.finSimulador .finVencCampos select{width:100%}
+.finSimuladorResultado{margin:0;padding:12px 14px;border-radius:8px;background:var(--cor-superficie);font-size:14px;line-height:1.5;color:var(--cor-tinta)}
+@media (max-width:640px){.finMetas>:not(.panelTitle){margin-inline:12px}.finMetaNumeros b{font-size:18px}}
 /* Insights (fase 3): até três frases, cada uma com a conta e os dados. */
 .finInsights{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .finInsight{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:12px;padding:12px 16px;

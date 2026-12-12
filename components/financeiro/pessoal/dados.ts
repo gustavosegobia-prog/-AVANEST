@@ -11,6 +11,7 @@ import {
   type ItemPessoal, type LancamentoCru, type PlantaoCru, type ProducaoCru,
 } from "@/lib/meu-financeiro-itens";
 import { pagamentosPorItem, type ParteCrua } from "@/lib/recebimentos-pessoais";
+import { COLUNAS_DA_META, type MetaPessoal, type PeriodoDaMeta, type TipoDeMeta } from "@/lib/metas-financeiras";
 import { COLUNAS_DA_REGRA, type RegraDePagamento, type VencimentoParaGravar } from "@/lib/regras-de-pagamento";
 
 // Os dados do Meu financeiro: só os da própria pessoa. O banco já devolve só
@@ -298,4 +299,38 @@ export async function definirVencimentos(lista: VencimentoParaGravar[]) {
     alterados: Number(r.alterados) || 0, preservados: Number(r.preservados) || 0, ignorados: Number(r.ignorados) || 0,
     erro: error ? "Não foi possível gravar os vencimentos agora. Nada foi alterado; tente de novo." : "",
   };
+}
+
+// ── Metas pessoais (202612120005) ─────────────────────────────────────────
+
+export function useMetasPessoais(perfilId: string) {
+  const [estado, setEstado] = useState<{ metas: MetaPessoal[]; erro: string } | null>(null);
+  const [versao, setVersao] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    void createClient().from("metas_pessoais").select(COLUNAS_DA_META).eq("perfil_id", perfilId).eq("ativo", true)
+      .order("created_at").then(({ data, error }) => {
+        if (!vivo) return;
+        setEstado({
+          metas: ((data ?? []) as MetaPessoal[]).map((x) => ({ ...x, valor: Number(x.valor) || 0 })),
+          erro: error && error.code !== "42P01" ? "Não foi possível carregar as suas metas." : "",
+        });
+      });
+    return () => { vivo = false; };
+  }, [perfilId, versao]);
+  const recarregar = useCallback(() => setVersao((v) => v + 1), []);
+  return { metas: estado?.metas ?? null, erro: estado?.erro ?? "", recarregar };
+}
+
+/** Uma meta por tipo e período: salvar de novo o mesmo par troca o valor. */
+export async function salvarMeta(meta: { tipo: TipoDeMeta; periodo: PeriodoDaMeta; valor: number }, perfilId: string, institutionId: string) {
+  const { error } = await createClient().from("metas_pessoais").upsert(
+    { ...meta, perfil_id: perfilId, institution_id: institutionId, ativo: true },
+    { onConflict: "perfil_id,tipo,periodo" });
+  return error ? "Não foi possível salvar a meta agora. Confira a conexão e tente de novo." : "";
+}
+
+export async function apagarMeta(id: string) {
+  const { error } = await createClient().from("metas_pessoais").delete().eq("id", id);
+  return error ? "Não foi possível remover a meta agora." : "";
 }
