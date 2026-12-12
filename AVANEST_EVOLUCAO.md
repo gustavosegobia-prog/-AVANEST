@@ -148,8 +148,8 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **A aba Glosas virou a Central de glosas** (seção 17 do prompt), pela competência do mês ou dos últimos 12 meses.
 - **Indicadores, sem nome de paciente:** glosado e o percentual sobre o faturado; em aberto (sem desfecho, menos o que já voltou) com os prazos vencidos e vencendo; recuperado e a taxa de recuperação (só das que terminaram); perda definitiva (glosado − recuperado, quando o recurso termina). E as glosas por convênio e por motivo.
 - **Lista de trabalho:** cada glosa com paciente (para achar a guia), convênio, hospital, médico e competência; apresentado, glosado, recuperado e perda; campos de identificada em, motivo da glosa, recurso, prazo, recurso apresentado em, motivo do recurso e valor recuperado; e o **histórico** de cada mudança (quem, quando, antes e depois), visível para dono e administradores.
-- **Banco (migration `202612120008_central_de_glosas`, aguardando autorização para aplicar):** os campos motivo da glosa, identificada em, recurso apresentado em e valor recuperado; a trava do mês fechado deixa passar esses campos, como já deixava os do recurso; e um gatilho grava cada mudança da glosa na auditoria. Testado em PGlite (7 verificações).
-- A tela só vai ao ar depois da migration aplicada (ela grava os campos novos).
+- **Banco (migration `202612120008_central_de_glosas`, aplicada em 12/12/2026 com autorização):** os campos motivo da glosa, identificada em, recurso apresentado em e valor recuperado; a trava do mês fechado deixa passar esses campos, como já deixava os do recurso; e um gatilho grava cada mudança da glosa na auditoria. Testado em PGlite (7 verificações).
+- A glosa recuperada continua na central depois que o pagamento quita a avaliação (achado da revisão do PR #248): com o valor glosado registrado, aparece como "Paga depois da glosa".
 
 ### Revisão de segurança — fase 1 do prompt mestre (12/12/2026)
 

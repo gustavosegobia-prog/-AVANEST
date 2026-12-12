@@ -66,6 +66,13 @@ test("mês fechado recusa edição, exceto o acompanhamento do recurso de glosa"
     "a tela deixou de recusar edição de valor em mês fechado");
 });
 
+test("a central de glosas (202612120008) libera só o acompanhamento da glosa no mês fechado", () => {
+  const glosas = readFileSync(new URL("../supabase/migrations/202612120008_central_de_glosas.sql", import.meta.url), "utf8");
+  assert.match(glosas, /v_livres text\[\] := array\['glosa_recurso_status', 'glosa_recurso_prazo', 'glosa_recurso_motivo', 'updated_at',\s*'glosa_motivo', 'glosa_identificada_em', 'glosa_recurso_enviado_em', 'glosa_recuperado'\];/,
+    "a lista do que pode mudar com o mês fechado mudou");
+  assert.doesNotMatch(glosas, /v_livres[^;]*'(valor|recebido|status)'/, "valor, recebido e situação continuam travados");
+});
+
 test("ninguém destrava, lança ou move lançamento para dentro de mês fechado por fora", () => {
   assert.match(sql, /Só o fechamento e a reabertura do período mexem na trava de um lançamento\./);
   assert.match(sql, /Reabra o período antes de lançar nele\./);
