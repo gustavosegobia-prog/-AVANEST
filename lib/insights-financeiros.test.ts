@@ -61,3 +61,20 @@ test("sem dados suficientes, nada é inventado; e a tela mostra no máximo três
   assert.match(ler("components/financeiro/pessoal/resumo.tsx"), /insightsFinanceiros\(itens, mes, hoje\)\.slice\(0, 3\)/);
   assert.doesNotMatch(ler("lib/insights-financeiros.ts"), /fetch\(|https?:\/\//, "nenhum serviço externo");
 });
+
+test("mediana com quantidade par usa os dois do meio; valores escondidos no texto (revisão do PR #244)", () => {
+  assert.equal(x.mediana([30, 31, 60, 90]), 46);
+  assert.equal(x.mediana([30, 60, 90]), 60);
+  assert.equal(x.mediana([]), 0);
+  assert.equal(x.esconderValores("fecha em R$ 10.500 (R$ 1.500,00/h).", true), "fecha em R$ ••• (R$ •••/h).");
+  assert.equal(x.esconderValores("fecha em R$ 10.500.", false), "fecha em R$ 10.500.");
+  // Quatro pagamentos recentes (30, 30, 60, 60): mediana 45, e não 60.
+  const antes = [1, 2, 3].map((k) => plantao(`a${k}`, `2026-0${k + 3}-01`, 1000, { situacao: "pago", pago_em: `2026-0${k + 3}-31`.replace("-04-31", "-04-30").replace("-06-31", "-06-30") }));
+  const dias = [30, 30, 60, 60];
+  const recentes = dias.map((d, k) => { const ini = `2026-08-0${k + 1}`; const t = new Date(`${ini}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + d + 30);
+    return plantao(`r${k}`, ini, 1000, { situacao: "pago", pago_em: t.toISOString().slice(0, 10) }); });
+  const l = x.insightsFinanceiros([...antes, ...recentes], "2026-12", HOJE);
+  const lento = l.find((i) => i.id === "pagador_lento");
+  if (lento) assert.doesNotMatch(lento.texto, /: 90 dias/, "não usa só o valor de cima");
+  assert.match(ler("components/financeiro/pessoal/resumo.tsx"), /esconderValores\(x\.texto, oculto\)/);
+});

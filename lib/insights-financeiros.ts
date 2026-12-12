@@ -43,7 +43,18 @@ function somarDias(d: string, n: number) {
   t.setUTCDate(t.getUTCDate() + n);
   return t.toISOString().slice(0, 10);
 }
-const mediana = (l: number[]) => { const o = [...l].sort((a, b) => a - b); return o.length ? o[Math.floor(o.length / 2)] : 0; };
+/** Mediana de verdade: com quantidade par, a média dos dois do meio (revisão do PR #244). */
+export function mediana(l: ReadonlyArray<number>) {
+  const o = [...l].sort((a, b) => a - b);
+  if (!o.length) return 0;
+  const meio = Math.floor(o.length / 2);
+  return o.length % 2 ? o[meio] : Math.round((o[meio - 1] + o[meio]) / 2);
+}
+
+/** Com "Esconder os números" ligado, cada valor em reais do texto vira "•••". */
+export function esconderValores(texto: string, oculto: boolean) {
+  return oculto ? texto.replace(/R\$\s?[\d.,]+/g, "R$ •••") : texto;
+}
 const realizados = (itens: ReadonlyArray<ItemPessoal>, de: string, ate: string) =>
   itens.filter((i) => i.situacao !== "previsto" && i.data >= de && i.data <= ate);
 

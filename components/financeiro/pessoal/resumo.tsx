@@ -12,7 +12,7 @@ import {
 import { SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista";
 import { nomeDoMes, somarMeses } from "@/components/financeiro/seletor-de-mes";
 import { ROTULO_DA_PRIORIDADE, centralDePendencias, valorGlosado, type Pendencia } from "@/lib/pendencias-financeiras";
-import { insightsFinanceiros, type Insight } from "@/lib/insights-financeiros";
+import { esconderValores, insightsFinanceiros, type Insight } from "@/lib/insights-financeiros";
 
 export type DestinoDoResumo =
   | { tarefa: "producao"; situacao?: "sem_valor"; hospital?: string }
@@ -182,7 +182,10 @@ export function InsightsDoMes({ itens, mes, hoje, onIr }: {
   itens: ItemPessoal[]; mes: string; hoje: string; onIr: (d: DestinoDoResumo) => void;
 }) {
   const [aberto, setAberto] = useState<Insight | null>(null);
-  const lista = insightsFinanceiros(itens, mes, hoje).slice(0, 3);
+  const { oculto } = useValoresOcultos();
+  // "Esconder os números" vale também para o texto (revisão do PR #244).
+  const lista = insightsFinanceiros(itens, mes, hoje).slice(0, 3)
+    .map((x) => ({ ...x, texto: esconderValores(x.texto, oculto), base: esconderValores(x.base, oculto) }));
   if (!lista.length) return null;
   return (
     <section className="finSecao" aria-labelledby="fin-insights">
