@@ -150,6 +150,7 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **Lista de trabalho:** cada glosa com paciente (para achar a guia), convênio, hospital, médico e competência; apresentado, glosado, recuperado e perda; campos de identificada em, motivo da glosa, recurso, prazo, recurso apresentado em, motivo do recurso e valor recuperado; e o **histórico** de cada mudança (quem, quando, antes e depois), visível para dono e administradores.
 - **Banco (migration `202612120008_central_de_glosas`, aplicada em 12/12/2026 com autorização):** os campos motivo da glosa, identificada em, recurso apresentado em e valor recuperado; a trava do mês fechado deixa passar esses campos, como já deixava os do recurso; e um gatilho grava cada mudança da glosa na auditoria. Testado em PGlite (7 verificações).
 - A glosa recuperada continua na central depois que o pagamento quita a avaliação (achado da revisão do PR #248): com o valor glosado registrado, aparece como "Paga depois da glosa".
+- **Complemento (migration `202612120009_historico_da_glosa_paga`, aplicada em 12/12/2026 com autorização):** o histórico passa a registrar também as mudanças feitas numa glosa já paga, pela mesma regra da central (em "glosa" ou com valor glosado registrado). Testado em PGlite (8 verificações). A central foi ao ar no PR #248.
 
 ### Revisão de segurança — fase 1 do prompt mestre (12/12/2026)
 
