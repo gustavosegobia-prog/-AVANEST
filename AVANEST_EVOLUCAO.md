@@ -126,6 +126,7 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **Nova aba "Metas"** no Meu financeiro, opcional. Metas de produção bruta, produção líquida (menos despesas), horas de plantão, valor médio por hora e limite de despesas, por mês ou por ano (tabela `metas_pessoais`, migration `202612120005`, aplicada com autorização; só o dono vê).
 - Cada meta mostra o realizado, o quanto falta, a porcentagem, os dias restantes, o que já está agendado (tracejado na barra), a projeção "se nada mudar" e quantos plantões a mais seriam precisos, pela média real dos últimos 90 dias. Quando os agendados bastam, diz isso.
 - **Simulador de plantões:** meta, o já garantido, valor por hora (com a média de cada hospital nos últimos 6 meses) ou valor fechado, duração, despesa por plantão e quantos plantões ainda cabem. Responde quantos plantões a mais e se cabem. É só uma conta: nada é criado na escala.
+- Meta anual busca o ano inteiro (1º de janeiro a 31 de dezembro) só dentro da aba Metas, somado ao que a tela já tem; os outros números da tela continuam com a janela de sempre (achado da revisão automática do PR #245).
 
 ### Revisão de segurança — fase 1 do prompt mestre (12/12/2026)
 

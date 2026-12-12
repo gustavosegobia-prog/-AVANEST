@@ -42,15 +42,23 @@ async function todas<T>(pagina: (de: number, ate: number) => PromiseLike<Respost
  */
 export type DespesaPessoal = { id: string; data: string; descricao: string; categoria: string; valor: number; recorrente: boolean };
 
-export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id: string | null) => string) {
+/**
+ * `janela` troca o período buscado (as metas anuais pedem o ano inteiro, de 1º
+ * de janeiro a 31 de dezembro); `null` desliga a busca. Sem `janela`, vale a
+ * janela de sempre.
+ */
+export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id: string | null) => string,
+  janela?: { de: string; ate: string } | null) {
   const [estado, setEstado] = useState<{ chave: string; itens: ItemPessoal[]; despesas: DespesaPessoal[]; erro: string } | null>(null);
   const [versao, setVersao] = useState(0);
   const hoje = hojeLocal();
-  const de = [`${mes}-01`, somarDias(hoje, -730)].sort()[0];
-  const ate = [ultimoDiaDoMes(mes), somarDias(hoje, 92)].sort()[1];
+  const desligado = janela === null;
+  const de = janela ? janela.de : [`${mes}-01`, somarDias(hoje, -730)].sort()[0];
+  const ate = janela ? janela.ate : [ultimoDiaDoMes(mes), somarDias(hoje, 92)].sort()[1];
   const chave = `${perfilId}|${de}|${ate}|${versao}`;
 
   useEffect(() => {
+    if (desligado) return;
     let vivo = true;
     const sb = createClient();
     void Promise.all([
@@ -82,14 +90,14 @@ export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id
       setEstado({ chave, itens, despesas, erro: falha ? "Não foi possível carregar os seus números agora." : "" });
     });
     return () => { vivo = false; };
-  }, [perfilId, de, ate, chave, nomeDoLocal]);
+  }, [perfilId, de, ate, chave, nomeDoLocal, desligado]);
 
   const recarregar = useCallback(() => setVersao((v) => v + 1), []);
   // O mesmo período recarregando (depois de gravar algo) mantém os itens de
   // antes na tela até os novos chegarem: a lista não some, e o recado do que
   // acabou de ser feito continua à vista.
   const mesmoPeriodo = estado?.chave.startsWith(`${perfilId}|${de}|${ate}|`) ?? false;
-  const pronto = estado?.chave === chave || mesmoPeriodo;
+  const pronto = !desligado && (estado?.chave === chave || mesmoPeriodo);
   return {
     // Enquanto um OUTRO período carrega, a tela mantém os itens antigos fora:
     // números de um mês embaixo do título de outro confundem.

@@ -195,7 +195,8 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
             <CalendarioFinanceiro key={mes} itens={itens} despesas={despesas} mes={mes} hoje={hoje} onIr={ir} />
           )}
           {itens && tarefa === "metas" && (
-            <MetasPessoais itens={itens} despesas={despesas} mes={mes} hoje={hoje} perfilId={perfilId} institutionId={institutionId} />
+            <MetasPessoais itens={itens} despesas={despesas} mes={mes} hoje={hoje} perfilId={perfilId} institutionId={institutionId}
+              nomeDoLocal={nomeDoLocal} />
           )}
           {itens && tarefa === "envios" && (
             <EnviosAoGrupo key={`e${filtro.chave}`} itens={itens} mes={mes} hoje={hoje} nomeDoGrupo={nomeDoGrupo}

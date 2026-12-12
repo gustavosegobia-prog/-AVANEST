@@ -9,7 +9,7 @@ import {
   type MetaPessoal, type PeriodoDaMeta, type ProgressoDaMeta, type TipoDeMeta,
 } from "@/lib/metas-financeiras";
 import { paraNumero } from "@/lib/recebimentos-pessoais";
-import { apagarMeta, salvarMeta, useMetasPessoais } from "@/components/financeiro/pessoal/dados";
+import { apagarMeta, salvarMeta, useItensPessoais, useMetasPessoais } from "@/components/financeiro/pessoal/dados";
 
 // METAS E SIMULADOR DE PLANTÕES (fase 3, seção 13, 12/12/2026). Módulo
 // opcional: sem meta, a tela explica e oferece criar. O simulador só calcula;
@@ -19,16 +19,34 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /** "20.000" no campo, como a pessoa digitaria. */
 const paraCampo = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
-export function MetasPessoais({ itens, despesas, mes, hoje, perfilId, institutionId }: {
+/** Os itens da tela somados aos do ano, sem repetir. */
+function juntar<T>(a: ReadonlyArray<T>, b: ReadonlyArray<T>, chave: (x: T) => string) {
+  const vistos = new Set(a.map(chave));
+  return [...a, ...b.filter((x) => !vistos.has(chave(x)))];
+}
+
+export function MetasPessoais({ itens, despesas, mes, hoje, perfilId, institutionId, nomeDoLocal }: {
   itens: ItemPessoal[]; despesas: DespesaSimples[]; mes: string; hoje: string; perfilId: string; institutionId: string;
+  nomeDoLocal: (id: string | null) => string;
 }) {
   const { mascara } = useValoresOcultos();
   const { metas, erro, recarregar } = useMetasPessoais(perfilId);
+  // A tela carrega 24 meses para trás e 92 dias à frente; a meta anual precisa
+  // do ano inteiro (o começo do ano e os plantões já escalados até dezembro).
+  // Busca à parte, só com meta anual, e soma ao que a tela já tem.
+  const ano = mes.slice(0, 4);
+  const temAnual = (metas ?? []).some((m) => m.periodo === "anual");
+  const doAno = useItensPessoais(perfilId, mes, nomeDoLocal, temAnual ? { de: `${ano}-01-01`, ate: `${ano}-12-31` } : null);
+  const itensDoAno = useMemo(() => doAno.itens ? juntar(itens, doAno.itens, (i) => `${i.origem}:${i.id}`) : null, [itens, doAno.itens]);
+  const despesasDoAno = useMemo(() => doAno.itens ? juntar(despesas, doAno.despesas, (d) => d.id) : null,
+    [despesas, doAno.itens, doAno.despesas]);
   const [nova, setNova] = useState<{ tipo: TipoDeMeta; periodo: PeriodoDaMeta; valor: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [recado, setRecado] = useState<{ texto: string; erro?: boolean } | null>(null);
-  const progressos = useMemo(() => (metas ?? []).map((x) => progressoDaMeta(x, itens, despesas, mes, hoje)), [metas, itens, despesas, mes, hoje]);
-  const metaDoMes = progressos.find((p) => p.meta.tipo === "producao_bruta" && p.meta.periodo === "mensal");
+  const progressos = useMemo(() => (metas ?? []).map((x) => x.periodo === "anual"
+    ? itensDoAno && despesasDoAno ? progressoDaMeta(x, itensDoAno, despesasDoAno, mes, hoje) : { carregando: x }
+    : progressoDaMeta(x, itens, despesas, mes, hoje)), [metas, itens, despesas, itensDoAno, despesasDoAno, mes, hoje]);
+  const metaDoMes = progressos.find((p): p is ProgressoDaMeta => "meta" in p && p.meta.tipo === "producao_bruta" && p.meta.periodo === "mensal");
 
   async function salvar() {
     if (!nova) return;
@@ -54,6 +72,7 @@ export function MetasPessoais({ itens, despesas, mes, hoje, perfilId, institutio
       <div className="panelTitle finListaCab"><h2 id="fin-metas">Metas</h2></div>
       {recado && <p className={recado.erro ? "clinicalError" : "financeSuccess"} role="status">{recado.texto}</p>}
       {erro && <p className="clinicalError" role="alert">{erro}</p>}
+      {temAnual && doAno.erro && <p className="clinicalError" role="alert">Não foi possível carregar o ano inteiro para as metas anuais.</p>}
 
       {metas === null ? <p className="pfVazio">Carregando as suas metas…</p> : <>
         {progressos.length === 0 && !nova && (
@@ -61,8 +80,11 @@ export function MetasPessoais({ itens, despesas, mes, hoje, perfilId, institutio
             ou um limite de despesas. O AVANEST acompanha com o que você já fez e o que está na escala.</p>
         )}
         <ul className="finMetasLista">
-          {progressos.map((p) => <CartaoDaMeta key={p.meta.id} p={p} onEditar={() => setNova({ tipo: p.meta.tipo, periodo: p.meta.periodo, valor: paraCampo(p.meta.valor) })}
-            onRemover={() => void remover(p.meta)} ocupado={ocupado} />)}
+          {progressos.map((p) => "carregando" in p
+            ? <li key={p.carregando.id} className="finMeta"><div className="finMetaTopo"><strong>{ROTULO_DA_META[p.carregando.tipo]} · ano de {ano}</strong></div>
+              <p className="pfVazio">Carregando os números do ano…</p></li>
+            : <CartaoDaMeta key={p.meta.id} p={p} onEditar={() => setNova({ tipo: p.meta.tipo, periodo: p.meta.periodo, valor: paraCampo(p.meta.valor) })}
+              onRemover={() => void remover(p.meta)} ocupado={ocupado} />)}
         </ul>
         {nova ? (
           <form className="finVencForm finMetaForm" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>

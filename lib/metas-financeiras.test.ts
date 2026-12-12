@@ -79,3 +79,22 @@ test("a tela: aba Metas, simulador que não cria plantão", async () => {
   assert.match(tela, /nada é criado na escala/);
   assert.doesNotMatch(tela, /from\("plantoes"\)/, "o simulador não grava plantão");
 });
+
+test("meta anual busca o ano inteiro, além da janela da tela", async () => {
+  const { readFileSync } = await import("node:fs");
+  const tela = readFileSync(new URL("../components/financeiro/pessoal/metas.tsx", import.meta.url), "utf8");
+  assert.match(tela, /useItensPessoais\(perfilId, mes, nomeDoLocal, temAnual \? \{ de: `\$\{ano\}-01-01`, ate: `\$\{ano\}-12-31` \} : null\)/);
+  const dados = readFileSync(new URL("../components/financeiro/pessoal/dados.ts", import.meta.url), "utf8");
+  assert.match(dados, /if \(desligado\) return;/, "sem meta anual, não busca nada a mais");
+});
+
+test("progresso anual usa os itens do ano todo (janeiro e dezembro)", () => {
+  const meta: mt.MetaPessoal = { id: "a", tipo: "producao_bruta", periodo: "anual", valor: 10000, ativo: true };
+  const item = (id: string, data: string, valor: number, situacao: m.ItemPessoal["situacao"]) => ({
+    id, origem: "plantao", categoria: "plantao", data, valor, recebido: 0, situacao, horas: 12, hospital: "Hospital Teste",
+  }) as unknown as m.ItemPessoal;
+  const p = mt.progressoDaMeta(meta, [item("1", "2027-01-05", 3000, "a_receber"), item("2", "2027-12-20", 2000, "previsto")], [], "2027-03", "2027-03-10");
+  assert.equal(p.realizado, 3000);
+  assert.equal(p.agendado, 2000);
+  assert.equal(p.projecao, 5000);
+});
