@@ -97,7 +97,7 @@ test("Meu financeiro: o mês em três leituras (visão geral, competência, caix
   assert.match(painel, /fatias=\{composicao\.map\(\(p\) => \(\{ chave: p\.chave, rotulo: p\.rotulo, valor: p\.valor, detalhe: unidade\(p\), cor: corDaParte\(p, composicao\) \}\)\)\}/);
   // Recebimentos: "Entrou na conta" é pela data do pagamento, como o gráfico.
   const l = ler("components/financeiro/pessoal/lista.tsx");
-  assert.match(l, /if \(vista === "recebidos"\) return itens\.filter\(\(i\) => i\.recebido > 0 && Boolean\(i\.recebidoEm\?\.startsWith\(mes\)\)\);/);
+  assert.match(l, /if \(vista === "recebidos"\) return itens\.filter\(\(i\) => entrouEntre\(i, `\$\{mes\}-01`, `\$\{mes\}-31`\) > 0\);/);
   assert.match(l, /"Pendente — todos os meses"/);
   assert.match(l, /"Total pendente de todos os meses: "/);
   // O seletor de mês não aparece onde o mês não vale.

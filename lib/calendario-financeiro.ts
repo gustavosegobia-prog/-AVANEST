@@ -9,7 +9,7 @@
 // pede, marcada como estimativa, e nunca vira atraso.
 
 import {
-  estimativaDeRecebimento, historicoDosPagadores, saldoDe, semPaciente,
+  entradasDe, estimativaDeRecebimento, historicoDosPagadores, saldoDe, semPaciente,
   type DespesaSimples, type ItemPessoal,
 } from "./meu-financeiro-itens.ts";
 
@@ -68,9 +68,13 @@ export function eventosDoMes(itens: ReadonlyArray<ItemPessoal>, despesas: Readon
   for (const i of itens) {
     const nome = semPaciente(i);
     const detalhe = [nome.detalhe, i.pagador && !nome.detalhe.includes(i.pagador) ? i.pagador : ""].filter(Boolean).join(" · ");
-    if (i.recebidoEm && mesDe(i.recebidoEm) === mes && i.recebido > 0) {
-      eventos.push({ chave: `entrou:${i.chave}`, dia: i.recebidoEm, tipo: "entrou", valor: i.recebido, titulo: nome.titulo, detalhe, item: i });
-    }
+    // Cada parcela no dia em que caiu, pelo líquido (fase 3).
+    entradasDe(i).forEach((e, k) => {
+      if (mesDe(e.data) !== mes) return;
+      const parcial = (i.pagamentos?.length ?? 0) > 1 || i.situacao === "parcial";
+      eventos.push({ chave: `entrou:${i.chave}:${k}`, dia: e.data, tipo: "entrou", valor: e.valor, titulo: nome.titulo,
+        detalhe: parcial ? `${detalhe}${detalhe ? " · " : ""}parcela` : detalhe, item: i });
+    });
     if (!emAberto(i)) continue;
     if (i.vencimento && mesDe(i.vencimento) === mes) {
       eventos.push({ chave: `vence:${i.chave}`, dia: i.vencimento, tipo: i.vencimento < hoje ? "atraso" : "vence",

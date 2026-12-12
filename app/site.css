@@ -4920,6 +4920,7 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
 /* O seletor único de ambiente, acima do título. */
 /* O detalhe do item: painel lateral, tela inteira no celular. */
 /* Definir vencimentos (fase 3): regras de pagamento, sugestões e revisão antes de gravar. */
+/* Registrar pagamento (fase 3): parcial, em lote, com retenção, taxa, desconto ou glosa. */
 /* Calendário financeiro (fase 3): o dinheiro por dia. A cor fica no marcador; o valor, na cor do texto. */
 /* Sub-abas do grupo: em vez de um menu lateral comprido. */
 /* KPIs do grupo: uma linha de números sóbria, sem caixas coloridas. */

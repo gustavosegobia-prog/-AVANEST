@@ -94,6 +94,18 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - O resumo do mês diz também o que venceu em meses anteriores e continua em aberto.
 - As **datas prováveis pelo histórico** só aparecem quando a pessoa marca, tracejadas e escritas como estimativa; nunca viram atraso.
 - No celular, a grade mostra só os marcadores coloridos; os valores ficam no dia aberto.
+
+### Financeiro, fase 3 — recebimento parcial, em lote e com desconto (12/12/2026)
+
+- **Cada pagamento que cai na conta vira um registro** (migration `202612120003_recebimentos_parciais_e_em_lote`, aplicada com autorização), com quanto foi para cada item: o valor pago, o que caiu de fato, o desconto e a glosa.
+- **Baixa em lote:** um pagamento quita vários plantões ou procedimentos de uma vez. A tela divide do mais antigo ao mais novo, aceita valor digitado por item e mostra o escolhido, o dividido e o que fica faltando antes de confirmar.
+- **Parcelas:** o item fica "parcialmente recebido", com o saldo certo, e continua cobrável.
+- **Imposto retido e taxas:** o valor pago abate do item; na conta entra só o líquido. A leitura de caixa usa o líquido de cada parcela, no dia em que caiu; a de competência usa o valor pago.
+- **Desconto e glosa:** quitam sem dinheiro e entram no "glosado/abatido" do mês, que continua fechando com o total. Atalhos "A diferença foi desconto" e "A diferença foi glosa".
+- **Estorno:** no detalhe do item, cada pagamento pode ser estornado; o que ele quitou volta a "a receber" (com a nota, se havia). Pagamento que cobre vários itens avisa antes.
+- **O "Recebi" de sempre** passou a usar a mesma função (um pagamento por item), então tudo fica no histórico e na auditoria.
+- Item enviado ao grupo continua fora: quem dá baixa nele é o grupo.
+- A lista não some mais enquanto recarrega depois de gravar: o recado do que foi feito continua à vista.
 - **Detalhe do item** permite mudar ou tirar a data à mão; a linha da lista mostra "vence 04/11 (regra)".
 - Com vencimento gravado, plantão e anestesia passam a contar como **em atraso** quando a data passa. A estimativa pelo histórico continua só estimativa.
 
@@ -114,7 +126,7 @@ Regras que valem para todas as fases, conforme os dois prompts:
 |---|---|
 | 1. Auditoria e confiabilidade (competência e caixa, composição, vencimentos, cenários) | **Publicada** (PR #240) |
 | 2. Design e experiência (componentes financeiros, gráficos, filtros) | Em parte: gráficos com tabela, gaveta, cores validadas e pagador clicável já publicados |
-| 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Em andamento:** vencimentos, regras de pagamento e calendário financeiro prontos (banco aplicado; tela aguardando autorização para publicar). Faltam recebimento parcial/agrupado e metas |
+| 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Em andamento:** vencimentos, regras de pagamento e calendário publicados (PR #241); recebimento parcial, em lote e com desconto pronto (banco aplicado; tela aguardando autorização). Faltam central de pendências completa, insights e metas |
 | 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Bloqueada:** precisa de migrations com autorização |
 | 5. Inteligência e validação (insights, conciliação, performance) | A fazer |
 
@@ -160,12 +172,13 @@ Regras que valem para todas as fases, conforme os dois prompts:
   3. 54 valores sem vencimento, somando R$ 64.875;
   4. R$ 30.825 por hospital;
   5. repasse que vira uma só receita.
+- Recebimentos: `lib/recebimentos-pessoais.test.ts` (parcela, caixa pelo líquido e competência pelo bruto, parcelas em meses diferentes, desconto, distribuição, resumo e pedido) e `supabase/testes/recebimentos-banco.mjs` (permissões, inteiro, parcelas, lote com retenção, desconto, glosa, recusas, estorno, auditoria).
 - Calendário financeiro: `lib/calendario-financeiro.test.ts` (dia de cada evento, estimativas só quando pedidas, recorrentes, atrasos anteriores, grade do mês, sem nome de paciente).
 - Vencimentos e regras: `lib/regras-de-pagamento.test.ts` (datas, prioridade, preservação das datas manuais, os 54 valores sem vencimento) e `supabase/testes/vencimentos-banco.mjs` (RLS, gravação em lote, auditoria).
 
 ## 6. Próximas etapas
 
-1. **Autorização do dono** para publicar o PR #241: vencimentos, regras de pagamento e calendário financeiro (o banco já está aplicado).
-2. **Financeiro, fase 3 (resto):** recebimento parcial, agrupado e com desconto ou retenção (precisa de migration com autorização); metas e simulador de plantões.
+1. **Autorização do dono** para publicar o recebimento parcial, em lote e com desconto (o banco já está aplicado).
+2. **Financeiro, fase 3 (resto):** central de pendências completa e insights (sem banco); metas e simulador de plantões (precisa de tabela nova).
 3. **Prompt mestre, fase 1:** revisão de RLS e permissões por perfil com testes no PGlite (`npm run test:banco`), sem tocar em produção.
 4. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.

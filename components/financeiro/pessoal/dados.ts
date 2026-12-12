@@ -7,9 +7,10 @@ import { camposDaBaixa } from "@/lib/baixa-da-producao";
 import { folhaDaNota, nomeDaFolhaDaNota } from "@/lib/nota-do-contador";
 import { baixarXLSX } from "@/lib/xlsx";
 import {
-  itemDeLancamento, itemDePlantao, itemDeProducao,
+  aplicarPagamentos, itemDeLancamento, itemDePlantao, itemDeProducao, saldoDe,
   type ItemPessoal, type LancamentoCru, type PlantaoCru, type ProducaoCru,
 } from "@/lib/meu-financeiro-itens";
+import { pagamentosPorItem, type ParteCrua } from "@/lib/recebimentos-pessoais";
 import { COLUNAS_DA_REGRA, type RegraDePagamento, type VencimentoParaGravar } from "@/lib/regras-de-pagamento";
 
 // Os dados do Meu financeiro: só os da própria pessoa. O banco já devolve só
@@ -62,14 +63,20 @@ export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id
       // As despesas pessoais: só o dono lê (202612090001).
       todas<DespesaPessoal>((a, b) => sb.from("despesas").select("id,data,descricao,categoria,valor,recorrente").eq("perfil_id", perfilId)
         .eq("escopo", "pessoal").gte("data", de).lte("data", ate).order("data").range(a, b) as never),
-    ]).then(([p, q, l, d]) => {
+      // Os pagamentos (parcial, em lote, com desconto — 202612120003): só o dono lê.
+      todas<ParteCrua>((a, b) => sb.from("recebimento_partes")
+        .select("origem,item_id,recebimento_id,valor,liquido,desconto,glosa,recebimento:recebimentos_pessoais(recebido_em,forma,estornado_em)")
+        .eq("perfil_id", perfilId).order("created_at").range(a, b) as never),
+    ]).then(([p, q, l, d, r]) => {
       if (!vivo) return;
-      const falha = p.error ?? q.error ?? (l.error?.code === "42P01" ? null : l.error);
+      const falha = p.error ?? q.error ?? (l.error?.code === "42P01" ? null : l.error) ?? (r.error?.code === "42P01" ? null : r.error);
+      const pagamentos = pagamentosPorItem(r.data ?? []);
       const itens = [
         ...(p.data ?? []).map((x) => itemDePlantao(x, nomeDoLocal)),
         ...(q.data ?? []).map((x) => itemDeProducao(x, nomeDoLocal)),
         ...(l.data ?? []).map((x) => itemDeLancamento(x, nomeDoLocal)),
-      ].filter((i): i is ItemPessoal => i !== null);
+      ].filter((i): i is ItemPessoal => i !== null)
+        .map((i) => aplicarPagamentos(i, pagamentos.get(`${i.origem}:${i.id}`) ?? []));
       const despesas = (d.data ?? []).map((x) => ({ ...x, valor: Number(x.valor) || 0 }));
       setEstado({ chave, itens, despesas, erro: falha ? "Não foi possível carregar os seus números agora." : "" });
     });
@@ -77,13 +84,17 @@ export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id
   }, [perfilId, de, ate, chave, nomeDoLocal]);
 
   const recarregar = useCallback(() => setVersao((v) => v + 1), []);
-  const pronto = estado?.chave === chave;
+  // O mesmo período recarregando (depois de gravar algo) mantém os itens de
+  // antes na tela até os novos chegarem: a lista não some, e o recado do que
+  // acabou de ser feito continua à vista.
+  const mesmoPeriodo = estado?.chave.startsWith(`${perfilId}|${de}|${ate}|`) ?? false;
+  const pronto = estado?.chave === chave || mesmoPeriodo;
   return {
-    // Enquanto o novo período carrega, a tela mantém os itens antigos fora:
+    // Enquanto um OUTRO período carrega, a tela mantém os itens antigos fora:
     // números de um mês embaixo do título de outro confundem.
-    itens: pronto ? estado.itens : null,
-    despesas: pronto ? estado.despesas : [],
-    erro: pronto ? estado.erro : "",
+    itens: pronto ? estado!.itens : null,
+    despesas: pronto ? estado!.despesas : [],
+    erro: pronto ? estado!.erro : "",
     hoje,
     recarregar,
   };
@@ -98,25 +109,49 @@ async function cadaUm(lista: ItemPessoal[], gravar: (i: ItemPessoal) => PromiseL
   return erros.find(Boolean)?.message ?? "";
 }
 
-/** O dinheiro caiu: plantão pago, anestesia recebida, lançamento recebido. */
+/**
+ * O dinheiro caiu, inteiro (o que falta de cada item). Um pagamento por item,
+ * pela função do banco (202612120003): fica no histórico e desfazer um não
+ * mexe nos outros. Pagamento parcial, em lote ou com desconto vai por
+ * registrarPagamento.
+ */
 export async function registrarRecebimento(lista: ItemPessoal[], dia: string) {
   const sb = createClient();
-  const agora = new Date().toISOString();
-  const erros = await Promise.all([
-    plantoes(lista).length
-      ? sb.from("plantoes").update({ situacao: "pago", pago_em: dia, updated_at: agora }).in("id", plantoes(lista).map((i) => i.id)).then((r) => r.error?.message ?? "")
-      : "",
-    cadaUm(producao(lista), (i) => sb.from("producao_do_dia")
-      .update(camposDaBaixa("recebido", { faturado_em: i.faturadoEm ?? null }, dia)).eq("id", i.id)),
-    lancamentos(lista).length
-      ? sb.from("lancamentos_pessoais").update({ situacao: "recebido", recebido_em: dia }).in("id", lancamentos(lista).map((i) => i.id)).then((r) => r.error?.message ?? "")
-      : "",
-  ]);
+  const erros = await Promise.all(lista.filter((i) => saldoDe(i) > 0).map(async (i) => {
+    const { error } = await sb.rpc("registrar_recebimento", { p: {
+      recebido_em: dia, forma: "outro", valor_liquido: saldoDe(i), retencao: 0, taxa: 0,
+      partes: [{ origem: i.origem, id: i.id, valor: saldoDe(i), desconto: 0, glosa: 0 }],
+    } });
+    return error?.message ?? "";
+  }));
   return erros.find(Boolean) ?? "";
 }
 
-/** Volta ao "a receber", guardando a nota que já tinha saído. */
+/** Um pagamento com tudo: parcial, em lote, com retenção, taxa, desconto ou glosa. */
+export async function registrarPagamento(pedido: Record<string, unknown>) {
+  const { data, error } = await createClient().rpc("registrar_recebimento", { p: pedido });
+  const r = (data ?? {}) as { quitados?: number; parciais?: number };
+  return { quitados: Number(r.quitados) || 0, parciais: Number(r.parciais) || 0, erro: error?.message ?? "" };
+}
+
+/** O pagamento deixa de valer; o que ele tinha quitado volta a "a receber". */
+export async function estornarRecebimento(id: string, motivo?: string) {
+  const { error } = await createClient().rpc("estornar_recebimento", { p_id: id, p_motivo: motivo ?? null });
+  return error?.message ?? "";
+}
+
+/**
+ * Volta ao "a receber", guardando a nota que já tinha saído. Com pagamentos
+ * registrados, estorna cada um (o banco reabre o que eles tinham quitado).
+ */
 export async function desfazerRecebimento(i: ItemPessoal) {
+  if (i.pagamentos?.length) {
+    for (const id of [...new Set(i.pagamentos.map((p) => p.recebimentoId))]) {
+      const erro = await estornarRecebimento(id, "Desfeito pela pessoa");
+      if (erro) return erro;
+    }
+    return "";
+  }
   const sb = createClient();
   if (i.origem === "plantao") {
     const { error } = await sb.from("plantoes").update({

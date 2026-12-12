@@ -10398,6 +10398,40 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
   .finVencFiltro{display:flex;width:100%}
   .finVencModo{grid-column:1/-1}
 }
+/* Registrar pagamento (fase 3): parcial, em lote, com retenção, taxa, desconto ou glosa. */
+.finPagCampos{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.finPagCampos input,.finPagCampos select{width:100%}
+.finPagLargo{grid-column:span 2}
+.finPagAtalhos{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.finPagLinha{grid-template-columns:minmax(0,1fr) auto minmax(118px,auto)}
+.finPagLinha.erro{background:color-mix(in srgb,var(--cor-perigo-suave) 70%,transparent)}
+.finPagValores{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.finPagValores .finFiltroCampo input{width:112px;text-align:right;font-variant-numeric:tabular-nums}
+.finPagSituacao{font-size:12.5px;font-weight:600;color:var(--cor-tinta-fraca);text-align:right}
+.finPagSituacao.quita{color:var(--fin-recebido)}
+.finPagSituacao.erro{color:var(--cor-perigo-forte)}
+.finPagObs{display:grid;margin-top:4px}
+.finPagObs textarea{width:100%}
+.finPagResumo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:10px var(--esp-6);border-top:1px solid var(--cor-borda);
+  background:var(--cor-superficie-suave);font-size:13px;color:var(--cor-tinta-fraca)}
+.finPagResumo b{color:var(--cor-tinta-forte);font-variant-numeric:tabular-nums}
+.finPagProblema{flex-basis:100%;color:var(--cor-perigo-forte);font-weight:600}
+.finDetalhePagamentos{margin:0;padding:0;list-style:none;border:1px solid var(--cor-borda);border-radius:10px}
+.finDetalhePagamentos li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--cor-borda)}
+.finDetalhePagamentos li:last-child{border-bottom:0}
+.finDetalhePagData{font-size:12.5px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.finDetalhePagQuem{display:grid;gap:2px;min-width:0}
+.finDetalhePagQuem strong{font-size:13.5px;color:var(--cor-tinta-forte)}
+.finDetalhePagQuem small{font-size:12px;color:var(--cor-tinta-fraca);overflow-wrap:anywhere}
+@media (max-width:640px){
+  .finPagLargo{grid-column:1/-1}
+  .finPagLinha{grid-template-columns:minmax(0,1fr) auto}
+  .finPagValores{grid-column:1/-1;justify-content:flex-start}
+  .finPagValores .finFiltroCampo{flex:1 1 30%}
+  .finPagValores .finFiltroCampo input{width:100%}
+  .finPagSituacao{grid-column:2;grid-row:1;align-self:start}
+  .finPagResumo{padding:10px var(--esp-4)}
+}
 /* Calendário financeiro (fase 3): o dinheiro por dia. A cor fica no marcador; o valor, na cor do texto. */
 .finCal{display:grid;gap:14px;padding-bottom:20px}
 .finCal>:not(.panelTitle){margin-inline:20px}
