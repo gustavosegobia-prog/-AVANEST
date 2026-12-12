@@ -6,7 +6,7 @@ import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
 import { mesAtual } from "@/lib/data-local";
 import { SeletorDeMes } from "@/components/financeiro/seletor-de-mes";
 import { useItensPessoais } from "@/components/financeiro/pessoal/dados";
-import { NumerosDoMes, PendenciasDoMes, type DestinoDoResumo } from "@/components/financeiro/pessoal/resumo";
+import { InsightsDoMes, NumerosDoMes, PendenciasDoMes, type DestinoDoResumo } from "@/components/financeiro/pessoal/resumo";
 import { ListaDoMedico, type FiltroInicial } from "@/components/financeiro/pessoal/lista";
 import { EnviosAoGrupo } from "@/components/financeiro/pessoal/envios";
 import { NovoLancamento } from "@/components/financeiro/pessoal/novo-lancamento";
@@ -157,6 +157,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
           {!itens && tarefa !== "despesas" && <div className="emptyClinical">Carregando os seus números…</div>}
           {itens && daVisao && tarefa === "visao" && <>
             <NumerosDoMes itens={daVisao} despesas={despesas} mes={mes} hoje={hoje} onIr={ir} />
+            <InsightsDoMes itens={daVisao} mes={mes} hoje={hoje} onIr={ir} />
             {hospital && <p className="finNotaSecao">Mostrando só {hospital}. As despesas não têm hospital e aparecem inteiras no gráfico de evolução e na projeção.</p>}
             <GraficosPessoais itens={daVisao} despesas={despesas} mes={mes} hoje={hoje}
               onAbrirProducao={(h) => irPara("producao", { producao: { hospital: h ?? hospital } })} />

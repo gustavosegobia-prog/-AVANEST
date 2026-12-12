@@ -115,11 +115,37 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **Detalhe do item** permite mudar ou tirar a data à mão; a linha da lista mostra "vence 04/11 (regra)".
 - Com vencimento gravado, plantão e anestesia passam a contar como **em atraso** quando a data passa. A estimativa pelo histórico continua só estimativa.
 
+### Financeiro, fase 3 — insights financeiros (12/12/2026)
+
+- Nova seção **"O que os seus números mostram"** na Visão geral, com até três frases, as mais relevantes primeiro: pagador pagando mais devagar que o normal, produção contra o mesmo período do mês anterior, quanto o mês fecha com os plantões já agendados, valor médio por hora nos últimos três meses e hospital que mais paga por hora no mês.
+- Cada frase tem "Como foi calculado" (a base da conta) e "Ver os dados" (os itens que a originaram).
+- Conta determinística, só com os dados da pessoa e sem serviço externo. Sem porcentagem sobre base zero; amostra pequena não vira tendência (mínimos de 3 a 5 itens por comparação); período equivalente (dias 1 a N de cada mês). O que já é pendência não se repete aqui.
+
+### Revisão de segurança — fase 1 do prompt mestre (12/12/2026)
+
+Feita só com leitura do banco de produção (nada alterado). O que foi conferido e o resultado:
+
+| Ponto | Resultado |
+|---|---|
+| Tabelas com controle de acesso (RLS) | **Todas** as tabelas públicas têm RLS ligado. 6 não têm regra nenhuma (só o servidor lê): avisos enviados, compartilhamentos do centro, mesa de aprovação e recursos liberados — intencional |
+| Acesso de quem não entrou | As únicas regras abertas a visitantes são de leitura pública intencional (planos e campanha de fundador); as demais exigem login e devolvem nada para visitante |
+| Isolamento entre organizações | Pacientes, avaliações, documentos, ficha anestésica, perfis e instituições: todas as regras amarram à organização da pessoa e ao papel dela. Nenhum caminho entre organizações encontrado |
+| Regras "exige duas etapas" (chamados, mensagens, sala) | São **restritivas**: uma exigência a mais, não uma porta aberta. E a verificação em duas etapas vale para todo o app (porteiro em cada consulta ao banco) |
+| 10 funções que rodam sem login | Todas esperadas: questionário do paciente e convite (por código secreto do link, ~256 bits), vagas e preços do site, e checagens de permissão que devolvem "não" para visitante |
+| 102 funções para usuário logado | 92 conferem quem chama; das 10 que não conferem, 9 são públicas por desenho. A 10ª é a `ficha_encerrada` (ver abaixo) |
+| Arquivos guardados | Anexos e fotos do questionário: privados e separados por organização. Só os logotipos são públicos |
+| Códigos de link (convite e questionário) | Fortes: 256 bits aleatórios |
+
+**Brechas encontradas e corrigidas** (migração `202612120004_auditoria_e_ficha_sem_brecha`, testada no PGlite e **aplicada em 12/12/2026 com aprovação**; conferido no banco depois):
+1. **Auditoria com autor forjado:** a regra de gravação aceitava um registro com `actor_id` de outra pessoa, desde que o `user_id` fosse de quem gravava. Correção: quem grava é sempre quem fez. Nada do que o app grava hoje é afetado (0 de 5.371 registros dos últimos 30 dias fogem da regra).
+2. **`ficha_encerrada` sem a organização:** dizia, para qualquer pessoa logada, se uma ficha de outra organização estava encerrada (pelo código da ficha, que não dá para adivinhar). Correção: só responde sobre a própria organização.
+
+**Decisão do dono, sem correção feita:** qualquer membro da organização consegue ler o **e-mail e o celular** dos colegas pela tabela de perfis. Não é vazamento entre organizações, mas vai contra a minimização da LGPD. Opções: deixar como está (diretório da equipe), mostrar o contato só para administradores, ou só para quem monta a escala.
+
 ### Em aberto
 
 | Problema | Por que está em aberto |
 |---|---|
-| Recebimento parcial, agrupado e com desconto ou retenção existe só em parte | Precisa de modelagem no banco |
 | Glosas sem central própria; repasses sem regra versionada por fechamento | Precisa de modelagem no banco |
 | `globals.css` único e enorme, com muitas regras sobrepostas (aparecem conflitos de especificidade) | Precisa da consolidação em tokens e componentes (fase 2 do prompt mestre) |
 | Navegação diferente entre Financeiro, Escala, Admin e Área médica | Previsto na fase 3 do prompt mestre |
@@ -140,7 +166,7 @@ Regras que valem para todas as fases, conforme os dois prompts:
 
 | Fase | Trabalho | Situação |
 |---|---|---|
-| 1 | Auditoria, segurança e integridade dos dados | Inventário feito (este documento). A revisão de RLS e permissões por perfil está por fazer |
+| 1 | Auditoria, segurança e integridade dos dados | Inventário e revisão de segurança feitos (ver "Revisão de segurança"); as duas brechas encontradas foram corrigidas. Falta uma decisão de privacidade do dono (contato dos colegas) |
 | 2 | Design System e componentes globais | A fazer |
 | 3 | Navegação e página inicial | A fazer |
 | 4 | Recepção e questionário | A fazer (melhorias anteriores já publicadas: busca por palavra, CEP e cadastro pela busca) |
@@ -179,13 +205,14 @@ Regras que valem para todas as fases, conforme os dois prompts:
   4. R$ 30.825 por hospital;
   5. repasse que vira uma só receita.
 - Central de pendências: `lib/pendencias-financeiras.test.ts`.
+- Insights: `lib/insights-financeiros.test.ts` (período equivalente, base zero, amostra mínima, fechamento, pagador lento, valor por hora, sem serviço externo).
+- Segurança: `supabase/testes/seguranca-banco.mjs` (mostra a brecha da auditoria antes da correção e que ela fecha depois; `ficha_encerrada` só da própria organização).
 - Recebimentos: `lib/recebimentos-pessoais.test.ts` (parcela, caixa pelo líquido e competência pelo bruto, parcelas em meses diferentes, desconto, distribuição, resumo e pedido) e `supabase/testes/recebimentos-banco.mjs` (permissões, inteiro, parcelas, lote com retenção, desconto, glosa, recusas, estorno, auditoria).
 - Calendário financeiro: `lib/calendario-financeiro.test.ts` (dia de cada evento, estimativas só quando pedidas, recorrentes, atrasos anteriores, grade do mês, sem nome de paciente).
 - Vencimentos e regras: `lib/regras-de-pagamento.test.ts` (datas, prioridade, preservação das datas manuais, os 54 valores sem vencimento) e `supabase/testes/vencimentos-banco.mjs` (RLS, gravação em lote, auditoria).
 
 ## 6. Próximas etapas
 
-1. **Autorização do dono** para publicar o recebimento parcial, em lote e com desconto (o banco já está aplicado).
-2. **Financeiro, fase 3 (resto):** insights financeiros (sem banco); metas e simulador de plantões (precisa de tabela nova).
-3. **Prompt mestre, fase 1:** revisão de RLS e permissões por perfil com testes no PGlite (`npm run test:banco`), sem tocar em produção.
-4. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
+1. **Decisão do dono:** quem pode ver e-mail e celular dos colegas.
+2. **Financeiro, fase 3 (resto):** metas e simulador de plantões (precisa de tabela nova).
+3. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.

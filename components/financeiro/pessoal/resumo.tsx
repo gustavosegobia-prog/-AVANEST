@@ -12,6 +12,7 @@ import {
 import { SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista";
 import { nomeDoMes, somarMeses } from "@/components/financeiro/seletor-de-mes";
 import { ROTULO_DA_PRIORIDADE, centralDePendencias, valorGlosado, type Pendencia } from "@/lib/pendencias-financeiras";
+import { esconderValores, insightsFinanceiros, type Insight } from "@/lib/insights-financeiros";
 
 export type DestinoDoResumo =
   | { tarefa: "producao"; situacao?: "sem_valor"; hospital?: string }
@@ -172,6 +173,44 @@ export function NumerosDoMes({ itens, despesas = [], mes, hoje, onIr }: {
  * Pendências: só o que pede ação, em linhas discretas, abaixo da tabela.
  * Sem pendência, a seção não aparece.
  */
+/**
+ * INSIGHTS (fase 3, seção 14): até três frases tiradas só dos dados da pessoa,
+ * cada uma com a conta por trás e o atalho para os itens que a originaram.
+ * Sem base suficiente, a seção não aparece.
+ */
+export function InsightsDoMes({ itens, mes, hoje, onIr }: {
+  itens: ItemPessoal[]; mes: string; hoje: string; onIr: (d: DestinoDoResumo) => void;
+}) {
+  const [aberto, setAberto] = useState<Insight | null>(null);
+  const { oculto } = useValoresOcultos();
+  // "Esconder os números" vale também para o texto (revisão do PR #244).
+  const lista = insightsFinanceiros(itens, mes, hoje).slice(0, 3)
+    .map((x) => ({ ...x, texto: esconderValores(x.texto, oculto), base: esconderValores(x.base, oculto) }));
+  if (!lista.length) return null;
+  return (
+    <section className="finSecao" aria-labelledby="fin-insights">
+      <h2 id="fin-insights" className="finSecaoTitulo">O que os seus números mostram <small>calculado só com os seus dados</small></h2>
+      <ul className="finInsights">
+        {lista.map((x) => (
+          <li key={x.id} className={`finInsight ${x.tom}`}>
+            <Icone nome={x.tom === "atencao" ? "alerta" : "grafico"} tamanho={16} />
+            <div>
+              <p>{x.texto}</p>
+              <details><summary>Como foi calculado</summary><p>{x.base}</p></details>
+            </div>
+            {x.itens.length > 0 && <button type="button" className="finLink" onClick={() => setAberto(x)}>Ver os dados</button>}
+          </li>
+        ))}
+      </ul>
+      {aberto && (
+        <ComposicaoPessoal rotulo={aberto.texto} semValor frase={aberto.base.replace(/\.$/, "")} escopo="" hoje={hoje}
+          numero={{ valor: 0, itens: [...aberto.itens].sort((a, b) => b.data.localeCompare(a.data)), parte: (i) => i.valor }}
+          acao={["Abrir a Produção", { tarefa: "producao" }]} onFechar={() => setAberto(null)} onIr={(d) => { setAberto(null); onIr(d); }} />
+      )}
+    </section>
+  );
+}
+
 /** O valor de cada item na gaveta: o mesmo que soma o número da pendência. */
 function parteDaPendencia(p: Pendencia): (i: ItemPessoal) => number {
   if (p.tipo === "atrasados" || p.tipo === "parciais" || p.tipo === "sem_vencimento") return saldoDe;
