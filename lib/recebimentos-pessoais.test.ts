@@ -61,6 +61,20 @@ test("quitado por um caminho antigo depois de um parcial: o resto conta na data 
   assert.deepEqual(m.entradasDe(i), [{ data: "2026-11-10", valor: 500 }, { data: "2026-12-05", valor: 1000 }]);
 });
 
+test("parcial e depois glosado na Produção: o resto é glosa, não dinheiro recebido", () => {
+  const ato = m.itemDeProducao({ id: "q", data: "2026-10-09", valor: 400, situacao: "glosado", local_id: "x", convenio: "Convênio Azul" } as m.ProducaoCru, loc)!;
+  const i = m.aplicarPagamentos(ato, [pg("2026-11-10", 150)]);
+  assert.deepEqual([i.situacao, i.recebido, i.abatido, m.saldoDe(i)], ["glosado", 150, 250, 0]);
+  assert.deepEqual(m.entradasDe(i), [{ data: "2026-11-10", valor: 150 }], "na conta só os R$ 150 que caíram");
+  const mes = m.resumoDoMes([i], "2026-10");
+  assert.deepEqual([mes.recebido, mes.glosado], [150, 250]);
+  const pm = m.producaoPorMesDoTrabalho([i], ["2026-10"])[0];
+  assert.deepEqual([pm.recebido, pm.glosado], [150, 250]);
+  // Glosa integral pela função do banco: nada recebido, tudo glosado.
+  const integral = m.aplicarPagamentos(ato, [pg("2026-11-10", 0, { liquido: 0, glosa: 400 })]);
+  assert.deepEqual([integral.recebido, integral.abatido], [0, 400]);
+});
+
 test("sem pagamentos registrados, nada muda", () => {
   const i = plantao("a", "2026-10-05", { situacao: "pago", pago_em: "2026-12-03" });
   assert.equal(m.aplicarPagamentos(i, []), i);

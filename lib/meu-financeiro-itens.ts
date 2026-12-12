@@ -282,7 +282,12 @@ export function aplicarPagamentos(i: ItemPessoal, pagamentos: ReadonlyArray<Paga
   const pago = lista.reduce((s, p) => s + p.valor, 0);
   const abatido = lista.reduce((s, p) => s + p.desconto + p.glosa, 0);
   const ultimo = lista[lista.length - 1].data;
-  if (i.situacao === "recebido" || i.situacao === "glosado") {
+  if (i.situacao === "glosado") {
+    // Glosado no banco (pela Produção ou pela glosa integral): o que não veio
+    // em dinheiro foi glosado, e não recebido (revisão do PR #242).
+    return { ...i, pagamentos: lista, recebido: pago, abatido: Math.max(abatido, i.valor - pago), recebidoEm: pago > 0 ? ultimo : null, situacao: "glosado" };
+  }
+  if (i.situacao === "recebido") {
     // Quitado no banco: o que não veio de um pagamento registrado foi recebido na data do item.
     const recebido = Math.max(pago, i.valor - abatido);
     return { ...i, pagamentos: lista, abatido, recebido, recebidoEm: i.recebidoEm ?? ultimo, situacao: recebido > 0 ? "recebido" : "glosado" };
