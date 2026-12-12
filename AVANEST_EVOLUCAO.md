@@ -76,16 +76,23 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - O dia abria embaixo e rolava a página. Agora abre numa gaveta ao lado.
 - A lista detalhada repetia o calendário. Agora aparece só na visão "Lista".
 - Compromisso pessoal (aniversário) abria com valor, execução e "Passar plantão". Agora há três tipos de lançamento: Plantão, Compromisso pessoal e Férias / indisponível.
-- Dois cadastros com o nome "FUNDHOSPAR" apareciam iguais. Agora mostram a razão social.
+- Dois cadastros com o nome "FUNDHOSPAR" apareciam iguais. Agora mostram a razão social. O duplicado, sem nenhum uso, foi arquivado em 12/12/2026 com autorização do dono (`ativo = false`; o histórico fica na auditoria).
+
+### Financeiro, fase 3 — vencimentos (12/12/2026)
+
+- **Plantão e anestesia ganharam vencimento no banco** (migration `202612120001_vencimentos_e_regras_de_pagamento`, aplicada com autorização). Cada data diz de onde veio: **contratual**, **informada por você** ou **pela sua regra**. Nenhuma linha existente foi alterada; o vencimento antigo dos lançamentos à mão conta como "informado por você".
+- **Regras de pagamento por médico** (`regras_de_pagamento`): por hospital, pagador, convênio e tipo, combinados. Prazos: no dia, dias corridos, dias úteis (seg. a sex., sem feriados), dia fixo do mês, após o fechamento do mês e após a nota fiscal. Só o dono lê e mexe (RLS testado no PGlite).
+- **Ferramenta "Definir vencimentos"**, aberta pelo aviso de valores sem vencimento e pela lista de Pendências: mostra a data que cada regra dá, aceita data digitada, sugere regras pelo histórico real do pagador e só grava depois de uma tela de revisão.
+- **Gravação em lote no banco** (`definir_vencimentos`): só nos itens da própria pessoa, tudo ou nada, data de regra nunca troca data manual ou contratual, e cada lote fica na auditoria.
+- **Detalhe do item** permite mudar ou tirar a data à mão; a linha da lista mostra "vence 04/11 (regra)".
+- Com vencimento gravado, plantão e anestesia passam a contar como **em atraso** quando a data passa. A estimativa pelo histórico continua só estimativa.
 
 ### Em aberto
 
 | Problema | Por que está em aberto |
 |---|---|
-| Plantões e procedimentos não têm coluna de vencimento no banco | É preciso uma migration (fase 3 do financeiro) |
 | Recebimento parcial, agrupado e com desconto ou retenção existe só em parte | Precisa de modelagem no banco |
 | Glosas sem central própria; repasses sem regra versionada por fechamento | Precisa de modelagem no banco |
-| Cadastro duplicado "FUNDHOSPAR" no INOVANEST, sem nenhum uso | Desativar é decisão do dono |
 | `globals.css` único e enorme, com muitas regras sobrepostas (aparecem conflitos de especificidade) | Precisa da consolidação em tokens e componentes (fase 2 do prompt mestre) |
 | Navegação diferente entre Financeiro, Escala, Admin e Área médica | Previsto na fase 3 do prompt mestre |
 
@@ -95,9 +102,9 @@ Regras que valem para todas as fases, conforme os dois prompts:
 
 | Fase | Situação |
 |---|---|
-| 1. Auditoria e confiabilidade (competência e caixa, composição, vencimentos, cenários) | **Pronta no PR #240, aguardando autorização para publicar** |
+| 1. Auditoria e confiabilidade (competência e caixa, composição, vencimentos, cenários) | **Publicada** (PR #240) |
 | 2. Design e experiência (componentes financeiros, gráficos, filtros) | Em parte: gráficos com tabela, gaveta, cores validadas e pagador clicável já publicados |
-| 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Bloqueada:** precisa de migrations com autorização |
+| 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Em andamento:** vencimentos e regras de pagamento prontos (banco aplicado; tela aguardando autorização para publicar). Faltam recebimento parcial/agrupado, calendário financeiro e metas |
 | 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Bloqueada:** precisa de migrations com autorização |
 | 5. Inteligência e validação (insights, conciliação, performance) | A fazer |
 
@@ -126,6 +133,8 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **Composição sempre fecha com o total.** Os procedimentos somam no hospital onde foram feitos, e o que não tem vínculo vai para "Sem hospital".
 - **Um repasse do grupo é uma só receita para o médico,** reconhecida na data do repasse. O "recebido pelo grupo" não é dinheiro do médico.
 - **Cores dos gráficos** em ordem fixa, validadas para claro, escuro e daltonismo com o validador de paleta.
+- **Prioridade da data de recebimento:** 1) contratual ou informada; 2) regra de pagamento; 3) estimativa do histórico; 4) sem previsão. Só as duas primeiras são gravadas; a estimativa nunca vira atraso (`lib/regras-de-pagamento.ts`).
+- **Regra mais específica ganha:** entre as regras que valem para um valor, vence a de maior prioridade; no empate, pagador > convênio > hospital > tipo. Nada é aplicado sem a revisão da pessoa.
 
 ## 5. Testes
 
@@ -141,12 +150,11 @@ Regras que valem para todas as fases, conforme os dois prompts:
   3. 54 valores sem vencimento, somando R$ 64.875;
   4. R$ 30.825 por hospital;
   5. repasse que vira uma só receita.
+- Vencimentos e regras: `lib/regras-de-pagamento.test.ts` (datas, prioridade, preservação das datas manuais, os 54 valores sem vencimento) e `supabase/testes/vencimentos-banco.mjs` (RLS, gravação em lote, auditoria).
 
 ## 6. Próximas etapas
 
-1. **Autorização do dono** para publicar o PR #240 e para aplicar as migrations da fase 3 do financeiro:
-   - vencimento e origem da data em plantões e procedimentos;
-   - regras de pagamento por pagador;
-   - recebimento parcial.
-2. **Prompt mestre, fase 1:** revisão de RLS e permissões por perfil com testes no PGlite (`npm run test:banco`), sem tocar em produção.
-3. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
+1. **Autorização do dono** para publicar a tela dos vencimentos e regras de pagamento (o banco já está aplicado).
+2. **Financeiro, fase 3 (resto):** recebimento parcial, agrupado e com desconto ou retenção (precisa de migration com autorização); calendário financeiro; metas.
+3. **Prompt mestre, fase 1:** revisão de RLS e permissões por perfil com testes no PGlite (`npm run test:banco`), sem tocar em produção.
+4. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.

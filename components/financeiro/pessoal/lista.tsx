@@ -166,7 +166,9 @@ function LinhaDoItem({ i, hoje, marcado, onMarcar, selecionavel, acoes }: {
         <strong>{i.titulo}</strong>
         <small>{[i.detalhe, i.origem === "lancamento" ? "lançado por você" : ""].filter(Boolean).join(" · ")}</small>
         {(i.situacao === "a_receber" || i.situacao === "parcial") && saldoDe(i) > 0 && realizadoHa(i.data, hoje) && (
-          <small className={`finDias faixa-${faixaDoPrazo(diasDesdeOServico(i, hoje))}${emAtraso(i, hoje) ? " atraso" : ""}`}>{realizadoHa(i.data, hoje)}</small>
+          <small className={`finDias faixa-${faixaDoPrazo(diasDesdeOServico(i, hoje))}${emAtraso(i, hoje) ? " atraso" : ""}`}>{realizadoHa(i.data, hoje)}
+            {/* O vencimento e de onde ele veio (fase 3): contrato, digitado ou regra. */}
+            {i.vencimento ? ` · ${i.vencimento < hoje ? "venceu" : "vence"} ${dataCurta(i.vencimento)}${i.vencimentoOrigem === "regra" ? " (regra)" : i.vencimentoOrigem === "contratual" ? " (contrato)" : ""}` : ""}</small>
         )}
         {i.envio === "devolvido" && i.motivo && <small className="finMotivo">Devolvido: {i.motivo}</small>}
         {i.origem === "lancamento" && i.envio === null && <small>Fica só no seu financeiro: as avaliações do grupo entram sozinhas no dele.</small>}
@@ -476,7 +478,7 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
           <p className="finNotaPainel">{escolhidos.length - paraEnviar.length} dos selecionados não vão: plantões da escala o grupo já vê, e o que já está no grupo não se envia de novo.</p>
         )}
       </Dialogo>
-      {detalhe && <DetalheDoItem item={detalhe} hoje={hoje} comPaciente onFechar={() => setDetalhe(null)}
+      {detalhe && <DetalheDoItem item={detalhe} hoje={hoje} comPaciente onFechar={() => setDetalhe(null)} onMudou={onMudou}
         acoes={acoesDo(detalhe).filter((a) => a.rotulo !== "Ver detalhes" && !a.perigo).slice(0, 2)
           .map((a) => ({ rotulo: a.rotulo, onClick: () => { setDetalhe(null); a.onClick(); } }))} />}
     </section>

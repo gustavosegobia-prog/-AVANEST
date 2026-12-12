@@ -10333,6 +10333,71 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
 .finDetalheHistorico li::before{content:"";position:absolute;left:-7px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--cor-superficie);border:2px solid var(--cor-marca)}
 .finDetalheHistorico span{display:block;font-size:12px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
 .finDetalheNota{margin:8px 0 0;font-size:12px;color:var(--cor-tinta-fraca)}
+/* Definir vencimentos (fase 3): regras de pagamento, sugestões e revisão antes de gravar. */
+.pfGavetaPainel.pfGavetaLarga{width:min(780px,100vw)}
+.finVencBloco{display:grid;gap:10px;margin:0 0 22px}
+.finVencBloco+.finVencBloco{padding-top:18px;border-top:1px solid var(--cor-borda)}
+.finVencBlocoTopo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.finVencBlocoTopo h3{margin:0;font-size:14px;font-weight:650;color:var(--cor-tinta-forte)}
+.finVencVazio{margin:0;padding:12px 14px;border:1px dashed var(--cor-borda);border-radius:10px;font-size:13.5px;line-height:1.5;color:var(--cor-tinta-fraca)}
+.finVencRegras{margin:0;padding:0;list-style:none;border:1px solid var(--cor-borda);border-radius:10px;background:var(--cor-superficie)}
+.finVencRegras li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--cor-borda)}
+.finVencRegras li:last-child{border-bottom:0}
+.finVencRegraTexto{display:grid;gap:2px;min-width:0}
+.finVencRegraTexto strong{font-size:13.5px;font-weight:650;color:var(--cor-tinta-forte);overflow-wrap:anywhere}
+.finVencRegraTexto small{font-size:12.5px;color:var(--cor-tinta-fraca)}
+.finVencRegraAcoes{display:flex;align-items:center;gap:12px;flex:none}
+.finVencPistas{display:grid;gap:6px;padding:12px 14px;border-radius:10px;background:var(--cor-superficie-suave);font-size:13px;color:var(--cor-tinta)}
+.finVencPistas p{display:flex;align-items:center;gap:6px;margin:0;font-weight:600}
+.finVencPistas ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.finVencPistas li{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.finVencPistas li small,.finVencPistas>small{color:var(--cor-tinta-fraca);font-size:12px}
+.finVencForm{display:grid;gap:14px;padding:14px;border:1px solid var(--cor-marca);border-radius:12px;background:var(--cor-superficie)}
+.finVencForm fieldset{display:grid;gap:8px;margin:0;padding:0;border:0;min-width:0}
+.finVencForm legend{padding:0;margin:0 0 4px;font-size:13px;font-weight:650;color:var(--cor-tinta-forte)}
+.finVencBloco .finNotaPainel,.finVencForm .finNotaPainel{margin:0;padding:0;font-size:13px}
+.finVencCampos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.finVencCampos select{width:100%}
+.finVencNumero input{width:100%;max-width:120px;font-variant-numeric:tabular-nums}
+.finVencCheck{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--cor-tinta);cursor:pointer}
+.finVencCheck input{width:18px;height:18px;accent-color:var(--cor-marca)}
+.finVencExemplo{margin:0;padding:10px 12px;border-radius:8px;background:var(--cor-marca-suave);font-size:13px;line-height:1.45;color:var(--cor-tinta)}
+.finVencFormAcoes{display:flex;gap:8px;flex-wrap:wrap}
+.finVencFiltro{justify-self:start}
+.finVencTodos{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--cor-tinta-fraca);cursor:pointer}
+.finVencTodos input,.finVencLinha>input[type=checkbox]{width:18px;height:18px;accent-color:var(--cor-marca)}
+.finVencLista{margin:0;padding:0;list-style:none;border:1px solid var(--cor-borda);border-radius:10px;background:var(--cor-superficie)}
+.finVencLinha{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(150px,auto);align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--cor-borda)}
+.finVencLinha:last-child{border-bottom:0}
+.finVencLinha.marcada{background:color-mix(in srgb,var(--cor-marca-suave) 55%,transparent)}
+.finVencRevisao .finVencLinha{grid-template-columns:minmax(0,1fr) auto minmax(130px,auto)}
+.finVencQuem{display:grid;gap:2px;min-width:0}
+.finVencQuem strong{font-size:13.5px;font-weight:600;color:var(--cor-tinta-forte);overflow-wrap:anywhere}
+.finVencQuem small{font-size:12px;color:var(--cor-tinta-fraca);overflow-wrap:anywhere}
+.finVencValor{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.finVencData{display:grid;gap:2px;justify-items:start}
+.finVencData input{min-height:38px;padding:0 8px;border:1px solid var(--cor-borda);border-radius:8px;background:var(--cor-superficie);font:inherit;font-size:13.5px;color:var(--cor-tinta)}
+.finVencData b{font-size:13.5px;color:var(--cor-tinta-forte);font-variant-numeric:tabular-nums}
+.finVencData small{font-size:11.5px;color:var(--cor-tinta-fraca)}
+.finVencData small.regra{color:var(--cor-marca)}
+.finVencData small.manual{color:var(--cor-tinta)}
+.finVencData small.sem{color:var(--cor-atencao)}
+.finVencResumo{margin:0;font-size:14px;line-height:1.5;color:var(--cor-tinta)}
+.finVencOrigem{font-size:12px;color:var(--cor-tinta-fraca)}
+.finVencMudar{margin-left:8px;font-size:12.5px}
+.finVencEditor{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.finVencEditor input{min-height:36px;padding:0 8px;border:1px solid var(--cor-borda);border-radius:8px;background:var(--cor-superficie);font:inherit;font-size:13.5px;color:var(--cor-tinta)}
+.finVencEditor .clinicalError{flex-basis:100%;margin:0}
+.finPainelMesAviso .primaryClinical.compact{flex:none}
+@media (max-width:640px){
+  .finVencLinha{grid-template-columns:auto minmax(0,1fr) auto;row-gap:8px}
+  .finVencData{grid-column:2/-1;grid-template-columns:auto 1fr;align-items:center;gap:8px}
+  .finVencRevisao .finVencLinha{grid-template-columns:minmax(0,1fr) auto}
+  .finVencRevisao .finVencData{grid-column:1/-1}
+  .finVencRegras li{flex-wrap:wrap}
+  .finVencFiltro{display:flex;width:100%}
+  .finVencModo{grid-column:1/-1}
+}
 /* Sub-abas do grupo: em vez de um menu lateral comprido. */
 .finSubAbas{display:flex;gap:2px;margin:0 0 16px;border-bottom:1px solid var(--cor-borda);overflow-x:auto;scrollbar-width:none}
 .finSubAbas button{flex:none;min-height:40px;padding:0 11px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;

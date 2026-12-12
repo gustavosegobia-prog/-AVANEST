@@ -12,6 +12,7 @@ import { EnviosAoGrupo } from "@/components/financeiro/pessoal/envios";
 import { NovoLancamento } from "@/components/financeiro/pessoal/novo-lancamento";
 import { ExportarRelatorio } from "@/components/financeiro/pessoal/exportar";
 import { AnalisesPessoais, GraficosPessoais } from "@/components/financeiro/pessoal/painel";
+import { DefinirVencimentos } from "@/components/financeiro/pessoal/vencimentos";
 import { pendenciasPessoais, type PassoDoEnvio } from "@/lib/meu-financeiro-itens";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 
@@ -71,6 +72,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
   const [mes, setMes] = useState(mesAtual());
   const [novo, setNovo] = useState(false);
   const [exportar, setExportar] = useState(false);
+  const [vencimentos, setVencimentos] = useState(false);
   const [filtro, setFiltro] = useState<{ chave: number; producao?: FiltroInicial; recebimentos?: FiltroInicial; passo?: PassoDoEnvio }>({ chave: 0 });
   // O filtro de hospital do cabeçalho recorta a Visão geral inteira.
   const [hospital, setHospital] = useState("");
@@ -94,6 +96,7 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
     if (d.tarefa === "producao") irPara("producao", { producao: { situacao: d.situacao ?? "", hospital: d.hospital ?? hospital } });
     else if (d.tarefa === "recebimentos") irPara("recebimentos", { recebimentos: { vista: d.vista ?? "aberto" } });
     else if (d.tarefa === "despesas") irPara("despesas");
+    else if (d.tarefa === "vencimentos") setVencimentos(true);
     else irPara("envios", { passo: d.passo });
   };
 
@@ -178,6 +181,12 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
       </div>
       <NovoLancamento aberto={novo} onFechar={() => { setNovo(false); recarregar(); }} perfilId={perfilId} institutionId={institutionId}
         mes={mes} locais={locais} onLancou={recarregar} onDespesa={() => irPara("despesas")} />
+      {vencimentos && (
+        // Fica montada enquanto os números recarregam depois de gravar: o
+        // recado do que foi gravado continua à vista.
+        <DefinirVencimentos itens={itens} hoje={hoje} perfilId={perfilId} institutionId={institutionId}
+          nomeDoLocal={nomeDoLocal} onFechar={() => setVencimentos(false)} onMudou={recarregar} />
+      )}
       <ExportarRelatorio aberto={exportar} onFechar={() => setExportar(false)} itens={itens} mes={mes} hoje={hoje}
         folhasDaProducao={exportar ? conteudo("relatorios", mes, setMes) : null} />
     </div>

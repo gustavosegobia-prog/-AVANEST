@@ -36,11 +36,11 @@ export const COLUNAS_DA_REGRA = "id,local_id,local_texto,pagador,convenio,tipo,m
 
 export const ROTULO_DO_MODO: Record<ModoDaRegra, string> = {
   mesmo_dia: "No dia do trabalho",
-  dias_corridos: "Dias corridos depois do trabalho",
-  dias_uteis: "Dias úteis depois do trabalho",
+  dias_corridos: "Dias corridos após o trabalho",
+  dias_uteis: "Dias úteis após o trabalho",
   dia_fixo: "Dia fixo do mês",
-  apos_competencia: "Depois do fechamento do mês",
-  apos_nota: "Depois da nota fiscal",
+  apos_competencia: "Após o fechamento do mês",
+  apos_nota: "Após a nota fiscal",
 };
 
 export const ROTULO_DA_ORIGEM: Record<OrigemDoVencimento, string> = {
@@ -187,8 +187,9 @@ export function quandoPaga(r: Pick<RegraDePagamento, "modo" | "dias" | "dia_do_m
 export function paraQuem(r: RegraDePagamento, nomeDoLocal: (id: string | null) => string) {
   const partes = [
     r.local_id ? nomeDoLocal(r.local_id) || "Hospital" : r.local_texto,
-    r.pagador ? `pagador ${r.pagador}` : null,
-    r.convenio ? `convênio ${r.convenio}` : null,
+    // "Convênio Azul" já diz que é convênio: o prefixo só entra quando falta.
+    r.pagador ? (/pagador|convenio|hospital/.test(normalizarNome(r.pagador)) ? r.pagador : `pagador ${r.pagador}`) : null,
+    r.convenio ? (/convenio/.test(normalizarNome(r.convenio)) ? r.convenio : `convênio ${r.convenio}`) : null,
     r.tipo ? ROTULO_DO_TIPO_DE_SERVICO[r.tipo].toLowerCase() : null,
   ].filter(Boolean);
   return partes.length ? partes.join(" · ") : "Todos os recebimentos (regra padrão)";
