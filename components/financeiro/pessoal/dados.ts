@@ -14,9 +14,9 @@ import {
 // Os dados do Meu financeiro: só os da própria pessoa. O banco já devolve só
 // o dela (RLS); o `.eq("perfil_id")` deixa isso escrito aqui também.
 
-const COLUNAS_DO_PLANTAO = "id,data,valor,horas,situacao,local_id,local_texto,privado,faturado_em,hora_inicio,hora_fim,valor_informado,pago_em";
-const COLUNAS_DA_PRODUCAO = "id,data,paciente,convenio,pagador,procedimento,valor,situacao,local_id,honorario_situacao,valor_recebido,faturado_em,recebido_em,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
-const COLUNAS_DO_LANCAMENTO = "id,data,tipo,descricao,convenio,valor,vencimento,situacao,recebido_em,local_id,local_texto,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
+const COLUNAS_DO_PLANTAO = "id,data,valor,horas,situacao,local_id,local_texto,privado,faturado_em,hora_inicio,hora_fim,valor_informado,pago_em,vencimento,vencimento_origem";
+const COLUNAS_DA_PRODUCAO = "id,data,paciente,convenio,pagador,procedimento,valor,situacao,local_id,honorario_situacao,valor_recebido,faturado_em,recebido_em,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em,vencimento,vencimento_origem";
+const COLUNAS_DO_LANCAMENTO = "id,data,tipo,descricao,convenio,valor,vencimento,vencimento_origem,situacao,recebido_em,local_id,local_texto,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
 
 type Resposta<T> = { data: T[] | null; error: { message: string; code?: string } | null };
 

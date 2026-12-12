@@ -13,6 +13,7 @@ import {
   ROTULO_DO_TIPO, diasEmAberto, podeEnviar, podeRetirar, statusDoEnvio, tipoVaiAoGrupo,
   type StatusDoEnvio,
 } from "./financeiro-pessoal.ts";
+import type { OrigemDoVencimento } from "./regras-de-pagamento.ts";
 
 export type OrigemDoItem = "plantao" | "producao" | "lancamento";
 /** Os três filtros de Minha produção: Todos, Plantões e Procedimentos. */
@@ -85,6 +86,13 @@ export type ItemPessoal = {
   /** Trabalho que existe e não tem valor: pede "Revisar valores". */
   semValor: boolean;
   vencimento: string | null;
+  /**
+   * De onde veio o vencimento (202612120001): contrato, digitado ou regra de
+   * pagamento. Vencimento antigo, sem origem, conta como digitado.
+   */
+  vencimentoOrigem?: OrigemDoVencimento | null;
+  /** O convênio, quando há (anestesia e lançamento): critério das regras de pagamento. */
+  convenio?: string | null;
   /** Null para o que não vai ao grupo: plantão e avaliação à mão. */
   envio: StatusDoEnvio | null;
   motivo: string | null;
@@ -114,7 +122,17 @@ export type PlantaoCru = {
   local_id: string | null; local_texto?: string | null; privado?: boolean | null;
   faturado_em?: string | null; hora_inicio?: string | null; hora_fim?: string | null; valor_informado?: boolean | null;
   pago_em?: string | null;
+  vencimento?: string | null; vencimento_origem?: string | null;
 };
+
+const ORIGENS_DO_VENCIMENTO: ReadonlyArray<OrigemDoVencimento> = ["contratual", "manual", "regra"];
+
+/** O vencimento e a origem dele, como vêm do banco. Sem origem (os antigos), conta como digitado. */
+function vencimentoDe(x: { vencimento?: string | null; vencimento_origem?: string | null }) {
+  const vencimento = x.vencimento ? x.vencimento.slice(0, 10) : null;
+  const origem = ORIGENS_DO_VENCIMENTO.find((o) => o === x.vencimento_origem) ?? "manual";
+  return { vencimento, vencimentoOrigem: vencimento ? origem : null };
+}
 
 /** Cancelado não entra. Escalado é previsto; realizado e faturado, a receber; pago, recebido. */
 export function itemDePlantao(p: PlantaoCru, nomeDoLocal: (id: string | null) => string): ItemPessoal | null {
@@ -135,7 +153,7 @@ export function itemDePlantao(p: PlantaoCru, nomeDoLocal: (id: string | null) =>
     valor, recebido: situacao === "recebido" ? valor : 0, situacao,
     recebidoEm: situacao === "recebido" ? (p.pago_em ?? null) : null,
     semValor: valor === 0 && !p.valor_informado,
-    vencimento: null, envio: null, motivo: null,
+    ...vencimentoDe(p), envio: null, motivo: null,
     daEscalaDoGrupo: !p.privado,
     notaEmitida: p.situacao === "faturado",
     doMedico: true, horas, turno, faturadoEm: p.faturado_em ?? null,
@@ -149,6 +167,7 @@ export type ProducaoCru = {
   faturado_em?: string | null; recebido_em?: string | null;
   enviado_em?: string | null; envio_status?: string | null; devolvido_motivo?: string | null;
   grupo_recebido_em?: string | null; repassado_em?: string | null;
+  vencimento?: string | null; vencimento_origem?: string | null;
 };
 
 /** A anestesia anotada. Depois do repasse, o dinheiro chegou ao médico. */
@@ -172,7 +191,7 @@ export function itemDeProducao(x: ProducaoCru, nomeDoLocal: (id: string | null) 
     valor, recebido, situacao,
     recebidoEm: situacao === "recebido" ? (x.repassado_em ?? x.recebido_em ?? null) : null,
     semValor: valor === 0 && situacao !== "glosado",
-    vencimento: null, envio, motivo: x.devolvido_motivo ?? null,
+    ...vencimentoDe(x), convenio: x.convenio?.trim() || null, envio, motivo: x.devolvido_motivo ?? null,
     daEscalaDoGrupo: false,
     notaEmitida: x.situacao === "faturado",
     doMedico: podeEnviar(envio), faturadoEm: x.faturado_em ?? null,
@@ -181,10 +200,11 @@ export function itemDeProducao(x: ProducaoCru, nomeDoLocal: (id: string | null) 
 
 export type LancamentoCru = {
   id: string; data: string; tipo: string; descricao?: string | null; convenio?: string | null;
-  valor: number | string | null; vencimento?: string | null; situacao: string; recebido_em?: string | null;
+  valor: number | string | null; situacao: string; recebido_em?: string | null;
   local_id?: string | null; local_texto?: string | null;
   enviado_em?: string | null; envio_status?: string | null; devolvido_motivo?: string | null;
   grupo_recebido_em?: string | null; repassado_em?: string | null;
+  vencimento?: string | null; vencimento_origem?: string | null;
 };
 
 /** Sobreaviso, consulta, honorário e outras receitas lançados à mão. */
@@ -204,7 +224,7 @@ export function itemDeLancamento(l: LancamentoCru, nomeDoLocal: (id: string | nu
     valor, recebido: recebeu ? valor : 0, situacao: recebeu ? "recebido" : "a_receber",
     recebidoEm: recebeu ? (l.repassado_em ?? l.recebido_em ?? null) : null,
     semValor: valor === 0,
-    vencimento: l.vencimento ?? null, envio, motivo: l.devolvido_motivo ?? null,
+    ...vencimentoDe(l), convenio: l.convenio?.trim() || null, envio, motivo: l.devolvido_motivo ?? null,
     daEscalaDoGrupo: false, notaEmitida: false,
     doMedico: envio === null || podeEnviar(envio),
   };
