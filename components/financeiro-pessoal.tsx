@@ -113,8 +113,13 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
   };
   const mesNaoVale = tarefa === "recebimentos" && vistaReceb !== "recebidos";
   const ir = (d: DestinoDoResumo) => {
-    if (d.tarefa === "producao") irPara("producao", { producao: { situacao: d.situacao ?? "", hospital: d.hospital ?? hospital, tipo } });
-    else if (d.tarefa === "recebimentos") irPara("recebimentos", { recebimentos: { vista: d.vista ?? "aberto", tipo } });
+    // O tipo escolhido no alto só vale para quem sai da Visão geral, que está
+    // recortada por ele. O Calendário (e o resto) mostra tudo: abrir a lista
+    // de lá com o tipo antigo esconderia o que ele acabou de mostrar (revisão
+    // do PR #249).
+    const tipoQueVai = tarefa === "visao" ? tipo : "todos";
+    if (d.tarefa === "producao") irPara("producao", { producao: { situacao: d.situacao ?? "", hospital: d.hospital ?? hospital, tipo: tipoQueVai } });
+    else if (d.tarefa === "recebimentos") irPara("recebimentos", { recebimentos: { vista: d.vista ?? "aberto", tipo: tipoQueVai } });
     else if (d.tarefa === "despesas") irPara("despesas");
     else if (d.tarefa === "vencimentos") setVencimentos(true);
     else irPara("envios", { passo: d.passo });

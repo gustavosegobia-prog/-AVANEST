@@ -63,8 +63,10 @@ test("o filtro por tipo recorta a lista e a Visão geral", () => {
 test("a tela: o seletor fica no alto da Visão geral e o tipo vai junto para Produção e Recebimentos", () => {
   const tela = readFileSync(new URL("../components/financeiro-pessoal.tsx", import.meta.url), "utf8");
   assert.match(tela, /<TiposDaProducao partes=\{partes\} tipo=\{tipo\} onTipo=\{setTipo\}/);
-  assert.match(tela, /producao: \{ situacao: d\.situacao \?\? "", hospital: d\.hospital \?\? hospital, tipo \}/);
-  assert.match(tela, /recebimentos: \{ vista: d\.vista \?\? "aberto", tipo \}/);
+  // Só a Visão geral está recortada pelo tipo: do Calendário, a lista abre com tudo.
+  assert.match(tela, /const tipoQueVai = tarefa === "visao" \? tipo : "todos";/);
+  assert.match(tela, /producao: \{ situacao: d\.situacao \?\? "", hospital: d\.hospital \?\? hospital, tipo: tipoQueVai \}/);
+  assert.match(tela, /recebimentos: \{ vista: d\.vista \?\? "aberto", tipo: tipoQueVai \}/);
   const lista = readFileSync(new URL("../components/financeiro/pessoal/lista.tsx", import.meta.url), "utf8");
   assert.match(lista, /\["anestesia", "Anestesias"\]/);
   assert.match(lista, /useState<TipoDeProducao \| "todos">\(filtroInicial\?\.tipo \?\? "todos"\)/);
