@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 
-const MIG = readFileSync(new URL("../migrations/202612120010_fechamento_de_repasse.sql", import.meta.url), "utf8");
+const MIG = readFileSync(new URL("../migrations/202612120010_fechamento_de_repasse.sql", import.meta.url), "utf8")
+  + "\n" + readFileSync(new URL("../migrations/202612160001_repasse_da_avaliacao_quitada.sql", import.meta.url), "utf8");
 const db = new PGlite();
 const I = { A: "10000000-0000-0000-0000-0000000000a1", B: "10000000-0000-0000-0000-0000000000b1" };
 const U = { fin: "00000000-0000-0000-0000-0000000000a1", m1: "00000000-0000-0000-0000-0000000000a2", m2: "00000000-0000-0000-0000-0000000000a3", fora: "00000000-0000-0000-0000-0000000000b1" };
@@ -34,7 +35,8 @@ create table public.lancamentos_pessoais (id uuid primary key, institution_id uu
 create table public.lancamentos_do_grupo (id uuid primary key, institution_id uuid, medico_id uuid, data date, valor numeric, convenio text, local_id uuid, local_texto text,
   situacao text, recebido_em date, repasse_status text default 'sem_repasse', repasse_valor numeric, repassado_em date);
 create table public.financeiro_atendimentos (id uuid primary key, institution_id uuid, medico_id uuid, convenio text, hospital text, valor numeric, recebido numeric,
-  status text, data_recebimento date, repasse_valor numeric default 0, repasse_status text default 'pendente', created_at timestamptz default now());
+  status text, data_recebimento date, repasse_valor numeric default 0, repasse_status text default 'pendente', created_at timestamptz default now(),
+  glosa_recurso_status text default 'sem_recurso');
 -- Como em produção: repasse da produção e do lançamento enviado só pelo fluxo do grupo.
 create function public.envio_coerente() returns trigger language plpgsql as $f$ begin
   if coalesce(current_setting('avanest.envio', true), '') <> 'sim'
@@ -56,7 +58,11 @@ insert into public.producao_do_dia values
   ('${id(5)}', '${I.A}', '${U.m1}', '2026-12-04', 400, 'Convênio B', null, 'aprovado', '2027-01-03', null, null);
 insert into public.lancamentos_do_grupo values ('${id(6)}', '${I.A}', '${U.m1}', '2026-12-01', 800, 'Convênio C', null, 'Clínica Teste', 'recebido', '2026-12-08', 'pendente', 600, null);
 insert into public.lancamentos_do_grupo values ('${id(8)}', '${I.A}', '${U.m1}', '2026-12-02', 300, 'Convênio C', null, 'Clínica Teste', 'recebido', '2026-12-08', 'sem_repasse', 0, null);
-insert into public.financeiro_atendimentos values ('${id(7)}', '${I.A}', '${U.m1}', 'Convênio A', 'Hospital Teste', 300, 200, 'aguardando', '2026-12-09', 0, 'pendente');
+-- A avaliação 7 teve glosa de R$ 100 com recurso negado: quitada, entra com os R$ 200 que vieram.
+insert into public.financeiro_atendimentos values ('${id(7)}', '${I.A}', '${U.m1}', 'Convênio A', 'Hospital Teste', 300, 200, 'glosa', '2026-12-09', 0, 'pendente', now(), 'negado');
+-- A 9 foi recebida em parte e a 10 está com a glosa em recurso: ainda esperam dinheiro, não entram.
+insert into public.financeiro_atendimentos values ('${id(9)}', '${I.A}', '${U.m1}', 'Convênio A', 'Hospital Teste', 300, 200, 'aguardando', '2026-12-09', 0, 'pendente', now(), 'sem_recurso');
+insert into public.financeiro_atendimentos values ('${id(10)}', '${I.A}', '${U.m1}', 'Convênio A', 'Hospital Teste', 300, 100, 'glosa', '2026-12-09', 0, 'pendente', now(), 'em_recurso');
 `);
 
 let passou = 0;
@@ -100,11 +106,13 @@ await assert.rejects(fechar(U.fin, { medico_id: U.m1, competencia: "2026-12", re
 await assert.rejects(fechar(U.fin, { medico_id: U.m1, competencia: "2026-12", regra, itens: [{ origem: "producao", id: id(5) }] }), /não pode entrar/, "recebida depois do fim da competência");
 await assert.rejects(fechar(U.fin, { medico_id: U.m2, competencia: "2026-12", regra, itens: [{ origem: "producao", id: id(4) }, { origem: "producao", id: id(4) }] }), /duas vezes/);
 await assert.rejects(fechar(U.fin, { medico_id: U.m1, competencia: "2026-12", regra, itens: [{ origem: "grupo", id: id(8) }] }), /não pode entrar/, "lançamento do grupo marcado sem repasse");
+await assert.rejects(fechar(U.fin, { medico_id: U.m1, competencia: "2026-12", regra, itens: [{ origem: "consulta", id: id(9) }] }), /não pode entrar/, "avaliação recebida em parte");
+await assert.rejects(fechar(U.fin, { medico_id: U.m1, competencia: "2026-12", regra, itens: [{ origem: "consulta", id: id(10) }] }), /não pode entrar/, "avaliação com glosa em recurso");
 await assert.rejects(fechar(U.m1, { medico_id: U.m1, competencia: "2026-12", regra, itens: [{ origem: "producao", id: id(5) }] }), /Só o financeiro/);
 await assert.rejects(fechar(U.fora, { medico_id: U.m2, competencia: "2026-12", regra, itens: [{ origem: "producao", id: id(4) }] }), /Médico não encontrado/);
 await assert.rejects(fechar(U.fin, { medico_id: U.m2, competencia: "2026-12", regra, itens: [{ origem: "producao", id: id(4) }], adiantamentos: 5000 }), /líquido ficou negativo/);
 await assert.rejects(fechar(U.fin, { medico_id: U.m2, competencia: "2026-12", regra: { percentual: 120 }, itens: [{ origem: "producao", id: id(4) }] }), /de 0 a 100/);
-ok("Recusa: item repetido, não recebido, de outro médico, recebido depois, duplicado, sem repasse, quem não é do financeiro, outra organização, líquido negativo e percentual fora");
+ok("Recusa: item repetido, não recebido, de outro médico, recebido depois, duplicado, sem repasse, avaliação não quitada, quem não é do financeiro, outra organização, líquido negativo e percentual fora");
 
 // ── Quem lê ───────────────────────────────────────────────────────────────
 assert.equal((await como(U.m1, `select count(*)::int as n from public.fechamentos_de_repasse`))[0].n, 1, "o médico vê o dele");
