@@ -16,7 +16,8 @@ import { DefinirVencimentos } from "@/components/financeiro/pessoal/vencimentos"
 import { CalendarioFinanceiro } from "@/components/financeiro/pessoal/calendario";
 import { MetasPessoais } from "@/components/financeiro/pessoal/metas";
 import { MeusRepasses } from "@/components/financeiro/pessoal/repasses";
-import { pendenciasPessoais, type PassoDoEnvio } from "@/lib/meu-financeiro-itens";
+import { pendenciasPessoais, producaoPorTipo, tipoDeProducao, ROTULO_DO_TIPO_DE_PRODUCAO, type PassoDoEnvio, type TipoDeProducao } from "@/lib/meu-financeiro-itens";
+import { TiposDaProducao } from "@/components/financeiro/pessoal/tipos";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 
 // MEU FINANCEIRO (redesenho de 09/12/2026; estrutura final de 10/12/2026,
@@ -98,7 +99,12 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
   const devolvidos = itens ? pendenciasPessoais(itens, mes, hoje).devolvidos.length : 0;
   const hospitais = useMemo(() => [...new Set((itens ?? []).filter((i) => i.data.startsWith(mes)).map((i) => i.hospital))]
     .sort((a, b) => a.localeCompare(b, "pt-BR")), [itens, mes]);
-  const daVisao = useMemo(() => (itens && hospital ? itens.filter((i) => i.hospital === hospital) : itens), [itens, hospital]);
+  const doHospital = useMemo(() => (itens && hospital ? itens.filter((i) => i.hospital === hospital) : itens), [itens, hospital]);
+  // Plantões, anestesias ou tudo (12/12/2026): também recorta a Visão geral
+  // inteira, e vai junto quando a pessoa abre Produção ou Recebimentos.
+  const [tipo, setTipo] = useState<TipoDeProducao | "todos">("todos");
+  const partes = useMemo(() => (doHospital ? producaoPorTipo(doHospital, mes) : []), [doHospital, mes]);
+  const daVisao = useMemo(() => (doHospital && tipo !== "todos" ? doHospital.filter((i) => tipoDeProducao(i) === tipo) : doHospital), [doHospital, tipo]);
 
   const irPara = (t: TarefaPessoal, f?: Omit<typeof filtro, "chave">) => {
     setFiltro((x) => ({ chave: x.chave + 1, ...f }));
@@ -107,8 +113,8 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
   };
   const mesNaoVale = tarefa === "recebimentos" && vistaReceb !== "recebidos";
   const ir = (d: DestinoDoResumo) => {
-    if (d.tarefa === "producao") irPara("producao", { producao: { situacao: d.situacao ?? "", hospital: d.hospital ?? hospital } });
-    else if (d.tarefa === "recebimentos") irPara("recebimentos", { recebimentos: { vista: d.vista ?? "aberto" } });
+    if (d.tarefa === "producao") irPara("producao", { producao: { situacao: d.situacao ?? "", hospital: d.hospital ?? hospital, tipo } });
+    else if (d.tarefa === "recebimentos") irPara("recebimentos", { recebimentos: { vista: d.vista ?? "aberto", tipo } });
     else if (d.tarefa === "despesas") irPara("despesas");
     else if (d.tarefa === "vencimentos") setVencimentos(true);
     else irPara("envios", { passo: d.passo });
@@ -165,11 +171,18 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
           {erro && <p className="clinicalError" role="alert">{erro}</p>}
           {!itens && tarefa !== "despesas" && <div className="emptyClinical">Carregando os seus números…</div>}
           {itens && daVisao && tarefa === "visao" && <>
+            <TiposDaProducao partes={partes} tipo={tipo} onTipo={setTipo} mesCurto={nomeDoMes(mes).split(" de ")[0]} />
+            {tipo !== "todos" && (
+              <p className="finNotaSecao" role="status">
+                Mostrando só {ROTULO_DO_TIPO_DE_PRODUCAO[tipo].toLowerCase()}{hospital ? ` em ${hospital}` : ""}. As despesas não têm tipo e aparecem inteiras em Caixa, no gráfico de evolução e na projeção.{" "}
+                <button type="button" className="finLink" onClick={() => setTipo("todos")}>Mostrar tudo</button>
+              </p>
+            )}
             <NumerosDoMes itens={daVisao} despesas={despesas} mes={mes} hoje={hoje} onIr={ir} />
             <InsightsDoMes itens={daVisao} mes={mes} hoje={hoje} onIr={ir} />
-            {hospital && <p className="finNotaSecao">Mostrando só {hospital}. As despesas não têm hospital e aparecem inteiras no gráfico de evolução e na projeção.</p>}
+            {hospital && tipo === "todos" && <p className="finNotaSecao">Mostrando só {hospital}. As despesas não têm hospital e aparecem inteiras no gráfico de evolução e na projeção.</p>}
             <GraficosPessoais itens={daVisao} despesas={despesas} mes={mes} hoje={hoje}
-              onAbrirProducao={(h) => irPara("producao", { producao: { hospital: h ?? hospital } })} />
+              onAbrirProducao={(h) => irPara("producao", { producao: { hospital: h ?? hospital, tipo } })} />
             <PendenciasDoMes itens={daVisao} despesas={despesas} mes={mes} hoje={hoje} temGrupo={Boolean(nomeDoGrupo)} onIr={ir} />
             {/* A tabela "Produção do mês por hospital" saiu daqui (11/12/2026): o
                 cartão "<mês> por hospital" já diz quantos plantões e quanto, e a

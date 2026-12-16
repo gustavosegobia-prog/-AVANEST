@@ -63,7 +63,9 @@ export function NumerosDoMes({ itens, despesas = [], mes, hoje, onIr }: {
   const mesCurto = MES_CURTO(mes).toLowerCase();
   const comparacao = pm.anterior.parcial ? `vs. ${MES_CURTO(somarMeses(mes, -1)).toLowerCase()}, mesmos dias` : `vs. ${MES_CURTO(somarMeses(mes, -1)).toLowerCase()}`;
   const deOnde = pm.entrouPorMes.map((g) => `${g.mes === mes ? "deste mês" : MES_CURTO(g.mes).toLowerCase()} ${f(g.valor)}`).join(" · ");
-  const contagem = contagemDaParte(r) || "nada lançado";
+  // As contagens por tipo moram no seletor de plantões e anestesias, logo
+  // acima (12/12/2026); aqui fica só o total, com o que ele soma.
+  const contagem = contagemDaParte(r) ? "feito e agendado" : "nada lançado";
   const abrir = (rotulo: string, frase: string, numero: ValorComItens, acao: [string, DestinoDoResumo]) => setAberto({ rotulo, frase, numero, acao });
 
   type Cartao = { chave: string; rotulo: string; valor: number; frase: string; meta: string; tom?: string; numero: ValorComItens; acao: [string, DestinoDoResumo]; direto?: DestinoDoResumo;

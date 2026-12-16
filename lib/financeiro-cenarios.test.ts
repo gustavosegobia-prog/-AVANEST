@@ -67,13 +67,13 @@ test("cenário 4: por hospital, plantões R$ 28.825 + procedimentos R$ 2.000 do 
   const porHospital = m.composicaoDoMes(itens, "2026-12", "hospital");
   assert.deepEqual(porHospital.map((p) => [p.rotulo, p.valor, p.plantoes, p.procedimentos]),
     [["Hospital X", 30825, 20, 2], ["Sem hospital", 300, 0, 1]]);
-  assert.equal(m.contagemDaParte(porHospital[0]), "20 plantões · 2 procedimentos");
+  assert.equal(m.contagemDaParte(porHospital[0]), "20 plantões · 2 anestesias");
   // A soma das partes é o total, em qualquer agrupamento.
   const total = itens.reduce((s, i) => s + i.valor, 0);
   for (const por of ["hospital", "tipo", "pagador"] as const) {
     assert.equal(m.composicaoDoMes(itens, "2026-12", por).reduce((s, p) => s + p.valor, 0), total, por);
   }
-  assert.deepEqual(m.composicaoDoMes(itens, "2026-12", "tipo").map((p) => [p.rotulo, p.valor]), [["Plantões", 28825], ["Procedimentos", 2300]]);
+  assert.deepEqual(m.composicaoDoMes(itens, "2026-12", "tipo").map((p) => [p.rotulo, p.valor]), [["Plantões", 28825], ["Anestesias", 2300]]);
 });
 
 test("cenário 5: produção de R$ 1.000 enviada, aprovada, recebida pelo grupo e repassada vira UMA receita de R$ 1.000", () => {

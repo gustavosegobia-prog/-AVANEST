@@ -162,6 +162,14 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - O painel antigo de repasses por avaliação continua, recolhido, como "Avulsos, por avaliação (sem fechamento)".
 - **Banco (migration `202612120010_fechamento_de_repasse`): aguardando autorização para aplicar.** Tabelas de regras, fechamentos e itens travados; funções `fechar_repasse`, `pagar_repasse` e `desfazer_fechamento_de_repasse`. Testado em PGlite (7 verificações: números, recusas, quem lê o quê, desfazer, pagar, auditoria e regras).
 
+### Meu financeiro — plantões e anestesias separados (13/12/2026)
+
+- **Pedido do dono:** não dava para separar o valor dos plantões do valor das anestesias; a Visão geral somava tudo em "Produção realizada".
+- **No alto da Visão geral, um seletor "Tudo · Plantões · Anestesias"** (e "Outros" quando há consulta ou outro lançamento). Cada um mostra o valor feito no mês e a contagem; plantões também mostram o sobreaviso e o valor agendado, e anestesias mostram as que ainda estão sem valor.
+- **Tocar num tipo recorta a Visão geral inteira** (números, gráficos e pendências) e o tipo vai junto ao abrir Produção ou Recebimentos. As despesas não têm tipo e continuam inteiras, com aviso na tela.
+- A lista de Produção passou de "Todos · Plantões · Procedimentos" para "Todos · Plantões · Anestesias · Outros"; Recebimentos ganhou o filtro de tipo. O sobreaviso conta como plantão; consulta, avaliação e outros lançamentos ficam em "Outros".
+- Nenhuma fórmula mudou: a soma das partes é sempre o total do mês (testado em `lib/producao-por-tipo.test.ts`).
+
 ### Revisão de segurança — fase 1 do prompt mestre (12/12/2026)
 
 Feita só com leitura do banco de produção (nada alterado). O que foi conferido e o resultado:
@@ -254,6 +262,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 - Conferência do grupo e as dez áreas: `lib/conferencia-do-grupo.test.ts` e `lib/visao-geral-financeiro.test.ts`.
 - Fluxo do faturamento: `lib/fluxo-do-faturamento.test.ts`.
 - Central de glosas: `lib/central-de-glosas.test.ts` e `lib/glosa-com-recurso.test.ts`.
+- Plantões e anestesias separados: `lib/producao-por-tipo.test.ts` (tipo de cada item, valor por tipo somando o total, filtro).
 - Repasses: `lib/repasses-do-grupo.test.ts` (regra do mês, itens disponíveis, prévia com os mesmos números do banco) e `lib/repasses-tela.test.ts` (sem paciente, médico só lê os próprios, gravação só pelas funções do banco).
 - Insights: `lib/insights-financeiros.test.ts` (período equivalente, base zero, amostra mínima, fechamento, pagador lento, valor por hora, sem serviço externo).
 - Segurança: `supabase/testes/seguranca-banco.mjs` (mostra a brecha da auditoria antes da correção e que ela fecha depois; `ficha_encerrada` só da própria organização).
