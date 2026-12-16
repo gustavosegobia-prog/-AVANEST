@@ -44,5 +44,6 @@ test("fechar, pagar e desfazer passam pelas funções do banco", () => {
 
 test("a regra de repasse muda criando outra, nunca editando a antiga", () => {
   assert.doesNotMatch(grupo, /from\("regras_de_repasse"\)\.(update|upsert)/);
-  assert.match(grupo, /from\("regras_de_repasse"\)\.insert/);
+  // Revisão do PR #249: a tabela não tem valor padrão para a organização.
+  assert.match(grupo, /from\("regras_de_repasse"\)\.insert\(\{ \.\.\.r, institution_id: institutionId \}\)/);
 });

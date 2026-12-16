@@ -96,7 +96,19 @@ export type LinhaDoGrupo = {
 export type LinhaDaConsulta = {
   id: string; medico_id: string | null; convenio: string | null; hospital: string | null; valor: number | string; recebido: number | string;
   status: string; data_recebimento: string | null; created_at: string; repasse_status?: string | null; repasse_valor?: number | string | null;
+  glosa_recurso_status?: string | null;
 };
+
+/**
+ * A avaliação só entra no repasse quitada: paga por inteiro, ou com a glosa
+ * encerrada (recurso aceito ou negado). Recebida em parte, ainda espera
+ * dinheiro: se entrasse, o pagamento do repasse marcaria a avaliação inteira
+ * como repassada e o resto que chegasse depois nunca seria repassado
+ * (revisão do PR #249).
+ */
+export function avaliacaoQuitada(x: Pick<LinhaDaConsulta, "status" | "glosa_recurso_status">) {
+  return x.status === "pago" || (x.status === "glosa" && (x.glosa_recurso_status === "aceito" || x.glosa_recurso_status === "negado"));
+}
 
 /**
  * O que pode entrar no fechamento da competência: recebido pelo grupo até o
@@ -121,7 +133,7 @@ export function itensDisponiveis(fonte: {
       hospital: hospital(x), base: numero(x.valor), repasseDoItem: numero(x.repasse_valor) > 0 ? numero(x.repasse_valor) : null });
   }
   for (const x of fonte.consultas) {
-    if (!x.medico_id || x.status === "cancelado" || !(numero(x.recebido) > 0) || (x.repasse_status ?? "pendente") === "pago") continue;
+    if (!x.medico_id || !avaliacaoQuitada(x) || !(numero(x.recebido) > 0) || (x.repasse_status ?? "pendente") === "pago") continue;
     if ((x.data_recebimento ?? x.created_at.slice(0, 10)) > fimDaCompetencia) continue;
     lista.push({ origem: "consulta", id: x.id, medicoId: x.medico_id, data: x.created_at.slice(0, 10), recebidoEm: x.data_recebimento,
       convenio: x.convenio, hospital: x.hospital, base: numero(x.recebido), repasseDoItem: numero(x.repasse_valor) > 0 ? numero(x.repasse_valor) : null });

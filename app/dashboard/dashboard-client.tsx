@@ -2565,7 +2565,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       consultas={periodItems.filter(i=>Number(i.repasse_valor)>0&&(!filtroMedico||i.medico_id===filtroMedico)).map(i=>({valor:Number(i.repasse_valor),pago:i.repasse_status==="pago"}))}/>}
     {/* O FECHAMENTO DE REPASSE (fase 4, seção 18, 12/12/2026): regra por
         período, prévia, ajustes, adiantamentos, pagamento e demonstrativo. */}
-    {!escalaNoFinanceiro&&<RepassesDoGrupo mes={period} hoje={hojeIso} nomeDoMedico={nomeDoMedico} nomeDoLocal={nomeDoLocal??semLocal}
+    {!escalaNoFinanceiro&&<RepassesDoGrupo institutionId={perfil.institution_id} mes={period} hoje={hojeIso} nomeDoMedico={nomeDoMedico} nomeDoLocal={nomeDoLocal??semLocal}
       medicos={perfis.filter(p=>p.status==="ativo"&&p.atuacao_medica!==false).map(p=>({id:p.id,nome:p.nome}))}
       consultas={financeiro} valor={valorVisivel} onMudou={onRefresh}/>}
     {/* O repasse avulso de cada avaliação (o jeito de antes) continua aqui,

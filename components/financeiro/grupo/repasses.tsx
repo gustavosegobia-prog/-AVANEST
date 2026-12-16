@@ -30,7 +30,9 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 const dataCurta = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
 const pct = (x: number) => x.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
-export function RepassesDoGrupo({ mes, hoje, medicos, nomeDoMedico, nomeDoLocal, consultas, valor, onMudou }: {
+export function RepassesDoGrupo({ institutionId, mes, hoje, medicos, nomeDoMedico, nomeDoLocal, consultas, valor, onMudou }: {
+  /** A organização: a regra nova é gravada nela (a tabela não tem valor padrão). */
+  institutionId: string;
   mes: string; hoje: string;
   /** Quem pode receber repasse (os médicos da organização). */
   medicos: Array<{ id: string; nome: string }>;
@@ -109,7 +111,7 @@ export function RepassesDoGrupo({ mes, hoje, medicos, nomeDoMedico, nomeDoLocal,
 
       {!pronto ? <p className="pfVazio">Carregando os repasses…</p> : <>
         <Regras regras={carga!.regras} medicos={medicos} nomeDoMedico={nomeDoMedico} mes={mes}
-          onCriar={(r) => chamar(async () => await createClient().from("regras_de_repasse").insert(r), "Regra salva.")}
+          onCriar={(r) => chamar(async () => await createClient().from("regras_de_repasse").insert({ ...r, institution_id: institutionId }), "Regra salva.")}
           onApagar={(id) => chamar(async () => await createClient().from("regras_de_repasse").delete().eq("id", id), "Regra removida.")} />
 
         <h3 className="finGlosasSub">A fechar</h3>

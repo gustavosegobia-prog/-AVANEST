@@ -67,10 +67,14 @@ test("os itens que podem entrar: recebidos pelo grupo até o fim da competência
     grupo: [{ id: "g", medico_id: "m1", data: "2026-12-01", valor: 500, convenio: "B", situacao: "recebido", recebido_em: "2026-12-06", repasse_status: "pendente", repasse_valor: 300 },
       { id: "g-sem-medico", medico_id: null, data: "2026-12-01", valor: 500, convenio: "B", situacao: "recebido", recebido_em: "2026-12-06", repasse_status: "pendente", repasse_valor: 0 },
       { id: "g-sem-repasse", medico_id: "m1", data: "2026-12-01", valor: 500, convenio: "B", situacao: "recebido", recebido_em: "2026-12-06", repasse_status: "sem_repasse", repasse_valor: 0 }],
-    consultas: [{ id: "c", medico_id: "m1", convenio: "A", hospital: "H", valor: 300, recebido: 200, status: "aguardando", data_recebimento: "2026-12-07", created_at: "2026-12-01T12:00:00Z", repasse_status: "pendente" },
+    consultas: [{ id: "c", medico_id: "m1", convenio: "A", hospital: "H", valor: 300, recebido: 200, status: "glosa", glosa_recurso_status: "negado", data_recebimento: "2026-12-07", created_at: "2026-12-01T12:00:00Z", repasse_status: "pendente" },
+      // Revisão do PR #249: recebida em parte ainda espera dinheiro; glosa em recurso também.
+      { id: "c-parcial", medico_id: "m1", convenio: "A", hospital: "H", valor: 300, recebido: 200, status: "aguardando", data_recebimento: "2026-12-07", created_at: "2026-12-01T12:00:00Z", repasse_status: "pendente" },
+      { id: "c-em-recurso", medico_id: "m1", convenio: "A", hospital: "H", valor: 300, recebido: 100, status: "glosa", glosa_recurso_status: "em_recurso", data_recebimento: "2026-12-07", created_at: "2026-12-01T12:00:00Z", repasse_status: "pendente" },
+      { id: "c-paga", medico_id: "m1", convenio: "A", hospital: "H", valor: 300, recebido: 300, status: "pago", data_recebimento: "2026-12-08", created_at: "2026-12-01T12:00:00Z", repasse_status: "pendente" },
       { id: "c-nada", medico_id: "m1", convenio: "A", hospital: "H", valor: 300, recebido: 0, status: "aguardando", data_recebimento: null, created_at: "2026-12-01T12:00:00Z" }],
   }, "2026-12-31", new Set(["producao:travado"]), semLocal);
-  assert.deepEqual(lista.map((i) => `${i.origem}:${i.id}`).sort(), ["consulta:c", "grupo:g", "lancamento:lanc", "producao:ok"]);
+  assert.deepEqual(lista.map((i) => `${i.origem}:${i.id}`).sort(), ["consulta:c", "consulta:c-paga", "grupo:g", "lancamento:lanc", "producao:ok"]);
   assert.equal(lista.find((i) => i.id === "g")!.repasseDoItem, 300);
   assert.equal(lista.find((i) => i.id === "c")!.base, 200, "da avaliação, a base é o que entrou");
 });
