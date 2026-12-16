@@ -76,6 +76,7 @@ import { GavetaDoGrupoAberta, GraficosDoGrupo, KpisDoGrupo, ProximosVencimentosD
 import { DestaqueDaConferencia } from "@/components/financeiro/grupo/conferencia";
 import { FluxoDoFaturamento } from "@/components/financeiro/grupo/fluxo";
 import { CentralDeGlosas } from "@/components/financeiro/grupo/glosas";
+import { RepassesDoGrupo } from "@/components/financeiro/grupo/repasses";
 import type { ConsultaDoFluxo } from "@/lib/fluxo-do-faturamento";
 import { resumoDaConferencia } from "@/lib/conferencia-do-grupo";
 import { carteiraPorFaixa, entradasDoGrupo, semPacienteNasReceitas, type LinhaDeRepasse } from "@/lib/graficos-do-grupo";
@@ -1345,7 +1346,7 @@ export function DashboardClient({
       ) : view==="financeiro" && (!veFinanceiroDaClinica || (!contaIndividual && ambiente==="meu")) ? (
         // Meu financeiro: o único de quem não administra o do grupo, ou o que
         // quem administra escolheu na entrada.
-        <FinanceiroPessoal key={pedidoDoFinanceiro?.token ?? "meu"} perfilId={perfil.id} titulo={tituloDoFinanceiroPessoal(perfil.nome)}
+        <FinanceiroPessoal key={pedidoDoFinanceiro?.token ?? "meu"} perfilId={perfil.id} titulo={tituloDoFinanceiroPessoal(perfil.nome)} nomeDaPessoa={perfil.nome}
           institutionId={perfil.institution_id} locais={locaisComNome}
           tarefaInicial={pedidoDoFinanceiro?.tarefa ?? tarefaDoFinanceiro}
           nomeDoLocal={nomeDoLocalPorId} nomeDoGrupo={contaIndividual ? null : nomeCurtoDoGrupo(nomeDoGrupo)}
@@ -2562,7 +2563,14 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       {tarefa==="repasses"&&<>
     {!escalaNoFinanceiro&&<RepassesDoMes mes={period} onIr={irPara}
       consultas={periodItems.filter(i=>Number(i.repasse_valor)>0&&(!filtroMedico||i.medico_id===filtroMedico)).map(i=>({valor:Number(i.repasse_valor),pago:i.repasse_status==="pago"}))}/>}
-    <PainelRecolhivel chave="fin-repasses" titulo="Repasses aos anestesiologistas" abrePadrao>{financeiro.filter(i=>Number(i.repasse_valor)>0).map(item=>{
+    {/* O FECHAMENTO DE REPASSE (fase 4, seção 18, 12/12/2026): regra por
+        período, prévia, ajustes, adiantamentos, pagamento e demonstrativo. */}
+    {!escalaNoFinanceiro&&<RepassesDoGrupo institutionId={perfil.institution_id} mes={period} hoje={hojeIso} nomeDoMedico={nomeDoMedico} nomeDoLocal={nomeDoLocal??semLocal}
+      medicos={perfis.filter(p=>p.status==="ativo"&&p.atuacao_medica!==false).map(p=>({id:p.id,nome:p.nome}))}
+      consultas={financeiro} valor={valorVisivel} onMudou={onRefresh}/>}
+    {/* O repasse avulso de cada avaliação (o jeito de antes) continua aqui,
+        fechado por padrão: o caminho novo é o fechamento acima. */}
+    <PainelRecolhivel chave="fin-repasses" titulo="Repasses aos anestesiologistas" legenda="Avulsos, por avaliação (sem fechamento)" abrePadrao={false}>{financeiro.filter(i=>Number(i.repasse_valor)>0).map(item=>{
       // O NOME NUNCA SAÍA DAQUI. A linha mostrava o texto fixo "Profissional
       // vinculado ao atendimento" para todo mundo — medico_id já vem do
       // banco desde a criação da tabela, e perfis (com .nome) já chegava

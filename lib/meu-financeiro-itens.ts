@@ -418,8 +418,51 @@ export const podeEmitirNota = (i: ItemPessoal) =>
   i.doMedico && i.origem !== "lancamento" && i.situacao === "a_receber" && !i.notaEmitida && i.valor > 0;
 export const temAcao = (i: ItemPessoal) => vaiAoGrupo(i) || saiDoGrupo(i) || podeReceber(i) || podeEmitirNota(i);
 
+// ── Plantões e anestesias, cada um com o seu valor (12/12/2026) ─────────────
+// O dono não conseguia separar o que veio dos plantões do que veio das
+// anestesias: a Visão geral somava tudo em "Produção realizada". O plantão da
+// escala e o sobreaviso são turno; a anestesia é a produção do dia; o resto
+// (consulta, avaliação, outro lançamento) fica à parte. A soma das três partes
+// é sempre o total do mês.
+export type TipoDeProducao = "plantao" | "anestesia" | "outros";
+export const ROTULO_DO_TIPO_DE_PRODUCAO: Record<TipoDeProducao, string> = { plantao: "Plantões", anestesia: "Anestesias", outros: "Outros lançamentos" };
+
+export function tipoDeProducao(i: Pick<ItemPessoal, "origem" | "tipo" | "categoria">): TipoDeProducao {
+  if (i.categoria === "plantao") return "plantao";
+  if (i.origem === "producao" || i.tipo === "anestesia") return "anestesia";
+  return "outros";
+}
+
+export type ParteDoTipo = {
+  tipo: TipoDeProducao; rotulo: string;
+  /** Feito no mês (pela data do serviço), recebido dele, o que falta e o agendado. */
+  realizado: number; recebido: number; aReceber: number; previsto: number;
+  /** Quantos feitos, quantos agendados e quantos feitos sem valor. */
+  n: number; nPrevistos: number; semValor: number;
+  /** Dos feitos, quantos são sobreaviso (só no tipo plantão). */
+  nSobreavisos: number;
+};
+
+/** Plantões e anestesias sempre (zerados também); outros só quando há. */
+export function producaoPorTipo(itens: ReadonlyArray<ItemPessoal>, mes: string): ParteDoTipo[] {
+  const tipos: TipoDeProducao[] = ["plantao", "anestesia", "outros"];
+  return tipos.map((tipo) => {
+    const doTipo = itens.filter((i) => tipoDeProducao(i) === tipo);
+    const r = resumoDoMes(doTipo, mes);
+    const doMes = doTipo.filter((i) => i.data.startsWith(mes));
+    const feitos = doMes.filter((i) => i.situacao !== "previsto");
+    return {
+      tipo, rotulo: ROTULO_DO_TIPO_DE_PRODUCAO[tipo], realizado: r.realizado, recebido: r.recebido, aReceber: r.aReceber, previsto: r.previsto,
+      n: feitos.length, nPrevistos: doMes.length - feitos.length, semValor: feitos.filter((i) => i.semValor && i.situacao !== "sem_cobranca").length,
+      nSobreavisos: feitos.filter((i) => i.tipo === "sobreaviso").length,
+    };
+  }).filter((p) => p.tipo !== "outros" || p.n + p.nPrevistos > 0);
+}
+
 export type FiltroDeItens = {
   categoria?: Categoria | "todos";
+  /** Plantões, anestesias ou outros (tipoDeProducao). */
+  tipo?: TipoDeProducao | "todos";
   hospital?: string;
   situacao?: SituacaoFinanceira | "sem_valor" | "";
   envio?: PassoDoEnvio | "";
@@ -428,6 +471,7 @@ export type FiltroDeItens = {
 export function filtrarItens(itens: ReadonlyArray<ItemPessoal>, f: FiltroDeItens) {
   return itens.filter((i) =>
     (!f.categoria || f.categoria === "todos" || i.categoria === f.categoria)
+    && (!f.tipo || f.tipo === "todos" || tipoDeProducao(i) === f.tipo)
     && (!f.hospital || i.hospital === f.hospital)
     && (!f.situacao || (f.situacao === "sem_valor" ? i.semValor && i.situacao !== "sem_cobranca" : i.situacao === f.situacao))
     && (!f.envio || (i.envio !== null && passoDoEnvio(i.envio) === f.envio)));
@@ -719,12 +763,12 @@ export type ParteDaComposicao = {
 /** "14 plantões · 2 procedimentos": o que forma a parte, escrito. */
 export function contagemDaParte(p: Pick<ParteDaComposicao, "plantoes" | "procedimentos" | "outros">) {
   const t = (n: number, um: string, varios: string) => (n ? `${n} ${n === 1 ? um : varios}` : "");
-  return [t(p.plantoes, "plantão", "plantões"), t(p.procedimentos, "procedimento", "procedimentos"), t(p.outros, "outro lançamento", "outros lançamentos")]
+  return [t(p.plantoes, "plantão", "plantões"), t(p.procedimentos, "anestesia", "anestesias"), t(p.outros, "outro lançamento", "outros lançamentos")]
     .filter(Boolean).join(" · ");
 }
 
 const NOME_DO_TIPO_DE_SERVICO = (i: ItemPessoal) =>
-  i.origem === "plantao" ? "Plantões" : i.origem === "producao" ? "Procedimentos" : i.titulo;
+  i.origem === "plantao" ? "Plantões" : i.origem === "producao" ? "Anestesias" : i.titulo;
 
 /**
  * A COMPOSIÇÃO DO MÊS (11/12/2026; revisão de 12/12/2026), por hospital, por

@@ -11,7 +11,7 @@ import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 import {
   ROTULO_DO_PASSO, ROTULO_FINANCEIRO, diasDesdeOServico, emAtraso, faixaDoPrazo, filtrarItens, passoDoEnvio, podeEmitirNota, podeReceber,
   entrouEntre, porHospital, realizadoHa, saldoDe, saiDoGrupo, somar, temAcao, vaiAoGrupo,
-  type Categoria, type ItemPessoal, type LinhaDoHospital, type PassoDoEnvio, type SituacaoFinanceira,
+  tipoDeProducao, type TipoDeProducao, type ItemPessoal, type LinhaDoHospital, type PassoDoEnvio, type SituacaoFinanceira,
 } from "@/lib/meu-financeiro-itens";
 import {
   apagarOuCancelar, baixarFolhaDaNota, desfazerRecebimento, enviarOuRetirar, informarValor,
@@ -205,7 +205,7 @@ function InformarValor({ i, onFeito, onCancelar }: { i: ItemPessoal; onFeito: (e
   );
 }
 
-const CATEGORIAS: [Categoria | "todos", string][] = [["todos", "Todos"], ["plantao", "Plantões"], ["procedimento", "Procedimentos"]];
+const TIPOS: [TipoDeProducao | "todos", string][] = [["todos", "Todos"], ["plantao", "Plantões"], ["anestesia", "Anestesias"], ["outros", "Outros"]];
 const SITUACOES: [SituacaoFinanceira | "sem_valor", string][] = [
   ["a_receber", "A receber"], ["parcial", "Parcialmente recebido"], ["recebido", "Recebido"], ["previsto", "Previsto"],
   ["sem_valor", "Sem valor configurado"], ["sem_cobranca", "Sem cobrança"], ["glosado", "Glosado"],
@@ -213,7 +213,7 @@ const SITUACOES: [SituacaoFinanceira | "sem_valor", string][] = [
 const PASSOS: PassoDoEnvio[] = ["nao_enviado", "enviado", "em_conferencia", "aprovado", "devolvido"];
 
 export type ModoDaLista = "producao" | "recebimentos";
-export type FiltroInicial = { situacao?: SituacaoFinanceira | "sem_valor" | ""; vista?: "aberto" | "atraso" | "recebidos"; hospital?: string };
+export type FiltroInicial = { situacao?: SituacaoFinanceira | "sem_valor" | ""; vista?: "aberto" | "atraso" | "recebidos"; hospital?: string; tipo?: TipoDeProducao | "todos" };
 
 /**
  * Minha produção e Recebimentos: a mesma lista por hospital, com caixas de
@@ -236,7 +236,7 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
   filtroInicial?: FiltroInicial;
 }) {
   const { mascara } = useValoresOcultos();
-  const [categoria, setCategoria] = useState<Categoria | "todos">("todos");
+  const [tipo, setTipo] = useState<TipoDeProducao | "todos">(filtroInicial?.tipo ?? "todos");
   const [hospital, setHospital] = useState(filtroInicial?.hospital ?? "");
   const [detalhe, setDetalhe] = useState<ItemPessoal | null>(null);
   const [situacao, setSituacao] = useState<SituacaoFinanceira | "sem_valor" | "">(filtroInicial?.situacao ?? "");
@@ -268,7 +268,10 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
       && (vista === "aberto" || emAtraso(i, hoje)));
   }, [modo, itens, mes, vista, hoje]);
   const hospitais = useMemo(() => [...new Set(base.map((i) => i.hospital))].sort((a, b) => a.localeCompare(b, "pt-BR")), [base]);
-  const visiveis = filtrarItens(base, { categoria, hospital, situacao, envio });
+  // "Outros" só aparece quando há outro lançamento no recorte (ou já escolhido).
+  const temOutros = useMemo(() => base.some((i) => tipoDeProducao(i) === "outros"), [base]);
+  const tipos = TIPOS.filter(([id]) => id !== "outros" || temOutros || tipo === "outros");
+  const visiveis = filtrarItens(base, { tipo, hospital, situacao, envio });
   const linhas = porHospital(visiveis, hoje);
   // A seleção vale só para o que está na tela: trocar de filtro não deixa
   // escolhido o que sumiu dela.
@@ -367,12 +370,18 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
           </div>
         ) : (
           <div className="finSegmento" role="group" aria-label="Tipo">
-            {CATEGORIAS.map(([id, rotulo]) => (
-              <button key={id} type="button" aria-pressed={categoria === id} onClick={() => setCategoria(id)}>{rotulo}</button>
+            {tipos.map(([id, rotulo]) => (
+              <button key={id} type="button" aria-pressed={tipo === id} onClick={() => setTipo(id)}>{rotulo}</button>
             ))}
           </div>
         )}
         <div className="finListaFiltros">
+          {modo === "recebimentos" && (
+            <label className="finFiltroCampo"><span>Tipo</span>
+              <select value={tipo} onChange={(e) => { setTipo(e.target.value as typeof tipo); setMarcados(new Set()); }}>
+                {tipos.map(([id, rotulo]) => <option key={id} value={id}>{rotulo}</option>)}
+              </select></label>
+          )}
           {hospitais.length > 1 && (
             <label className="finFiltroCampo"><span>Hospital</span>
               <select value={hospital} onChange={(e) => setHospital(e.target.value)}>

@@ -4973,3 +4973,8 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
    nome de paciente e a lista de trabalho, um cartão por glosa. */
 /* A tabela rola dentro dela no celular, sem empurrar a tela; o nome do
    convênio não quebra no meio da palavra. */
+/* Repasses do grupo (fase 4): regras, a fila "a fechar" por médico, o
+   fechamento com prévia e os demonstrativos. */
+/* Plantões e anestesias, cada um com o seu valor (12/12/2026): o seletor do alto
+   da Visão geral. Mesma linguagem dos cartões de número; a cor de cada tipo é a
+   da composição (--fin-plantoes, --fin-procedimentos, --fin-outras). */
