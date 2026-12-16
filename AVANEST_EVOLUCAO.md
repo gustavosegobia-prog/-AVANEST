@@ -160,7 +160,7 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - **A conta definitiva é do banco,** com os mesmos valores da prévia (testado com o mesmo cenário dos dois lados). Depois vem "Registrar pagamento" (marca os itens como repassados com a parte de cada um) ou "Desfazer" (só antes do pagamento, com motivo). Tudo vai para a auditoria.
 - **Demonstrativo do médico:** em "Meu financeiro → Repasses do grupo", cada médico vê só os próprios fechamentos: recebido pelo grupo, regra aplicada, parte, descontos, ajustes, líquido, já repassado e saldo pendente. Sem nome de paciente.
 - O painel antigo de repasses por avaliação continua, recolhido, como "Avulsos, por avaliação (sem fechamento)".
-- **Banco (migration `202612120010_fechamento_de_repasse`): aguardando autorização para aplicar.** Tabelas de regras, fechamentos e itens travados; funções `fechar_repasse`, `pagar_repasse` e `desfazer_fechamento_de_repasse`. Testado em PGlite (7 verificações: números, recusas, quem lê o quê, desfazer, pagar, auditoria e regras).
+- **Banco (migration `202612120010_fechamento_de_repasse`, aplicada em 16/12/2026 com autorização).** Tabelas de regras, fechamentos e itens travados; funções `fechar_repasse`, `pagar_repasse` e `desfazer_fechamento_de_repasse`. Testado em PGlite (`supabase/testes/repasses-banco.mjs`, 7 verificações: números, recusas, quem lê o quê, desfazer, pagar, auditoria e regras). Um lançamento do grupo marcado "sem repasse" não entra em fechamento.
 
 ### Meu financeiro — plantões e anestesias separados (13/12/2026)
 
@@ -211,7 +211,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 1. Auditoria e confiabilidade (competência e caixa, composição, vencimentos, cenários) | **Publicada** (PR #240) |
 | 2. Design e experiência (componentes financeiros, gráficos, filtros) | Em parte: gráficos com tabela, gaveta, cores validadas e pagador clicável já publicados |
 | 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Pronta:** vencimentos, regras de pagamento e calendário (PR #241), recebimento parcial (#242), central de pendências (#243), insights (#244) e metas com simulador |
-| 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Em andamento:** dez áreas e conferência (PR #246), fluxo do faturamento (#247), central de glosas (#248); repasses prontos, aguardando a migration; falta o resultado gerencial |
+| 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Em andamento:** dez áreas e conferência (PR #246), fluxo do faturamento (#247), central de glosas (#248); repasses com regra por período e fechamento (#249); falta o resultado gerencial |
 | 5. Inteligência e validação (insights, conciliação, performance) | A fazer |
 
 ### Plataforma (prompt mestre AVANEST 2.0)
@@ -272,5 +272,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Financeiro, fase 4 (grupo), próximos passos:** aplicar a migration dos repasses (com autorização) e publicar; depois o resultado gerencial (competência e caixa, sem contar duas vezes).
+1. **Financeiro, fase 4 (grupo), próximo passo:** o resultado gerencial (competência e caixa, sem contar duas vezes).
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
