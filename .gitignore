@@ -15,6 +15,9 @@ coverage/
 # O projeto nunca versionou lockfile, e a Vercel resolve pelo package.json.
 # Versionar agora significaria manter 5 mil linhas em dia por copiar e colar.
 package-lock.json
+# O app de celular é a exceção: o Expo compila na nuvem a partir do repositório,
+# e sem lockfile cada compilação poderia pegar outra versão de módulo nativo.
+!/mobile/package-lock.json
 
 # Amostras da folha impressa, geradas para conferência. Nascem fora do
 # projeto; estas linhas existem porque uma vez elas nasceram dentro e um

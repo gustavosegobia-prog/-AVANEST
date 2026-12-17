@@ -74,11 +74,12 @@ gratuito), que lê o manifesto do site e gera o pacote de cada loja.
 
 - **Hoje, sem loja:** no iPhone, Safari → Compartilhar → *Adicionar à Tela de
   Início*. Funciona como aplicativo, com notificações e a ficha sem internet.
-- **Na App Store:** exige o Apple Developer Program (US$ 99 por ano) e um Mac
-  com Xcode. O PWABuilder (*iOS*) gera o projeto do Xcode. A Apple costuma
-  recusar app que é só o site dentro de uma moldura (diretriz 4.2), e pode
-  pedir recursos próprios do iPhone. Por isso a App Store fica por último,
-  depois do Android e do Windows.
+- **Na App Store:** o app de iPhone está em `mobile/` (Expo), e **não precisa
+  de Mac**: o Expo compila na nuvem. Exige o Apple Developer Program (US$ 99
+  por ano). O passo a passo e o que falta antes da revisão estão em
+  `mobile/README.md`. A Apple costuma recusar app que é só o site dentro de uma
+  moldura (diretriz 4.2); por isso o app já traz recursos próprios do iPhone
+  (Face ID, compartilhar e imprimir nativos), e o push nativo é o próximo.
 
 ## Depois de publicado
 

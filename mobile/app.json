@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "AVANEST",
+    "slug": "avanest",
+    "scheme": "avanest",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#ffffff",
+    "primaryColor": "#0879c9",
+    "ios": {
+      "bundleIdentifier": "br.com.avanest.app",
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "WKAppBoundDomains": [
+          "www.avanest.com.br",
+          "avanest.com.br"
+        ],
+        "NSCameraUsageDescription": "O AVANEST usa a câmera para fotografar exames e documentos do paciente.",
+        "NSPhotoLibraryUsageDescription": "O AVANEST usa as fotos para anexar exames e documentos do paciente.",
+        "NSMicrophoneUsageDescription": "O AVANEST usa o microfone ao gravar vídeo pela câmera."
+      }
+    },
+    "android": {
+      "package": "br.com.avanest.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "O AVANEST usa o Face ID para proteger os dados dos pacientes quando o app é aberto."
+        }
+      ],
+      "expo-sharing",
+      "expo-web-browser"
+    ]
+  }
+}
