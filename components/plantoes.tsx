@@ -1090,7 +1090,7 @@ export function Plantoes({
   // A escala do mês inteiro, de todos, por quem monta a escala (22/11/2026).
   const [importandoGrupo, setImportandoGrupo] = useState(false);
   // Copiar a escala do mês anterior neste hospital (seção 14 do prompt mestre).
-  const [copiando, setCopiando] = useState<{ modo: ModoDaCopia; origem: PlantaoDaCopia[] | null; gravando: boolean; erro: string } | null>(null);
+  const [copiando, setCopiando] = useState<{ localId: string; modo: ModoDaCopia; origem: PlantaoDaCopia[] | null; gravando: boolean; erro: string } | null>(null);
   /*
    * Como o período aparece: o mês em grade, a semana dia a dia, ou só a lista.
    * Sem escolha, abre no calendário do mês, no computador e no celular (11/12/2026,
@@ -1408,12 +1408,16 @@ export function Plantoes({
   /** Abre a cópia: busca o mês anterior deste hospital (o mês aberto já está em `plantoes`). */
   async function abrirCopia(localId: string) {
     setErro(""); setAviso("");
-    setCopiando({ modo: "semana", origem: null, gravando: false, erro: "" });
+    setCopiando({ localId, modo: "semana", origem: null, gravando: false, erro: "" });
     const anterior = somarMeses(mes, -1);
     const { data, error } = await createClient().from("plantoes")
-      .select("perfil_id,local_id,data,hora_inicio,hora_fim,valor,situacao,privado,natureza")
+      .select("perfil_id,local_id,data,hora_inicio,hora_fim,valor,valor_informado,situacao,privado,natureza")
       .eq("local_id", localId).gte("data", `${anterior}-01`).lte("data", ultimoDiaDoMes(anterior)).order("data");
-    setCopiando((c) => c && { ...c, origem: (data ?? []) as PlantaoDaCopia[], erro: error ? "Não foi possível ler o mês anterior." : "" });
+    // Só preenche a janela do MESMO hospital (revisão do PR #253): a resposta
+    // atrasada de uma cópia cancelada não pode cair na cópia de outro.
+    setCopiando((c) => c && c.localId === localId
+      ? { ...c, origem: ((data ?? []) as PlantaoDaCopia[]).filter((p) => p.local_id === localId), erro: error ? "Não foi possível ler o mês anterior." : "" }
+      : c);
   }
 
   async function gravarCopia(copia: Copia) {
@@ -1422,6 +1426,7 @@ export function Plantoes({
     const linhas = copia.novos.map((n) => ({
       institution_id: institutionId, perfil_id: n.perfil_id, local_id: n.local_id, data: n.data,
       hora_inicio: n.hora_inicio, hora_fim: n.hora_fim, valor: n.valor, created_by: perfilId,
+      ...(n.valor_informado ? { valor_informado: true } : {}),
     }));
     let gravados = 0;
     for (let k = 0; k < linhas.length; k += 200) {
@@ -3600,7 +3605,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
           aparecem sempre: um interruptor que mostra só o estado atual obriga a
           decifrar se "Colorida" é o que está ligado ou o que o clique fará. */}
       {copiando && ehAdmin && escopo === "grupo" && (() => {
-        const copia = copiando.origem ? copiarMes(copiando.origem, mes, copiando.modo, plantoes) : null;
+        const copia = copiando.origem && copiando.localId === hospitalAtivo ? copiarMes(copiando.origem, mes, copiando.modo, plantoes) : null;
         const anterior = MESES[Number(somarMeses(mes, -1).slice(5, 7)) - 1];
         const este = MESES[Number(mes.slice(5, 7)) - 1];
         return (
@@ -3610,7 +3615,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
             confirmarDesligado={!copia?.novos.length}
             onCancelar={() => setCopiando(null)} onConfirmar={() => { if (copia) void gravarCopia(copia); }}>
             <p>
-              {localPorId.get(hospitalAtivo) ?? "Este hospital"}: repete aqui quem estava escalado em {anterior}. Nada do que já
+              {localPorId.get(copiando.localId) ?? "Este hospital"}: repete aqui quem estava escalado em {anterior}. Nada do que já
               está lançado em {este} é apagado ou trocado.
             </p>
             <fieldset className="escalaCopiaModo">

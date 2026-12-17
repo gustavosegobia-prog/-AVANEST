@@ -34,3 +34,11 @@ test("copia o mês sem sobrescrever, sem cancelado, anotação ou privado, e com
   const cancelado = c.copiarMes(origem, "2026-12", "dia", [{ perfil_id: "ana", data: "2026-12-02", hora_inicio: "07:00", situacao: "cancelado" }]);
   assert.equal(cancelado.novos.length, 3, "o cancelado no mês novo não ocupa o horário");
 });
+
+test("revisão do PR #253: o zero digitado de propósito vai como valor informado; o zero que ninguém digitou, não", () => {
+  const r = c.copiarMes([
+    p("ana", "2026-11-02", { valor: 0, valor_informado: true }),
+    p("bia", "2026-11-02", { valor: 0, valor_informado: false }),
+  ], "2026-12", "dia", []);
+  assert.deepEqual(r.novos.map((x) => [x.perfil_id, x.valor, x.valor_informado]), [["ana", 0, true], ["bia", 0, undefined]]);
+});
