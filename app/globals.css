@@ -10938,8 +10938,31 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
 .finExtratoSugestoes small{font-size:12.5px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
 .finExtratoSugestoes button{flex:none}
 .finExtratoSelo{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:1px;background:var(--cor-sucesso-suave);color:var(--fin-recebido,var(--cor-sucesso))}
+.finExtratoSelo.atencao{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
+.finExtratoDescricao small{display:block;font-size:12.5px;color:var(--cor-tinta-fraca)}
+.finExtratoSituacao .finLink{font-size:13px}
+.finExtratoEscolher{justify-self:start;font-size:13px}
+.finExtratoEscolha{display:grid;gap:8px;padding:10px;border-radius:8px;background:var(--cor-superficie-suave)}
+.finExtratoBusca{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--cor-borda);border-radius:8px;background:var(--cor-superficie);color:var(--cor-tinta);font:inherit;font-size:14px}
+.finExtratoOpcoes{display:grid;gap:2px;max-height:min(320px,45vh);margin:0;padding:0;overflow-y:auto;list-style:none;overscroll-behavior:contain}
+.finExtratoOpcoes label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:6px 8px;border-radius:6px;cursor:pointer}
+.finExtratoOpcoes label:hover{background:var(--cor-superficie)}
+.finExtratoOpcoes input{width:18px;height:18px;margin:0;accent-color:var(--cor-marca)}
+.finExtratoOpcoes label>span{display:grid;gap:1px;min-width:0}
+.finExtratoOpcoes strong{font-size:13.5px;font-weight:600;color:var(--cor-tinta)}
+.finExtratoOpcoes small{font-size:12.5px;color:var(--cor-tinta-fraca);overflow-wrap:anywhere}
+.finExtratoOpcoes b{font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+.finExtratoSoma{margin:0;font-size:13px;color:var(--cor-tinta-fraca)}
+.finExtratoSoma b{color:var(--cor-tinta-forte);font-variant-numeric:tabular-nums}
+.finExtratoEscolhaAcoes{display:flex;flex-wrap:wrap;gap:8px}
+.finExtratoHistorico{border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px);background:var(--cor-superficie)}
+.finExtratoHistorico>summary{padding:10px 14px;font-size:13.5px;font-weight:600;color:var(--cor-tinta);cursor:pointer}
+.finExtratoHistorico>ul{display:grid;gap:0;margin:0;padding:0 14px 6px;list-style:none}
+.finExtratoHistorico li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:baseline;gap:10px;padding:8px 0;border-top:1px solid var(--cor-borda)}
 @media (max-width:640px){
   .finExtratoCredito{grid-template-columns:minmax(0,1fr) auto}
+  .finExtratoHistorico li{grid-template-columns:minmax(0,1fr) auto auto}
+  .finExtratoHistorico li .finExtratoDescricao{grid-column:1 / -1;grid-row:2}
   .finExtratoDescricao{grid-column:1 / -1;grid-row:2}
   .finExtratoSugestoes li{flex-wrap:wrap}
   .finExtratoSugestoes button{width:100%}

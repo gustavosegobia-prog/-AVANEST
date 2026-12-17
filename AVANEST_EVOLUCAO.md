@@ -204,6 +204,27 @@ Regras que valem para todas as fases, conforme os dois prompts:
   
   Também conferido na prévia em 1280 px e 390 px.
 
+### Financeiro, fase 5.2 — conciliação à mão, histórico, desfazer e linha repetida (17/12/2026)
+
+- **Conciliação à mão:** em cada crédito ainda não registrado, "Escolher os itens":
+  - lista o que está em aberto até a data do crédito, com o pagador escrito no extrato na frente;
+  - tem busca por hospital, convênio ou data, e nunca por paciente;
+  - mostra a soma do que foi marcado contra o crédito.
+  
+  Registrar abre a mesma revisão de sempre.
+- **Histórico:** "Conciliados pelo extrato neste período" lista os pagamentos registrados pela conferência, com a data, o valor, os itens e a linha do extrato.
+- **Como a conferência reconhece o que registrou:** ela grava a linha do extrato na observação do pagamento. Assim, ler o mesmo extrato de novo mostra o crédito como "Registrado por esta conferência", mesmo com a data mudada na revisão.
+- **Desfazer:** no histórico e no próprio crédito. É o estorno que já existia: pede confirmação, e o que o pagamento quitou volta a "a receber".
+- **Linhas repetidas:** duas linhas com a mesma data, o mesmo valor e a mesma descrição ganham o aviso "linha repetida no arquivo". Pode ser repetição do banco ou dois pagamentos iguais, e quem decide é a pessoa.
+- Sem mudança no banco: a observação já existia e o dono já a lia.
+- Testado em `lib/conciliacao.test.ts`:
+  - o mesmo extrato lido de novo;
+  - o histórico só com o que veio da conferência;
+  - a linha repetida;
+  - a escolha à mão.
+  
+  Também conferido na prévia: confirmação e estorno do pagamento certo, em 1280 px e 390 px.
+
 ### Escala — importar a folha de mês em calendário (17/12/2026)
 
 - A importação de escala (pessoal e do grupo) passou a ler a escala em **calendário**: a linha dos dias da semana e, em cada semana, a linha dos números do dia com os nomes embaixo.
@@ -262,7 +283,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 2. Design e experiência (componentes financeiros, gráficos, filtros) | Em parte: gráficos com tabela, gaveta, cores validadas e pagador clicável já publicados |
 | 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Pronta:** vencimentos, regras de pagamento e calendário (PR #241), recebimento parcial (#242), central de pendências (#243), insights (#244) e metas com simulador |
 | 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Em andamento:** dez áreas e conferência (PR #246), fluxo do faturamento (#247), central de glosas (#248); repasses com regra por período e fechamento (#249) e o resultado gerencial |
-| 5. Inteligência e validação (insights, conciliação, performance) | **Em andamento:** conferir o extrato do banco no Meu financeiro |
+| 5. Inteligência e validação (insights, conciliação, performance) | **Em andamento:** conciliação do extrato no Meu financeiro (sugestões, escolha à mão, histórico e desfazer) |
 
 ### Plataforma (prompt mestre AVANEST 2.0)
 

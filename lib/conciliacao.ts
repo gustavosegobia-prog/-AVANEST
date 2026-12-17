@@ -18,6 +18,11 @@
 //      diferença é dita, e a pessoa confere na revisão.
 //   5. PARCIAL — o pagador da descrição tem um item maior que o crédito.
 // O débito (saída) não entra na conferência dos recebimentos.
+//
+// Sem sugestão certa, a pessoa marca os itens à mão (itensParaEscolher). O que
+// a conferência registrou fica no histórico (conciliadosPeloExtrato), com a
+// linha do extrato na observação do pagamento, e se desfaz pelo estorno. Ler o
+// mesmo extrato de novo mostra esses créditos como "já registrado".
 
 import { saldoDe, podeReceber, type ItemPessoal } from "./meu-financeiro-itens.ts";
 
@@ -218,8 +223,18 @@ export type CreditoConferido = {
   lancamento: LancamentoDoExtrato;
   /** Já há no Meu financeiro um pagamento igual, perto da data. */
   registradoEm: string | null;
+  /** O pagamento que responde pelo crédito (nulo para a baixa antiga, sem pagamento). */
+  recebimentoId: string | null;
+  /** Esse pagamento foi registrado por esta conferência: dá para desfazer daqui. */
+  peloExtrato: boolean;
+  /** Outra linha do arquivo tem a mesma data, o mesmo valor e a mesma descrição. */
+  repetido: boolean;
   sugestoes: Sugestao[];
 };
+
+/** A observação gravada no pagamento registrado pela conferência: é ela que reconhece o crédito depois. */
+export const observacaoDoExtrato = (l: Pick<LancamentoDoExtrato, "descricao">) => `Extrato: ${l.descricao}`.trim().slice(0, 500);
+const PREFIXO_DO_EXTRATO = "Extrato:";
 
 const GENERICAS = new Set([
   "hospital", "hospitalar", "clinica", "ltda", "servicos", "servico", "medicos", "medico", "pagamento", "pagto", "credito",
@@ -245,27 +260,28 @@ const diasEntre = (a: string, b: string) => Math.abs(Date.parse(`${a}T12:00:00Z`
  * usado o total do dia, as baixas dele saem; usada uma baixa, o total do dia sai.
  */
 function pagamentosRegistrados(itens: ReadonlyArray<ItemPessoal>) {
-  const porRecebimento = new Map<string, { data: string; valor: number }>();
+  const porRecebimento = new Map<string, { data: string; valor: number; observacoes: string | null }>();
   const avulsos: Array<{ chave: string; data: string; valor: number }> = [];
   for (const i of itens) {
     if (i.pagamentos?.length) {
       for (const p of i.pagamentos) {
         if (!(p.liquido > 0)) continue;
         const r = porRecebimento.get(p.recebimentoId);
-        porRecebimento.set(p.recebimentoId, { data: p.data, valor: centavos((r?.valor ?? 0) + p.liquido) });
+        porRecebimento.set(p.recebimentoId, { data: p.data, valor: centavos((r?.valor ?? 0) + p.liquido), observacoes: p.observacoes ?? null });
       }
     } else if (i.recebidoEm && i.recebido > 0) {
       avulsos.push({ chave: i.chave, data: i.recebidoEm.slice(0, 10), valor: i.recebido });
     }
   }
-  const lista: Array<{ data: string; valor: number; partes: string[] }> = [
-    ...[...porRecebimento].map(([id, r]) => ({ ...r, partes: [`r:${id}`] })),
-    ...avulsos.map((a) => ({ data: a.data, valor: a.valor, partes: [a.chave] })),
+  type Registrado = { data: string; valor: number; partes: string[]; recebimentoId: string | null; observacoes: string | null };
+  const lista: Registrado[] = [
+    ...[...porRecebimento].map(([id, r]) => ({ data: r.data, valor: r.valor, partes: [`r:${id}`], recebimentoId: id, observacoes: r.observacoes })),
+    ...avulsos.map((a) => ({ data: a.data, valor: a.valor, partes: [a.chave], recebimentoId: null, observacoes: null })),
   ];
   const porDia = new Map<string, typeof avulsos>();
   for (const a of avulsos) porDia.set(a.data, [...(porDia.get(a.data) ?? []), a]);
   for (const [data, doDia] of porDia) {
-    if (doDia.length > 1) lista.push({ data, valor: centavos(doDia.reduce((s, a) => s + a.valor, 0)), partes: doDia.map((a) => a.chave) });
+    if (doDia.length > 1) lista.push({ data, valor: centavos(doDia.reduce((s, a) => s + a.valor, 0)), partes: doDia.map((a) => a.chave), recebimentoId: null, observacoes: null });
   }
   return lista;
 }
@@ -281,13 +297,29 @@ export function conferirExtrato(lancamentos: ReadonlyArray<LancamentoDoExtrato>,
   const livre = (r: { partes: string[] }) => r.partes.every((p) => !usadas.has(p));
   const abertos = itens.filter(podeReceber).map((i) => ({ i, saldo: centavos(saldoDe(i)) })).filter((x) => x.saldo > 0);
   const creditos: CreditoConferido[] = [];
+  const vistas = new Set<string>();
   let debitos = 0;
   for (const l of [...lancamentos].sort((a, b) => a.data.localeCompare(b.data))) {
     if (l.valor <= 0) { debitos++; continue; }
-    const ja = registrados.filter((r) => livre(r) && igual(r.valor, l.valor) && diasEntre(r.data, l.data) <= 3)
-      .sort((a, b) => diasEntre(a.data, l.data) - diasEntre(b.data, l.data) || a.partes.length - b.partes.length)[0];
-    if (ja) { ja.partes.forEach((p) => usadas.add(p)); creditos.push({ lancamento: l, registradoEm: ja.data, sugestoes: [] }); continue; }
-    creditos.push({ lancamento: l, registradoEm: null, sugestoes: sugestoesPara(l, abertos) });
+    // Duas linhas iguais no mesmo arquivo: pode ser repetição do banco ou dois
+    // pagamentos iguais no dia. A tela avisa; quem decide é a pessoa.
+    const assinatura = `${l.data}|${l.valor.toFixed(2)}|${semAcento(l.descricao).replace(/\s+/g, " ").trim()}`;
+    const repetido = vistas.has(assinatura);
+    vistas.add(assinatura);
+    // O pagamento registrado por esta conferência traz a linha do extrato na
+    // observação: ele responde pelo crédito mesmo se a data foi mudada na revisão.
+    const daLinha = (r: { observacoes: string | null }) => r.observacoes === observacaoDoExtrato(l);
+    const ja = registrados.filter((r) => livre(r) && igual(r.valor, l.valor) && diasEntre(r.data, l.data) <= (daLinha(r) ? 31 : 3))
+      .sort((a, b) => Number(daLinha(b)) - Number(daLinha(a)) || diasEntre(a.data, l.data) - diasEntre(b.data, l.data) || a.partes.length - b.partes.length)[0];
+    if (ja) {
+      ja.partes.forEach((p) => usadas.add(p));
+      creditos.push({
+        lancamento: l, registradoEm: ja.data, recebimentoId: ja.recebimentoId, repetido, sugestoes: [],
+        peloExtrato: !!ja.recebimentoId && (ja.observacoes ?? "").startsWith(PREFIXO_DO_EXTRATO),
+      });
+      continue;
+    }
+    creditos.push({ lancamento: l, registradoEm: null, recebimentoId: null, peloExtrato: false, repetido, sugestoes: sugestoesPara(l, abertos) });
   }
   return { creditos, debitos };
 }
@@ -339,4 +371,53 @@ function sugestoesPara(l: LancamentoDoExtrato, abertos: ReadonlyArray<{ i: ItemP
     .sort((a, b) => ORDEM[a.tipo] - ORDEM[b.tipo] || Number(b.pagadorBate) - Number(a.pagadorBate)
       || Math.abs(a.diferenca) - Math.abs(b.diferenca) || a.itens[0].data.localeCompare(b.itens[0].data))
     .slice(0, 3);
+}
+
+// ── A conciliação à mão e o histórico ───────────────────────────────────
+
+export type ItemParaEscolher = { item: ItemPessoal; saldo: number; pagadorBate: boolean };
+
+/**
+ * Os itens em aberto que um crédito pode pagar, para a pessoa marcar à mão:
+ * feitos até a data do crédito, com o pagador escrito na descrição na frente e,
+ * dentro disso, do mais antigo para o mais novo.
+ */
+export function itensParaEscolher(l: LancamentoDoExtrato, itens: ReadonlyArray<ItemPessoal>): ItemParaEscolher[] {
+  return itens.filter((i) => podeReceber(i) && i.data <= l.data)
+    .map((item) => ({
+      item, saldo: centavos(saldoDe(item)),
+      pagadorBate: pagadorNaDescricao(l.descricao, item.pagador) || pagadorNaDescricao(l.descricao, item.hospital),
+    }))
+    .filter((x) => x.saldo > 0)
+    .sort((a, b) => Number(b.pagadorBate) - Number(a.pagadorBate) || a.item.data.localeCompare(b.item.data) || a.item.chave.localeCompare(b.item.chave));
+}
+
+export type ConciliadoPeloExtrato = {
+  recebimentoId: string;
+  data: string;
+  /** O que caiu na conta (a soma do líquido das partes). */
+  liquido: number;
+  itens: ItemPessoal[];
+  /** A linha do extrato, sem o "Extrato:" da frente. */
+  linha: string;
+};
+
+/**
+ * O histórico: os pagamentos que a conferência registrou no período (os que
+ * trazem "Extrato:" na observação), do mais novo para o mais antigo. Desfazer
+ * um é o estorno de sempre: o que ele quitou volta a "a receber".
+ */
+export function conciliadosPeloExtrato(itens: ReadonlyArray<ItemPessoal>): ConciliadoPeloExtrato[] {
+  const mapa = new Map<string, ConciliadoPeloExtrato>();
+  for (const i of itens) {
+    for (const p of i.pagamentos ?? []) {
+      if (!(p.observacoes ?? "").startsWith(PREFIXO_DO_EXTRATO)) continue;
+      const atual = mapa.get(p.recebimentoId)
+        ?? { recebimentoId: p.recebimentoId, data: p.data, liquido: 0, itens: [], linha: (p.observacoes ?? "").slice(PREFIXO_DO_EXTRATO.length).trim() };
+      atual.liquido = centavos(atual.liquido + p.liquido);
+      if (!atual.itens.some((x) => x.chave === i.chave)) atual.itens.push(i);
+      mapa.set(p.recebimentoId, atual);
+    }
+  }
+  return [...mapa.values()].sort((a, b) => b.data.localeCompare(a.data) || a.recebimentoId.localeCompare(b.recebimentoId));
 }

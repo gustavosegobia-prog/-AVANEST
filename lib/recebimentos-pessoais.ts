@@ -38,7 +38,7 @@ export function paraNumero(texto: string | number | null | undefined) {
 export type ParteCrua = {
   origem: ItemPessoal["origem"]; item_id: string; recebimento_id: string;
   valor: number | string; liquido: number | string; desconto: number | string; glosa: number | string;
-  recebimento: { recebido_em: string; forma: string; estornado_em: string | null } | null;
+  recebimento: { recebido_em: string; forma: string; estornado_em: string | null; observacoes?: string | null } | null;
 };
 
 /** `origem:id` → pagamentos que valem (o estornado não conta). */
@@ -53,6 +53,7 @@ export function pagamentosPorItem(partes: ReadonlyArray<ParteCrua>): Map<string,
       recebimentoId: p.recebimento_id, data: p.recebimento!.recebido_em.slice(0, 10), forma: p.recebimento!.forma,
       valor: Number(p.valor) || 0, liquido: Number(p.liquido) || 0, desconto: Number(p.desconto) || 0, glosa: Number(p.glosa) || 0,
       itensNoPagamento: porRecebimento.get(p.recebimento_id) ?? 1,
+      observacoes: p.recebimento!.observacoes ?? null,
     }]);
   }
   return mapa;

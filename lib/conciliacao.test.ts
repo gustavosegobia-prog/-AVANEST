@@ -149,3 +149,38 @@ test("revisão do PR #251: aspas com vírgula, débito antes do crédito e a pla
     { id: "linha-2", data: "2026-12-06", valor: -89.9, descricao: "TARIFA" },
   ]);
 });
+
+test("o mesmo extrato lido de novo: o que a conferência registrou volta como já registrado, com desfazer", () => {
+  const linha: c.LancamentoDoExtrato = { id: "F1", data: "2026-12-10", valor: 4050, descricao: "TED HOSPITAL EXEMPLO VALE" };
+  // Registrado pela conferência com a data mudada na revisão (para 01/12).
+  const pagamento = { recebimentoId: "R9", data: "2026-12-01", forma: "transferencia", valor: 1500, liquido: 1350, desconto: 0, glosa: 0, itensNoPagamento: 3, observacoes: c.observacaoDoExtrato(linha) };
+  const itens = ["p1", "p2", "p3"].map((id, k) => ({
+    ...plantao(id, `2026-11-0${k + 1}`, 1500), situacao: "recebido" as const, recebido: 1500, pagamentos: [pagamento],
+  }));
+  const [x] = c.conferirExtrato([linha], itens).creditos;
+  assert.equal(x.registradoEm, "2026-12-01", "a observação reconhece a linha mesmo com nove dias de diferença");
+  assert.equal(x.recebimentoId, "R9");
+  assert.equal(x.peloExtrato, true);
+  // Um pagamento qualquer do mesmo valor, longe da data, não responde pela linha.
+  const outro = itens.map((i) => ({ ...i, pagamentos: i.pagamentos.map((p) => ({ ...p, observacoes: null })) }));
+  assert.equal(c.conferirExtrato([linha], outro).creditos[0].registradoEm, null);
+
+  const historico = c.conciliadosPeloExtrato(itens);
+  assert.equal(historico.length, 1);
+  assert.deepEqual({ ...historico[0], itens: historico[0].itens.map((i) => i.id) },
+    { recebimentoId: "R9", data: "2026-12-01", liquido: 4050, itens: ["p1", "p2", "p3"], linha: "TED HOSPITAL EXEMPLO VALE" });
+  assert.deepEqual(c.conciliadosPeloExtrato(outro), [], "só o que veio da conferência");
+});
+
+test("linha repetida no arquivo é avisada, e a escolha à mão traz o pagador na frente", () => {
+  const itens = [plantao("p1", "2026-11-03", 1500), plantao("p2", "2026-11-05", 900, "y"), plantao("p3", "2026-12-20", 700, "y")];
+  const dupla = c.conferirExtrato([
+    { id: "linha-1", data: "2026-12-10", valor: 333, descricao: "PIX CLINICA TESTE SUL" },
+    { id: "linha-2", data: "2026-12-10", valor: 333, descricao: "PIX  clinica teste sul" },
+  ], itens).creditos;
+  assert.deepEqual(dupla.map((x) => x.repetido), [false, true]);
+
+  const escolha = c.itensParaEscolher({ id: "1", data: "2026-12-10", valor: 333, descricao: "PIX CLINICA TESTE SUL" }, itens);
+  assert.deepEqual(escolha.map((x) => [x.item.id, x.pagadorBate, x.saldo]), [["p2", true, 900], ["p1", false, 1500]],
+    "a clínica da descrição na frente; o plantão de 20/12 é depois do crédito");
+});
