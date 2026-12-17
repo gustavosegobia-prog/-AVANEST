@@ -70,7 +70,9 @@ export function ArquivoDaEscala({ lido, lendo, ocupado, onArquivo }: {
       {!lido && lendo == null && (
         <p className={estilos.dica}>
           O arquivo é lido neste aparelho e não fica guardado. A planilha do Excel entra sem erro; o PDF, o print e a foto
-          funcionam, mas confira os dias — a leitura de imagem pode trocar uma letra.
+          funcionam, mas confira os dias — a leitura de imagem pode trocar uma letra. A folha de mês em calendário também
+          entra: com o turno na frente do nome (M, T, N) ou com as colunas diurno e noturno, em que “A + B” é A de manhã e
+          B à tarde e o nome sozinho é o plantão de 12 horas.
         </p>
       )}
     </div>
@@ -84,10 +86,14 @@ export function HorariosDosTurnos({ siglas, horarios, onMudar }: {
   onMudar: (codigo: string, h: Horario) => void;
 }) {
   if (!siglas.length) return null;
+  // Na ordem do dia (manhã, tarde, diurno, noturno), e não na ordem em que
+  // apareceram no arquivo; a sigla sem horário conhecido vai por último.
+  const ordem = [...siglas].sort(([, a], [, b]) => (a?.inicio ?? "99").localeCompare(b?.inicio ?? "99")
+    || (a ? (a.fim <= a.inicio ? "99" : a.fim) : "99").localeCompare(b ? (b.fim <= b.inicio ? "99" : b.fim) : "99"));
   return (
     <fieldset className={proprios.turnos}>
       <legend>Horário de cada turno</legend>
-      {siglas.map(([codigo, lido]) => {
+      {ordem.map(([codigo, lido]) => {
         const h = horarios[codigo] ?? lido ?? PADRAO;
         const mudar = (x: Partial<Horario>) => onMudar(codigo, { ...h, ...x });
         return (
