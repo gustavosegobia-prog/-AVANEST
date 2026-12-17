@@ -10911,3 +10911,117 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
   .finResultadoTabela tr.nivel-total td,.finResultadoTabela tr.nivel-resultado td{border-top:0}
   .finResultadoTabela tr td:nth-child(3){font-size:12px;font-weight:500}
 }
+/* Conferir o extrato do banco (fase 5, 17/12/2026). */
+.finExtrato{display:grid;gap:12px;min-width:0}
+.finExtratoArquivo{display:grid;gap:4px;padding:14px;border:1px dashed var(--cor-borda-forte,var(--cor-borda));border-radius:var(--fin-raio,10px);background:var(--cor-superficie-suave);cursor:pointer}
+.finExtratoArquivo>span{font-weight:650;color:var(--cor-marca)}
+.finExtratoArquivo input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+.finExtratoArquivo{position:relative}
+.finExtratoArquivo:focus-within{outline:2px solid var(--cor-marca);outline-offset:2px}
+.finExtratoArquivo:hover{border-color:var(--cor-marca)}
+.finExtratoArquivo small{font-size:12.5px;color:var(--cor-tinta-fraca)}
+.finExtrato .finNotaPainel{margin:0;padding:0}
+.finExtratoLista{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.finExtratoLista>li{display:grid;gap:8px;min-width:0;padding:12px 14px;border:1px solid var(--cor-borda);border-left:4px solid var(--cor-borda);border-radius:var(--fin-raio,10px);background:var(--cor-superficie)}
+.finExtratoLista>li.sugestao{border-left-color:var(--cor-marca)}
+.finExtratoLista>li.registrado{border-left-color:var(--fin-recebido,var(--cor-sucesso))}
+.finExtratoLista>li.semPar{border-left-color:var(--cor-atencao)}
+.finExtratoCredito{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:10px}
+.finExtratoData{font-size:13px;font-weight:650;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.finExtratoDescricao{min-width:0;font-size:14px;color:var(--cor-tinta);overflow-wrap:anywhere}
+.finExtratoValor{font-size:15px;font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+.finExtratoSituacao{margin:0;font-size:13px;color:var(--cor-tinta-fraca)}
+.finExtratoSugestoes{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.finExtratoSugestoes li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--cor-superficie-suave)}
+.finExtratoSugestoes li>div{display:grid;gap:2px;min-width:0}
+.finExtratoSugestoes strong{font-size:13.5px;font-weight:600;color:var(--cor-tinta)}
+.finExtratoSugestoes small{font-size:12.5px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.finExtratoSugestoes button{flex:none}
+.finExtratoSelo{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:1px;background:var(--cor-sucesso-suave);color:var(--fin-recebido,var(--cor-sucesso))}
+.finExtratoSelo.atencao{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
+.finExtratoDescricao small{display:block;font-size:12.5px;color:var(--cor-tinta-fraca)}
+.finExtratoSituacao .finLink{font-size:13px}
+.finExtratoEscolher{justify-self:start;font-size:13px}
+.finExtratoEscolha{display:grid;gap:8px;padding:10px;border-radius:8px;background:var(--cor-superficie-suave)}
+.finExtratoBusca{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--cor-borda);border-radius:8px;background:var(--cor-superficie);color:var(--cor-tinta);font:inherit;font-size:14px}
+.finExtratoOpcoes{display:grid;gap:2px;max-height:min(320px,45vh);margin:0;padding:0;overflow-y:auto;list-style:none;overscroll-behavior:contain}
+.finExtratoOpcoes label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:6px 8px;border-radius:6px;cursor:pointer}
+.finExtratoOpcoes label:hover{background:var(--cor-superficie)}
+.finExtratoOpcoes input{width:18px;height:18px;margin:0;accent-color:var(--cor-marca)}
+.finExtratoOpcoes label>span{display:grid;gap:1px;min-width:0}
+.finExtratoOpcoes strong{font-size:13.5px;font-weight:600;color:var(--cor-tinta)}
+.finExtratoOpcoes small{font-size:12.5px;color:var(--cor-tinta-fraca);overflow-wrap:anywhere}
+.finExtratoOpcoes b{font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+.finExtratoSoma{margin:0;font-size:13px;color:var(--cor-tinta-fraca)}
+.finExtratoSoma b{color:var(--cor-tinta-forte);font-variant-numeric:tabular-nums}
+.finExtratoEscolhaAcoes{display:flex;flex-wrap:wrap;gap:8px}
+.finExtratoHistorico{border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px);background:var(--cor-superficie)}
+.finExtratoHistorico>summary{padding:10px 14px;font-size:13.5px;font-weight:600;color:var(--cor-tinta);cursor:pointer}
+.finExtratoHistorico>ul{display:grid;gap:0;margin:0;padding:0 14px 6px;list-style:none}
+.finExtratoHistorico li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:baseline;gap:10px;padding:8px 0;border-top:1px solid var(--cor-borda)}
+@media (max-width:640px){
+  .finExtratoCredito{grid-template-columns:minmax(0,1fr) auto}
+  .finExtratoHistorico li{grid-template-columns:minmax(0,1fr) auto auto}
+  .finExtratoHistorico li .finExtratoDescricao{grid-column:1 / -1;grid-row:2}
+  .finExtratoDescricao{grid-column:1 / -1;grid-row:2}
+  .finExtratoSugestoes li{flex-wrap:wrap}
+  .finExtratoSugestoes button{width:100%}
+}
+
+/* INDICADORES DA ESCALA (17/12/2026): a janela de quem monta a escala.
+   Dia em âmbar e noite em violeta (--graf-4 e --graf-3, par validado para
+   daltonismo nos dois temas); o número vai escrito ao lado, e a cor nunca fala
+   sozinha. */
+.escInd{display:grid;gap:22px;min-width:0}
+.escInd h3{margin:0 0 8px;font-size:14px;font-weight:650;color:var(--cor-tinta-forte)}
+.escIndVazio,.escIndNota{margin:0;font-size:13px;line-height:1.5;color:var(--cor-tinta-fraca)}
+.escIndNumeros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.escIndNumeros>div{display:grid;align-content:start;gap:2px;min-width:0;padding:12px 14px;border:1px solid var(--cor-borda);border-radius:10px;background:var(--cor-superficie)}
+.escIndNumeros strong{font-size:clamp(16px,4.6vw,20px);font-weight:700;color:var(--cor-tinta-forte);font-variant-numeric:tabular-nums;white-space:nowrap}
+.escIndNumeros span{font-size:13px;font-weight:600;color:var(--cor-tinta)}
+.escIndNumeros small{font-size:12px;color:var(--cor-tinta-fraca)}
+.escIndTitulo{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.escIndLegenda{display:flex;gap:14px;margin:0 0 8px;font-size:12.5px;color:var(--cor-tinta-fraca)}
+.escIndLegenda i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px;vertical-align:-1px}
+.escInd i.dia{background:var(--graf-4)}
+.escInd i.noite{background:var(--graf-3)}
+.escIndTabela{width:100%;border-collapse:collapse;font-size:13.5px}
+.escIndTabela th,.escIndTabela td{padding:8px 10px;border-bottom:1px solid var(--cor-borda);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--cor-tinta)}
+.escIndTabela thead th{font-size:12px;font-weight:600;color:var(--cor-tinta-fraca);vertical-align:bottom;white-space:normal}
+.escIndTabela th:first-child{min-width:9.5em;padding-left:0;text-align:left;font-weight:600;white-space:normal}
+.escIndTabela td:last-child{padding-right:0}
+.escIndTabela small{font-size:12px;color:var(--cor-tinta-fraca)}
+.escIndTabela td.escIndHoras{width:32%;text-align:left}
+.escIndBarra{display:inline-flex;gap:2px;width:calc(100% - 64px);height:10px;margin-right:8px;vertical-align:middle}
+.escIndBarra i{display:block;height:100%;min-width:2px}
+.escIndBarra i:last-child{border-radius:0 4px 4px 0}
+.escIndHoras b{font-weight:650;color:var(--cor-tinta-forte)}
+.escIndSoLeitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.escIndCobertura{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.escIndCobertura li{display:grid;grid-template-columns:140px minmax(0,1fr) auto;align-items:center;gap:12px;font-size:13.5px;color:var(--cor-tinta)}
+.escIndCobertura small{margin-left:4px;color:var(--cor-tinta-fraca)}
+.escIndCobertura b{font-weight:650;color:var(--cor-tinta-forte);font-variant-numeric:tabular-nums}
+.escIndMedidor{height:8px;overflow:hidden;border-radius:4px;background:color-mix(in srgb,var(--cor-marca) 14%,var(--cor-superficie))}
+.escIndMedidor i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--cor-marca)}
+.escIndDias{margin-top:12px}
+.escIndDias summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--cor-marca)}
+.escIndDias ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0 18px;margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+.escIndDias li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--cor-borda);color:var(--cor-tinta)}
+.escIndDias li span:first-child{color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.escIndFeriados{display:grid;margin:0;padding:0;list-style:none;font-size:13.5px}
+.escIndFeriados li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:7px 0;border-bottom:1px solid var(--cor-borda);color:var(--cor-tinta)}
+.escIndFeriados small{color:var(--cor-tinta-fraca)}
+.escIndFeriados em{font-style:normal;color:var(--cor-atencao)}
+@media (max-width:640px){
+  .escIndNumeros{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .escIndTabela thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .escIndTabela,.escIndTabela tbody{display:block}
+  .escIndTabela tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--cor-borda)}
+  .escIndTabela th,.escIndTabela td{display:block;padding:0;border:0;text-align:left;white-space:normal}
+  .escIndTabela th[scope=row]{grid-column:1 / -1;min-width:0}
+  .escIndTabela td::before{content:attr(data-rotulo);display:block;font-size:11.5px;color:var(--cor-tinta-fraca)}
+  .escIndTabela td.escIndHoras{grid-column:1 / -1;width:auto}
+  .escIndTabela td.escIndHoras::before{display:none}
+  .escIndCobertura li{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+  .escIndMedidor{grid-column:1 / -1;grid-row:2}
+}

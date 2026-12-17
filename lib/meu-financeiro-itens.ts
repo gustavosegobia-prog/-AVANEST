@@ -268,6 +268,8 @@ export type PagamentoDoItem = {
   valor: number; liquido: number; desconto: number; glosa: number;
   /** Quantos itens o mesmo pagamento cobre (estornar desfaz todos). */
   itensNoPagamento: number;
+  /** A observação do pagamento ("Extrato: …" quando veio da conferência do extrato). */
+  observacoes?: string | null;
 };
 
 /**

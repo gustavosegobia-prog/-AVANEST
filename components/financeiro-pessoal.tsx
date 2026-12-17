@@ -18,6 +18,7 @@ import { MetasPessoais } from "@/components/financeiro/pessoal/metas";
 import { MeusRepasses } from "@/components/financeiro/pessoal/repasses";
 import { pendenciasPessoais, producaoPorTipo, tipoDeProducao, ROTULO_DO_TIPO_DE_PRODUCAO, type PassoDoEnvio, type TipoDeProducao } from "@/lib/meu-financeiro-itens";
 import { TiposDaProducao } from "@/components/financeiro/pessoal/tipos";
+import { ConferirExtrato } from "@/components/financeiro/pessoal/conferir-extrato";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 
 // MEU FINANCEIRO (redesenho de 09/12/2026; estrutura final de 10/12/2026,
@@ -88,6 +89,8 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
   const [novo, setNovo] = useState(false);
   const [exportar, setExportar] = useState(false);
   const [vencimentos, setVencimentos] = useState(false);
+  // Conferir o extrato do banco (fase 5, 17/12/2026).
+  const [extrato, setExtrato] = useState(false);
   const [filtro, setFiltro] = useState<{ chave: number; producao?: FiltroInicial; recebimentos?: FiltroInicial; passo?: PassoDoEnvio }>({ chave: 0 });
   // O filtro de hospital do cabeçalho recorta a Visão geral inteira.
   const [hospital, setHospital] = useState("");
@@ -151,6 +154,12 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
             {(tarefa === "visao" || tarefa === "recebimentos") && (
               <button type="button" className="finDiscreto" onClick={() => setVencimentos(true)}>
                 <Icone nome="calendario" tamanho={15} /> Vencimentos
+              </button>
+            )}
+            {(tarefa === "visao" || tarefa === "recebimentos") && itens && (
+              <button type="button" className="finDiscreto" onClick={() => setExtrato(true)}
+                title="Confere o extrato do banco (OFX, CSV ou planilha) com o que está a receber">
+                <Icone nome="dinheiro" tamanho={15} /> Conferir extrato
               </button>
             )}
             <button type="button" className="finDiscreto" onClick={() => setExportar(true)}>
@@ -236,6 +245,9 @@ export function FinanceiroPessoal({ perfilId, institutionId, locais, tarefaInici
         // recado do que foi gravado continua à vista.
         <DefinirVencimentos itens={itens} hoje={hoje} perfilId={perfilId} institutionId={institutionId}
           nomeDoLocal={nomeDoLocal} onFechar={() => setVencimentos(false)} onMudou={recarregar} />
+      )}
+      {extrato && (
+        <ConferirExtrato aberto={extrato} itens={itens ?? []} hoje={hoje} onFechar={() => setExtrato(false)} onMudou={recarregar} />
       )}
       <ExportarRelatorio aberto={exportar} onFechar={() => setExportar(false)} itens={itens} mes={mes} hoje={hoje}
         folhasDaProducao={exportar ? conteudo("relatorios", mes, setMes) : null} />

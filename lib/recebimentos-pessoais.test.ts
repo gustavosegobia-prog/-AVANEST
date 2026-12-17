@@ -83,12 +83,13 @@ test("sem pagamentos registrados, nada muda", () => {
 
 test("o banco devolve as partes; o estornado não conta e cada uma sabe quantos itens o pagamento cobre", () => {
   const mapa = r.pagamentosPorItem([
-    { origem: "plantao", item_id: "a", recebimento_id: "R1", valor: "1500.00", liquido: "1350.00", desconto: "0", glosa: "0", recebimento: { recebido_em: "2026-12-03", forma: "pix", estornado_em: null } },
+    { origem: "plantao", item_id: "a", recebimento_id: "R1", valor: "1500.00", liquido: "1350.00", desconto: "0", glosa: "0", recebimento: { recebido_em: "2026-12-03", forma: "pix", estornado_em: null, observacoes: "Extrato: TED HOSPITAL" } },
     { origem: "plantao", item_id: "b", recebimento_id: "R1", valor: "1500.00", liquido: "1350.00", desconto: "0", glosa: "0", recebimento: { recebido_em: "2026-12-03", forma: "pix", estornado_em: null } },
     { origem: "plantao", item_id: "a", recebimento_id: "R0", valor: "200", liquido: "200", desconto: "0", glosa: "0", recebimento: { recebido_em: "2026-11-01", forma: "pix", estornado_em: "2026-11-02T10:00:00Z" } },
   ]);
   assert.equal(mapa.get("plantao:a")!.length, 1);
-  assert.deepEqual(mapa.get("plantao:a")![0], { recebimentoId: "R1", data: "2026-12-03", forma: "pix", valor: 1500, liquido: 1350, desconto: 0, glosa: 0, itensNoPagamento: 2 });
+  assert.deepEqual(mapa.get("plantao:a")![0], { recebimentoId: "R1", data: "2026-12-03", forma: "pix", valor: 1500, liquido: 1350, desconto: 0, glosa: 0, itensNoPagamento: 2, observacoes: "Extrato: TED HOSPITAL" });
+  assert.equal(mapa.get("plantao:b")![0].observacoes, null, "sem observação no banco");
 });
 
 test("distribuição: do mais antigo ao mais novo, respeitando o que foi digitado", () => {

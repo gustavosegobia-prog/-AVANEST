@@ -74,7 +74,7 @@ export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id
         .eq("escopo", "pessoal").gte("data", de).lte("data", ate).order("data").range(a, b) as never),
       // Os pagamentos (parcial, em lote, com desconto — 202612120003): só o dono lê.
       todas<ParteCrua>((a, b) => sb.from("recebimento_partes")
-        .select("origem,item_id,recebimento_id,valor,liquido,desconto,glosa,recebimento:recebimentos_pessoais(recebido_em,forma,estornado_em)")
+        .select("origem,item_id,recebimento_id,valor,liquido,desconto,glosa,recebimento:recebimentos_pessoais(recebido_em,forma,estornado_em,observacoes)")
         .eq("perfil_id", perfilId).order("created_at").range(a, b) as never),
     ]).then(([p, q, l, d, r]) => {
       if (!vivo) return;

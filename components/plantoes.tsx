@@ -41,6 +41,7 @@ import {
 import { Dialogo, useFocoPreso, useTravaDeRolagem } from "@/components/admin-ui";
 import { ImportarEscala } from "@/components/importar-escala";
 import { ImportarEscalaDoGrupo } from "@/components/importar-escala-do-grupo";
+import { IndicadoresDaEscala } from "@/components/indicadores-da-escala";
 
 // Plantões: a escala, o valor e a troca.
 //
@@ -1109,6 +1110,8 @@ export function Plantoes({
   // esse espaço"): abertos, empurravam o calendário para a segunda tela.
   const [opcoesNoCelular, setOpcoesNoCelular] = useState(false);
   const [imprimindo, setImprimindo] = useState(false);
+  // Indicadores do mês do hospital aberto (seção 14 do prompt mestre): só de quem monta a escala.
+  const [vendoIndicadores, setVendoIndicadores] = useState(false);
   /** A confirmação de remover, na janela do sistema e não no confirm() do navegador. */
   const [removendo, setRemovendo] = useState<{ id: string; privado: boolean } | null>(null);
   const listaRef = useRef<HTMLDivElement>(null);
@@ -2947,6 +2950,12 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                     folha de pagamento: traz o nome e o valor de cada colega, e
                     na escala pessoal não haveria "cada colega" nenhum. */}
                 {ehAdmin && escopo === "grupo" && (
+                  <button className="outlineClinical" onClick={() => setVendoIndicadores(true)}
+                    title="Horas e plantões de cada profissional, noites, fins de semana, feriados, cobertura e custo do mês">
+                    Indicadores
+                  </button>
+                )}
+                {ehAdmin && escopo === "grupo" && (
                   <button className="outlineClinical" onClick={imprimirFechamento}
                     title="Dia, horas e valor de cada profissional no mês, para o financeiro">
                     Fechamento do mês
@@ -3541,6 +3550,14 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
           impressora da sala —, e fica guardada neste aparelho. Os dois rótulos
           aparecem sempre: um interruptor que mostra só o estado atual obriga a
           decifrar se "Colorida" é o que está ligado ou o que o clique fará. */}
+      {vendoIndicadores && ehAdmin && escopo === "grupo" && (
+        <IndicadoresDaEscala
+          hospital={hospitalAtivo === "todos" ? "Todos os hospitais" : hospitalAtivo === "sem" ? "Sem hospital" : localPorId.get(hospitalAtivo) ?? "Hospital"}
+          periodo={`${MESES[Number(mes.slice(5, 7)) - 1].replace(/^./, (c) => c.toUpperCase())} de ${mes.slice(0, 4)}`}
+          mes={mes} plantoes={daEscala} feriados={feriados}
+          nome={(id) => nomePorId.get(id) ?? nomeNaEscala(id)} mascara={mascara}
+          onFechar={() => setVendoIndicadores(false)} />
+      )}
       {imprimindo && (
         <Dialogo titulo="Imprimir a escala" confirmar="Gerar PDF" cancelar="Cancelar"
           onCancelar={() => setImprimindo(false)}
