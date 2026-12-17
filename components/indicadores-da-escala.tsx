@@ -18,7 +18,7 @@ const plural = (n: number, um: string, varios: string) => `${num(n)} ${n === 1 ?
 const NOME_DA_FAIXA = Object.fromEntries(TURNOS_DO_DIA.map((t) => [t.id, t.nome.toLowerCase()])) as Record<TurnoDoDia, string>;
 const HORARIO_DA_FAIXA: Record<TurnoDoDia, string> = { manha: "07–13h", tarde: "13–19h", noite: "19–07h" };
 
-export function IndicadoresDaEscala({ hospital, periodo, mes, plantoes, feriados, nome, mascara, onFechar }: {
+export function IndicadoresDaEscala({ hospital, periodo, mes, plantoes, feriados, nome, mascara, onFechar, nomeDoHospital }: {
   hospital: string;
   /** "Dezembro de 2026". */
   periodo: string;
@@ -31,6 +31,8 @@ export function IndicadoresDaEscala({ hospital, periodo, mes, plantoes, feriados
   /** Esconde os valores quando o olho está fechado. */
   mascara: (texto: string) => string;
   onFechar: () => void;
+  /** Só na visão de todos os hospitais: liga a distribuição por hospital. */
+  nomeDoHospital?: (localId: string | null) => string;
 }) {
   const ind = useMemo(() => indicadoresDaEscala(plantoes, mes, feriados), [plantoes, mes, feriados]);
   const maiorHoras = Math.max(1, ...ind.profissionais.map((p) => p.horas));
@@ -58,11 +60,21 @@ export function IndicadoresDaEscala({ hospital, periodo, mes, plantoes, feriados
             <span>Custo projetado</span>
             <small>{ind.total.semValor ? `${plural(ind.total.semValor, "lançamento", "lançamentos")} ainda sem valor` : "todos com valor"}</small>
           </div>
-          <div>
-            <strong>{num(faixasVazias)}</strong>
-            <span>{faixasVazias === 1 ? "Faixa sem ninguém" : "Faixas sem ninguém"}</span>
-            <small>{faixasVazias ? `em ${plural(ind.diasComFaixaVazia.length, "dia", "dias")}` : "o mês todo coberto"}</small>
-          </div>
+          {nomeDoHospital ? (
+            // Com todos juntos, a cobertura somaria hospitais diferentes: a
+            // faixa coberta num esconderia o buraco no outro. Ela é por hospital.
+            <div>
+              <strong>{num(ind.porHospital.length)}</strong>
+              <span>{ind.porHospital.length === 1 ? "Hospital" : "Hospitais"}</span>
+              <small>a cobertura fica em cada um</small>
+            </div>
+          ) : (
+            <div>
+              <strong>{num(faixasVazias)}</strong>
+              <span>{faixasVazias === 1 ? "Faixa sem ninguém" : "Faixas sem ninguém"}</span>
+              <small>{faixasVazias ? `em ${plural(ind.diasComFaixaVazia.length, "dia", "dias")}` : "o mês todo coberto"}</small>
+            </div>
+          )}
         </div>
 
         <section aria-labelledby="esc-ind-prof">
@@ -108,7 +120,34 @@ export function IndicadoresDaEscala({ hospital, periodo, mes, plantoes, feriados
           </table>
         </section>
 
-        <section aria-labelledby="esc-ind-cob">
+        {nomeDoHospital && ind.porHospital.length > 1 && (
+          <section aria-labelledby="esc-ind-hosp">
+            <h3 id="esc-ind-hosp">Por hospital</h3>
+            <table className="escIndTabela escIndPorHospital">
+              <thead>
+                <tr><th scope="col">Hospital</th><th scope="col">Horas</th><th scope="col">Lançamentos</th><th scope="col">Profissionais</th><th scope="col">Valor</th></tr>
+              </thead>
+              <tbody>
+                {ind.porHospital.map((h) => (
+                  <tr key={h.localId || "sem"}>
+                    <th scope="row">{nomeDoHospital(h.localId || null)}</th>
+                    <td className="escIndHoras" data-rotulo="Horas">
+                      <span className="escIndBarra"><i className="escIndHosp" style={{ width: `${(h.horas / Math.max(1, ind.porHospital[0].horas)) * 100}%` }} /></span>
+                      <b>{num(h.horas)} h</b>
+                    </td>
+                    <td data-rotulo="Lançamentos">{num(h.lancamentos)}</td>
+                    <td data-rotulo="Profissionais">{num(h.profissionais)}</td>
+                    <td data-rotulo="Valor">{f(h.valor)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {nomeDoHospital ? (
+          <p className="escIndNota">A cobertura das faixas do dia é de cada hospital: abra um hospital na coluna e veja os indicadores dele.</p>
+        ) : <section aria-labelledby="esc-ind-cob">
           <h3 id="esc-ind-cob">Cobertura das faixas do dia</h3>
           <ul className="escIndCobertura">
             {ind.cobertura.map((c) => (
@@ -132,7 +171,7 @@ export function IndicadoresDaEscala({ hospital, periodo, mes, plantoes, feriados
               </ul>
             </details>
           )}
-        </section>
+        </section>}
 
         <section aria-labelledby="esc-ind-fer">
           <h3 id="esc-ind-fer">Feriados do mês</h3>

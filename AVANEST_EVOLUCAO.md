@@ -251,6 +251,24 @@ Regras que valem para todas as fases, conforme os dois prompts:
   
   Também conferido na prévia: confirmação e estorno do pagamento certo, em 1280 px e 390 px.
 
+### Escala — todos os hospitais juntos e copiar o mês anterior (17/12/2026)
+
+- **"Todos os hospitais"** no alto da escala do grupo, para quem monta a escala quando há mais de um hospital. Mostra o calendário com todos juntos, e cada turno leva o nome do hospital.
+  - Os indicadores ganham **"Por hospital"**: horas, lançamentos, profissionais e valor de cada hospital.
+  - Nessa visão a cobertura das faixas some, porque somaria hospitais diferentes e a faixa coberta num esconderia o buraco no outro. Ela fica dentro de cada hospital.
+- **"Copiar mês anterior"** (seção 14: duplicação de períodos e modelos recorrentes), na escala de um hospital. Repete o mês anterior de dois jeitos:
+  - **pelo dia da semana:** a 1ª segunda vira a 1ª segunda, para rodízio semanal;
+  - **pelo dia do mês:** o dia 5 vira o dia 5, para escala por data.
+- **O que a cópia não faz:**
+  - nunca apaga nem troca nada: o que já está lançado para a mesma pessoa, no mesmo dia e horário, é pulado;
+  - não copia cancelado, anotação pessoal nem plantão privado.
+- A prévia diz quantos plantões serão copiados, quantos já existiam e quantos não têm dia correspondente (a 5ª segunda, o dia 31).
+- Os valores vêm do mês anterior.
+- Testado em:
+  - `lib/escala-copiar.test.ts` (semana, dia, 5ª ocorrência, dia 31, sem sobrescrever, o que fica de fora);
+  - `lib/escala-indicadores.test.ts` (por hospital);
+  - a prévia com equipe fictícia em 1280 px e 390 px: 7 copiados por semana, 9 por dia, 1 já existia e 1 sem dia.
+
 ### Escala — indicadores do mês na escala do grupo (17/12/2026)
 
 - **Seção 14 do prompt mestre, "Indicadores gerenciais".** Na escala de um hospital, quem monta a escala tem o botão **"Indicadores"**. Ele abre o mês daquele hospital em números:
@@ -351,7 +369,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 4 | Recepção e questionário | A fazer (melhorias anteriores já publicadas: busca por palavra, CEP e cadastro pela busca) |
 | 5 | Área médica e avaliação | A fazer |
 | 6 | Ficha anestésica e documentos | A fazer (pendências de dados recusados e de ficha excluída já corrigidas) |
-| 7 | Escala e integração financeira | Em parte: a fase 2 da Escala está publicada e os indicadores do mês na escala do grupo estão prontos; faltam a distribuição por hospital (todos juntos) e os modelos recorrentes |
+| 7 | Escala e integração financeira | Em parte: fase 2 da Escala, indicadores do mês, todos os hospitais juntos e copiar o mês anterior. Faltam as trocas (histórico e notificações) e a cor por hospital |
 | 8 | Financeiro pessoal e empresarial | Ver a tabela do Financeiro acima |
 | 9 | Administração e permissões | A fazer |
 | 10 | Protocolos e ferramentas | A fazer |
@@ -390,6 +408,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 - Fluxo do faturamento: `lib/fluxo-do-faturamento.test.ts`.
 - Central de glosas: `lib/central-de-glosas.test.ts` e `lib/glosa-com-recurso.test.ts`.
 - Conferir extrato: `lib/conciliacao.test.ts` (OFX, CSV, valores e datas dos bancos, sugestões, já registrado, nenhuma gravação).
+- Copiar a escala do mês anterior: `lib/escala-copiar.test.ts`.
 - Indicadores da escala do grupo: `lib/escala-indicadores.test.ts` (dia e noite, por profissional, cobertura, sem julgamento).
 - Plantões e anestesias separados: `lib/producao-por-tipo.test.ts` (tipo de cada item, valor por tipo somando o total, filtro).
 - Repasses: `lib/repasses-do-grupo.test.ts` (regra do mês, itens disponíveis, prévia com os mesmos números do banco) e `lib/repasses-tela.test.ts` (sem paciente, médico só lê os próprios, gravação só pelas funções do banco).
