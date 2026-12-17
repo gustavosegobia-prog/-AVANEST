@@ -78,6 +78,7 @@ import { FluxoDoFaturamento } from "@/components/financeiro/grupo/fluxo";
 import { CentralDeGlosas } from "@/components/financeiro/grupo/glosas";
 import { RepassesDoGrupo } from "@/components/financeiro/grupo/repasses";
 import { ResultadoGerencial, useRepassesDoResultado } from "@/components/financeiro/grupo/resultado";
+import { ConferirExtratoDoGrupo } from "@/components/financeiro/grupo/conferir-extrato";
 import { demonstrativoDeCompetencia, intervaloDe } from "@/lib/resultado-gerencial";
 import type { ConsultaDoFluxo } from "@/lib/fluxo-do-faturamento";
 import { resumoDaConferencia } from "@/lib/conferencia-do-grupo";
@@ -1575,6 +1576,8 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   const fecharComposicao=useCallback(()=>setComposicaoAberta(null),[]);
   // A lista atrás do "Recebido no mês" (entradas pela data, sem paciente).
   const [gavetaDoKpi,setGavetaDoKpi]=useState<GavetaDoGrupo|null>(null);
+  // Conferir o extrato da conta do grupo (seção 20; 202612170001).
+  const [extratoDoGrupo,setExtratoDoGrupo]=useState(false);
   // Meses em que o serviço existiu no sistema por outro caminho que não a
   // receita: esses, sem faturamento, são "R$ 0" — os outros são "sem dados".
   const competenciasComRegistro=useMemo(()=>new Set([
@@ -2279,6 +2282,8 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         <SeletorDeMes mes={period} onMudar={setPeriod} compacto/>
         <span className="finTopoDiscretas">
           <button type="button" className="finDiscreto" onClick={()=>setTarefa("relatorios")}><Icone nome="imprimir" tamanho={15}/> Exportar relatório</button>
+          {!escalaNoFinanceiro&&<button type="button" className="finDiscreto" onClick={()=>setExtratoDoGrupo(true)}
+            title="Ler o extrato da conta do grupo e dar baixa no que ele pagou"><Icone nome="dinheiro" tamanho={15}/> Conferir extrato</button>}
           <OlhoValores oculto={oculto} onAlternar={alternar}/>
         </span>
         {escalaNoFinanceiro
@@ -2289,6 +2294,9 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       </div>
     </section>
     {message&&<p className={message.includes("não foi")?"clinicalError":"financeSuccess"}>{message}</p>}
+    {!escalaNoFinanceiro&&extratoDoGrupo&&<ConferirExtratoDoGrupo aberto={extratoDoGrupo} hoje={hojeIso}
+      nomeDoLocal={nomeDoLocal??semLocal} nomeDoMedico={nomeDoMedico}
+      onFechar={()=>setExtratoDoGrupo(false)} onMudou={onRefresh}/>}
     {gavetaDoKpi&&<GavetaDoGrupoAberta gaveta={gavetaDoKpi} nomeDoMedico={nomeDoMedico} onFechar={()=>setGavetaDoKpi(null)}
       acao={{rotulo:"Abrir o extrato de pagamentos",onClick:()=>setTarefa("extrato")}}/>}
     {composicaoAtual&&<DetalheDaComposicao composicao={composicaoAtual} valor={valorVisivel}
