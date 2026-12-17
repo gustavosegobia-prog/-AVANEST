@@ -556,7 +556,7 @@ function diaDaSemana(mes: string, dia: number): number {
   return d.getUTCMonth() === m - 1 ? d.getUTCDay() : -1;
 }
 
-function lerCalendario(linhas: readonly Linha[], mesDoArquivo: string | null): Entrada[] | null {
+function lerCalendario(linhas: readonly Linha[], mesDoArquivo: string | null, legenda: Readonly<Record<string, Horario>> = {}): Entrada[] | null {
   // 1. Os dias da semana: o cabeçalho das colunas.
   let inicio = -1;
   let colunas: Array<{ x: number; de: number; ate: number; semana: number }> = [];
@@ -627,7 +627,11 @@ function lerCalendario(linhas: readonly Linha[], mesDoArquivo: string | null): E
     const letras = [...porColuna.values()].flat().map((c) => normalizar(c.t).match(/^([mtnd])(?:\s|$)/)?.[1]).filter(Boolean) as string[];
     const daLinha = letras.length ? letras.sort((a, b) => letras.filter((x) => x === b).length - letras.filter((x) => x === a).length)[0] : null;
 
-    const entrar = (k: number, nome: string, coluna: string) => {
+    // A legenda da folha manda ("N = 18-06"): com ela, o turno fica com a
+    // letra, e o horário vem da legenda e não do costume (revisão do PR #250).
+    const LETRA: Record<string, string> = { "Manhã": "m", Tarde: "t", Noturno: "n", Diurno: "d" };
+    const entrar = (k: number, nome: string, turno: string) => {
+      const coluna = legenda[LETRA[turno]] ? LETRA[turno].toUpperCase() : turno;
       const dia = semana!.get(k);
       const limpo = nome.replace(/\s+/g, " ").trim();
       if (!dia || !parecerNome(limpo) || /\d|·|@/.test(limpo) || limpo.split(" ").length > 4) return;
@@ -636,13 +640,23 @@ function lerCalendario(linhas: readonly Linha[], mesDoArquivo: string | null): E
     for (const [k, celulas] of porColuna) {
       const subs = subcolunas.get(k);
       if (subs && subs.length) {
-        // Santa Casa: cada célula na subcoluna mais perto.
+        // Santa Casa: cada célula na subcoluna mais perto. As células da mesma
+        // subcoluna na mesma linha se juntam antes de olhar o "+": o PDF ou a
+        // foto podem partir "DORA + EVA" em "DORA +" e "EVA" (revisão do PR #250).
+        const porTurno = new Map<"Diurno" | "Noturno", Celula[]>();
         for (const c of celulas) {
           const turno = [...subs].sort((a, b) => Math.abs(a.x - centro(c)) - Math.abs(b.x - centro(c)))[0].turno;
-          const partes = c.t.split("+").map((p) => p.trim()).filter(Boolean);
-          if (turno === "Noturno") partes.forEach((p) => entrar(k, p, "Noturno"));
-          else if (partes.length >= 2) { entrar(k, partes[0], "Manhã"); entrar(k, partes[1], "Tarde"); }
-          else if (partes.length === 1) entrar(k, partes[0], "Diurno");
+          porTurno.set(turno, [...(porTurno.get(turno) ?? []), c]);
+        }
+        for (const [turno, lista] of porTurno) {
+          const ordem = [...lista].sort((a, b) => a.x0 - b.x0);
+          const junto = ordem.map((c) => c.t).join(" ");
+          if (turno === "Noturno") { ordem.forEach((c) => c.t.split("+").forEach((p) => entrar(k, p, "Noturno"))); continue; }
+          if (junto.includes("+")) {
+            const partes = junto.split("+").map((p) => p.trim()).filter(Boolean);
+            if (partes.length >= 2) { entrar(k, partes[0], "Manhã"); entrar(k, partes[1], "Tarde"); }
+            else if (partes.length === 1) entrar(k, partes[0], "Diurno");
+          } else ordem.forEach((c) => entrar(k, c.t, "Diurno"));
         }
         continue;
       }
@@ -678,7 +692,7 @@ export function lerEscala(linhas: readonly Linha[]): EscalaLida | null {
 
   // O calendário antes da grade: a linha de números de cada semana parece o
   // cabeçalho de dias da grade, e a folha de mês virava "médicos nas linhas".
-  const calendario = lerCalendario(linhas, mesDoArquivo);
+  const calendario = lerCalendario(linhas, mesDoArquivo, legenda);
   if (calendario) {
     return { formato: "calendario", mes: mesDoArquivo, pessoas: contar(calendario.map((e) => e.texto)), legenda, entradas: calendario };
   }

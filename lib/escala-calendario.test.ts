@@ -87,3 +87,28 @@ test("colunas diurno e noturno: \"A + B\" é manhã e tarde, nome sozinho no diu
   assert.deepEqual(de("CAIO", "2027-01-03"), ["2027-01-03 Noturno 19:00-07:00"]);
   assert.deepEqual(de("FABIO", "2027-01-13"), ["2027-01-13 Diurno 07:00-19:00"]);
 });
+
+test("revisão do PR #250: \"A + B\" partido em pedaços continua manhã e tarde; a legenda da folha manda no horário", () => {
+  const dias = ["SEGUNDA", "TERÇA", "QUARTA", "QUINTA", "SEXTA", "SÁBADO", "DOMINGO"];
+  const xDia = [84, 235, 371, 511, 657, 779, 881];
+  const sub = [[72, 143], [214, 282], [352, 418], [491, 560], [632, 702], [752, 803], [864, 913]];
+  const montar = (legenda: string | null) => {
+    const p = [pal("JANEIRO 2027", 450, 15), ...dias.map((d, k) => pal(d, xDia[k], 30))];
+    let y = 50;
+    for (const inicio of [4, 11, 18]) {
+      p.push(...[101, 245, 384, 523, 666, 792, 895].map((x, k) => pal(String(inicio + k), x, y)));
+      sub.forEach(([d, n]) => { p.push(pal("diurno", d, y + 10), pal("noturno", n, y + 10)); });
+      // "DORA +" e "EVA" separados demais para virar uma célula só.
+      p.push(pal("DORA +", 47, y + 22), pal("EVA", 100, y + 22), pal("CAIO", 145, y + 22));
+      y += 50;
+    }
+    if (legenda) p.push(pal(legenda, 19, y + 20));
+    return lerEscala(linhasDePalavras(p))!;
+  };
+  const e = montar(null);
+  assert.deepEqual(resumo(plantoesDaPessoa(e, "DORA", "2027-01")).filter((x) => x.startsWith("2027-01-04")), ["2027-01-04 Manhã 07:00-13:00"]);
+  assert.deepEqual(resumo(plantoesDaPessoa(e, "EVA", "2027-01")).filter((x) => x.startsWith("2027-01-04")), ["2027-01-04 Tarde 13:00-19:00"]);
+  const comLegenda = montar("N = 18-06");
+  assert.deepEqual(resumo(plantoesDaPessoa(comLegenda, "CAIO", "2027-01")).filter((x) => x.startsWith("2027-01-04")), ["2027-01-04 N 18:00-06:00"]);
+  assert.deepEqual(resumo(plantoesDaPessoa(comLegenda, "DORA", "2027-01")).filter((x) => x.startsWith("2027-01-04")), ["2027-01-04 Manhã 07:00-13:00"], "sem M na legenda, manhã fica 07-13");
+});
