@@ -206,10 +206,15 @@ test("anotação pessoal (férias, aniversário, 00000) não é plantão, hospit
 
 test("as regras de texto: resultado gerencial parcial, sem valor configurado, saldo que não é disponível", () => {
   const tela = ler("app/dashboard/dashboard-client.tsx");
-  assert.match(tela, /titulo="Resultado gerencial parcial"/);
-  // "Lucro" não é rótulo de nada: o resultado é gerencial e parcial.
+  // O demonstrativo gerencial (17/12/2026) substituiu o "Resultado gerencial
+  // parcial": diz quando é parcial e que o caixa não é saldo bancário.
+  const resultado = ler("components/financeiro/grupo/resultado.tsx");
+  assert.match(tela, /<ResultadoGerencial mes=\{period\}/);
+  assert.match(resultado, /d\.parcial \? "Parcial" : "Completo"/);
+  assert.match(resultado, /Não é saldo bancário\./);
+  // "Lucro" não é rótulo de nada: o resultado é gerencial.
   assert.doesNotMatch(tela, /(label|rotulo|titulo)[=:]"Lucro/i);
-  assert.match(tela, /não é lucro nem saldo em caixa/);
+  assert.doesNotMatch(resultado, /Lucro/);
   assert.match(ler("components/financeiro/pessoal/lista.tsx"), />Sem valor configurado<\/span>/);
   const graficos = ler("components/financeiro/pessoal/painel.tsx");
   // Sem saldo inicial, a linha é movimentação líquida, não saldo.

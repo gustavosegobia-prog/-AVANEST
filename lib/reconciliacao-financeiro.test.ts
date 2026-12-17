@@ -68,10 +68,12 @@ test("a legenda de Resultado do mês não promete caixa e entrega competência",
   const tela = ler("app/dashboard/dashboard-client.tsx");
   assert.ok(!/legenda="o que entrou menos o que saiu"/.test(tela),
     "a legenda de caixa voltou a descrever um resultado por competência");
-  const i = tela.indexOf('chave="fin-resultado"');
-  assert.notEqual(i, -1, "não achei o painel de Resultado do mês");
-  assert.match(tela.slice(i, i + 400), /faturado|competência/i,
-    "a legenda de Resultado do mês deixou de falar em faturado/competência");
+  // Desde 17/12/2026 o Resultado do mês é o demonstrativo gerencial, com a
+  // competência e o caixa separados e cada um dizendo a base.
+  assert.match(tela, /<ResultadoGerencial mes=\{period\}/, "não achei o demonstrativo de Resultado do mês");
+  const resultado = ler("components/financeiro/grupo/resultado.tsx");
+  assert.match(resultado, /Pelo <b>mês do serviço<\/b>/, "a competência deixou de dizer a base");
+  assert.match(resultado, /Pela <b>data do dinheiro<\/b>/, "o caixa deixou de dizer a base");
 });
 
 test("os gráficos leem a mesma receita unificada, não uma cópia à parte", () => {
@@ -106,7 +108,8 @@ test("todo MoneySmall do Financeiro respeita o olho de esconder valores", () => 
   // e estes continuavam mostrando o número, na mesma tela, ao mesmo tempo.
   const tela = ler("app/dashboard/dashboard-client.tsx");
   const chamadas = [...tela.matchAll(/<MoneySmall value=\{[^}]*\}[^/]*\/>/g)];
-  assert.equal(chamadas.length, 11, "o número de cartões MoneySmall no Financeiro mudou");
+  // 8 desde 17/12/2026: os 3 do antigo Resultado do mês deram lugar ao demonstrativo gerencial.
+  assert.equal(chamadas.length, 8, "o número de cartões MoneySmall no Financeiro mudou");
   const semOculto = chamadas.filter((m) => !m[0].includes("oculto={oculto}"));
   assert.deepEqual(semOculto.map((m) => m[0]), [],
     "algum cartão de dinheiro do Financeiro não respeita mais o olho de esconder");

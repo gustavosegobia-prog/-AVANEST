@@ -331,7 +331,7 @@ type Entrada = {
 };
 
 export type EscalaLida = {
-  formato: "grade" | "por-dia";
+  formato: "grade" | "por-dia" | "calendario";
   /** O mês escrito no arquivo, quando há ("2026-12"). */
   mes: string | null;
   /** Como cada nome aparece na escala, do que mais aparece para o que menos. */
@@ -527,6 +527,139 @@ function lerPorDia(linhas: readonly Linha[], legenda: Readonly<Record<string, Ho
   return entradas;
 }
 
+// ─── O calendário ───────────────────────────────────────────────────────────
+
+/**
+ * A ESCALA EM CALENDÁRIO (17/12/2026: as escalas de janeiro da FUNDHOSPAR e da
+ * Santa Casa). Uma folha de mês: a linha dos dias da semana, e cada semana com
+ * a linha dos números do dia e, embaixo, quem está em cada turno. Os dois
+ * jeitos que circulam entram:
+ *
+ *  - TURNO NA FRENTE DO NOME (a folha impressa pelo AVANEST): "M Eder",
+ *    "T Eder", "N Taylor" em linhas. Um nome sem a letra fica com o turno da
+ *    linha (a letra que as outras células da linha trazem).
+ *  - COLUNAS DIURNO E NOTURNO dentro de cada dia (a folha da Santa Casa). No
+ *    diurno, "A + B" é A de manhã e B à tarde, e o nome sozinho é o plantão de
+ *    12 horas do dia; no noturno, o nome é a noite. Regra dita pelo dono.
+ *
+ * Telefone, legenda ao lado e rodapé ficam de fora: só entra o que parece
+ * nome e cai dentro da coluna de um dia que existe naquela semana.
+ */
+const DIA_DA_SEMANA = /^(dom|seg|ter|qua|qui|sex|sab)(?:[a-z]*)(?:-feira)?$/;
+const TURNO_NA_FRENTE: Record<string, string> = { m: "Manhã", t: "Tarde", n: "Noturno", d: "Diurno" };
+const SUBCOLUNA = /^(diurno|diurna|noturno|noturna)$/;
+
+function lerCalendario(linhas: readonly Linha[], legenda: Readonly<Record<string, Horario>> = {}): Entrada[] | null {
+  // 1. Os dias da semana: o cabeçalho das colunas.
+  let inicio = -1;
+  let colunas: Array<{ x: number; de: number; ate: number }> = [];
+  for (let i = 0; i < linhas.length && inicio < 0; i++) {
+    const dias = linhas[i].filter((c) => DIA_DA_SEMANA.test(normalizar(c.t)));
+    if (dias.length < 5 || new Set(dias.map((c) => normalizar(c.t).slice(0, 3))).size < 5 || dias.length < linhas[i].length * 0.8) continue;
+    const xs = dias.map(centro).sort((a, b) => a - b);
+    const passo = (xs[xs.length - 1] - xs[0]) / Math.max(1, xs.length - 1);
+    colunas = xs.map((x, k) => ({
+      x,
+      de: k === 0 ? x - passo / 2 : (xs[k - 1] + x) / 2,
+      ate: k === xs.length - 1 ? x + passo / 2 : (x + xs[k + 1]) / 2,
+    }));
+    inicio = i + 1;
+  }
+  if (inicio < 0) return null;
+  const colunaDe = (c: Celula) => colunas.findIndex((k) => centro(c) >= k.de && centro(c) < k.ate);
+  const numeroDoDia = (t: string) => { const m = t.trim().match(/^(\d{1,2})\.?$/); const d = m ? Number(m[1]) : 0; return d >= 1 && d <= 31 ? d : null; };
+
+  // 2. As semanas: a linha só de números de dia, cada um na sua coluna, em sequência.
+  type Semana = Map<number, { dia: number; mesRel: number }>;
+  let semana: Semana | null = null;
+  // Só o mês da folha, do dia 1 em diante (pedido do dono, 17/12/2026): o
+  // número antes do dia 1 é do mês passado, e o que volta a 1 depois do fim
+  // é do mês seguinte. Os dois ficam de fora, com os nomes embaixo deles.
+  let semanas = 0, comecou = false, acabou = false, anterior = 0;
+  // As subcolunas diurno/noturno de cada dia: a posição vale para as semanas seguintes.
+  const subcolunas = new Map<number, Array<{ x: number; turno: "Diurno" | "Noturno" }>>();
+  const entradas: Entrada[] = [];
+  for (const l of linhas.slice(inicio)) {
+    const numeros = l.map((c) => ({ c, d: numeroDoDia(c.t), k: colunaDe(c) }));
+    if (numeros.length >= 1 && numeros.every((x) => x.d !== null && x.k >= 0) && new Set(numeros.map((x) => x.k)).size === numeros.length) {
+      const ordem = [...numeros].sort((a, b) => a.k - b.k);
+      const emSequencia = ordem.every((x, i) => i === 0 || x.d === ordem[i - 1].d! + 1 || (ordem[i - 1].d! >= 28 && x.d === 1));
+      if (emSequencia) {
+        semana = new Map();
+        for (const x of ordem) {
+          if (!comecou) { if (x.d !== 1) continue; comecou = true; }
+          else if (x.d! < anterior) acabou = true;
+          if (acabou) continue;
+          anterior = x.d!;
+          semana.set(x.k, { dia: x.d!, mesRel: 0 });
+        }
+        semanas++;
+        continue;
+      }
+    }
+    if (!semana) continue;
+
+    // 3. As células da semana, por coluna.
+    const porColuna = new Map<number, Celula[]>();
+    for (const c of l) {
+      const k = colunaDe(c);
+      if (k < 0) continue;
+      const sub = normalizar(c.t).match(SUBCOLUNA);
+      if (sub) {
+        const lista = (subcolunas.get(k) ?? []).filter((s) => (s.turno === "Diurno") !== sub[1].startsWith("diurn"));
+        lista.push({ x: centro(c), turno: sub[1].startsWith("diurn") ? "Diurno" : "Noturno" });
+        subcolunas.set(k, lista);
+        continue;
+      }
+      porColuna.set(k, [...(porColuna.get(k) ?? []), c]);
+    }
+    // O turno da linha, para o nome que veio sem a letra na frente.
+    const letras = [...porColuna.values()].flat().map((c) => normalizar(c.t).match(/^([mtnd])(?:\s|$)/)?.[1]).filter(Boolean) as string[];
+    const daLinha = letras.length ? letras.sort((a, b) => letras.filter((x) => x === b).length - letras.filter((x) => x === a).length)[0] : null;
+
+    // A legenda da folha manda ("N = 18-06"): com ela, o turno fica com a
+    // letra, e o horário vem da legenda e não do costume (revisão do PR #250).
+    const LETRA: Record<string, string> = { "Manhã": "m", Tarde: "t", Noturno: "n", Diurno: "d" };
+    const entrar = (k: number, nome: string, turno: string) => {
+      const coluna = legenda[LETRA[turno]] ? LETRA[turno].toUpperCase() : turno;
+      const dia = semana!.get(k);
+      const limpo = nome.replace(/\s+/g, " ").trim();
+      if (!dia || !parecerNome(limpo) || /\d|·|@/.test(limpo) || limpo.split(" ").length > 4) return;
+      entradas.push({ pessoa: null, data: { dia: dia.dia, mes: null, ano: null, resto: "", mesRel: dia.mesRel }, texto: limpo, coluna, daLinha: null });
+    };
+    for (const [k, celulas] of porColuna) {
+      const subs = subcolunas.get(k);
+      if (subs && subs.length) {
+        // Santa Casa: cada célula na subcoluna mais perto. As células da mesma
+        // subcoluna na mesma linha se juntam antes de olhar o "+": o PDF ou a
+        // foto podem partir "DORA + EVA" em "DORA +" e "EVA" (revisão do PR #250).
+        const porTurno = new Map<"Diurno" | "Noturno", Celula[]>();
+        for (const c of celulas) {
+          const turno = [...subs].sort((a, b) => Math.abs(a.x - centro(c)) - Math.abs(b.x - centro(c)))[0].turno;
+          porTurno.set(turno, [...(porTurno.get(turno) ?? []), c]);
+        }
+        for (const [turno, lista] of porTurno) {
+          const ordem = [...lista].sort((a, b) => a.x0 - b.x0);
+          const junto = ordem.map((c) => c.t).join(" ");
+          if (turno === "Noturno") { ordem.forEach((c) => c.t.split("+").forEach((p) => entrar(k, p, "Noturno"))); continue; }
+          if (junto.includes("+")) {
+            const partes = junto.split("+").map((p) => p.trim()).filter(Boolean);
+            if (partes.length >= 2) { entrar(k, partes[0], "Manhã"); entrar(k, partes[1], "Tarde"); }
+            else if (partes.length === 1) entrar(k, partes[0], "Diurno");
+          } else ordem.forEach((c) => entrar(k, c.t, "Diurno"));
+        }
+        continue;
+      }
+      // FUNDHOSPAR: a letra do turno na frente, na mesma célula ou na anterior.
+      const texto = celulas.sort((a, b) => a.x0 - b.x0).map((c) => c.t).join(" ").trim();
+      const m = normalizar(texto).match(/^([mtnd])\s+(.+)$/);
+      if (m) entrar(k, texto.slice(texto.length - m[2].length), TURNO_NA_FRENTE[m[1]]);
+      else if (daLinha) entrar(k, texto, TURNO_NA_FRENTE[daLinha]);
+    }
+  }
+  return semanas >= 3 && entradas.length ? entradas : null;
+}
+
 const ehSigla = (t: string) => {
   const s = sigla(t);
   return ehFolga(t) || Boolean(horarioDaSigla(t)) || (s.length <= 4 && !/\s/.test(s));
@@ -547,6 +680,12 @@ export function lerEscala(linhas: readonly Linha[]): EscalaLida | null {
     return [...n.values()].sort((a, b) => b.vezes - a.vezes).map((x) => x.nome);
   };
 
+  // O calendário antes da grade: a linha de números de cada semana parece o
+  // cabeçalho de dias da grade, e a folha de mês virava "médicos nas linhas".
+  const calendario = lerCalendario(linhas, legenda);
+  if (calendario) {
+    return { formato: "calendario", mes: mesDoArquivo, pessoas: contar(calendario.map((e) => e.texto)), legenda, entradas: calendario };
+  }
   const grade = lerGrade(linhas);
   if (grade && grade.length) {
     return { formato: "grade", mes: mesDoArquivo, pessoas: contar(grade.map((e) => e.pessoa!)), legenda, entradas: grade };
