@@ -225,6 +225,36 @@ Regras que valem para todas as fases, conforme os dois prompts:
   
   Também conferido na prévia: confirmação e estorno do pagamento certo, em 1280 px e 390 px.
 
+### Escala — indicadores do mês na escala do grupo (17/12/2026)
+
+- **Seção 14 do prompt mestre, "Indicadores gerenciais".** Na escala de um hospital, quem monta a escala tem o botão **"Indicadores"**. Ele abre o mês daquele hospital em números:
+  - **lançamentos** e o equivalente em plantões de 12h;
+  - **horas**, separadas em dia (07–19h) e noite (19–07h);
+  - **custo projetado**, com quantos lançamentos ainda estão sem valor;
+  - **faixas sem ninguém**.
+- **Por profissional:**
+  - horas, numa barra com dia e noite;
+  - plantões de 12h, noites, fins de semana e feriados;
+  - valor.
+  
+  No celular, cada profissional vira um bloco.
+- **Cobertura das faixas do dia:** manhã, tarde e noite, quantos dias do mês têm alguém, e a lista dos dias com faixa vazia.
+- **Feriados do mês:** quem está escalado em cada um.
+- **Só fatos:** a tela não chama a divisão de justa ou injusta. Isso depende das regras e das disponibilidades do grupo, como pede o prompt. Faixa vazia também pode ser horário em que o serviço não funciona, e a tela diz isso.
+- **As contas são as mesmas da Escala:**
+  - plantão é 12 horas;
+  - cancelado, anotação pessoal e plantão privado não entram;
+  - o plantão é do dia em que começa.
+- O valor aparece só para quem monta a escala, que já o vê no fechamento do mês, e o "olho" esconde os valores. Não há mudança no banco.
+- Cores: dia em âmbar e noite em violeta (`--graf-4` e `--graf-3`). O par passou no validador de paleta nos dois temas, com o número sempre escrito ao lado.
+- Testado em `lib/escala-indicadores.test.ts`:
+  - parte diurna;
+  - os números por profissional;
+  - cobertura;
+  - sem julgamento e sem gravação.
+  
+  Também conferido na prévia com uma equipe fictícia, em 1280 px e 390 px.
+
 ### Escala — importar a folha de mês em calendário (17/12/2026)
 
 - A importação de escala (pessoal e do grupo) passou a ler a escala em **calendário**: a linha dos dias da semana e, em cada semana, a linha dos números do dia com os nomes embaixo.
@@ -295,7 +325,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 4 | Recepção e questionário | A fazer (melhorias anteriores já publicadas: busca por palavra, CEP e cadastro pela busca) |
 | 5 | Área médica e avaliação | A fazer |
 | 6 | Ficha anestésica e documentos | A fazer (pendências de dados recusados e de ficha excluída já corrigidas) |
-| 7 | Escala e integração financeira | Em parte: a fase 2 da Escala está publicada; falta o resumo operacional do grupo |
+| 7 | Escala e integração financeira | Em parte: a fase 2 da Escala está publicada e os indicadores do mês na escala do grupo estão prontos; faltam a distribuição por hospital (todos juntos) e os modelos recorrentes |
 | 8 | Financeiro pessoal e empresarial | Ver a tabela do Financeiro acima |
 | 9 | Administração e permissões | A fazer |
 | 10 | Protocolos e ferramentas | A fazer |
@@ -334,6 +364,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 - Fluxo do faturamento: `lib/fluxo-do-faturamento.test.ts`.
 - Central de glosas: `lib/central-de-glosas.test.ts` e `lib/glosa-com-recurso.test.ts`.
 - Conferir extrato: `lib/conciliacao.test.ts` (OFX, CSV, valores e datas dos bancos, sugestões, já registrado, nenhuma gravação).
+- Indicadores da escala do grupo: `lib/escala-indicadores.test.ts` (dia e noite, por profissional, cobertura, sem julgamento).
 - Plantões e anestesias separados: `lib/producao-por-tipo.test.ts` (tipo de cada item, valor por tipo somando o total, filtro).
 - Repasses: `lib/repasses-do-grupo.test.ts` (regra do mês, itens disponíveis, prévia com os mesmos números do banco) e `lib/repasses-tela.test.ts` (sem paciente, médico só lê os próprios, gravação só pelas funções do banco).
 - Insights: `lib/insights-financeiros.test.ts` (período equivalente, base zero, amostra mínima, fechamento, pagador lento, valor por hora, sem serviço externo).

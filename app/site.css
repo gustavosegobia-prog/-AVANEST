@@ -4986,3 +4986,8 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
      embaixo do valor, e a variação sai (o topo já compara o resultado). */
 }
 /* Conferir o extrato do banco (fase 5, 17/12/2026). */
+
+/* INDICADORES DA ESCALA (17/12/2026): a janela de quem monta a escala.
+   Dia em âmbar e noite em violeta (--graf-4 e --graf-3, par validado para
+   daltonismo nos dois temas); o número vai escrito ao lado, e a cor nunca fala
+   sozinha. */
