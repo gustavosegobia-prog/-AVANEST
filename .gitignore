@@ -24,3 +24,10 @@ package-lock.json
 /A-*.pdf
 /B-*.pdf
 /modal*.png
+
+# Estado interno do plugin ruflo (Claude Code). Ele recria estes arquivos
+# a cada sessão; não fazem parte do projeto.
+/.claude-flow/
+/.swarm/
+/.claude/proven-config.json
+/.claude/.proven-config-version
