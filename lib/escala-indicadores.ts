@@ -17,6 +17,8 @@ import { emTurnos, turnosCobertos, TURNOS_DO_DIA, type TurnoDoDia } from "./esca
 export type PlantaoDoIndicador = {
   id: string;
   perfil_id: string;
+  /** Na visão de todos os hospitais, a distribuição sai daqui. */
+  local_id?: string | null;
   data: string;
   hora_inicio: string;
   hora_fim: string;
@@ -61,6 +63,8 @@ export type IndicadoresDaEscala = {
   diasComFaixaVazia: DiaComFaixaVazia[];
   /** Os feriados do mês, com quem está escalado em cada um. */
   feriadosDoMes: Array<{ dia: string; nome: string; facultativo: boolean; perfis: string[] }>;
+  /** Por hospital (o id do local, ou "" para sem hospital), da maior carga para a menor. */
+  porHospital: Array<{ localId: string; lancamentos: number; horas: number; profissionais: number; valor: number }>;
 };
 
 const DIA = 24 * 60;
@@ -160,7 +164,21 @@ export function indicadoresDaEscala(
       perfis: [...new Set(validos.filter((p) => p.data === dia).map((p) => p.perfil_id))],
     }));
 
+  const hospitais = new Map<string, { localId: string; lancamentos: number; horas: number; perfis: Set<string>; valor: number }>();
+  for (const p of validos) {
+    const k = p.local_id ?? "";
+    const h = hospitais.get(k) ?? { localId: k, lancamentos: 0, horas: 0, perfis: new Set<string>(), valor: 0 };
+    h.lancamentos += 1; h.horas += Number(p.horas) || 0; h.perfis.add(p.perfil_id);
+    const semValor = p.valor_informado === false || (p.valor_informado === undefined && Number(p.valor) === 0);
+    if (!semValor) h.valor += Number(p.valor) || 0;
+    hospitais.set(k, h);
+  }
+  const porHospital = [...hospitais.values()]
+    .map((h) => ({ localId: h.localId, lancamentos: h.lancamentos, horas: umaCasa(h.horas), profissionais: h.perfis.size, valor: Math.round(h.valor * 100) / 100 }))
+    .sort((a, b) => b.horas - a.horas || a.localId.localeCompare(b.localId));
+
   return {
+    porHospital,
     profissionais: [...porPerfil.values()].map(fechar)
       .sort((a, b) => b.horas - a.horas || b.lancamentos - a.lancamentos || a.perfilId.localeCompare(b.perfilId)),
     total: fechar(total),

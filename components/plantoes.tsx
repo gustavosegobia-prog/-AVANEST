@@ -42,6 +42,7 @@ import { Dialogo, useFocoPreso, useTravaDeRolagem } from "@/components/admin-ui"
 import { ImportarEscala } from "@/components/importar-escala";
 import { ImportarEscalaDoGrupo } from "@/components/importar-escala-do-grupo";
 import { IndicadoresDaEscala } from "@/components/indicadores-da-escala";
+import { copiarMes, type Copia, type ModoDaCopia, type PlantaoDaCopia } from "@/lib/escala-copiar";
 
 // Plantões: a escala, o valor e a troca.
 //
@@ -1088,6 +1089,8 @@ export function Plantoes({
   const [importando, setImportando] = useState(false);
   // A escala do mês inteiro, de todos, por quem monta a escala (22/11/2026).
   const [importandoGrupo, setImportandoGrupo] = useState(false);
+  // Copiar a escala do mês anterior neste hospital (seção 14 do prompt mestre).
+  const [copiando, setCopiando] = useState<{ modo: ModoDaCopia; origem: PlantaoDaCopia[] | null; gravando: boolean; erro: string } | null>(null);
   /*
    * Como o período aparece: o mês em grade, a semana dia a dia, ou só a lista.
    * Sem escolha, abre no calendário do mês, no computador e no celular (11/12/2026,
@@ -1400,6 +1403,41 @@ export function Plantoes({
       .order("data", { ascending: false }).limit(60);
     if (error || !data) return 0;
     return ultimoValorNoLocal(data, { id: "novo", data: "", valor: 0, ...alvo });
+  }
+
+  /** Abre a cópia: busca o mês anterior deste hospital (o mês aberto já está em `plantoes`). */
+  async function abrirCopia(localId: string) {
+    setErro(""); setAviso("");
+    setCopiando({ modo: "semana", origem: null, gravando: false, erro: "" });
+    const anterior = somarMeses(mes, -1);
+    const { data, error } = await createClient().from("plantoes")
+      .select("perfil_id,local_id,data,hora_inicio,hora_fim,valor,situacao,privado,natureza")
+      .eq("local_id", localId).gte("data", `${anterior}-01`).lte("data", ultimoDiaDoMes(anterior)).order("data");
+    setCopiando((c) => c && { ...c, origem: (data ?? []) as PlantaoDaCopia[], erro: error ? "Não foi possível ler o mês anterior." : "" });
+  }
+
+  async function gravarCopia(copia: Copia) {
+    if (!copia.novos.length) return;
+    setCopiando((c) => c && { ...c, gravando: true, erro: "" });
+    const linhas = copia.novos.map((n) => ({
+      institution_id: institutionId, perfil_id: n.perfil_id, local_id: n.local_id, data: n.data,
+      hora_inicio: n.hora_inicio, hora_fim: n.hora_fim, valor: n.valor, created_by: perfilId,
+    }));
+    let gravados = 0;
+    for (let k = 0; k < linhas.length; k += 200) {
+      const { data, error } = await createClient().from("plantoes").insert(linhas.slice(k, k + 200)).select("id");
+      if (error) {
+        setCopiando((c) => c && { ...c, gravando: false, erro: gravados
+          ? `${gravados} plantões foram copiados, e o resto parou: ${error.code === "23505" ? "alguém já tinha plantão num desses horários" : "o servidor recusou"}. Confira o calendário.`
+          : error.code === "23505" ? "Alguém já tem plantão num desses dias e horários. Atualize a tela e tente de novo." : "Não foi possível copiar a escala." });
+        void carregar();
+        return;
+      }
+      gravados += data?.length ?? 0;
+    }
+    setCopiando(null);
+    setAviso(`${gravados} ${gravados === 1 ? "plantão copiado" : "plantões copiados"} do mês anterior. Confira e use "Avisar a equipe" quando a escala estiver pronta.`);
+    void carregar();
   }
 
   async function lancar(dia: string, modelo: Modelo, para?: string) {
@@ -2204,6 +2242,8 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
    */
   const notaDaEscala = escopo === "minha"
     ? null
+    : hospitalAtivo === "todos" && ehAdmin && locaisDaColuna.length > 1
+      ? null
     : hospitalAtivo === "todos"
       // Sem item na coluna: só se chega aqui por hospital arquivado ou
       // organização sem local cadastrado. A frase diz o caminho de volta.
@@ -2804,6 +2844,9 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
               // vira link único: com um hospital só, o nome dele sozinho
               // perderia o "Escala do grupo" que diz o que é.
               { rotulo: "Escala do grupo", icone: "grupo", fixo: true, itens: [
+                // Todos juntos, para quem monta a escala (seção 14: distribuição
+                // por hospital). Cada turno leva o nome do hospital na célula.
+                ...(ehAdmin && locaisDaColuna.length > 1 ? [["grupo:todos", "Todos os hospitais"] as [string, string]] : []),
                 ...locaisDaColuna.map((l) =>
                   [`grupo:${l.id}`, `${nomeNaLista.get(l.id) ?? nomeDoLocal(l)}${l.oculto ? " 🔒" : ""}`] as [string, string]),
                 ...(ehAdmin && onNovoLocal ? [["novoLocal", "+ Nova escala"] as [string, string]] : []),
@@ -2949,6 +2992,12 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                 {/* Só para quem monta a escala, e só na visão do grupo. É uma
                     folha de pagamento: traz o nome e o valor de cada colega, e
                     na escala pessoal não haveria "cada colega" nenhum. */}
+                {ehAdmin && escopo === "grupo" && hospitalAtivo !== "todos" && hospitalAtivo !== "sem" && (
+                  <button className="outlineClinical" onClick={() => void abrirCopia(hospitalAtivo)}
+                    title="Repete neste mês a escala deste hospital no mês anterior, sem apagar o que já está lançado">
+                    Copiar mês anterior
+                  </button>
+                )}
                 {ehAdmin && escopo === "grupo" && (
                   <button className="outlineClinical" onClick={() => setVendoIndicadores(true)}
                     title="Horas e plantões de cada profissional, noites, fins de semana, feriados, cobertura e custo do mês">
@@ -3550,11 +3599,48 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
           impressora da sala —, e fica guardada neste aparelho. Os dois rótulos
           aparecem sempre: um interruptor que mostra só o estado atual obriga a
           decifrar se "Colorida" é o que está ligado ou o que o clique fará. */}
+      {copiando && ehAdmin && escopo === "grupo" && (() => {
+        const copia = copiando.origem ? copiarMes(copiando.origem, mes, copiando.modo, plantoes) : null;
+        const anterior = MESES[Number(somarMeses(mes, -1).slice(5, 7)) - 1];
+        const este = MESES[Number(mes.slice(5, 7)) - 1];
+        return (
+          <Dialogo titulo={`Copiar a escala de ${anterior} para ${este}`}
+            confirmar={copia?.novos.length ? `Copiar ${copia.novos.length} ${copia.novos.length === 1 ? "plantão" : "plantões"}` : "Copiar"}
+            confirmando="Copiando…" cancelar="Cancelar" ocupado={copiando.gravando} erro={copiando.erro}
+            confirmarDesligado={!copia?.novos.length}
+            onCancelar={() => setCopiando(null)} onConfirmar={() => { if (copia) void gravarCopia(copia); }}>
+            <p>
+              {localPorId.get(hospitalAtivo) ?? "Este hospital"}: repete aqui quem estava escalado em {anterior}. Nada do que já
+              está lançado em {este} é apagado ou trocado.
+            </p>
+            <fieldset className="escalaCopiaModo">
+              <legend>Como repetir</legend>
+              <label>
+                <input type="radio" name="modo-copia" checked={copiando.modo === "semana"} onChange={() => setCopiando((c) => c && { ...c, modo: "semana" })} />
+                <span><strong>Pelo dia da semana</strong><small>A 1ª segunda vira a 1ª segunda; a 3ª sexta, a 3ª sexta. Para rodízio semanal.</small></span>
+              </label>
+              <label>
+                <input type="radio" name="modo-copia" checked={copiando.modo === "dia"} onChange={() => setCopiando((c) => c && { ...c, modo: "dia" })} />
+                <span><strong>Pelo dia do mês</strong><small>O dia 5 vira o dia 5. Para escala por data.</small></span>
+              </label>
+            </fieldset>
+            {!copia ? <p>Lendo {anterior}…</p> : copiando.origem!.length === 0 ? <p>{anterior.replace(/^./, (x) => x.toUpperCase())} não tem plantão neste hospital.</p> : (
+              <p className="escalaCopiaResumo" aria-live="polite">
+                {copia.novos.length ? `${copia.novos.length} ${copia.novos.length === 1 ? "plantão novo" : "plantões novos"}` : "Nenhum plantão novo"}
+                {copia.jaExistiam > 0 && ` · ${copia.jaExistiam} já ${copia.jaExistiam === 1 ? "estava lançado" : "estavam lançados"}`}
+                {copia.semDia > 0 && ` · ${copia.semDia} sem dia correspondente em ${este}`}.
+                {" "}Os valores vêm de {anterior}; quem ainda não tinha valor fica sem.
+              </p>
+            )}
+          </Dialogo>
+        );
+      })()}
       {vendoIndicadores && ehAdmin && escopo === "grupo" && (
         <IndicadoresDaEscala
           hospital={hospitalAtivo === "todos" ? "Todos os hospitais" : hospitalAtivo === "sem" ? "Sem hospital" : localPorId.get(hospitalAtivo) ?? "Hospital"}
           periodo={`${MESES[Number(mes.slice(5, 7)) - 1].replace(/^./, (c) => c.toUpperCase())} de ${mes.slice(0, 4)}`}
           mes={mes} plantoes={daEscala} feriados={feriados}
+          nomeDoHospital={hospitalAtivo === "todos" ? (id) => (id ? localPorId.get(id) ?? "Hospital" : "Sem hospital") : undefined}
           nome={(id) => nomePorId.get(id) ?? nomeNaEscala(id)} mascara={mascara}
           onFechar={() => setVendoIndicadores(false)} />
       )}

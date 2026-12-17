@@ -73,3 +73,15 @@ test("revisão do PR #251: R$ 0,00 digitado de propósito tem valor; sem valor �
   assert.equal(ind.total.semValor, 2, "o zero digitado não entra em 'sem valor'");
   assert.equal(ind.total.valor, 1500);
 });
+
+test("por hospital, na visão de todos: horas, lançamentos, profissionais e valor de cada um", () => {
+  const ind = e.indicadoresDaEscala([
+    p("1", "ana", "2026-12-01", "07:00", "19:00", 12, 1500, { local_id: "h1" }),
+    p("2", "bia", "2026-12-01", "19:00", "07:00", 12, 1800, { local_id: "h1" }),
+    p("3", "ana", "2026-12-02", "07:00", "13:00", 6, 700, { local_id: "h2" }),
+  ], "2026-12", new Map());
+  assert.deepEqual(ind.porHospital, [
+    { localId: "h1", lancamentos: 2, horas: 24, profissionais: 2, valor: 3300 },
+    { localId: "h2", lancamentos: 1, horas: 6, profissionais: 1, valor: 700 },
+  ]);
+});
