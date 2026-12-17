@@ -184,3 +184,12 @@ test("linha repetida no arquivo é avisada, e a escolha à mão traz o pagador n
   assert.deepEqual(escolha.map((x) => [x.item.id, x.pagadorBate, x.saldo]), [["p2", true, 900], ["p1", false, 1500]],
     "a clínica da descrição na frente; o plantão de 20/12 é depois do crédito");
 });
+
+test("revisão do PR #251: com o mesmo valor e a mesma descrição todo mês, cada pagamento fica com o crédito do seu mês", () => {
+  const nov: c.LancamentoDoExtrato = { id: "N", data: "2026-11-10", valor: 4050, descricao: "TED HOSPITAL EXEMPLO VALE" };
+  const dez: c.LancamentoDoExtrato = { id: "D", data: "2026-12-10", valor: 4050, descricao: "TED HOSPITAL EXEMPLO VALE" };
+  const pago = { ...plantao("p1", "2026-11-03", 4050), situacao: "recebido" as const, recebido: 4050,
+    pagamentos: [{ recebimentoId: "RD", data: "2026-12-10", forma: "transferencia", valor: 4050, liquido: 4050, desconto: 0, glosa: 0, itensNoPagamento: 1, observacoes: c.observacaoDoExtrato(dez) }] };
+  const r = c.conferirExtrato([nov, dez], [pago]).creditos;
+  assert.deepEqual(r.map((x) => [x.lancamento.id, x.recebimentoId]), [["N", null], ["D", "RD"]], "o de dezembro é o registrado");
+});

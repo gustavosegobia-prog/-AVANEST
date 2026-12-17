@@ -296,31 +296,50 @@ export function conferirExtrato(lancamentos: ReadonlyArray<LancamentoDoExtrato>,
   const usadas = new Set<string>();
   const livre = (r: { partes: string[] }) => r.partes.every((p) => !usadas.has(p));
   const abertos = itens.filter(podeReceber).map((i) => ({ i, saldo: centavos(saldoDe(i)) })).filter((x) => x.saldo > 0);
+  const ordenados = [...lancamentos].sort((a, b) => a.data.localeCompare(b.data));
+  const entradas = ordenados.filter((l) => l.valor > 0);
+  const debitos = ordenados.length - entradas.length;
+
+  // Quem responde por qual crédito, olhando o arquivo inteiro: cada pagamento
+  // vai para o crédito mais perto (revisão do PR #251: com o mesmo valor e a
+  // mesma descrição todo mês, o crédito de novembro não pode tomar o pagamento
+  // de dezembro). O pagamento registrado por esta conferência traz a linha do
+  // extrato na observação e responde por ela mesmo se a data mudou na revisão.
+  const pares: Array<{ c: number; r: number; daLinha: boolean; dias: number }> = [];
+  entradas.forEach((l, c) => registrados.forEach((r, k) => {
+    if (!igual(r.valor, l.valor)) return;
+    const daLinha = r.observacoes === observacaoDoExtrato(l);
+    const dias = diasEntre(r.data, l.data);
+    if (dias <= (daLinha ? 31 : 3)) pares.push({ c, r: k, daLinha, dias });
+  }));
+  pares.sort((a, b) => Number(b.daLinha) - Number(a.daLinha) || a.dias - b.dias
+    || registrados[a.r].partes.length - registrados[b.r].partes.length || a.c - b.c);
+  const doCredito = new Map<number, (typeof registrados)[number]>();
+  for (const p of pares) {
+    const r = registrados[p.r];
+    if (doCredito.has(p.c) || !livre(r)) continue;
+    r.partes.forEach((x) => usadas.add(x));
+    doCredito.set(p.c, r);
+  }
+
   const creditos: CreditoConferido[] = [];
   const vistas = new Set<string>();
-  let debitos = 0;
-  for (const l of [...lancamentos].sort((a, b) => a.data.localeCompare(b.data))) {
-    if (l.valor <= 0) { debitos++; continue; }
+  entradas.forEach((l, c) => {
     // Duas linhas iguais no mesmo arquivo: pode ser repetição do banco ou dois
     // pagamentos iguais no dia. A tela avisa; quem decide é a pessoa.
     const assinatura = `${l.data}|${l.valor.toFixed(2)}|${semAcento(l.descricao).replace(/\s+/g, " ").trim()}`;
     const repetido = vistas.has(assinatura);
     vistas.add(assinatura);
-    // O pagamento registrado por esta conferência traz a linha do extrato na
-    // observação: ele responde pelo crédito mesmo se a data foi mudada na revisão.
-    const daLinha = (r: { observacoes: string | null }) => r.observacoes === observacaoDoExtrato(l);
-    const ja = registrados.filter((r) => livre(r) && igual(r.valor, l.valor) && diasEntre(r.data, l.data) <= (daLinha(r) ? 31 : 3))
-      .sort((a, b) => Number(daLinha(b)) - Number(daLinha(a)) || diasEntre(a.data, l.data) - diasEntre(b.data, l.data) || a.partes.length - b.partes.length)[0];
+    const ja = doCredito.get(c);
     if (ja) {
-      ja.partes.forEach((p) => usadas.add(p));
       creditos.push({
         lancamento: l, registradoEm: ja.data, recebimentoId: ja.recebimentoId, repetido, sugestoes: [],
         peloExtrato: !!ja.recebimentoId && (ja.observacoes ?? "").startsWith(PREFIXO_DO_EXTRATO),
       });
-      continue;
+      return;
     }
     creditos.push({ lancamento: l, registradoEm: null, recebimentoId: null, peloExtrato: false, repetido, sugestoes: sugestoesPara(l, abertos) });
-  }
+  });
   return { creditos, debitos };
 }
 
