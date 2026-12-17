@@ -23,8 +23,9 @@ test("os seis indicadores do grupo, nesta ordem, cada um dizendo o recorte", () 
   // pela data em que entrou, pendente de todos os meses.
   assert.deepEqual(ordem, [["faturado", "Produção confirmada"], ["recebido", "Entrou no caixa no mês"], ["saldo", "Pendente de todos os meses"],
     ["vencido", "Vencidos"], ["repasses", "Repasses pendentes"], ["resultado", "Resultado gerencial"]]);
-  assert.match(tela, /tom:"parcial"/);
-  assert.match(tela, /despesasMes\.length===0\?"lance as despesas do mês para calcular"/);
+  // O resultado é o do demonstrativo (17/12/2026): competência, e parcial quando falta algo.
+  assert.match(tela, /tom:resultadoGerencialDoMes\?\.parcial\?"parcial"/);
+  assert.match(tela, /· competência · \$\{resultadoGerencialDoMes\.parcial\?"parcial":"completo"\}/);
 });
 
 test("saldo a receber não é saldo disponível; mês e acumulado separados; vencido só com vencimento", () => {

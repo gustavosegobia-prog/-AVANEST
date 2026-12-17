@@ -77,6 +77,8 @@ import { DestaqueDaConferencia } from "@/components/financeiro/grupo/conferencia
 import { FluxoDoFaturamento } from "@/components/financeiro/grupo/fluxo";
 import { CentralDeGlosas } from "@/components/financeiro/grupo/glosas";
 import { RepassesDoGrupo } from "@/components/financeiro/grupo/repasses";
+import { ResultadoGerencial, useRepassesDoResultado } from "@/components/financeiro/grupo/resultado";
+import { demonstrativoDeCompetencia, intervaloDe } from "@/lib/resultado-gerencial";
 import type { ConsultaDoFluxo } from "@/lib/fluxo-do-faturamento";
 import { resumoDaConferencia } from "@/lib/conferencia-do-grupo";
 import { carteiraPorFaixa, entradasDoGrupo, semPacienteNasReceitas, type LinhaDeRepasse } from "@/lib/graficos-do-grupo";
@@ -1840,6 +1842,14 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   // Comparação só entre períodos equivalentes: o mês em curso não se compara
   // com o mês anterior inteiro.
   const mesEncerrado=period<currentMonth;
+  // O RESULTADO GERENCIAL DO MÊS (17/12/2026): a MESMA conta do demonstrativo
+  // (lib/resultado-gerencial.ts), pela competência: receita líquida − repasses
+  // − despesas. Antes era produção confirmada − despesas, sem os repasses.
+  const intervaloDoMes=intervaloDe(period,"mes");
+  const repassesDoResultado=useRepassesDoResultado(intervaloDoMes.de,intervaloDoMes.ate,ehGrupo&&!escalaNoFinanceiro);
+  const resultadoGerencialDoMes=repassesDoResultado?demonstrativoDeCompetencia({receitas,provisorias,
+    entradas:entradasDoGrupoTodas.entradas,entradasSemData:entradasDoGrupoTodas.semData,despesas,consultas:financeiro,
+    hoje:hojeIso,inicioDosDados:inicioDaJanela,...repassesDoResultado.dados},intervaloDoMes):null;
   const kpisDoGrupo:Kpi[]=[
     // OS NOMES DIZEM A BASE (11/12/2026): produção pelo mês do serviço,
     // entrada pela data em que o dinheiro entrou, pendente de todos os meses.
@@ -1864,10 +1874,11 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       valor:repassesPendentesDoMes===null?"…":valorVisivel(repassesPendentesDoMes),
       meta:`${nomeCurtoDoMes} · pago ${valorVisivel(repassesPagosDoMes)}`,
       onAbrir:()=>setTarefa("repasses")} as Kpi]),
-    {id:"resultado",rotulo:"Resultado gerencial",tom:"parcial",
-      valor:filtrando||despesasMes.length===0?"—":valorVisivel(totalDoPainel.valor-despesaTotal),
-      meta:filtrando?"não se aplica com filtro":despesasMes.length===0?"lance as despesas do mês para calcular":"produção confirmada − despesas lançadas no mês",
-      titulo:"Gerencial e parcial: não inclui repasses nem impostos ainda não lançados.",
+    {id:"resultado",rotulo:"Resultado gerencial",
+      tom:resultadoGerencialDoMes?.parcial?"parcial":resultadoGerencialDoMes&&resultadoGerencialDoMes.resultado<0?"perigo":undefined,
+      valor:filtrando?"—":resultadoGerencialDoMes===null?"…":valorVisivel(resultadoGerencialDoMes.resultado),
+      meta:filtrando?"não se aplica com filtro":resultadoGerencialDoMes===null?"calculando":`${nomeCurtoDoMes} · competência · ${resultadoGerencialDoMes.parcial?"parcial":"completo"}`,
+      titulo:"Receita líquida − repasses − despesas, pela data do serviço. Abra para ver o demonstrativo, o caixa e o motivo quando for parcial.",
       onAbrir:()=>setTarefa("resultado")},
   ];
   // A composição abre na Visão geral: sem nome de paciente (10/12/2026).
@@ -2623,32 +2634,14 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       </>}
 
       {tarefa==="resultado"&&<>
-    {/* O número que fecha o mês, e que a tela não tinha.
-        Usa o FATURADO e não o recebido: "o mês deu lucro" se responde com o
-        trabalho daquele mês contra o custo daquele mês. "Tenho dinheiro em
-        caixa" é outra pergunta, e quem responde é Cobranças em atraso — um
-        serviço pode ter um mês excelente e o caixa apertado, e é isso que as
-        duas telas juntas mostram. */}
-    {/* A LEGENDA DIZIA "o que entrou menos o que saiu" — linguagem de CAIXA —
-        sobre um número calculado em FATURADO — competência. As duas contas são
-        legítimas e as duas valem a pena mostrar (ver o comentário de
-        `resultadoDoMes` em lib/despesas.ts), mas precisam de nomes que não se
-        contradigam: quem lia a legenda e via "Receita faturada" embaixo
-        achava os números discordantes entre si, quando o discordante era só o
-        texto. */}
-    <PainelRecolhivel chave="fin-resultado" titulo="Resultado gerencial parcial"
-      legenda="por competência — não é lucro nem saldo em caixa" abrePadrao
-      extra={<b className={resultado.resultado<0?"resultadoNegativo":undefined}>{mascara(money(resultado.resultado))}</b>}>
-      <div className="closingMetrics">
-        <MoneySmall value={resultado.receita} label="Receita faturada" tone="blue" oculto={oculto}/>
-        <MoneySmall value={resultado.despesa} label="Despesas" tone="red" oculto={oculto}/>
-        <MoneySmall value={resultado.resultado} label="Resultado parcial" tone={resultado.resultado<0?"red":"green"} oculto={oculto}/>
-        <div><strong className={resultado.margem!==null&&resultado.margem<0?"red":"green"}>
-          {resultado.margem===null?"—":`${resultado.margem.toFixed(1).replace(".",",")}%`}
-        </strong><span>Margem</span></div>
-      </div>
-      <p className="financeNota">A margem diz quanto de cada real faturado sobrou depois das despesas. Ela só aparece quando houve faturamento no mês. Este resultado é por COMPETÊNCIA — o que foi trabalhado no mês, faturado ou não recebido ainda — e é parcial: não desconta repasses aos médicos nem impostos que ainda não foram lançados como despesa. A produção provisória (enviada e não conferida) fica de fora. Para o que de fato entrou e saiu do caixa, veja Entradas e saídas na Visão geral.</p>
-    </PainelRecolhivel>
+    {/* O RESULTADO GERENCIAL (fase 4, seção 19, 17/12/2026): o demonstrativo
+        em competência e caixa, com glosas definitivas, repasses e despesas em
+        grupos, e o período anterior ao lado. Substitui o "Resultado gerencial
+        parcial" (receita faturada − despesas), que não descontava repasses.
+        Lê a receita do grupo inteiro, sem os filtros de hospital e médico. */}
+    <ResultadoGerencial mes={period} hoje={hojeIso} receitas={receitas} provisorias={provisorias}
+      entradas={entradasDoGrupoTodas.entradas} entradasSemData={entradasDoGrupoTodas.semData} despesas={despesas}
+      consultas={financeiro} inicioDosDados={inicioDaJanela} valor={valorVisivel}/>
 
     <PainelRecolhivel chave="fin-categorias" titulo="Para onde foi o dinheiro"
      >

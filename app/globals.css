@@ -10860,3 +10860,54 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
   .finTipo:nth-child(n+3){border-top:1px solid var(--cor-borda)}
   .finTipo strong{font-size:16px}
 }
+/* O resultado gerencial do grupo (17/12/2026): o demonstrativo em competência
+   e caixa, com o período anterior ao lado. */
+.finResultado{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding-bottom:18px}
+.finResultado>:not(.panelTitle){margin-inline:20px}
+.finResultado .finNotaPainel{margin-block:0;padding:0}
+.finResultadoCab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.finResultadoChaves{display:flex;flex-wrap:wrap;gap:8px}
+.finResultadoTopo{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 16px;padding:14px 16px;
+  border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px);background:var(--cor-superficie)}
+.finResultadoTopo>div{display:grid;gap:3px;min-width:0}
+.finResultadoRotulo{font-size:13px;font-weight:600;color:var(--cor-tinta-fraca)}
+.finResultadoTopo strong{font-size:26px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;color:var(--cor-tinta-forte)}
+.finResultadoTopo strong.negativo,.finResultadoTabela td.negativo{color:var(--cor-perigo)}
+.finResultadoTopo small{font-size:12.5px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
+.finResultadoSelo{flex:none;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:700;background:var(--cor-superficie-suave);color:var(--fin-recebido)}
+.finResultadoSelo.parcial{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
+.finResultadoAvisos{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.finResultadoAvisos li{position:relative;padding:8px 12px 8px 28px;border-radius:8px;background:var(--cor-superficie-suave);font-size:13px;line-height:1.4;color:var(--cor-tinta)}
+.finResultadoAvisos li::before{content:"i";position:absolute;left:10px;top:8px;width:12px;font-size:11px;font-weight:800;text-align:center;color:var(--cor-tinta-fraca)}
+.finResultadoAvisos li.parcial{background:var(--cor-atencao-suave)}
+.finResultadoAvisos li.parcial::before{content:"!";color:var(--cor-atencao)}
+.finResultadoTabela{min-width:0}
+.finResultadoTabela td:first-child,.finResultadoTabela th:first-child{white-space:normal;width:100%}
+.finResultadoTabela td small{display:block;margin-top:2px;font-size:12px;line-height:1.35;color:var(--cor-tinta-fraca)}
+.finResultadoSinal{display:inline-block;width:14px;font-weight:700;color:var(--cor-tinta-fraca)}
+.finResultadoTabela tr.nivel-total td{font-weight:650;border-top:1px solid var(--cor-borda-forte,var(--cor-borda))}
+.finResultadoTabela tr.nivel-resultado td{font-weight:800;font-size:15px;border-top:2px solid var(--cor-tinta-fraca)}
+.finResultadoMargem td{font-size:13px;color:var(--cor-tinta-fraca)}
+.finResultadoComo{font-size:13px;color:var(--cor-tinta)}
+.finResultadoComo summary{cursor:pointer;font-weight:600;color:var(--cor-tinta)}
+.finResultadoComo ul{display:grid;gap:6px;margin:8px 0 0;padding-left:18px;line-height:1.45}
+@media (max-width:640px){
+  .finResultado>:not(.panelTitle){margin-inline:14px}
+  .finResultadoChaves,.finResultadoChaves .finSegmento{width:100%}
+  .finResultadoTopo strong{font-size:22px}
+  /* No celular, cada linha vira o rótulo e o valor; o período anterior vai
+     embaixo do valor, e a variação sai (o topo já compara o resultado). */
+  .finResultado .financeTabelaRolavel{overflow:visible}
+  .finResultadoTabela thead{display:none}
+  .finResultadoTabela,.finResultadoTabela tbody{display:block;width:100%}
+  .finResultadoTabela tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px;padding:9px 0;border-bottom:1px solid var(--cor-borda)}
+  .finResultadoTabela td,.finResultadoTabela td:first-child{padding:0;border:0;width:auto}
+  .finResultadoTabela td:first-child{grid-row:span 2}
+  .finResultadoTabela td:nth-child(3){font-size:12px;color:var(--cor-tinta-fraca)}
+  .finResultadoTabela td:nth-child(3)::before{content:"antes ";}
+  .finResultadoTabela td:nth-child(4){display:none}
+  .finResultadoTabela tr.nivel-total,.finResultadoTabela tr.nivel-resultado{border-top:0}
+  .finResultadoTabela tr.nivel-resultado{border-top:2px solid var(--cor-tinta-fraca)}
+  .finResultadoTabela tr.nivel-total td,.finResultadoTabela tr.nivel-resultado td{border-top:0}
+  .finResultadoTabela tr td:nth-child(3){font-size:12px;font-weight:500}
+}

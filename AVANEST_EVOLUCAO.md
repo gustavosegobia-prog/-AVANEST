@@ -162,6 +162,25 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - O painel antigo de repasses por avaliação continua, recolhido, como "Avulsos, por avaliação (sem fechamento)".
 - **Banco (migration `202612120010_fechamento_de_repasse`, aplicada em 16/12/2026 com autorização).** Tabelas de regras, fechamentos e itens travados; funções `fechar_repasse`, `pagar_repasse` e `desfazer_fechamento_de_repasse`. Testado em PGlite (`supabase/testes/repasses-banco.mjs`, 7 verificações: números, recusas, quem lê o quê, desfazer, pagar, auditoria e regras). Um lançamento do grupo marcado "sem repasse" não entra em fechamento. A avaliação só entra quitada, paga por inteiro ou com a glosa encerrada (migration `202612160001_repasse_da_avaliacao_quitada`, aplicada em 16/12/2026 com autorização, achado da revisão do PR #249); a regra nova da tela grava a organização.
 
+### Financeiro, fase 4.5 — o resultado gerencial do grupo (17/12/2026)
+
+- **Demonstrativo do período** (seção 19 do prompt) em "Análises e fechamento → Resultado do mês", em **competência** ou **caixa**, por **mês, trimestre ou ano**, com o período anterior ao lado e a variação.
+- **Competência** (pela data do serviço): receita bruta, glosas definitivas (só as que terminaram: glosado menos o recuperado), receita líquida, repasses médicos, custos diretos, despesas administrativas e operacionais, resultado operacional e margem sobre a receita líquida.
+- **Caixa** (pela data do dinheiro): entradas, repasses pagos (fechamentos pagos e repasses avulsos), despesas e o resultado de caixa. Não é saldo bancário.
+- **Sem contar duas vezes:** cada receita tem um repasse só, do primeiro lugar onde ele aparece (o fechamento, com a taxa administrativa que fica com o grupo; o já repassado; o configurado no lançamento; ou a estimativa pela regra do mês, dita como estimativa). No caixa, o item pago dentro de um fechamento entra pelo líquido do fechamento, e não de novo.
+- **Parcial, com o motivo:** sem despesa lançada, com receita sem valor configurado ou com o período antes dos dados carregados. As estimativas, as glosas ainda em aberto e o que espera conferência aparecem como aviso.
+- **Despesas em três grupos:** custos diretos (material, equipamento), administrativas (pessoal, impostos e contador, estrutura, sistemas, seguro, formação) e operacionais (transporte, outra). A tela explica a classificação.
+- O indicador "Resultado gerencial" da Visão geral passou a ser o mesmo número do demonstrativo, pela competência do mês. Antes era produção confirmada menos despesas, sem os repasses.
+- Testado em `lib/resultado-gerencial.test.ts` (intervalos, competência, caixa sem dupla contagem, parcial, trimestre, fechamento desfeito) e na prévia com dados de exemplo, conferida à mão.
+
+### Escala — importar a folha de mês em calendário (17/12/2026)
+
+- A importação de escala (pessoal e do grupo) passou a ler a escala em **calendário**: a linha dos dias da semana e, em cada semana, a linha dos números do dia com os nomes embaixo.
+- **Turno na frente do nome** (FUNDHOSPAR): M 07–13, T 13–19, N 19–07; o nome sem a letra fica com o turno da linha.
+- **Colunas diurno e noturno** (Santa Casa): no diurno, "A + B" é A de manhã e B à tarde, e o nome sozinho é o plantão de 12 horas; no noturno, o nome é a noite. Regra dita pelo dono.
+- Com o mês da folha, o dia da semana decide de que mês é cada número (o 31 no primeiro domingo de janeiro de 2027 é 31 de janeiro). Telefone, legenda ao lado e rodapé ficam de fora; a legenda de horário da folha ("N = 18-06") manda.
+- Conferido com as duas escalas reais de janeiro de 2027 e testado em `lib/escala-calendario.test.ts` (nomes fictícios). PR #250.
+
 ### Meu financeiro — plantões e anestesias separados (13/12/2026)
 
 - **Pedido do dono:** não dava para separar o valor dos plantões do valor das anestesias; a Visão geral somava tudo em "Produção realizada".
@@ -211,7 +230,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 1. Auditoria e confiabilidade (competência e caixa, composição, vencimentos, cenários) | **Publicada** (PR #240) |
 | 2. Design e experiência (componentes financeiros, gráficos, filtros) | Em parte: gráficos com tabela, gaveta, cores validadas e pagador clicável já publicados |
 | 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Pronta:** vencimentos, regras de pagamento e calendário (PR #241), recebimento parcial (#242), central de pendências (#243), insights (#244) e metas com simulador |
-| 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Em andamento:** dez áreas e conferência (PR #246), fluxo do faturamento (#247), central de glosas (#248); repasses com regra por período e fechamento (#249); falta o resultado gerencial |
+| 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Em andamento:** dez áreas e conferência (PR #246), fluxo do faturamento (#247), central de glosas (#248); repasses com regra por período e fechamento (#249) e o resultado gerencial |
 | 5. Inteligência e validação (insights, conciliação, performance) | A fazer |
 
 ### Plataforma (prompt mestre AVANEST 2.0)
@@ -272,5 +291,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Financeiro, fase 4 (grupo), próximo passo:** o resultado gerencial (competência e caixa, sem contar duas vezes).
+1. **Financeiro, fase 5:** conciliação do demonstrativo do convênio e de extratos (seção 20), com confirmação antes de qualquer baixa.
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.

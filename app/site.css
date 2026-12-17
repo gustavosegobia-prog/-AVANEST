@@ -2517,6 +2517,7 @@ button:disabled{cursor:not-allowed}
    largura de tela. */
 
 /* A linha da despesa: descrição à esquerda, valor destacado, apagar no fim. */
+.resultadoNegativo{color:var(--cor-perigo)}
 
 /* Em celular os cartões ficam em duas colunas, e o `nowrap` do valor cria uma
    largura mínima que não cabia: dois cartões estouravam a tela por poucos
@@ -4978,3 +4979,9 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
 /* Plantões e anestesias, cada um com o seu valor (12/12/2026): o seletor do alto
    da Visão geral. Mesma linguagem dos cartões de número; a cor de cada tipo é a
    da composição (--fin-plantoes, --fin-procedimentos, --fin-outras). */
+/* O resultado gerencial do grupo (17/12/2026): o demonstrativo em competência
+   e caixa, com o período anterior ao lado. */
+@media (max-width:640px){
+  /* No celular, cada linha vira o rótulo e o valor; o período anterior vai
+     embaixo do valor, e a variação sai (o topo já compara o resultado). */
+}
