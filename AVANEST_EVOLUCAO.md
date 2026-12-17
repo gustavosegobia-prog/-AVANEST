@@ -204,6 +204,32 @@ Regras que valem para todas as fases, conforme os dois prompts:
   
   Também conferido na prévia em 1280 px e 390 px.
 
+### Financeiro, fase 5.3 — conferir o extrato no financeiro do grupo (17/12/2026)
+
+- **"Conferir extrato" no topo do financeiro do grupo.** Lê o extrato da conta do grupo (OFX, CSV ou .xlsx) no aparelho e cruza com o que o grupo tem a receber:
+  - anestesias e lançamentos enviados pelos médicos e aprovados;
+  - lançamentos do próprio grupo;
+  - avaliações (atendimentos), que aceitam pagamento parcial.
+- **Sugestões, escolha à mão, linha repetida e "já registrado"** usam a mesma conta do Meu financeiro. A parte de `lib/conciliacao.ts` que casa crédito e item ficou genérica: serve às duas origens sem duplicar o algoritmo.
+- **A baixa pede confirmação.** "Confirmar a baixa" mostra:
+  - cada item e quanto ele recebe (a avaliação aceita só uma parte);
+  - a forma;
+  - a soma contra o crédito.
+
+  Se não fecha, a pessoa confirma que a diferença é glosa, imposto ou outra coisa, registrada à parte.
+- **Gravação de uma vez só, com a data do crédito:** a função `conciliar_extrato_do_grupo` (migração `202612170001`) baixa tudo ou nada.
+  - Marca o recebido pelo grupo e o lançamento do grupo na data do extrato.
+  - Cria o pagamento da avaliação com a linha do extrato na referência.
+  - Guarda o histórico em `conciliacoes_do_grupo`.
+- **Desfazer:** `desfazer_conciliacao_do_grupo` volta tudo a "a receber" e apaga o pagamento da avaliação. Recusa o item que já entrou num fechamento de repasse ou já foi repassado.
+- **Sem nome de paciente:** o item aparece pelo tipo ("Anestesia", "Avaliação"), com convênio, hospital e médico.
+- **Migração aplicada em produção em 17/12/2026**, com autorização do dono. Foi pelo SQL direto, porque a confirmação do conector expirou duas vezes. Conferido depois: RLS ligado, só leitura para o financeiro, funções sem acesso anônimo.
+- **Sem a migração** (outro ambiente), a tela mostra as sugestões e deixa "Dar baixa" desligado, com aviso.
+- **Testes:**
+  - `lib/conciliacao-do-grupo.test.ts`;
+  - `supabase/testes/conciliacao-grupo-banco.mjs`, no PGlite: cada origem com a data do crédito, tudo ou nada, permissões, leitura, desfazer e a trava do repasse;
+  - a prévia com dados fictícios em 1280 px e 390 px.
+
 ### Financeiro, fase 5.2 — conciliação à mão, histórico, desfazer e linha repetida (17/12/2026)
 
 - **Conciliação à mão:** em cada crédito ainda não registrado, "Escolher os itens":
@@ -313,7 +339,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 2. Design e experiência (componentes financeiros, gráficos, filtros) | Em parte: gráficos com tabela, gaveta, cores validadas e pagador clicável já publicados |
 | 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Pronta:** vencimentos, regras de pagamento e calendário (PR #241), recebimento parcial (#242), central de pendências (#243), insights (#244) e metas com simulador |
 | 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Em andamento:** dez áreas e conferência (PR #246), fluxo do faturamento (#247), central de glosas (#248); repasses com regra por período e fechamento (#249) e o resultado gerencial |
-| 5. Inteligência e validação (insights, conciliação, performance) | **Em andamento:** conciliação do extrato no Meu financeiro (sugestões, escolha à mão, histórico e desfazer) |
+| 5. Inteligência e validação (insights, conciliação, performance) | **Em andamento:** conciliação do extrato no Meu financeiro e no financeiro do grupo; falta o demonstrativo do convênio |
 
 ### Plataforma (prompt mestre AVANEST 2.0)
 
@@ -375,5 +401,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Financeiro, fase 5:** o extrato no financeiro do grupo e o demonstrativo do convênio contra o faturado (seção 20), com confirmação antes de qualquer baixa.
+1. **Financeiro, fase 5:** o demonstrativo do convênio contra o faturado (seção 20), com confirmação antes de qualquer baixa.
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
