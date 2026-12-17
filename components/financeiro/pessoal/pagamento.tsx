@@ -21,9 +21,16 @@ import { registrarPagamento } from "@/components/financeiro/pessoal/dados";
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const paraTexto = (v: number) => (v ? v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
 
-export function RegistrarPagamento({ itens, hoje, onFechar, onFeito }: {
+export function RegistrarPagamento({ itens, hoje, onFechar, onFeito, diaInicial, liquidoInicial, retencaoInicial, observacoesIniciais, formaInicial }: {
   /** Os itens que este pagamento cobre (só os que a pessoa pode dar baixa). */
   itens: ItemPessoal[];
+  /** Já preenchidos pela conferência do extrato (17/12/2026): a data e o valor do crédito. */
+  diaInicial?: string;
+  liquidoInicial?: number;
+  /** O que faltou para o saldo, quando a conferência acha que é imposto retido. */
+  retencaoInicial?: number;
+  observacoesIniciais?: string;
+  formaInicial?: FormaDoPagamento | null;
   hoje: string;
   onFechar: () => void;
   onFeito: (texto: string) => void;
@@ -34,12 +41,12 @@ export function RegistrarPagamento({ itens, hoje, onFechar, onFeito }: {
   useTravaDeRolagem(true);
   const ordenados = useMemo(() => [...itens].sort((a, b) => a.data.localeCompare(b.data) || a.chave.localeCompare(b.chave)), [itens]);
   const totalSaldo = ordenados.reduce((s, i) => s + saldoDe(i), 0);
-  const [dia, setDia] = useState(hoje);
-  const [forma, setForma] = useState<FormaDoPagamento>("transferencia");
+  const [dia, setDia] = useState(diaInicial && diaInicial <= hoje ? diaInicial : hoje);
+  const [forma, setForma] = useState<FormaDoPagamento>(formaInicial ?? "transferencia");
   const [pagador, setPagador] = useState(() => pagadorComum(itens));
-  const [observacoes, setObservacoes] = useState("");
-  const [liquidoTexto, setLiquidoTexto] = useState(() => paraTexto(totalSaldo));
-  const [retencaoTexto, setRetencaoTexto] = useState("");
+  const [observacoes, setObservacoes] = useState(observacoesIniciais ?? "");
+  const [liquidoTexto, setLiquidoTexto] = useState(() => paraTexto(liquidoInicial ?? totalSaldo));
+  const [retencaoTexto, setRetencaoTexto] = useState(() => paraTexto(retencaoInicial ?? 0));
   const [taxaTexto, setTaxaTexto] = useState("");
   const [manuais, setManuais] = useState<Map<string, string>>(new Map());
   const [abatimentos, setAbatimentos] = useState<Map<string, { desconto: string; glosa: string }>>(new Map());

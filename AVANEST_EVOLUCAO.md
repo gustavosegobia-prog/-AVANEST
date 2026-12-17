@@ -173,6 +173,37 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - O indicador "Resultado gerencial" da Visão geral passou a ser o mesmo número do demonstrativo, pela competência do mês. Antes era produção confirmada menos despesas, sem os repasses.
 - Testado em `lib/resultado-gerencial.test.ts` (intervalos, competência, caixa sem dupla contagem, parcial, trimestre, fechamento desfeito) e na prévia com dados de exemplo, conferida à mão.
 
+### Financeiro, fase 5.1 — conferir o extrato do banco no Meu financeiro (17/12/2026)
+
+- **Seção 20 do prompt, primeira parte.** Em Meu financeiro, o botão **"Conferir extrato"** abre o extrato que o banco baixa (OFX, CSV ou planilha .xlsx). O arquivo é lido no próprio aparelho e **não é enviado nem guardado**. Não se pede senha nem acesso ao banco.
+- **Para cada crédito do extrato**, a tela diz uma de três coisas:
+  - **já registrado:** um pagamento do mesmo valor, até 3 dias antes ou depois;
+  - **com sugestão:** até 3 sugestões do que ele provavelmente paga;
+  - **sem par.**
+- **As sugestões:**
+  - **o item exato:** o saldo que falta é igual ao crédito;
+  - **o lote:** itens seguidos do mesmo pagador que somam o crédito;
+  - quando o nome do pagador aparece no extrato e nada bate, **o lote com desconto** (a diferença pode ser imposto retido ou taxa) ou **parte de um item**.
+- Só entra o que foi feito até a data do crédito. As saídas ficam de fora.
+- **Nenhuma baixa sem confirmação:** "Registrar" abre a tela de registrar pagamento já preenchida com:
+  - a data;
+  - o valor que caiu;
+  - a forma (Pix, transferência, depósito, boleto);
+  - o imposto retido, no caso do desconto;
+  - uma observação com a linha do extrato.
+  
+  Quem confirma é o médico, pela mesma revisão de sempre.
+- A tela não mostra o nome de paciente: a anestesia aparece como "Anestesia".
+- Testado em `lib/conciliacao.test.ts`:
+  - formatos de valor e data dos bancos, OFX e CSV;
+  - item, lote e já registrado;
+  - desconto e parcial;
+  - serviço depois do crédito;
+  - um pagamento para um crédito só;
+  - nenhuma gravação.
+  
+  Também conferido na prévia em 1280 px e 390 px.
+
 ### Escala — importar a folha de mês em calendário (17/12/2026)
 
 - A importação de escala (pessoal e do grupo) passou a ler a escala em **calendário**: a linha dos dias da semana e, em cada semana, a linha dos números do dia com os nomes embaixo.
@@ -231,7 +262,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 2. Design e experiência (componentes financeiros, gráficos, filtros) | Em parte: gráficos com tabela, gaveta, cores validadas e pagador clicável já publicados |
 | 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Pronta:** vencimentos, regras de pagamento e calendário (PR #241), recebimento parcial (#242), central de pendências (#243), insights (#244) e metas com simulador |
 | 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Em andamento:** dez áreas e conferência (PR #246), fluxo do faturamento (#247), central de glosas (#248); repasses com regra por período e fechamento (#249) e o resultado gerencial |
-| 5. Inteligência e validação (insights, conciliação, performance) | A fazer |
+| 5. Inteligência e validação (insights, conciliação, performance) | **Em andamento:** conferir o extrato do banco no Meu financeiro |
 
 ### Plataforma (prompt mestre AVANEST 2.0)
 
@@ -281,6 +312,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 - Conferência do grupo e as dez áreas: `lib/conferencia-do-grupo.test.ts` e `lib/visao-geral-financeiro.test.ts`.
 - Fluxo do faturamento: `lib/fluxo-do-faturamento.test.ts`.
 - Central de glosas: `lib/central-de-glosas.test.ts` e `lib/glosa-com-recurso.test.ts`.
+- Conferir extrato: `lib/conciliacao.test.ts` (OFX, CSV, valores e datas dos bancos, sugestões, já registrado, nenhuma gravação).
 - Plantões e anestesias separados: `lib/producao-por-tipo.test.ts` (tipo de cada item, valor por tipo somando o total, filtro).
 - Repasses: `lib/repasses-do-grupo.test.ts` (regra do mês, itens disponíveis, prévia com os mesmos números do banco) e `lib/repasses-tela.test.ts` (sem paciente, médico só lê os próprios, gravação só pelas funções do banco).
 - Insights: `lib/insights-financeiros.test.ts` (período equivalente, base zero, amostra mínima, fechamento, pagador lento, valor por hora, sem serviço externo).
@@ -291,5 +323,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Financeiro, fase 5:** conciliação do demonstrativo do convênio e de extratos (seção 20), com confirmação antes de qualquer baixa.
+1. **Financeiro, fase 5:** o extrato no financeiro do grupo e o demonstrativo do convênio contra o faturado (seção 20), com confirmação antes de qualquer baixa.
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.

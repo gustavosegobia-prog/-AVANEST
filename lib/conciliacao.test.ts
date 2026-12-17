@@ -1,0 +1,115 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as c from "./conciliacao.ts";
+import * as m from "./meu-financeiro-itens.ts";
+
+// CONFERIR O EXTRATO DO BANCO (17/12/2026). Extratos, hospitais e valores
+// fictícios; nenhum paciente.
+
+const loc = (id: string | null) => ({ x: "Hospital Exemplo do Vale", y: "Clinica Teste Sul" } as Record<string, string>)[id ?? ""] ?? "";
+const plantao = (id: string, data: string, valor: number, local = "x", extra: Record<string, unknown> = {}) =>
+  m.itemDePlantao({ id, data, valor, situacao: "realizado", local_id: local, valor_informado: true, ...extra } as m.PlantaoCru, loc)!;
+
+test("valores e datas como os bancos escrevem", () => {
+  assert.equal(c.valorDoExtrato("1.234,56"), 1234.56);
+  assert.equal(c.valorDoExtrato("-1.234,56"), -1234.56);
+  assert.equal(c.valorDoExtrato("1234.56"), 1234.56);
+  assert.equal(c.valorDoExtrato("R$ 1.500,00"), 1500);
+  assert.equal(c.valorDoExtrato("1.500,00 D"), -1500);
+  assert.equal(c.valorDoExtrato("1.500,00 C"), 1500);
+  assert.equal(c.valorDoExtrato("(300,00)"), -300);
+  assert.equal(c.valorDoExtrato("1.500"), 1500, "ponto de milhar");
+  assert.equal(c.valorDoExtrato("abc"), null);
+  assert.equal(c.dataDoExtrato("05/12/2026"), "2026-12-05");
+  assert.equal(c.dataDoExtrato("5/1/27"), "2027-01-05");
+  assert.equal(c.dataDoExtrato("20261205120000[-3:BRT]"), "2026-12-05");
+  assert.equal(c.dataDoExtrato("2026-12-05"), "2026-12-05");
+  assert.equal(c.dataDoExtrato("32/12/2026"), null);
+});
+
+test("OFX: cada STMTTRN vira um lançamento, com o FITID", () => {
+  const ofx = `OFXHEADER:100
+<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>
+<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261210120000[-3:BRT]<TRNAMT>4500.00<FITID>A1<MEMO>TED HOSPITAL EXEMPLO VALE
+</STMTTRN>
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261211<TRNAMT>-89.90<FITID>A2<MEMO>TARIFA
+</STMTTRN>
+</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+  assert.deepEqual(c.lerOfx(ofx), [
+    { id: "A1", data: "2026-12-10", valor: 4500, descricao: "TED HOSPITAL EXEMPLO VALE" },
+    { id: "A2", data: "2026-12-11", valor: -89.9, descricao: "TARIFA" },
+  ]);
+});
+
+test("CSV do banco: valor com sinal, ou crédito e débito separados; saldo fica de fora", () => {
+  const csv = "Extrato conta corrente\nData;Histórico;Valor\n10/12/2026;PIX RECEBIDO CLINICA TESTE SUL;1.200,00\n11/12/2026;SALDO DO DIA;5.000,00\n12/12/2026;TARIFA;-12,50";
+  assert.deepEqual(c.lerExtratoDaGrade(c.gradeDoCsvDoBanco(csv)), [
+    { id: "linha-2", data: "2026-12-10", valor: 1200, descricao: "PIX RECEBIDO CLINICA TESTE SUL" },
+    { id: "linha-4", data: "2026-12-12", valor: -12.5, descricao: "TARIFA" },
+  ]);
+  const separado = [["Data", "Descrição", "Crédito (R$)", "Débito (R$)"], ["10/12/2026", "TED HOSP", "4.500,00", ""], ["11/12/2026", "BOLETO", "", "300,00"]];
+  assert.deepEqual(c.lerExtratoDaGrade(separado)!.map((l) => l.valor), [4500, -300]);
+  assert.equal(c.lerExtratoDaGrade([["Nome", "Idade"], ["Fulano", "40"]]), null);
+});
+
+test("um item, um lote do mesmo hospital e o que já foi registrado", () => {
+  const itens = [
+    plantao("p1", "2026-11-03", 1500), plantao("p2", "2026-11-10", 1500), plantao("p3", "2026-11-17", 1500),
+    plantao("p4", "2026-11-20", 1200, "y"),
+    // Já pago em 05/12 por um recebimento registrado.
+    { ...plantao("p5", "2026-11-01", 800, "y"), situacao: "recebido" as const, recebido: 800,
+      pagamentos: [{ recebimentoId: "r1", data: "2026-12-05", forma: "pix", valor: 800, liquido: 800, desconto: 0, glosa: 0, itensNoPagamento: 1 }] },
+  ];
+  const extrato: c.LancamentoDoExtrato[] = [
+    { id: "1", data: "2026-12-06", valor: 800, descricao: "PIX CLINICA TESTE SUL" },
+    { id: "2", data: "2026-12-10", valor: 4500, descricao: "TED HOSPITAL EXEMPLO VALE" },
+    { id: "3", data: "2026-12-11", valor: 1200, descricao: "PIX CLINICA TESTE SUL" },
+    { id: "4", data: "2026-12-12", valor: -50, descricao: "TARIFA" },
+    { id: "5", data: "2026-12-13", valor: 77.77, descricao: "RENDIMENTO" },
+  ];
+  const r = c.conferirExtrato(extrato, itens);
+  assert.equal(r.debitos, 1);
+  const por = Object.fromEntries(r.creditos.map((x) => [x.lancamento.id, x]));
+  assert.equal(por["1"].registradoEm, "2026-12-05", "o PIX de 800 já está registrado");
+  assert.deepEqual(por["1"].sugestoes, []);
+  assert.equal(por["2"].sugestoes[0].tipo, "lote");
+  assert.deepEqual(por["2"].sugestoes[0].itens.map((i) => i.id), ["p1", "p2", "p3"]);
+  assert.ok(por["2"].sugestoes[0].pagadorBate);
+  assert.equal(por["3"].sugestoes[0].tipo, "item");
+  assert.equal(por["3"].sugestoes[0].itens[0].id, "p4");
+  assert.ok(por["3"].sugestoes[0].pagadorBate, "a descrição traz o nome da clínica");
+  assert.deepEqual(por["5"].sugestoes, [], "rendimento não tem par");
+});
+
+test("lote com imposto retido e parcial: só com o pagador escrito na descrição", () => {
+  const itens = [plantao("p1", "2026-11-03", 1500), plantao("p2", "2026-11-10", 1500), plantao("p3", "2026-11-17", 1500)];
+  const com = c.conferirExtrato([{ id: "1", data: "2026-12-10", valor: 4050, descricao: "TED FUNDACAO EXEMPLO VALE" }], itens).creditos[0];
+  assert.equal(com.sugestoes[0].tipo, "desconto");
+  assert.equal(com.sugestoes[0].diferenca, 450, "10% retido");
+  const sem = c.conferirExtrato([{ id: "1", data: "2026-12-10", valor: 4050, descricao: "TED RECEBIDA" }], itens).creditos[0];
+  assert.deepEqual(sem.sugestoes, [], "sem o nome do pagador, não adivinha desconto");
+  const parcial = c.conferirExtrato([{ id: "1", data: "2026-12-10", valor: 700, descricao: "PIX HOSPITAL EXEMPLO" }], itens).creditos[0];
+  assert.ok(parcial.sugestoes.some((s) => s.tipo === "parcial" && s.itens[0].id === "p1" && s.diferenca === 800));
+});
+
+test("o serviço depois do crédito não é sugerido, e um registrado responde por um crédito só", () => {
+  const itens = [plantao("p1", "2026-12-20", 1500)];
+  assert.deepEqual(c.conferirExtrato([{ id: "1", data: "2026-12-10", valor: 1500, descricao: "TED" }], itens).creditos[0].sugestoes, []);
+  const pago = [{ ...plantao("p2", "2026-11-01", 500), situacao: "recebido" as const, recebido: 500, recebidoEm: "2026-12-05" }];
+  const dois = c.conferirExtrato([{ id: "1", data: "2026-12-05", valor: 500, descricao: "PIX" }, { id: "2", data: "2026-12-06", valor: 500, descricao: "PIX" }], pago).creditos;
+  assert.deepEqual(dois.map((x) => x.registradoEm), ["2026-12-05", null], "o segundo PIX de 500 não está registrado");
+});
+
+test("nada aqui grava: a conferência só lê e sugere", () => {
+  const fonte = readFileSync(new URL("./conciliacao.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(fonte, /supabase|insert|update\(|rpc\(/i);
+});
+
+test("a forma do pagamento sai da descrição do extrato", () => {
+  assert.equal(c.formaDaDescricao("PIX RECEBIDO CLINICA"), "pix");
+  assert.equal(c.formaDaDescricao("TED HOSPITAL"), "transferencia");
+  assert.equal(c.formaDaDescricao("DEP DINHEIRO AG 123"), "deposito");
+  assert.equal(c.formaDaDescricao("Pagamento de boleto"), "boleto");
+  assert.equal(c.formaDaDescricao("RENDIMENTO"), null);
+});

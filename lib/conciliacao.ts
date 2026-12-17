@@ -1,0 +1,316 @@
+// CONFERIR O EXTRATO DO BANCO (fase 5 do financeiro, seção 20 do prompt,
+// 17/12/2026). O médico baixa o extrato no banco (OFX, CSV ou planilha) e o
+// AVANEST diz, para cada crédito, o que ele provavelmente paga.
+//
+// O ARQUIVO É LIDO NO APARELHO e não fica guardado: só a data, o valor e a
+// descrição de cada linha viram dado, e só na memória da tela. Nada é dado
+// como recebido aqui: a sugestão abre o "Registrar pagamento" já preenchido,
+// com a revisão de sempre antes de gravar. Nenhuma credencial bancária.
+//
+// O QUE CADA CRÉDITO PODE SER, nesta ordem:
+//   1. JÁ REGISTRADO — um pagamento do mesmo valor, até 3 dias de diferença,
+//      já está no Meu financeiro. Não sugere de novo.
+//   2. UM ITEM — o saldo de um item em aberto é o valor do crédito.
+//   3. UM LOTE — itens seguidos do mesmo pagador (o hospital que paga o mês de
+//      plantões de uma vez) somam o valor do crédito.
+//   4. LOTE COM DESCONTO — o mês do pagador cuja descrição aparece no extrato
+//      soma mais que o crédito, até 25% a mais: imposto retido ou taxa. A
+//      diferença é dita, e a pessoa confere na revisão.
+//   5. PARCIAL — o pagador da descrição tem um item maior que o crédito.
+// O débito (saída) não entra na conferência dos recebimentos.
+
+import { saldoDe, podeReceber, type ItemPessoal } from "./meu-financeiro-itens.ts";
+
+export type LancamentoDoExtrato = {
+  /** O FITID do OFX, ou a posição da linha na planilha. */
+  id: string;
+  /** AAAA-MM-DD. */
+  data: string;
+  /** Positivo é crédito; negativo, débito. */
+  valor: number;
+  descricao: string;
+};
+
+const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const centavos = (n: number) => Math.round(n * 100) / 100;
+const igual = (a: number, b: number) => Math.abs(a - b) < 0.005;
+
+// ── Valores e datas como os bancos escrevem ──────────────────────────────
+
+/**
+ * "1.234,56", "-1.234,56", "1234.56", "R$ 1.234,56", "1.234,56 C", "1.234,56 D",
+ * "(1.234,56)". Devolve com sinal; nulo para o que não é valor.
+ */
+export function valorDoExtrato(texto: string): number | null {
+  let t = String(texto ?? "").trim();
+  if (!t) return null;
+  let negativo = false;
+  if (/^\(.*\)$/.test(t)) { negativo = true; t = t.slice(1, -1); }
+  if (/\s*[dD]$/.test(t) && /\d/.test(t)) { negativo = true; t = t.replace(/\s*[dD]$/, ""); }
+  t = t.replace(/\s*[cC]$/, "");
+  t = t.replace(/r\$\s*/i, "").replace(/\s+/g, "");
+  if (t.startsWith("-")) { negativo = !negativo; t = t.slice(1); }
+  else if (t.startsWith("+")) t = t.slice(1);
+  if (t.endsWith("-")) { negativo = !negativo; t = t.slice(0, -1); }
+  if (!/^[\d.,]+$/.test(t) || !/\d/.test(t)) return null;
+  const virgula = t.lastIndexOf(","), ponto = t.lastIndexOf(".");
+  if (virgula > ponto) t = t.replace(/\./g, "").replace(",", ".");
+  else if (ponto > virgula && virgula >= 0) t = t.replace(/,/g, "");
+  else if (ponto >= 0 && t.length - ponto - 1 !== 2 && t.length - ponto - 1 !== 1) t = t.replace(/\./g, "");
+  const n = Number(t);
+  if (!Number.isFinite(n)) return null;
+  return centavos(negativo ? -n : n);
+}
+
+/** "05/12/2026", "05/12/26", "2026-12-05", "20261205" (o OFX, com ou sem hora). */
+export function dataDoExtrato(texto: string): string | null {
+  const t = String(texto ?? "").trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = t.match(/^(\d{4})(\d{2})(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b/);
+  if (m) {
+    const ano = m[3].length === 2 ? `20${m[3]}` : m[3];
+    const dia = Number(m[1]), mes = Number(m[2]);
+    if (dia < 1 || dia > 31 || mes < 1 || mes > 12) return null;
+    return `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+  }
+  return null;
+}
+
+// ── OFX ──────────────────────────────────────────────────────────────────
+
+/** O OFX (SGML ou XML): cada <STMTTRN> vira um lançamento. */
+export function lerOfx(texto: string): LancamentoDoExtrato[] {
+  const saida: LancamentoDoExtrato[] = [];
+  const blocos = texto.split(/<STMTTRN>/i).slice(1);
+  blocos.forEach((bloco, k) => {
+    const corpo = bloco.split(/<\/STMTTRN>/i)[0];
+    const campo = (nome: string) => corpo.match(new RegExp(`<${nome}>([^<\\r\\n]*)`, "i"))?.[1]?.trim() ?? "";
+    const data = dataDoExtrato(campo("DTPOSTED"));
+    const valor = valorDoExtrato(campo("TRNAMT").replace(",", "."));
+    if (!data || valor === null) return;
+    const descricao = [campo("NAME"), campo("MEMO")].filter(Boolean).join(" · ") || campo("TRNTYPE");
+    saida.push({ id: campo("FITID") || `ofx-${k}`, data, valor, descricao });
+  });
+  return saida;
+}
+
+// ── CSV e planilha ───────────────────────────────────────────────────────
+
+const COLUNA_DATA = /^(data|dt|data lancamento|data do lancamento|data movimento|data mov)/;
+const COLUNA_DESCRICAO = /(descri|hist|lancamento|detalhe|memo|movimenta)/;
+const COLUNA_VALOR = /^(valor|vlr|montante|quantia)/;
+const COLUNA_CREDITO = /(credito|entrada)/;
+const COLUNA_DEBITO = /(debito|saida)/;
+
+/**
+ * A planilha ou o CSV do banco: acha o cabeçalho (data, descrição e valor, ou
+ * crédito e débito em colunas separadas) e lê as linhas de baixo. Nulo quando
+ * não há cabeçalho de extrato.
+ */
+export function lerExtratoDaGrade(grade: ReadonlyArray<ReadonlyArray<string>>): LancamentoDoExtrato[] | null {
+  for (let i = 0; i < Math.min(grade.length, 40); i++) {
+    const cab = grade[i].map((c) => semAcento(String(c ?? "")).replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim());
+    const iData = cab.findIndex((c) => COLUNA_DATA.test(c));
+    if (iData < 0) continue;
+    const iValor = cab.findIndex((c) => COLUNA_VALOR.test(c));
+    const iCredito = cab.findIndex((c, k) => k !== iValor && COLUNA_CREDITO.test(c));
+    const iDebito = cab.findIndex((c, k) => k !== iValor && COLUNA_DEBITO.test(c));
+    if (iValor < 0 && iCredito < 0) continue;
+    const iDescricao = cab.findIndex((c, k) => k !== iData && COLUNA_DESCRICAO.test(c));
+    const saida: LancamentoDoExtrato[] = [];
+    for (let j = i + 1; j < grade.length; j++) {
+      const l = grade[j];
+      const data = dataDoExtrato(String(l[iData] ?? ""));
+      if (!data) continue;
+      let valor: number | null = null;
+      if (iValor >= 0) valor = valorDoExtrato(String(l[iValor] ?? ""));
+      if ((valor === null || valor === 0) && iCredito >= 0) {
+        const c = valorDoExtrato(String(l[iCredito] ?? ""));
+        const d = iDebito >= 0 ? valorDoExtrato(String(l[iDebito] ?? "")) : null;
+        valor = c && c !== 0 ? Math.abs(c) : d && d !== 0 ? -Math.abs(d) : null;
+      }
+      if (valor === null || valor === 0) continue;
+      const descricao = iDescricao >= 0 ? String(l[iDescricao] ?? "").trim()
+        : l.filter((_, k) => k !== iData && k !== iValor && k !== iCredito && k !== iDebito).join(" ").trim();
+      // "Saldo do dia" e "saldo anterior" não são lançamento.
+      if (/^saldo\b/i.test(semAcento(descricao))) continue;
+      saida.push({ id: `linha-${j}`, data, valor, descricao });
+    }
+    return saida;
+  }
+  return null;
+}
+
+/** O CSV do banco: ponto e vírgula, vírgula ou tabulação, com aspas. */
+export function gradeDoCsvDoBanco(texto: string): string[][] {
+  const linhas = texto.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
+  const amostra = linhas.slice(0, 10).join("\n");
+  const sep = [";", "\t", ","].sort((a, b) => amostra.split(b).length - amostra.split(a).length)[0];
+  return linhas.map((l) => {
+    const celulas: string[] = [];
+    let atual = "", aspas = false;
+    for (let k = 0; k < l.length; k++) {
+      const ch = l[k];
+      if (ch === '"') { if (aspas && l[k + 1] === '"') { atual += '"'; k++; } else aspas = !aspas; }
+      else if (ch === sep && !aspas) { celulas.push(atual.trim()); atual = ""; }
+      else atual += ch;
+    }
+    celulas.push(atual.trim());
+    return celulas;
+  });
+}
+
+/** A forma do pagamento pela descrição do extrato ("PIX RECEBIDO", "TED", "DEP DINHEIRO"). */
+export function formaDaDescricao(descricao: string): "pix" | "transferencia" | "deposito" | "boleto" | null {
+  const d = semAcento(descricao);
+  if (/\bpix\b/.test(d)) return "pix";
+  if (/\b(ted|doc|transf|transferencia)\b/.test(d)) return "transferencia";
+  if (/\b(dep|deposito)\b/.test(d)) return "deposito";
+  if (/\bboleto\b/.test(d)) return "boleto";
+  return null;
+}
+
+// ── A conferência ────────────────────────────────────────────────────────
+
+export type TipoDeSugestao = "item" | "lote" | "desconto" | "parcial";
+
+export type Sugestao = {
+  tipo: TipoDeSugestao;
+  itens: ItemPessoal[];
+  /** O saldo dos itens. */
+  total: number;
+  /** Quanto o crédito fica abaixo do saldo (desconto, retenção ou parcial). */
+  diferenca: number;
+  /** A descrição do extrato traz o nome do pagador. */
+  pagadorBate: boolean;
+};
+
+export type CreditoConferido = {
+  lancamento: LancamentoDoExtrato;
+  /** Já há no Meu financeiro um pagamento igual, perto da data. */
+  registradoEm: string | null;
+  sugestoes: Sugestao[];
+};
+
+const GENERICAS = new Set([
+  "hospital", "hospitalar", "clinica", "ltda", "servicos", "servico", "medicos", "medico", "pagamento", "pagto", "credito",
+  "transferencia", "recebido", "recebida", "deposito", "pix", "ted", "doc", "conta", "corrente", "banco", "para", "entre",
+  "eireli", "sociedade", "associacao", "particular", "convenio",
+]);
+const palavras = (s: string) => new Set(semAcento(s).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length >= 4 && !GENERICAS.has(w)));
+
+/** A descrição do extrato e o pagador do item têm uma palavra própria em comum. */
+export function pagadorNaDescricao(descricao: string, pagador: string): boolean {
+  const d = palavras(descricao);
+  if (!d.size) return false;
+  for (const w of palavras(pagador)) if (d.has(w) || [...d].some((x) => x.length >= 5 && w.length >= 5 && (x.startsWith(w) || w.startsWith(x)))) return true;
+  return false;
+}
+
+const diasEntre = (a: string, b: string) => Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86400000;
+
+/**
+ * Os pagamentos já registrados: cada recebimento (o lote inteiro) e cada baixa
+ * antiga, com a data. A baixa antiga de vários itens no mesmo dia também vale
+ * como um pagamento só (o total do dia). `partes` diz o que cada um consome:
+ * usado o total do dia, as baixas dele saem; usada uma baixa, o total do dia sai.
+ */
+function pagamentosRegistrados(itens: ReadonlyArray<ItemPessoal>) {
+  const porRecebimento = new Map<string, { data: string; valor: number }>();
+  const avulsos: Array<{ chave: string; data: string; valor: number }> = [];
+  for (const i of itens) {
+    if (i.pagamentos?.length) {
+      for (const p of i.pagamentos) {
+        if (!(p.liquido > 0)) continue;
+        const r = porRecebimento.get(p.recebimentoId);
+        porRecebimento.set(p.recebimentoId, { data: p.data, valor: centavos((r?.valor ?? 0) + p.liquido) });
+      }
+    } else if (i.recebidoEm && i.recebido > 0) {
+      avulsos.push({ chave: i.chave, data: i.recebidoEm.slice(0, 10), valor: i.recebido });
+    }
+  }
+  const lista: Array<{ data: string; valor: number; partes: string[] }> = [
+    ...[...porRecebimento].map(([id, r]) => ({ ...r, partes: [`r:${id}`] })),
+    ...avulsos.map((a) => ({ data: a.data, valor: a.valor, partes: [a.chave] })),
+  ];
+  const porDia = new Map<string, typeof avulsos>();
+  for (const a of avulsos) porDia.set(a.data, [...(porDia.get(a.data) ?? []), a]);
+  for (const [data, doDia] of porDia) {
+    if (doDia.length > 1) lista.push({ data, valor: centavos(doDia.reduce((s, a) => s + a.valor, 0)), partes: doDia.map((a) => a.chave) });
+  }
+  return lista;
+}
+
+/**
+ * Confere os créditos do extrato com o Meu financeiro. Cada pagamento já
+ * registrado responde por um crédito só; as sugestões vêm em ordem (item,
+ * lote, lote com desconto, parcial), com o pagador da descrição na frente.
+ */
+export function conferirExtrato(lancamentos: ReadonlyArray<LancamentoDoExtrato>, itens: ReadonlyArray<ItemPessoal>): { creditos: CreditoConferido[]; debitos: number } {
+  const registrados = pagamentosRegistrados(itens);
+  const usadas = new Set<string>();
+  const livre = (r: { partes: string[] }) => r.partes.every((p) => !usadas.has(p));
+  const abertos = itens.filter(podeReceber).map((i) => ({ i, saldo: centavos(saldoDe(i)) })).filter((x) => x.saldo > 0);
+  const creditos: CreditoConferido[] = [];
+  let debitos = 0;
+  for (const l of [...lancamentos].sort((a, b) => a.data.localeCompare(b.data))) {
+    if (l.valor <= 0) { debitos++; continue; }
+    const ja = registrados.filter((r) => livre(r) && igual(r.valor, l.valor) && diasEntre(r.data, l.data) <= 3)
+      .sort((a, b) => diasEntre(a.data, l.data) - diasEntre(b.data, l.data) || a.partes.length - b.partes.length)[0];
+    if (ja) { ja.partes.forEach((p) => usadas.add(p)); creditos.push({ lancamento: l, registradoEm: ja.data, sugestoes: [] }); continue; }
+    creditos.push({ lancamento: l, registradoEm: null, sugestoes: sugestoesPara(l, abertos) });
+  }
+  return { creditos, debitos };
+}
+
+function sugestoesPara(l: LancamentoDoExtrato, abertos: ReadonlyArray<{ i: ItemPessoal; saldo: number }>): Sugestao[] {
+  const candidatos = abertos.filter((x) => x.i.data <= l.data);
+  const bate = (i: ItemPessoal) => pagadorNaDescricao(l.descricao, i.pagador) || pagadorNaDescricao(l.descricao, i.hospital);
+  const sug: Sugestao[] = [];
+  const nova = (tipo: TipoDeSugestao, lista: Array<{ i: ItemPessoal; saldo: number }>) => {
+    const total = centavos(lista.reduce((s, x) => s + x.saldo, 0));
+    sug.push({ tipo, itens: lista.map((x) => x.i), total, diferenca: centavos(total - l.valor), pagadorBate: lista.some((x) => bate(x.i)) });
+  };
+
+  // 1. Um item.
+  for (const x of candidatos) if (igual(x.saldo, l.valor)) nova("item", [x]);
+
+  // 2. Lote: itens seguidos do mesmo pagador, pela data.
+  const porPagador = new Map<string, Array<{ i: ItemPessoal; saldo: number }>>();
+  for (const x of candidatos) porPagador.set(x.i.pagador, [...(porPagador.get(x.i.pagador) ?? []), x]);
+  for (const lista of porPagador.values()) {
+    const ordem = [...lista].sort((a, b) => a.i.data.localeCompare(b.i.data));
+    for (let a = 0; a < ordem.length; a++) {
+      let soma = 0;
+      for (let b = a; b < ordem.length; b++) {
+        soma = centavos(soma + ordem[b].saldo);
+        if (soma > l.valor + 0.005) break;
+        if (b > a && igual(soma, l.valor)) nova("lote", ordem.slice(a, b + 1));
+      }
+    }
+  }
+
+  // 3 e 4. Só com o pagador escrito na descrição.
+  if (!sug.length) {
+    for (const lista of porPagador.values()) {
+      if (!lista.some((x) => bate(x.i))) continue;
+      const porMes = new Map<string, Array<{ i: ItemPessoal; saldo: number }>>();
+      for (const x of lista) porMes.set(x.i.data.slice(0, 7), [...(porMes.get(x.i.data.slice(0, 7)) ?? []), x]);
+      for (const doMes of porMes.values()) {
+        const total = doMes.reduce((s, x) => s + x.saldo, 0);
+        if (total > l.valor && l.valor >= total * 0.75) nova("desconto", [...doMes].sort((a, b) => a.i.data.localeCompare(b.i.data)));
+      }
+      const maior = [...lista].filter((x) => x.saldo > l.valor).sort((a, b) => a.i.data.localeCompare(b.i.data))[0];
+      if (maior) nova("parcial", [maior]);
+    }
+  }
+
+  const ORDEM: Record<TipoDeSugestao, number> = { item: 0, lote: 1, desconto: 2, parcial: 3 };
+  return sug
+    .sort((a, b) => ORDEM[a.tipo] - ORDEM[b.tipo] || Number(b.pagadorBate) - Number(a.pagadorBate)
+      || Math.abs(a.diferenca) - Math.abs(b.diferenca) || a.itens[0].data.localeCompare(b.itens[0].data))
+    .slice(0, 3);
+}

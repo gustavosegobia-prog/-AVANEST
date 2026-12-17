@@ -4985,3 +4985,4 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
   /* No celular, cada linha vira o rótulo e o valor; o período anterior vai
      embaixo do valor, e a variação sai (o topo já compara o resultado). */
 }
+/* Conferir o extrato do banco (fase 5, 17/12/2026). */
