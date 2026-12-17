@@ -115,7 +115,9 @@ export function indicadoresDaEscala(
     const linha = porPerfil.get(p.perfil_id) ?? { perfilId: p.perfil_id, ...vazia() };
     const horas = Number(p.horas) || 0;
     const diurnas = horas * parteDiurna(p.hora_inicio, p.hora_fim);
-    const temValor = p.valor_informado !== false && Number(p.valor) > 0;
+    // A mesma regra de valorAusente (escala-painel.ts): R$ 0,00 digitado de
+    // propósito tem valor; só falta valor quando ninguém digitou (revisão do PR #251).
+    const semValor = p.valor_informado === false || (p.valor_informado === undefined && Number(p.valor) === 0);
     const fimDeSemana = [0, 6].includes(diaDaSemana(p.data));
     const feriado = feriados.has(p.data);
     const noite = turnosCobertos(p.hora_inicio, p.hora_fim).includes("noite");
@@ -127,7 +129,7 @@ export function indicadoresDaEscala(
       if (noite) alvo.noites += 1;
       if (fimDeSemana) alvo.fimDeSemana += 1;
       if (feriado) alvo.feriados += 1;
-      if (temValor) alvo.valor += Number(p.valor); else alvo.semValor += 1;
+      if (semValor) alvo.semValor += 1; else alvo.valor += Number(p.valor) || 0;
     }
     porPerfil.set(p.perfil_id, linha);
   }

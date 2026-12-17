@@ -62,3 +62,14 @@ test("só fatos: a tela não chama a divisão de justa ou injusta, e nada aqui g
   const fonte = readFileSync(new URL("./escala-indicadores.ts", import.meta.url), "utf8");
   assert.doesNotMatch(fonte.replace(/\/\/.*$/gm, ""), /injust|desequil|supabase|insert|update\(/i);
 });
+
+test("revisão do PR #251: R$ 0,00 digitado de propósito tem valor; sem valor é só o que ninguém digitou", () => {
+  const ind = e.indicadoresDaEscala([
+    p("1", "ana", "2026-12-01", "07:00", "19:00", 12, 0, { valor_informado: true }),
+    p("2", "ana", "2026-12-02", "07:00", "19:00", 12, 0, { valor_informado: false }),
+    p("3", "ana", "2026-12-03", "07:00", "19:00", 12, 0, { valor_informado: undefined }),
+    p("4", "ana", "2026-12-04", "07:00", "19:00", 12, 1500, { valor_informado: undefined }),
+  ], "2026-12", new Map());
+  assert.equal(ind.total.semValor, 2, "o zero digitado não entra em 'sem valor'");
+  assert.equal(ind.total.valor, 1500);
+});
