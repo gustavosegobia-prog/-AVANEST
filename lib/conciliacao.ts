@@ -56,15 +56,26 @@ export function valorDoExtrato(texto: string): number | null {
   const virgula = t.lastIndexOf(","), ponto = t.lastIndexOf(".");
   if (virgula > ponto) t = t.replace(/\./g, "").replace(",", ".");
   else if (ponto > virgula && virgula >= 0) t = t.replace(/,/g, "");
-  else if (ponto >= 0 && t.length - ponto - 1 !== 2 && t.length - ponto - 1 !== 1) t = t.replace(/\./g, "");
+  // Só pontos: é milhar quando todos os grupos têm três dígitos ("1.234.567");
+  // senão é o decimal da planilha ("1234.5", "4049.9999999999995").
+  else if (ponto >= 0 && /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
   const n = Number(t);
   if (!Number.isFinite(n)) return null;
   return centavos(negativo ? -n : n);
 }
 
-/** "05/12/2026", "05/12/26", "2026-12-05", "20261205" (o OFX, com ou sem hora). */
+/**
+ * "05/12/2026", "05/12/26", "2026-12-05", "20261205" (o OFX, com ou sem hora) e
+ * o número de série da planilha (46361 é 05/12/2026), que é como o .xlsx guarda
+ * a célula de data.
+ */
 export function dataDoExtrato(texto: string): string | null {
   const t = String(texto ?? "").trim();
+  if (/^\d{5}(\.\d+)?$/.test(t)) {
+    const serie = Math.floor(Number(t));
+    if (serie < 20000 || serie > 80000) return null;
+    return new Date(Date.UTC(1899, 11, 30) + serie * 86400000).toISOString().slice(0, 10);
+  }
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   m = t.match(/^(\d{4})(\d{2})(\d{2})/);
@@ -115,7 +126,8 @@ export function lerExtratoDaGrade(grade: ReadonlyArray<ReadonlyArray<string>>): 
     const cab = grade[i].map((c) => semAcento(String(c ?? "")).replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim());
     const iData = cab.findIndex((c) => COLUNA_DATA.test(c));
     if (iData < 0) continue;
-    const iValor = cab.findIndex((c) => COLUNA_VALOR.test(c));
+    // "Valor débito" e "Valor crédito" são as colunas separadas, não a do valor com sinal.
+    const iValor = cab.findIndex((c) => COLUNA_VALOR.test(c) && !COLUNA_CREDITO.test(c) && !COLUNA_DEBITO.test(c));
     const iCredito = cab.findIndex((c, k) => k !== iValor && COLUNA_CREDITO.test(c));
     const iDebito = cab.findIndex((c, k) => k !== iValor && COLUNA_DEBITO.test(c));
     if (iValor < 0 && iCredito < 0) continue;
@@ -144,11 +156,25 @@ export function lerExtratoDaGrade(grade: ReadonlyArray<ReadonlyArray<string>>): 
   return null;
 }
 
-/** O CSV do banco: ponto e vírgula, vírgula ou tabulação, com aspas. */
+/** Quantas vezes o separador aparece fora das aspas. */
+function foraDasAspas(linha: string, sep: string): number {
+  let n = 0, aspas = false;
+  for (const ch of linha) {
+    if (ch === '"') aspas = !aspas;
+    else if (ch === sep && !aspas) n++;
+  }
+  return n;
+}
+
+/**
+ * O CSV do banco: ponto e vírgula, tabulação ou vírgula, com aspas. O separador
+ * é o primeiro desses que aparece fora das aspas na maior parte das linhas: o
+ * ponto e vírgula vem antes porque a vírgula também é o decimal ("1.234,56").
+ */
 export function gradeDoCsvDoBanco(texto: string): string[][] {
   const linhas = texto.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
-  const amostra = linhas.slice(0, 10).join("\n");
-  const sep = [";", "\t", ","].sort((a, b) => amostra.split(b).length - amostra.split(a).length)[0];
+  const amostra = linhas.slice(0, 20);
+  const sep = [";", "\t", ","].find((c) => amostra.filter((l) => foraDasAspas(l, c) > 0).length * 2 >= amostra.length) ?? ";";
   return linhas.map((l) => {
     const celulas: string[] = [];
     let atual = "", aspas = false;

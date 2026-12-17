@@ -113,3 +113,39 @@ test("a forma do pagamento sai da descrição do extrato", () => {
   assert.equal(c.formaDaDescricao("Pagamento de boleto"), "boleto");
   assert.equal(c.formaDaDescricao("RENDIMENTO"), null);
 });
+
+test("revisão do PR #251: aspas com vírgula, débito antes do crédito e a planilha com números", () => {
+  // Ponto e vírgula, com descrições entre aspas cheias de vírgulas.
+  const csv = [
+    "Data;Descrição;Valor",
+    '10/12/2026;"TED HOSPITAL EXEMPLO, VALE, LTDA, REF, NOV, PLANTOES";4.050,00',
+    '11/12/2026;"PIX, CLINICA, TESTE, SUL";1.200,00',
+  ].join("\n");
+  const grade = c.gradeDoCsvDoBanco(csv);
+  assert.deepEqual(grade[1], ["10/12/2026", "TED HOSPITAL EXEMPLO, VALE, LTDA, REF, NOV, PLANTOES", "4.050,00"]);
+  assert.deepEqual(c.lerExtratoDaGrade(grade)?.map((l) => l.valor), [4050, 1200]);
+  // Vírgula de verdade continua sendo lida.
+  assert.deepEqual(c.gradeDoCsvDoBanco('Data,Descrição,Valor\n10/12/2026,"TED, VALE",4050.00')[1], ["10/12/2026", "TED, VALE", "4050.00"]);
+
+  // "Valor Débito" antes de "Valor Crédito": a saída continua saída.
+  const separadas = c.lerExtratoDaGrade([
+    ["Data", "Histórico", "Valor Débito", "Valor Crédito"],
+    ["10/12/2026", "TARIFA", "89,90", ""],
+    ["11/12/2026", "PIX RECEBIDO", "", "1.200,00"],
+  ]);
+  assert.deepEqual(separadas?.map((l) => l.valor), [-89.9, 1200]);
+
+  // A planilha .xlsx guarda a data como número de série e o valor como número.
+  assert.equal(c.dataDoExtrato("46361"), "2026-12-05");
+  assert.equal(c.dataDoExtrato("46361.5"), "2026-12-05");
+  assert.equal(c.dataDoExtrato("12345"), null);
+  assert.equal(c.valorDoExtrato("4049.9999999999995"), 4050);
+  assert.equal(c.valorDoExtrato("1234.5"), 1234.5);
+  assert.equal(c.valorDoExtrato("1.234.567,89"), 1234567.89);
+  assert.equal(c.valorDoExtrato("1.234.567"), 1234567);
+  const planilha = c.lerExtratoDaGrade([["Data", "Descrição", "Valor"], ["46361", "PIX RECEBIDO", "1200"], ["46362", "TARIFA", "-89.9"]]);
+  assert.deepEqual(planilha, [
+    { id: "linha-1", data: "2026-12-05", valor: 1200, descricao: "PIX RECEBIDO" },
+    { id: "linha-2", data: "2026-12-06", valor: -89.9, descricao: "TARIFA" },
+  ]);
+});
