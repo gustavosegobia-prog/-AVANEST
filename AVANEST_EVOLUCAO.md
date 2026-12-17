@@ -178,7 +178,7 @@ Regras que valem para todas as fases, conforme os dois prompts:
 - A importação de escala (pessoal e do grupo) passou a ler a escala em **calendário**: a linha dos dias da semana e, em cada semana, a linha dos números do dia com os nomes embaixo.
 - **Turno na frente do nome** (FUNDHOSPAR): M 07–13, T 13–19, N 19–07; o nome sem a letra fica com o turno da linha.
 - **Colunas diurno e noturno** (Santa Casa): no diurno, "A + B" é A de manhã e B à tarde, e o nome sozinho é o plantão de 12 horas; no noturno, o nome é a noite. Regra dita pelo dono.
-- Com o mês da folha, o dia da semana decide de que mês é cada número (o 31 no primeiro domingo de janeiro de 2027 é 31 de janeiro). Telefone, legenda ao lado e rodapé ficam de fora; a legenda de horário da folha ("N = 18-06") manda.
+- Só o mês da folha, do dia 1 em diante (pedido do dono): o número antes do dia 1 (o "31" do mês passado na primeira linha) e o que volta a 1 depois do fim do mês ficam de fora. Telefone, legenda ao lado e rodapé também; a legenda de horário da folha ("N = 18-06") manda.
 - Conferido com as duas escalas reais de janeiro de 2027 e testado em `lib/escala-calendario.test.ts` (nomes fictícios). PR #250.
 
 ### Meu financeiro — plantões e anestesias separados (13/12/2026)

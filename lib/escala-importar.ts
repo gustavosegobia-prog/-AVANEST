@@ -548,28 +548,20 @@ function lerPorDia(linhas: readonly Linha[], legenda: Readonly<Record<string, Ho
 const DIA_DA_SEMANA = /^(dom|seg|ter|qua|qui|sex|sab)(?:[a-z]*)(?:-feira)?$/;
 const TURNO_NA_FRENTE: Record<string, string> = { m: "Manhã", t: "Tarde", n: "Noturno", d: "Diurno" };
 const SUBCOLUNA = /^(diurno|diurna|noturno|noturna)$/;
-const SEMANA_CURTA = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
-/** 0 = domingo; -1 quando o dia não existe naquele mês. */
-function diaDaSemana(mes: string, dia: number): number {
-  const [a, m] = mes.split("-").map(Number);
-  const d = new Date(Date.UTC(a, m - 1, dia));
-  return d.getUTCMonth() === m - 1 ? d.getUTCDay() : -1;
-}
 
-function lerCalendario(linhas: readonly Linha[], mesDoArquivo: string | null, legenda: Readonly<Record<string, Horario>> = {}): Entrada[] | null {
+function lerCalendario(linhas: readonly Linha[], legenda: Readonly<Record<string, Horario>> = {}): Entrada[] | null {
   // 1. Os dias da semana: o cabeçalho das colunas.
   let inicio = -1;
-  let colunas: Array<{ x: number; de: number; ate: number; semana: number }> = [];
+  let colunas: Array<{ x: number; de: number; ate: number }> = [];
   for (let i = 0; i < linhas.length && inicio < 0; i++) {
     const dias = linhas[i].filter((c) => DIA_DA_SEMANA.test(normalizar(c.t)));
     if (dias.length < 5 || new Set(dias.map((c) => normalizar(c.t).slice(0, 3))).size < 5 || dias.length < linhas[i].length * 0.8) continue;
-    const ordem = dias.map((c) => ({ x: centro(c), semana: SEMANA_CURTA.indexOf(normalizar(c.t).slice(0, 3)) })).sort((a, b) => a.x - b.x);
-    const xs = ordem.map((o) => o.x);
+    const xs = dias.map(centro).sort((a, b) => a - b);
     const passo = (xs[xs.length - 1] - xs[0]) / Math.max(1, xs.length - 1);
-    colunas = ordem.map((o, k) => ({
-      x: o.x, semana: o.semana,
-      de: k === 0 ? o.x - passo / 2 : (xs[k - 1] + o.x) / 2,
-      ate: k === xs.length - 1 ? o.x + passo / 2 : (o.x + xs[k + 1]) / 2,
+    colunas = xs.map((x, k) => ({
+      x,
+      de: k === 0 ? x - passo / 2 : (xs[k - 1] + x) / 2,
+      ate: k === xs.length - 1 ? x + passo / 2 : (x + xs[k + 1]) / 2,
     }));
     inicio = i + 1;
   }
@@ -580,7 +572,10 @@ function lerCalendario(linhas: readonly Linha[], mesDoArquivo: string | null, le
   // 2. As semanas: a linha só de números de dia, cada um na sua coluna, em sequência.
   type Semana = Map<number, { dia: number; mesRel: number }>;
   let semana: Semana | null = null;
-  let semanas = 0, mesRel: number | null = null, anterior = 0;
+  // Só o mês da folha, do dia 1 em diante (pedido do dono, 17/12/2026): o
+  // número antes do dia 1 é do mês passado, e o que volta a 1 depois do fim
+  // é do mês seguinte. Os dois ficam de fora, com os nomes embaixo deles.
+  let semanas = 0, comecou = false, acabou = false, anterior = 0;
   // As subcolunas diurno/noturno de cada dia: a posição vale para as semanas seguintes.
   const subcolunas = new Map<number, Array<{ x: number; turno: "Diurno" | "Noturno" }>>();
   const entradas: Entrada[] = [];
@@ -592,16 +587,11 @@ function lerCalendario(linhas: readonly Linha[], mesDoArquivo: string | null, le
       if (emSequencia) {
         semana = new Map();
         for (const x of ordem) {
-          // Com o mês da folha, o dia da semana decide de que mês é o número:
-          // o 31 no primeiro domingo de janeiro de 2027 é o dia 31 de janeiro,
-          // que não coube na última linha, e não 31 de dezembro (uma quinta).
-          const pelaSemana = mesDoArquivo ? [0, -1, 1].find((rel) => diaDaSemana(somarMes(mesDoArquivo, rel), x.d!) === colunas[x.k].semana) : undefined;
-          if (pelaSemana !== undefined) { semana.set(x.k, { dia: x.d!, mesRel: pelaSemana }); continue; }
-          // Sem o mês: a sequência decide (28 a 31 antes do dia 1 são do mês anterior).
-          if (mesRel === null) mesRel = x.d! >= 20 ? -1 : 0;
-          else if (x.d! < anterior) mesRel++;
+          if (!comecou) { if (x.d !== 1) continue; comecou = true; }
+          else if (x.d! < anterior) acabou = true;
+          if (acabou) continue;
           anterior = x.d!;
-          semana.set(x.k, { dia: x.d!, mesRel });
+          semana.set(x.k, { dia: x.d!, mesRel: 0 });
         }
         semanas++;
         continue;
@@ -692,7 +682,7 @@ export function lerEscala(linhas: readonly Linha[]): EscalaLida | null {
 
   // O calendário antes da grade: a linha de números de cada semana parece o
   // cabeçalho de dias da grade, e a folha de mês virava "médicos nas linhas".
-  const calendario = lerCalendario(linhas, mesDoArquivo, legenda);
+  const calendario = lerCalendario(linhas, legenda);
   if (calendario) {
     return { formato: "calendario", mes: mesDoArquivo, pessoas: contar(calendario.map((e) => e.texto)), legenda, entradas: calendario };
   }
