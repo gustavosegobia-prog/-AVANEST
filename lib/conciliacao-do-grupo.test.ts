@@ -78,3 +78,15 @@ test("a escolha à mão e o valor de cada item na baixa: o atendimento fica com 
   assert.equal(g.metodoDoPagamento("pix"), "PIX");
   assert.equal(g.metodoDoPagamento("deposito"), "Outro");
 });
+
+test("revisão do PR #252: com o repasse de um item já pago, o histórico não oferece desfazer", () => {
+  const d = base();
+  d.conciliacoes = [
+    { id: "c1", data: "2026-12-10", valor: 200, descricao: "PIX", desfeito_em: null, created_at: "2026-12-17T10:00:00Z", itens: [{ origem: "atendimento", id: "a1", valor: 200, pagamento_id: "pgx" }] },
+    { id: "c2", data: "2026-12-11", valor: 250, descricao: "PIX", desfeito_em: null, created_at: "2026-12-17T11:00:00Z", itens: [{ origem: "grupo", id: "g1" }] },
+  ];
+  d.atendimentos[0].repasse_status = "pago";
+  const h = Object.fromEntries(g.conciliacaoDoGrupo(d, local).historico.map((x) => [x.id, x.bloqueio]));
+  assert.match(String(h.c1), /repasse/);
+  assert.equal(h.c2, null);
+});

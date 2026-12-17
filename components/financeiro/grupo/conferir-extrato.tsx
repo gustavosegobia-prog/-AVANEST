@@ -10,6 +10,7 @@ import { lancamentosDoArquivo } from "@/components/financeiro/extrato-arquivo";
 import { conferirCreditos, escolhasPara, formaDaDescricao, type CreditoConferidoDe, type LancamentoDoExtrato, type SugestaoDe } from "@/lib/conciliacao";
 import { conciliacaoDoGrupo, metodoDoPagamento, valoresDaBaixa, type DadosDoGrupo, type ItemDoGrupo } from "@/lib/conciliacao-do-grupo";
 import { somarMeses } from "@/lib/data-local";
+import { todas } from "@/components/financeiro/pessoal/dados";
 
 // CONFERIR O EXTRATO NO FINANCEIRO DO GRUPO (17/12/2026, seção 20). A conta
 // mora em lib/conciliacao-do-grupo.ts e a gravação em conciliar_extrato_do_grupo
@@ -33,20 +34,23 @@ type Credito = CreditoConferidoDe<ItemDoGrupo>;
 async function carregar(hoje: string): Promise<{ dados: DadosDoGrupo; semHistorico: boolean; erro: string }> {
   const sb = createClient();
   const de = `${somarMeses(hoje.slice(0, 7), -18)}-01`;
+  // De mil em mil (revisão do PR #252): a API corta em mil linhas, e um grupo
+  // grande perderia itens em silêncio. A ordem pelo id deixa as páginas estáveis.
   const [p, l, g, a, pg, c] = await Promise.all([
-    sb.from("producao_do_dia").select("id,perfil_id,data,valor,convenio,local_id,grupo_recebido_em,envio_status")
-      .eq("envio_status", "aprovado").gte("data", de).limit(5000),
-    sb.from("lancamentos_pessoais").select("id,perfil_id,tipo,data,valor,convenio,local_id,local_texto,grupo_recebido_em,envio_status")
-      .eq("envio_status", "aprovado").gte("data", de).limit(5000),
-    sb.from("lancamentos_do_grupo").select("id,medico_id,tipo,data,valor,convenio,local_id,local_texto,situacao,recebido_em")
-      .neq("situacao", "cancelado").gte("data", de).limit(5000),
-    sb.from("financeiro_atendimentos").select("id,medico_id,convenio,hospital,valor,recebido,status,created_at,fechado_at")
-      .gte("created_at", de).limit(5000),
-    sb.from("financeiro_pagamentos").select("id,atendimento_id,valor,referencia,paid_at").gte("paid_at", de).limit(5000),
-    sb.from("conciliacoes_do_grupo").select("id,data,valor,descricao,itens,desfeito_em,created_at").gte("data", de).order("data", { ascending: false }).limit(2000),
+    todas((x, y) => sb.from("producao_do_dia").select("id,perfil_id,data,valor,convenio,local_id,grupo_recebido_em,envio_status,repassado_em")
+      .eq("envio_status", "aprovado").gte("data", de).order("id").range(x, y) as never),
+    todas((x, y) => sb.from("lancamentos_pessoais").select("id,perfil_id,tipo,data,valor,convenio,local_id,local_texto,grupo_recebido_em,envio_status,repassado_em")
+      .eq("envio_status", "aprovado").gte("data", de).order("id").range(x, y) as never),
+    todas((x, y) => sb.from("lancamentos_do_grupo").select("id,medico_id,tipo,data,valor,convenio,local_id,local_texto,situacao,recebido_em,repasse_status")
+      .neq("situacao", "cancelado").gte("data", de).order("id").range(x, y) as never),
+    todas((x, y) => sb.from("financeiro_atendimentos").select("id,medico_id,convenio,hospital,valor,recebido,status,created_at,fechado_at,repasse_status")
+      .gte("created_at", de).order("id").range(x, y) as never),
+    todas((x, y) => sb.from("financeiro_pagamentos").select("id,atendimento_id,valor,referencia,paid_at").gte("paid_at", de).order("id").range(x, y) as never),
+    todas((x, y) => sb.from("conciliacoes_do_grupo").select("id,data,valor,descricao,itens,desfeito_em,created_at").gte("data", de).order("id").range(x, y) as never),
   ]);
   const falha = p.error ?? l.error ?? g.error ?? a.error ?? pg.error;
-  const semHistorico = c.error?.code === "42P01";
+  // Sem a migração: o Postgres diz 42P01 e a API, PGRST205 (revisão do PR #252).
+  const semHistorico = ["42P01", "PGRST205"].includes(String((c.error as { code?: string } | null)?.code ?? ""));
   return {
     dados: {
       producao: (p.data ?? []) as DadosDoGrupo["producao"], lancamentos: (l.data ?? []) as DadosDoGrupo["lancamentos"],
@@ -298,7 +302,7 @@ export function ConferirExtratoDoGrupo({ aberto, hoje, nomeDoLocal, nomeDoMedico
                       <small>{plural(h.quantos, "item", "itens")}{medicosDe(h.itens) && ` · ${medicosDe(h.itens)}`}{h.desfeita ? " · desfeito" : ""}</small>
                     </span>
                     <b className="finExtratoValor">{f(h.valor)}</b>
-                    {h.desfeita ? <span /> : (
+                    {h.desfeita ? <span /> : h.bloqueio ? <small className="finExtratoTrava" title={h.bloqueio}>repasse pago</small> : (
                       <button type="button" className="finLink" disabled={desfazendo !== null} onClick={() => void desfazer(h.id, h.quantos)}>
                         {desfazendo === h.id ? "Desfazendo…" : "Desfazer"}
                       </button>
@@ -334,7 +338,7 @@ export function ConferirExtratoDoGrupo({ aberto, hoje, nomeDoLocal, nomeDoMedico
                     {x.registradoEm ? (
                       <p className="finExtratoSituacao">
                         {x.peloExtrato ? "Baixado por esta conferência" : "Já registrado: um recebimento igual"} em {dataCurta(x.registradoEm)}.
-                        {x.peloExtrato && x.recebimentoId && <>{" "}
+                        {x.peloExtrato && x.recebimentoId && !historico.find((h) => h.id === x.recebimentoId)?.bloqueio && <>{" "}
                           <button type="button" className="finLink" disabled={desfazendo !== null}
                             onClick={() => void desfazer(x.recebimentoId!, historico.find((h) => h.id === x.recebimentoId)?.quantos ?? 1)}>
                             {desfazendo === x.recebimentoId ? "Desfazendo…" : "Desfazer"}

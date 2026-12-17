@@ -41,12 +41,14 @@ const centavos = (v: number) => Math.round(v * 100) / 100;
 const dia = (v: unknown) => (v ? String(v).slice(0, 10) : null);
 
 export type ProducaoCrua = { id: string; perfil_id: string; data: string; valor: number | string | null; convenio: string | null; local_id: string | null;
-  grupo_recebido_em: string | null; envio_status: string };
+  grupo_recebido_em: string | null; envio_status: string; repassado_em?: string | null };
 export type LancamentoCru = ProducaoCrua & { tipo: string; local_texto: string | null };
 export type DoGrupoCru = { id: string; medico_id: string | null; tipo: string; data: string; valor: number | string | null; convenio: string | null;
-  local_id: string | null; local_texto: string | null; situacao: string; recebido_em: string | null };
+  local_id: string | null; local_texto: string | null; situacao: string; recebido_em: string | null; repasse_status?: string | null };
 export type AtendimentoCru = { id: string; medico_id: string | null; convenio: string | null; hospital: string | null; valor: number | string | null;
-  recebido: number | string | null; status: string; created_at: string; fechado_at: string | null };
+  recebido: number | string | null; status: string; created_at: string; fechado_at: string | null;
+  /** O repasse avulso já pago trava o desfazer (revisão do PR #252). */
+  repasse_status?: string | null };
 export type PagamentoCru = { id: string; atendimento_id: string; valor: number | string; referencia: string | null; paid_at: string };
 export type ItemDaConciliacao = { origem: OrigemDoGrupo; id: string; valor?: number; pagamento_id?: string };
 export type ConciliacaoCrua = { id: string; data: string; valor: number | string; descricao: string | null; itens: ItemDaConciliacao[];
@@ -54,6 +56,8 @@ export type ConciliacaoCrua = { id: string; data: string; valor: number | string
 
 export type ConciliacaoDoGrupo = {
   id: string; data: string; valor: number; descricao: string; desfeita: boolean;
+  /** Por que não dá para desfazer (o repasse de algum item já foi pago), ou nulo. */
+  bloqueio: string | null;
   /** Os itens que ainda estão na tela (os antigos podem ter saído do período carregado). */
   itens: ItemDoGrupo[]; quantos: number;
 };
@@ -132,10 +136,19 @@ export function conciliacaoDoGrupo(d: DadosDoGrupo, nomeDoLocal: (id: string | n
     .map((i) => ({ item: i, chave: i.chave, data: i.data, saldo: i.saldo, pagador: i.pagador, hospital: i.hospital }));
 
   const porChave = new Map(itens.map((i) => [i.chave, i]));
+  // O que já foi repassado não volta a "a receber" por aqui: o banco recusa, e
+  // a tela nem oferece (revisão do PR #252).
+  const repassado = new Set([
+    ...d.producao.filter((x) => x.repassado_em).map((x) => `producao:${x.id}`),
+    ...d.lancamentos.filter((x) => x.repassado_em).map((x) => `lancamento:${x.id}`),
+    ...d.doGrupo.filter((x) => x.repasse_status === "pago").map((x) => `grupo:${x.id}`),
+    ...d.atendimentos.filter((x) => x.repasse_status === "pago").map((x) => `atendimento:${x.id}`),
+  ]);
   const historico: ConciliacaoDoGrupo[] = [...d.conciliacoes]
     .sort((a, b) => String(b.data).localeCompare(String(a.data)) || b.created_at.localeCompare(a.created_at))
     .map((c) => ({
       id: c.id, data: dia(c.data)!, valor: n(c.valor), descricao: c.descricao ?? "", desfeita: !!c.desfeito_em,
+      bloqueio: c.itens.some((i) => repassado.has(`${i.origem}:${i.id}`)) ? "O repasse de um dos itens já foi pago: desfaça o repasse antes." : null,
       itens: c.itens.map((i) => porChave.get(`${i.origem}:${i.id}`)).filter((i): i is ItemDoGrupo => !!i), quantos: c.itens.length,
     }));
 

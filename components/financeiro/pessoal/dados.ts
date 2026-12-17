@@ -24,7 +24,7 @@ const COLUNAS_DO_LANCAMENTO = "id,data,tipo,descricao,convenio,valor,vencimento,
 type Resposta<T> = { data: T[] | null; error: { message: string; code?: string } | null };
 
 /** Busca de 1000 em 1000: o servidor corta cada resposta em mil linhas. */
-async function todas<T>(pagina: (de: number, ate: number) => PromiseLike<Resposta<T>>): Promise<Resposta<T>> {
+export async function todas<T>(pagina: (de: number, ate: number) => PromiseLike<Resposta<T>>): Promise<Resposta<T>> {
   const juntas: T[] = [];
   for (let de = 0; ; de += 1000) {
     const r = await pagina(de, de + 999);

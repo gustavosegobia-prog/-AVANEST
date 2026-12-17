@@ -11037,3 +11037,4 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
   .escIndCobertura li{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
   .escIndMedidor{grid-column:1 / -1;grid-row:2}
 }
+.finExtratoTrava{font-size:12px;color:var(--cor-tinta-fraca);white-space:nowrap}
