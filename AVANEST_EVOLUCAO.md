@@ -268,6 +268,7 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - Cria o pagamento da avaliação com a linha do extrato na referência.
   - Guarda o histórico em `conciliacoes_do_grupo`.
 - **Desfazer:** `desfazer_conciliacao_do_grupo` volta tudo a "a receber" e apaga o pagamento da avaliação. Recusa o item que já entrou num fechamento de repasse ou já foi repassado.
+- **Ajuste `202612170002`**, aplicado em 19/12/2026 com autorização do dono: o desfazer também recusa a avaliação com o repasse avulso já pago. A tela já não oferecia "Desfazer" nesse caso.
 - **Sem nome de paciente:** o item aparece pelo tipo ("Anestesia", "Avaliação"), com convênio, hospital e médico.
 - **Migração aplicada em produção em 17/12/2026**, com autorização do dono. Foi pelo SQL direto, porque a confirmação do conector expirou duas vezes. Conferido depois: RLS ligado, só leitura para o financeiro, funções sem acesso anônimo.
 - **Sem a migração** (outro ambiente), a tela mostra as sugestões e deixa "Dar baixa" desligado, com aviso.
@@ -468,5 +469,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Banco, ajuste pendente:** a migração `202612170002` (o desfazer da conciliação do grupo recusa avaliação com repasse já pago). A tela já trava; falta aplicar no banco, com autorização.
+1. **Prompt mestre, fase 2 (continuação):** levar as telas antigas aos componentes do guia de design, área por área, conferindo cada uma a 1280 e 390 px.
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
