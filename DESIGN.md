@@ -47,6 +47,16 @@ typography:
     fontSize: "12px"
     fontWeight: 700
     lineHeight: 1.3
+  botao:
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 700
+    lineHeight: 1.2
+  botao-compacto:
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 700
+    lineHeight: 1.2
   numero:
     fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "26px"
@@ -75,6 +85,7 @@ components:
   botao-principal:
     backgroundColor: "{colors.marca}"
     textColor: "{colors.superficie}"
+    typography: "{typography.botao}"
     rounded: "{rounded.pequeno}"
     height: "42px"
     padding: "0 24px"
@@ -83,12 +94,14 @@ components:
   botao-principal-compacto:
     backgroundColor: "{colors.marca}"
     textColor: "{colors.superficie}"
+    typography: "{typography.botao-compacto}"
     rounded: "{rounded.pequeno}"
     height: "36px"
     padding: "0 16px"
   botao-secundario:
     backgroundColor: "{colors.superficie}"
     textColor: "{colors.tinta}"
+    typography: "{typography.botao-compacto}"
     rounded: "{rounded.pequeno}"
     height: "36px"
     padding: "0 16px"
@@ -104,6 +117,12 @@ components:
     textColor: "{colors.tinta}"
     rounded: "{rounded.pequeno}"
     height: "44px"
+  campo-compacto:
+    backgroundColor: "{colors.superficie}"
+    textColor: "{colors.tinta}"
+    typography: "{typography.corpo}"
+    rounded: "{rounded.pequeno}"
+    height: "36px"
   painel:
     backgroundColor: "{colors.superficie}"
     rounded: "{rounded.medio}"
@@ -220,6 +239,7 @@ Cantos discretos e regulares: 8 px nos controles (botões, campos, avisos), 11 p
 Firmes e previsíveis: o mesmo tamanho em toda tela, a ação principal sempre reconhecível.
 - **Shape:** cantos de 8 px.
 - **Principal:** azul de serviço com texto branco, 42 px de altura (36 px no compacto), 24 px de recuo lateral.
+- **Rótulo:** 15 px no principal, 14 px no compacto e no secundário, sempre peso 700. No toque (celular), todo botão cresce para 44 px de altura; o rótulo não muda.
 - **Hover / Focus:** azul forte ao passar; anel de foco azul de 3 px no teclado; desligado com 55% de opacidade e cursor proibido.
 - **Secundário:** folha com contorno de linha marcada e texto em tinta, 36 px; fundo sombreado ao passar.
 - **Destrutivo:** o secundário com contorno e texto vermelhos — nunca o botão mais pesado da tela.
@@ -227,6 +247,7 @@ Firmes e previsíveis: o mesmo tamanho em toda tela, a ação principal sempre r
 
 ### Inputs / Fields
 - **Style:** folha com contorno de linha marcada, cantos de 8 px, 44 px de altura; rótulo de 12 px em tinta fraca em cima.
+- **Compacto:** nas barras de filtro (hospital, médico, data, busca da lista), 36 px de altura e texto de 14 px, com o mesmo contorno; no toque, 44 px.
 - **Focus:** contorno azul e anel de foco.
 - **Error / Disabled:** aviso de erro embaixo, em vermelho com texto; desligado em folha sombreada e tinta fraca. Obrigatório leva o asterisco vermelho no rótulo.
 

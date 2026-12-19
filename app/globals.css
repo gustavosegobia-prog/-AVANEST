@@ -68,7 +68,7 @@
   --sombra-3:0 12px 32px rgba(8,25,42,.12);
 
   /* controles */
-  --alt-campo:44px; --alt-botao:42px; --alt-botao-compacto:36px;
+  --alt-campo:44px; --alt-campo-compacto:36px; --alt-botao:42px; --alt-botao-compacto:36px;
 
   /* janelas modais: um contorno só para todas */
   --raio-modal:16px; --borda-modal:1px solid var(--cor-borda); --sombra-modal:var(--sombra-3);
@@ -1279,6 +1279,10 @@ button:disabled{cursor:not-allowed}
 .roleNav button,.roleNav a{display:inline-flex;align-items:center;justify-content:center;height:var(--alt-botao-compacto);padding:0 var(--esp-3);border-radius:var(--raio-1);border-color:transparent;background:transparent;color:var(--cor-tinta-fraca);font-weight:600;transition:background var(--transicao),color var(--transicao)}
 .roleNav button:hover,.roleNav a:hover{background:var(--cor-superficie-suave);color:var(--cor-tinta)}
 .roleNav button.active{background:var(--cor-marca);color:var(--cor-marca-contraste);border-color:var(--cor-marca);font-weight:700}
+/* No tema escuro, a regra antiga dos painéis (.clinicalDark .roleNav button) dava
+   caixa e contorno a cada área do menu; nos temas claros elas são só texto. */
+.clinicalDark .roleNav button:not(.active){background:transparent;border-color:transparent;color:var(--cor-tinta-fraca)}
+.clinicalDark .roleNav button:not(.active):hover{background:var(--cor-superficie-suave);color:var(--cor-tinta)}
 .roleNav .themePill{background:transparent;color:var(--cor-tinta-fraca)}
 .roleNav .themePill:hover{background:var(--cor-superficie-suave)}
 /* O número de plantões esperando a sua resposta, colado no nome da área.
@@ -1411,13 +1415,14 @@ button:disabled{cursor:not-allowed}
 
 /* Hierarquia das acoes: principal preenchida, secundaria contornada,
    destrutiva so contornada em vermelho — nunca a mais pesada da tela. */
-.primaryClinical{border-radius:var(--raio-1);height:var(--alt-botao);padding:0 var(--esp-6);box-shadow:none;background:var(--cor-marca);transition:background var(--transicao)}
+/* Rótulo do botão: 15px no principal, 14px no compacto e no secundário, sempre peso 700. */
+.primaryClinical{border-radius:var(--raio-1);height:var(--alt-botao);padding:0 var(--esp-6);box-shadow:none;background:var(--cor-marca);font-size:15px;font-weight:700;transition:background var(--transicao)}
 .primaryClinical:hover:not(:disabled){background:var(--cor-marca-forte)}
 /* O box-shadow:none acima (e o do .compact) apagava o anel de foco do teclado. */
 .primaryClinical:focus-visible,.primaryClinical.compact:focus-visible{box-shadow:var(--foco)}
-.primaryClinical.compact{height:var(--alt-botao-compacto);padding:0 var(--esp-4)}
+.primaryClinical.compact{height:var(--alt-botao-compacto);padding:0 var(--esp-4);font-size:14px}
 .primaryClinical:disabled{opacity:.55;cursor:not-allowed}
-.outlineClinical{border-radius:var(--raio-1);height:var(--alt-botao-compacto);display:inline-flex;align-items:center;padding:0 var(--esp-4);border-color:var(--cor-borda-forte);color:var(--cor-tinta);background:var(--cor-superficie);transition:background var(--transicao)}
+.outlineClinical{border-radius:var(--raio-1);height:var(--alt-botao-compacto);display:inline-flex;align-items:center;padding:0 var(--esp-4);border-color:var(--cor-borda-forte);color:var(--cor-tinta);background:var(--cor-superficie);font-size:14px;font-weight:700;transition:background var(--transicao)}
 .outlineClinical:hover{background:var(--cor-superficie-suave)}
 .outlineClinical.red{border-color:var(--cor-perigo);color:var(--cor-perigo)}
 .outlineClinical.red:hover{background:var(--cor-perigo-suave)}
@@ -1501,7 +1506,11 @@ button:disabled{cursor:not-allowed}
 .userMenuSeta{color:var(--cor-tinta-fraca);font-size:11px}
 /* Edição nova das Atualizações científicas ainda não aberta neste aparelho
    (o item da área médica, components/area-medica.tsx). */
-.medNova{margin-left:auto;padding:2px 9px;border-radius:999px;background:var(--cor-marca);color:#fff;font-size:12px;font-weight:800}
+.medNova{margin-left:auto;padding:2px 9px;border-radius:999px;background:var(--cor-marca);color:var(--cor-marca-contraste);font-size:12px;font-weight:800}
+/* O botão "+ Nova avaliação" usava o estilo do selo acima (pílula de 12px, branco sobre o azul
+   claro do tema escuro: ilegível). Agora é o botão compacto do guia. */
+.outlineClinical.medNova{padding:0 var(--esp-4);border-radius:var(--raio-1);border-color:var(--cor-marca);font-size:14px;font-weight:700}
+.outlineClinical.medNova:hover{background:var(--cor-marca-forte)}
 .userMenuFundo{position:fixed;inset:0;z-index:50;border:0;background:transparent;cursor:default}
 .userMenuLista{position:absolute;top:calc(100% + 6px);right:0;z-index:51;min-width:236px;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:var(--raio-2);box-shadow:var(--sombra-3);padding:var(--esp-1);display:flex;flex-direction:column}
 .userMenuLista button,.userMenuLista a{display:flex;align-items:center;gap:var(--esp-3);width:100%;height:38px;padding:0 var(--esp-3);border:0;border-radius:var(--raio-1);background:none;color:var(--cor-tinta);font:inherit;font-size:13.5px;font-weight:600;text-align:left;cursor:pointer;text-decoration:none}
@@ -2931,7 +2940,7 @@ button:disabled{cursor:not-allowed}
    nesta tela. */
 /* justify-self porque .localMain virou grade para centralizar na vertical, e
    em grade o filho preenche a coluna: sem isto o botão esticava por 1180px. */
-.localNovo{margin-top:28px;padding:14px 22px;font-size:15px;border-radius:12px;justify-self:start}
+.localNovo{margin-top:28px;padding:14px 22px;font-size:15px;border-radius:var(--raio-1);justify-self:start}
 
 /* Sem padding no elemento que rola.
    O cabeçalho e a barra de ações são position:sticky, e sticky se prende à
@@ -4544,7 +4553,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
    turno não entra no total a pagar. Por isso puxa a cor da marca, e não o
    contorno cinza dos demais — numa lista de trinta linhas, o que falta fazer
    precisa saltar do que já está feito. */
-.plantaoConfirmar{border-color:var(--cor-marca);color:var(--cor-marca-forte);font-weight:800}
+.plantaoConfirmar{border-color:var(--cor-marca);color:var(--cor-marca-forte)}
 /* Dois botões na linha do dia: a ação de quem trabalhou e, para quem
    administra, o Remover ao lado. Em coluna eles dobrariam a altura da linha
    num mês em que só um dos dois é usado. */
@@ -5916,7 +5925,7 @@ td[data-rotulo="Acesso"] .admTextoFraco{display:block;margin-top:3px;font-size:1
 .escalaFiltros label{display:grid;gap:3px;min-width:150px}
 .escalaFiltros label>span{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
   color:var(--cor-tinta-fraca)}
-.escalaFiltros select{height:36px;font-size:13.5px;border-radius:8px;width:100%;min-width:0}
+.escalaFiltros select{height:var(--alt-campo-compacto);font-size:14px;border-radius:var(--raio-1);width:100%;min-width:0}
 /* O seletor ocupa a largura do rótulo, e não a dele: sem isto, no iPhone o
    seletor de Hospital passava da própria coluna e a seta dele caía em cima do
    "Todos" do Turno. */
@@ -6025,7 +6034,7 @@ td[data-rotulo="Acesso"] .admTextoFraco{display:block;margin-top:3px;font-size:1
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(min-width:681px){.recTopo{align-items:center}}
 .recTopoAcoes{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.recAgendar{display:inline-flex;align-items:center;gap:8px;font-size:15.5px;padding:0 20px;min-height:46px}
+.recAgendar{display:inline-flex;align-items:center;gap:8px;padding:0 20px}
 .recBusca{display:grid;gap:6px;padding:14px 18px;margin-top:var(--esp-3)}
 .recBuscaCampo{display:flex;align-items:center;gap:10px;border:1px solid var(--cor-borda-forte);border-radius:var(--raio-2);
   padding:0 12px;background:var(--cor-superficie);color:var(--cor-tinta-fraca)}
@@ -6283,7 +6292,8 @@ html.rolagemTravada,html.rolagemTravada body{overflow:hidden}
 .medProximo time{font-size:24px;font-weight:800;color:var(--cor-tinta-forte)}
 .medProximoQuem{display:grid;gap:2px;min-width:0}
 .medProximoQuem strong{font-size:16px}
-.medProximoQuem small{color:var(--cor-tinta-fraca);font-size:13px}
+/* Sobre o azul suave do cartão, a tinta fraca ficava abaixo de 4,5:1. */
+.medProximoQuem small{color:var(--cor-tinta);font-size:13px}
 .medResumo{grid-template-columns:repeat(4,minmax(0,1fr));margin:var(--esp-3) 0 6px}
 .medCartao{text-align:left;cursor:pointer;font:inherit;color:inherit;padding:12px 14px;display:grid;align-content:start}
 /* Zero não é clicável, mas continua nítido: opacidade reduzida dava à
@@ -6338,7 +6348,7 @@ html.rolagemTravada,html.rolagemTravada body{overflow:hidden}
 .medAgendaBarra{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;padding:14px 20px;border-bottom:1px solid var(--cor-borda)}
 .medCampo{display:grid;gap:3px}
 .medCampo>span{font-size:12.5px;font-weight:700;color:var(--cor-tinta-fraca)}
-.medCampo input{height:38px;border:1px solid var(--cor-borda);border-radius:var(--raio-1);padding:0 10px;font:inherit;font-size:14px;
+.medCampo input{height:var(--alt-campo-compacto);border:1px solid var(--cor-borda-forte);border-radius:var(--raio-1);padding:0 10px;font:inherit;font-size:14px;
   background:var(--cor-superficie);color:var(--cor-tinta)}
 .medCampo input[type=date]{min-width:140px}
 .medBusca{flex:1 1 220px}
@@ -6947,7 +6957,7 @@ html.rolagemTravada,html.rolagemTravada body{overflow:hidden}
 .recAcoes .primaryClinical,.recAcoes .outlineClinical,
 .medConsulta .medAcao,.medLinha .medAcao{
   min-height:var(--alt-botao-compacto);height:auto;padding:0 14px;
-  font-size:14px;font-weight:700;border-radius:10px;box-shadow:none}
+  font-size:14px;font-weight:700;border-radius:var(--raio-1);box-shadow:none}
 .recLinha time,.medConsulta time{font-size:16px}
 .recAcoes .locaisMenu>button{white-space:nowrap}
 .medQuem .medQuemMeta{font-size:12px}
@@ -9528,7 +9538,7 @@ button.fcImprimir:disabled{cursor:progress;opacity:.7}
 .finAcoesEnvio{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
 .finAcoesEnvio small{color:var(--cor-tinta-fraca);font-size:13px}
 .finFiltroCampo{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--cor-tinta-fraca)}
-.finFiltroCampo select{min-height:40px;border:1px solid var(--cor-borda);border-radius:10px;background:var(--cor-superficie);color:var(--cor-tinta);font:inherit;font-size:14px;font-weight:500;padding:0 10px}
+.finFiltroCampo select{min-height:var(--alt-campo-compacto);border:1px solid var(--cor-borda-forte);border-radius:var(--raio-1);background:var(--cor-superficie);color:var(--cor-tinta);font:inherit;font-size:14px;font-weight:500;padding:0 10px}
 .finEnvioLista.comMarca li{grid-template-columns:22px 56px minmax(0,1fr) auto auto}
 .finEnvioLista.comMarca input[type=checkbox],.finMarcaLinha input{width:18px;height:18px;accent-color:var(--cor-marca)}
 .finMotivo{color:var(--cor-perigo)!important;font-weight:650}
@@ -9877,7 +9887,7 @@ button.finHospLinha:focus-visible{outline:0;box-shadow:inset var(--foco)}
 .finTrocar{height:36px!important}
 .finTopo .plantaoOlho{position:static;width:36px;height:36px;display:inline-grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--cor-tinta-fraca)}
 .finTopo .plantaoOlho:hover{background:var(--cor-superficie-suave);color:var(--cor-tinta)}
-.finAcaoPrincipal{height:36px!important;padding:0 16px!important;font-size:14px;font-weight:650;white-space:nowrap}
+.finAcaoPrincipal{height:36px!important;padding:0 16px!important;font-size:14px;white-space:nowrap}
 .finMes.compacto{display:flex;align-items:center;gap:10px}
 .finMes.compacto .finMesControle{height:36px}
 .finMes.compacto .finMesSeta{width:34px}
@@ -10007,7 +10017,7 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
 .financeMain .finListaTopo{padding:10px 20px 12px;align-items:center;gap:10px 16px;border-bottom:1px solid var(--cor-borda)}
 .financeMain .finListaFiltros{align-items:center;gap:8px 14px;flex:1 1 auto}
 .financeMain .finListaTopo .finFiltroCampo,.finFiltrosGrupo .finFiltroCampo{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500}
-.financeMain .finFiltroCampo select{min-height:34px;border-radius:8px;font-size:14px;border-color:var(--cor-borda-forte)}
+.financeMain .finFiltroCampo select{min-height:var(--alt-campo-compacto);border-radius:var(--raio-1);font-size:14px;border-color:var(--cor-borda-forte)}
 .financeMain .finMaisFiltros{padding:0 20px 12px;border-bottom:1px solid var(--cor-borda)}
 .finMaisFiltrosBotao{font-size:13.5px}
 .finListaTotal{margin-left:auto;font-size:13px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -10077,7 +10087,7 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
 .financeMain .finBarra .outlineClinical:hover{background:var(--cor-superficie-suave)}
 .financeMain .finBarra .primaryClinical{background:var(--cor-marca);color:var(--cor-marca-contraste)}
 .financeMain .finBarra .primaryClinical:hover:not(:disabled){background:var(--cor-marca-forte)}
-.financeMain .finBarra .outlineClinical,.financeMain .finBarra .primaryClinical{height:36px;padding:0 14px;font-size:14px;font-weight:600}
+.financeMain .finBarra .outlineClinical,.financeMain .finBarra .primaryClinical{height:36px;padding:0 14px;font-size:14px}
 
 /* Pendências e análises: abaixo da tabela, discretas. */
 .finSecao{margin:4px 0 16px}

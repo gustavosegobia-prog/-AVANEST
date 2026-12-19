@@ -64,6 +64,14 @@
       "marca": {
         "displayName": "Marca",
         "purpose": "Só o logotipo e o nome AVANEST."
+      },
+      "botao": {
+        "displayName": "Botão",
+        "purpose": "Rótulo do botão principal."
+      },
+      "botao-compacto": {
+        "displayName": "Botão compacto",
+        "purpose": "Rótulo do botão compacto e do secundário."
       }
     },
     "shadows": [

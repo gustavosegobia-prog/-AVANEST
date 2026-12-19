@@ -228,6 +228,26 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - a letra está carregada e nenhum lugar pede Inter sem ela.
 - **Próximo passo da fase:** levar as telas antigas aos componentes do guia. As 42 regras que redefinem o botão principal e as 52 do secundário passam a herdar dos tokens, área por área, conferindo cada tela a 1280 e 390 px.
 
+### Prompt mestre, fase 2 — botões, campos e contraste medidos nas telas (19/12/2026)
+
+- **Como foi medido.** Duas auditorias automáticas, com dados fictícios, nas sete telas principais (Recepção, Área médica, Escala, entrada do Financeiro, Meu financeiro, Financeiro do grupo, Administração), nas três aparências (Azul, Claro, Escuro) e a 1280 e 390 px:
+  - **contraste:** cada texto contra o pixel real de trás (o texto é escondido, a tela é fotografada e o fundo é lido da foto). Isso vale também para os painéis em degradê do tema Azul, que a leitura só pelo CSS confundia;
+  - **consistência:** altura, cantos, tamanho e peso do rótulo, fundo e contorno de cada botão e campo.
+- **Contraste: só dois defeitos reais**, os dois na Área médica:
+  - o botão "+ Nova avaliação" reaproveitava o estilo do selo "Nova": pílula de 12px, branco sobre o azul claro dos temas escuros, com 2,85:1. Agora é o botão compacto do guia, e o selo usa a cor de contraste da marca;
+  - o subtítulo do "Próximo atendimento", no tema Claro, tinha 4,43:1 (tinta fraca sobre o azul suave). Passou para a tinta normal.
+- **Botões: de 46 variantes para as do guia.** O rótulo ia de 12 a 16px, com peso de 600 a 800 e cantos de 8, 10 e 12px. Agora:
+  - o rótulo tem 15px no principal e 14px no compacto e no secundário, sempre com peso 700;
+  - os cantos têm 8px;
+  - as alturas são 42 e 36px (44px no toque).
+  - Saíram as exceções: Recepção (`recAgendar`, linhas da fila), Área médica, Escala (`plantaoConfirmar`, `localNovo`) e Financeiro (`finAcaoPrincipal`, barra).
+- **Campos de filtro.** O guia ganhou o "campo compacto": 36px, contorno de linha marcada, texto de 14px, e 44px no toque. É o token `--alt-campo-compacto`, usado pelos filtros da Escala, da Área médica e do Financeiro (antes tinham 34, 36, 38 e 40px).
+- **Menu do alto no tema escuro.** Uma regra antiga dos painéis dava caixa e contorno a cada área do menu (Recepção, Escala…). Nos temas claros elas são só texto; agora no escuro também.
+- **O teste `lib/guia-de-design.test.ts` ganhou duas verificações:**
+  - o rótulo dos botões no CSS é o do guia;
+  - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
+- Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
+
 ### Financeiro, fase 5.4 — conferir o demonstrativo do convênio contra o faturado (19/12/2026)
 
 - **"Conferir demonstrativo"** no topo do financeiro do grupo. Lê o demonstrativo de pagamento do convênio (planilha .xlsx ou CSV) no aparelho e cruza com o que o grupo faturou: avaliações e anestesias enviadas ao grupo.
@@ -469,5 +489,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Prompt mestre, fase 2 (continuação):** levar as telas antigas aos componentes do guia de design, área por área, conferindo cada uma a 1280 e 390 px.
+1. **Prompt mestre, fase 2 (continuação):** botões, campos de filtro e contraste já estão no guia (auditoria nas 7 telas, 3 aparências, 1280 e 390 px). Faltam os avisos, os estados vazios e as tabelas.
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
