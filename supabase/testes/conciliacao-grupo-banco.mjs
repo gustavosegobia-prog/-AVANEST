@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 
 const ler = (nome) => readFileSync(new URL(`../migrations/${nome}`, import.meta.url), "utf8");
-const MIG = ler("202612170001_conciliacao_do_grupo.sql");
+const MIG = ler("202612170001_conciliacao_do_grupo.sql") + "\n" + ler("202612170002_desfazer_com_repasse_pago.sql");
 const db = new PGlite();
 const I = { A: "10000000-0000-0000-0000-0000000000a1", B: "10000000-0000-0000-0000-0000000000b1" };
 const U = { fin: "00000000-0000-0000-0000-0000000000a1", m1: "00000000-0000-0000-0000-0000000000a2", fora: "00000000-0000-0000-0000-0000000000b1" };
@@ -34,7 +34,8 @@ create table public.lancamentos_pessoais (id uuid primary key, institution_id uu
 create table public.lancamentos_do_grupo (id uuid primary key, institution_id uuid, medico_id uuid, data date, valor numeric,
   situacao text, recebido_em date, repasse_status text default 'sem_repasse', updated_at timestamptz default now());
 create table public.financeiro_atendimentos (id uuid primary key, institution_id uuid, valor numeric(12,2), recebido numeric(12,2) default 0,
-  status text default 'aguardando', data_recebimento date, fechado_at timestamptz, updated_at timestamptz default now());
+  status text default 'aguardando', data_recebimento date, fechado_at timestamptz, updated_at timestamptz default now(),
+  repasse_status text default 'pendente');
 create table public.financeiro_pagamentos (id uuid primary key default gen_random_uuid(), institution_id uuid, atendimento_id uuid,
   valor numeric(12,2) not null check (valor > 0), metodo text not null check (metodo in ('PIX','Dinheiro','Cartão','Transferência','Outro')),
   referencia text, created_by uuid, paid_at timestamptz not null default now());
@@ -64,6 +65,7 @@ insert into public.lancamentos_pessoais values ('${id(4)}', '${I.A}', '${U.m1}',
 insert into public.lancamentos_do_grupo values ('${id(5)}', '${I.A}', '${U.m1}', '2026-11-24', 800, 'a_receber', null, 'pendente');
 insert into public.financeiro_atendimentos values ('${id(6)}', '${I.A}', 400, 0, 'aguardando', null, null);
 insert into public.financeiro_atendimentos values ('${id(7)}', '${I.A}', 400, 0, 'aguardando', null, '2026-12-01');
+insert into public.financeiro_atendimentos values ('${id(8)}', '${I.A}', 600, 0, 'aguardando', null, null);
 insert into public.producao_do_dia values ('${id(9)}', '${I.B}', '${U.fora}', '2026-11-20', 1000, 'aprovado', null, null, null);
 `);
 
@@ -148,5 +150,12 @@ assert.ok(c2);
 const a6c = await linha("financeiro_atendimentos", 6);
 assert.deepEqual([Number(a6c.recebido), a6c.status], [400, "pago"], "sem valor, o atendimento recebe o que falta e fica pago");
 ok("Depois de desfeita, os itens voltam a poder ser conciliados; atendimento sem valor recebe o saldo inteiro");
+
+// ── Avaliação com repasse avulso já pago ───────────────────────────────────
+const [{ id: c3 }] = await conciliar(U.fin, { data: "2026-12-13", valor: 600, itens: [{ origem: "atendimento", id: id(8) }] });
+await db.exec(`update public.financeiro_atendimentos set repasse_status = 'pago' where id = '${id(8)}'`);
+await assert.rejects(como(U.fin, `select public.desfazer_conciliacao_do_grupo($1, null)`, [c3]), /repasse de um dos atendimentos já foi pago/);
+assert.equal(Number((await linha("financeiro_atendimentos", 8)).recebido), 600, "o pagamento continua");
+ok("Desfazer recusa a avaliação cujo repasse avulso já foi pago");
 
 console.log(`\n${passou} verificações da conciliação do grupo passaram.`);
