@@ -204,6 +204,30 @@ Regras que valem para todas as fases, conforme os dois prompts:
   
   Também conferido na prévia em 1280 px e 390 px.
 
+### Prompt mestre, fase 2 — o guia de design e a letra do sistema (19/12/2026)
+
+- **`DESIGN.md`, o guia de design.** Documenta o que o código já tinha decidido, no formato padrão (tokens no topo, depois as seções):
+  - as cores por papel e as três de estado;
+  - a tipografia;
+  - o espaçamento em múltiplos de 4, os cantos, as sombras;
+  - os componentes: botão principal, secundário e destrutivo, campo, selo de estado, cartão de número, aviso, estado vazio, janela.
+- **A direção, escolhida pelo dono: "Prontuário de sala".** Limpo, calmo e de leitura rápida, como uma boa ficha de anestesia. Regras com nome:
+  - a Cor que Fala: estado sempre escrito;
+  - o Azul Único: uma ação preenchida por área;
+  - o Algarismo Alinhado: números tabulares;
+  - os 390 px: sem rolagem lateral no celular;
+  - a Folha sobre a Mesa: sombra só no que flutua.
+- O arquivo complementar `.impeccable/design.json` traz os componentes prontos para a skill de design mostrar.
+- **A letra do sistema agora é a mesma em todo aparelho.** O CSS pedia "Inter" sem carregar a fonte, e cada aparelho mostrava a dele: San Francisco no iPhone, Segoe no Windows, Roboto no Android.
+  - O Inter vem do próprio avanest.com.br (next/font) para todas as áreas do sistema.
+  - Não tem pré-carga: só baixa onde é usado.
+  - As páginas públicas que também pediam Inter passam a recebê-lo, como a capa.
+- **Teste `lib/guia-de-design.test.ts`:**
+  - cada cor do guia tem de ser a do token de mesmo nome no CSS;
+  - as séries dos gráficos estão na ordem;
+  - a letra está carregada e nenhum lugar pede Inter sem ela.
+- **Próximo passo da fase:** levar as telas antigas aos componentes do guia. As 42 regras que redefinem o botão principal e as 52 do secundário passam a herdar dos tokens, área por área, conferindo cada tela a 1280 e 390 px.
+
 ### Financeiro, fase 5.4 — conferir o demonstrativo do convênio contra o faturado (19/12/2026)
 
 - **"Conferir demonstrativo"** no topo do financeiro do grupo. Lê o demonstrativo de pagamento do convênio (planilha .xlsx ou CSV) no aparelho e cruza com o que o grupo faturou: avaliações e anestesias enviadas ao grupo.
@@ -386,7 +410,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | Fase | Trabalho | Situação |
 |---|---|---|
 | 1 | Auditoria, segurança e integridade dos dados | Inventário e revisão de segurança feitos (ver "Revisão de segurança"); as duas brechas encontradas foram corrigidas. Falta uma decisão de privacidade do dono (contato dos colegas) |
-| 2 | Design System e componentes globais | A fazer |
+| 2 | Design System e componentes globais | Em andamento: guia de design (`DESIGN.md`, "Prontuário de sala") e a letra do sistema carregada em todo aparelho; falta levar as telas antigas aos componentes do guia |
 | 3 | Navegação e página inicial | A fazer |
 | 4 | Recepção e questionário | A fazer (melhorias anteriores já publicadas: busca por palavra, CEP e cadastro pela busca) |
 | 5 | Área médica e avaliação | A fazer |
@@ -429,6 +453,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 - Conferência do grupo e as dez áreas: `lib/conferencia-do-grupo.test.ts` e `lib/visao-geral-financeiro.test.ts`.
 - Fluxo do faturamento: `lib/fluxo-do-faturamento.test.ts`.
 - Central de glosas: `lib/central-de-glosas.test.ts` e `lib/glosa-com-recurso.test.ts`.
+- Guia de design: `lib/guia-de-design.test.ts` (cores do guia iguais às do CSS, letra carregada).
 - Demonstrativo do convênio: `lib/demonstrativo-convenio.test.ts`.
 - Conferir extrato: `lib/conciliacao.test.ts` (OFX, CSV, valores e datas dos bancos, sugestões, já registrado, nenhuma gravação).
 - Copiar a escala do mês anterior: `lib/escala-copiar.test.ts`.
