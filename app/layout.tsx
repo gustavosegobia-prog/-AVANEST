@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import {
   TELAS_DE_ABERTURA, arquivoDaAbertura, consultaDaAbertura,
 } from "@/lib/tela-de-abertura";
@@ -54,6 +55,16 @@ export const metadata: Metadata = {
   },
 };
 
+/* A LETRA DO SISTEMA (19/12/2026, guia de design — DESIGN.md). O CSS do sistema
+   pedia "Inter" sem carregar a fonte, e cada aparelho mostrava a dele: San
+   Francisco no iPhone, Segoe no Windows, Roboto no Android — a mesma tela com
+   três letras. Pelo next/font ela vem do próprio avanest.com.br, com a métrica
+   de reserva ajustada (o texto não pula quando ela chega).
+   SEM PRÉ-CARGA: a variável fica no <html> de todas as páginas, mas o arquivo
+   só baixa onde o CSS usa a letra — nas áreas do sistema. O site público segue
+   com a dele (a capa carrega as suas em app/page.tsx). */
+const fonteDoSistema = Inter({ subsets: ["latin"], variable: "--fonte-sistema", display: "swap", preload: false });
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // A fonte sai daqui, não de um @import dentro do CSS. Import no topo da folha
   // é resolvido em série: enquanto o Google não responde, o navegador segura o
@@ -62,7 +73,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     // `suppressHydrationWarning`: o roteiro do tema põe `data-tema` no <html>
     // antes de o React hidratar, de propósito (lib/tema.ts).
-    <html lang="pt-BR" suppressHydrationWarning>
+    <html lang="pt-BR" className={fonteDoSistema.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: ROTEIRO_DO_TEMA }} />
         {/* Só no iPhone e no iPad: tocar num campo não dá mais zoom na página

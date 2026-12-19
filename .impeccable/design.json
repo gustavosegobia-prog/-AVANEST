@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T12:00:00Z",
+  "title": "Design System: AVANEST",
+  "extensions": {
+    "colorMeta": {
+      "marca": {
+        "role": "primary",
+        "displayName": "Azul de serviço",
+        "canonical": "#1668b3"
+      },
+      "fundo": {
+        "role": "neutral",
+        "displayName": "Papel frio",
+        "canonical": "#f3f7fb"
+      },
+      "superficie": {
+        "role": "neutral",
+        "displayName": "Folha",
+        "canonical": "#ffffff"
+      },
+      "tinta": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#0f2438"
+      },
+      "sucesso": {
+        "role": "semantic",
+        "displayName": "Verde de recebido",
+        "canonical": "#0d7a5b"
+      },
+      "atencao": {
+        "role": "semantic",
+        "displayName": "Âmbar de atenção",
+        "canonical": "#8f6100"
+      },
+      "perigo": {
+        "role": "semantic",
+        "displayName": "Vermelho de perigo",
+        "canonical": "#c02a30"
+      }
+    },
+    "typographyMeta": {
+      "titulo-da-tela": {
+        "displayName": "Título da tela",
+        "purpose": "O nome da área no alto."
+      },
+      "titulo-do-painel": {
+        "displayName": "Título do painel",
+        "purpose": "Cabeçalho de bloco e de janela."
+      },
+      "corpo": {
+        "displayName": "Corpo",
+        "purpose": "Texto corrido e linhas de lista."
+      },
+      "rotulo": {
+        "displayName": "Rótulo",
+        "purpose": "Nome do campo, em cima dele; selos."
+      },
+      "numero": {
+        "displayName": "Número",
+        "purpose": "Valor dos cartões de indicador, com algarismos tabulares."
+      },
+      "marca": {
+        "displayName": "Marca",
+        "purpose": "Só o logotipo e o nome AVANEST."
+      }
+    },
+    "shadows": [
+      {
+        "name": "repouso",
+        "value": "0 1px 2px rgba(8,25,42,.05)",
+        "purpose": "Painéis e cartões."
+      },
+      {
+        "name": "destaque",
+        "value": "0 4px 14px rgba(8,25,42,.07)",
+        "purpose": "Menus abertos e gavetas."
+      },
+      {
+        "name": "janela",
+        "value": "0 12px 32px rgba(8,25,42,.12)",
+        "purpose": "Janelas modais."
+      }
+    ],
+    "motion": [
+      {
+        "name": "transicao",
+        "value": "140ms ease",
+        "purpose": "Troca de cor de botão e contorno de campo."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "celular",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão principal",
+      "kind": "button",
+      "refersTo": "botao-principal",
+      "description": "A ação principal da área; uma só preenchida.",
+      "html": "<button class=\"ds-botao-principal\">Dar baixa</button>",
+      "css": ".ds-botao-principal{height:42px;padding:0 24px;border:0;border-radius:8px;background:var(--cor-marca,#1668b3);color:#fff;font:700 14px Inter,system-ui,sans-serif;cursor:pointer;transition:background 140ms ease}.ds-botao-principal:hover{background:var(--cor-marca-forte,#0d5493)}.ds-botao-principal:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(22,104,179,.35)}"
+    },
+    {
+      "name": "Botão secundário",
+      "kind": "button",
+      "refersTo": "botao-secundario",
+      "description": "Todas as outras ações.",
+      "html": "<button class=\"ds-botao-secundario\">Voltar</button>",
+      "css": ".ds-botao-secundario{height:36px;padding:0 16px;border:1px solid var(--cor-borda-forte,#c3d1dd);border-radius:8px;background:var(--cor-superficie,#fff);color:var(--cor-tinta,#0f2438);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}.ds-botao-secundario:hover{background:var(--cor-superficie-suave,#eef3f8)}.ds-botao-secundario:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(22,104,179,.35)}"
+    },
+    {
+      "name": "Botão destrutivo",
+      "kind": "button",
+      "refersTo": "botao-destrutivo",
+      "description": "Apagar, desfazer de vez: contornado em vermelho, nunca o mais pesado.",
+      "html": "<button class=\"ds-botao-destrutivo\">Apagar</button>",
+      "css": ".ds-botao-destrutivo{height:36px;padding:0 16px;border:1px solid var(--cor-perigo,#c02a30);border-radius:8px;background:var(--cor-superficie,#fff);color:var(--cor-perigo,#c02a30);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}.ds-botao-destrutivo:hover{background:var(--cor-perigo-suave,#fde9e9)}"
+    },
+    {
+      "name": "Campo",
+      "kind": "input",
+      "refersTo": "campo",
+      "description": "Rótulo pequeno em cima, campo de 44 px.",
+      "html": "<label class=\"ds-campo\"><span>Valor</span><input value=\"1.500,00\"></label>",
+      "css": ".ds-campo{display:grid;gap:6px;font-family:Inter,system-ui,sans-serif}.ds-campo span{font-size:12px;font-weight:700;color:var(--cor-tinta-fraca,#5a7086)}.ds-campo input{height:44px;padding:0 12px;border:1px solid var(--cor-borda-forte,#c3d1dd);border-radius:8px;background:var(--cor-superficie,#fff);color:var(--cor-tinta,#0f2438);font:500 15px Inter,system-ui,sans-serif}.ds-campo input:hover{border-color:var(--cor-marca,#1668b3)}.ds-campo input:focus-visible{outline:none;border-color:var(--cor-marca,#1668b3);box-shadow:0 0 0 3px rgba(22,104,179,.35)}"
+    },
+    {
+      "name": "Selo de estado",
+      "kind": "chip",
+      "refersTo": "selo-de-estado",
+      "description": "Estado escrito, com a cor do estado.",
+      "html": "<span class=\"ds-selo ok\">Pago inteiro</span> <span class=\"ds-selo atencao\">Sem par</span> <span class=\"ds-selo perigo\">Glosado</span>",
+      "css": ".ds-selo{display:inline-block;padding:2px 9px;border-radius:999px;font:700 11.5px Inter,system-ui,sans-serif}.ds-selo.ok{background:var(--cor-sucesso-suave,#e1f4ed);color:var(--cor-sucesso,#0d7a5b)}.ds-selo.atencao{background:var(--cor-atencao-suave,#fff2d8);color:var(--cor-atencao,#8f6100)}.ds-selo.perigo{background:var(--cor-perigo-suave,#fde9e9);color:var(--cor-perigo,#c02a30)}"
+    },
+    {
+      "name": "Cartão de número",
+      "kind": "card",
+      "refersTo": "cartao-de-numero",
+      "description": "Indicador: número grande, rótulo e nota.",
+      "html": "<div class=\"ds-cartao\"><strong>R$ 79.800,00</strong><span>Custo projetado</span><small>5 lançamentos ainda sem valor</small></div>",
+      "css": ".ds-cartao{display:grid;gap:2px;padding:16px 20px;border:1px solid var(--cor-borda,#dae3ec);border-radius:11px;background:var(--cor-superficie,#fff);box-shadow:0 1px 2px rgba(8,25,42,.05);font-family:Inter,system-ui,sans-serif}.ds-cartao strong{font-size:26px;line-height:1.1;color:var(--cor-tinta-forte,#08192a);font-variant-numeric:tabular-nums}.ds-cartao span{font-size:13px;font-weight:600;color:var(--cor-tinta,#0f2438)}.ds-cartao small{font-size:12px;color:var(--cor-tinta-fraca,#5a7086)}"
+    },
+    {
+      "name": "Item de lista com situação",
+      "kind": "custom",
+      "description": "A borda esquerda colorida marca a situação; o texto diz qual.",
+      "html": "<div class=\"ds-item\"><span>10/12 · TED Convênio Alfa</span><b>R$ 1.500,00</b><small>Baixado por esta conferência</small></div>",
+      "css": ".ds-item{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 14px;border:1px solid var(--cor-borda,#dae3ec);border-left:4px solid var(--cor-sucesso,#0d7a5b);border-radius:11px;background:var(--cor-superficie,#fff);font:500 14px Inter,system-ui,sans-serif}.ds-item b{font-variant-numeric:tabular-nums}.ds-item small{grid-column:1/-1;font-size:13px;color:var(--cor-tinta-fraca,#5a7086)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Prontuário de sala",
+    "overview": "O AVANEST por dentro tem de ser lido como uma boa ficha de anestesia: de relance, em pé, com luvas, com a atenção dividida entre o paciente e a tela. Muito branco e azul calmo, pouca cor, contraste alto, números alinhados em colunas, nenhum enfeite que dispute o olho com o dado. A cor só aparece quando diz alguma coisa — estado, alerta, a ação principal.",
+    "keyCharacteristics": [
+      "Leitura de relance: rótulo pequeno em cima, número grande e alinhado (algarismos tabulares).",
+      "Uma ação principal por área, preenchida; o resto contornado.",
+      "Estado sempre com texto ao lado da cor; cor sozinha não diz nada.",
+      "Alvos de toque de 44 px; campos com a mesma altura em todo o sistema.",
+      "Sem rolagem lateral, nem no celular de 390 px."
+    ],
+    "rules": [
+      {
+        "name": "A Regra da Cor que Fala",
+        "body": "Cor de estado só aparece com o rótulo escrito ao lado. Um ponto verde sem texto não é informação.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra do Azul Único",
+        "body": "Numa área, só uma coisa é azul preenchido: a ação principal.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra do Algarismo Alinhado",
+        "body": "Todo valor em dinheiro, hora ou contagem usa algarismos tabulares.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra dos 390 px",
+        "body": "Toda tela nova é conferida a 390 px de largura sem rolagem lateral antes de ir para o ar.",
+        "section": "layout"
+      },
+      {
+        "name": "A Regra da Folha sobre a Mesa",
+        "body": "Painel não flutua: borda de 1 px e sombra de repouso. Sombra maior é só do que está por cima de tudo.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do usar os tokens (--cor-*, --esp-*, --raio-*, --alt-*) em todo estilo novo; cor escrita à mão só dentro do bloco de tokens.",
+      "Do escrever o estado junto da cor e o valor com algarismos tabulares.",
+      "Do manter 44 px de alvo de toque e campos de 44 px de altura.",
+      "Do conferir toda tela a 1280 px e a 390 px, nos dois temas, antes de publicar.",
+      "Do escrever tudo em português do Brasil, de colega para colega."
+    ],
+    "donts": [
+      "Don't criar um botão ou aviso novo com estilo próprio quando o principal, o secundário, o destrutivo ou o aviso padrão resolvem.",
+      "Don't pintar bloco grande de azul ou usar duas ações preenchidas na mesma área.",
+      "Don't usar cor sozinha para dizer estado, nem gráfico sem a tabela ou o número ao lado.",
+      "Don't deixar texto em inglês na tela (inclusive o \"Choose File\" do campo de arquivo).",
+      "Don't mostrar nome de paciente fora das listas de trabalho que precisam dele."
+    ]
+  }
+}
