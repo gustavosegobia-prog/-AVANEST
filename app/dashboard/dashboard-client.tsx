@@ -2303,6 +2303,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       nomeDoLocal={nomeDoLocal??semLocal} nomeDoMedico={nomeDoMedico}
       onFechar={()=>setExtratoDoGrupo(false)} onMudou={onRefresh}/>}
     {!escalaNoFinanceiro&&demonstrativo&&<ConferirDemonstrativo aberto={demonstrativo} hoje={hojeIso} avaliacoes={financeiro}
+      dataDaAvaliacao={(id)=>{const a=id?avaliacoes.find(x=>x.id===id):null;return a?(a.concluida_at??a.created_at).slice(0,10):null}}
       nomeDoPaciente={(id)=>(id?patientMap.get(id)?.nome:null)??"Paciente"} nomeDoMedico={nomeDoMedico}
       onFechar={()=>setDemonstrativo(false)} onIrParaGlosas={()=>{setDemonstrativo(false);setTarefa("glosas")}}/>}
     {gavetaDoKpi&&<GavetaDoGrupoAberta gaveta={gavetaDoKpi} nomeDoMedico={nomeDoMedico} onFechar={()=>setGavetaDoKpi(null)}

@@ -61,3 +61,11 @@ test("o CSV tem a situação e o que faltou, e a conferência não grava nada", 
   const fonte = readFileSync(new URL("./demonstrativo-convenio.ts", import.meta.url), "utf8");
   assert.doesNotMatch(fonte.replace(/\/\/.*$/gm, ""), /supabase|insert|update\(|rpc\(/i);
 });
+
+test("revisão do PR #254: o motivo e a descrição da glosa não viram valor nem procedimento, em qualquer ordem", () => {
+  const l = d.lerDemonstrativo([
+    ["Motivo da glosa", "Descrição da glosa", "Guia", "Data", "Beneficiário", "Procedimento", "Valor glosado", "Valor apresentado", "Valor pago"],
+    ["1801", "Porte não autorizado", "55", "05/11/2026", "JOSE EXEMPLO", "Anestesia", "300,00", "1.500,00", "1.200,00"],
+  ])!;
+  assert.deepEqual([l[0].motivo, l[0].procedimento, l[0].glosa, l[0].apresentado, l[0].pago], ["1801", "Anestesia", 300, 1500, 1200]);
+});

@@ -56,8 +56,16 @@ export function lerDemonstrativo(grade: ReadonlyArray<ReadonlyArray<string>>): L
   for (let i = 0; i < Math.min(grade.length, 40); i++) {
     const titulos = grade[i].map(cab);
     const col: Partial<Record<keyof typeof COLUNAS, number>> = {};
-    for (const [campo, re] of Object.entries(COLUNAS) as Array<[keyof typeof COLUNAS, RegExp]>) {
-      const k = titulos.findIndex((t, j) => t && re.test(t) && !Object.values(col).includes(j));
+    // O motivo primeiro, e cada coluna sem as palavras das outras (revisão do
+    // PR #254): "Motivo da glosa" não é o valor da glosa, e "Descrição da
+    // glosa" não é o procedimento — a ordem das colunas não pode decidir isso.
+    const NAO: Partial<Record<keyof typeof COLUNAS, RegExp>> = {
+      glosa: /motivo|descri|codigo|cod |justific/, procedimento: /glosa|motivo/, apresentado: /glosa/, pago: /glosa/,
+    };
+    const ORDEM: Array<keyof typeof COLUNAS> = ["motivo", "guia", "data", "beneficiario", "glosa", "pago", "apresentado", "procedimento"];
+    for (const campo of ORDEM) {
+      const re = COLUNAS[campo], fora = NAO[campo];
+      const k = titulos.findIndex((t, j) => t && re.test(t) && !(fora && fora.test(t)) && !Object.values(col).includes(j));
       if (k >= 0) col[campo] = k;
     }
     // "Valor glosado" também casa com o "valor" do apresentado: o glosado ganha.

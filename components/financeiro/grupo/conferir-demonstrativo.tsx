@@ -19,7 +19,7 @@ import {
 // Aqui aparece o nome do beneficiário, como na lista de trabalho das glosas:
 // é por ele que quem fatura acha a guia.
 
-type AvaliacaoDoGrupo = { id: string; patient_id: string; medico_id: string | null; convenio: string; valor: number; status: string; created_at: string };
+type AvaliacaoDoGrupo = { id: string; patient_id: string; avaliacao_id: string | null; medico_id: string | null; convenio: string; valor: number; status: string; created_at: string };
 type Vista = "diferenca" | "sem_par" | "pago" | "fora" | "todas";
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const dataCurta = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "sem data");
@@ -33,9 +33,11 @@ function baixar(nome: string, texto: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-export function ConferirDemonstrativo({ aberto, hoje, avaliacoes, nomeDoPaciente, nomeDoMedico, onFechar, onIrParaGlosas }: {
+export function ConferirDemonstrativo({ aberto, hoje, avaliacoes, dataDaAvaliacao, nomeDoPaciente, nomeDoMedico, onFechar, onIrParaGlosas }: {
   aberto: boolean; hoje: string;
   avaliacoes: ReadonlyArray<AvaliacaoDoGrupo>;
+  /** O dia do atendimento (a avaliação concluída), e não o dia em que a cobrança foi lançada. */
+  dataDaAvaliacao: (avaliacaoId: string | null) => string | null;
   nomeDoPaciente: (patientId: string | null) => string;
   nomeDoMedico: (id: string) => string;
   onFechar: () => void;
@@ -74,11 +76,13 @@ export function ConferirDemonstrativo({ aberto, hoje, avaliacoes, nomeDoPaciente
 
   const faturados = useMemo<Faturado[]>(() => [
     ...avaliacoes.filter((a) => a.status !== "cancelado" && Number(a.valor) > 0).map((a) => ({
-      chave: `avaliacao:${a.id}`, origem: "avaliacao" as const, id: a.id, data: a.created_at.slice(0, 10), valor: Number(a.valor),
+      // A data do atendimento (revisão do PR #254): a cobrança pode ser lançada
+      // semanas depois, e o demonstrativo traz o dia em que o paciente foi visto.
+      chave: `avaliacao:${a.id}`, origem: "avaliacao" as const, id: a.id, data: dataDaAvaliacao(a.avaliacao_id) ?? a.created_at.slice(0, 10), valor: Number(a.valor),
       paciente: nomeDoPaciente(a.patient_id), guia: null, convenio: (a.convenio ?? "").trim(), medicoId: a.medico_id,
     })),
     ...(anestesias ?? []),
-  ], [avaliacoes, anestesias, nomeDoPaciente]);
+  ], [avaliacoes, anestesias, nomeDoPaciente, dataDaAvaliacao]);
 
   // Os convênios, do que mais casa com o demonstrativo para o que menos casa:
   // a pessoa não precisa adivinhar de qual convênio é a planilha.
