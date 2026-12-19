@@ -34,3 +34,15 @@ export async function lancamentosDoArquivo(arquivo: File): Promise<LancamentoDoE
   return l;
 }
 
+
+/** A planilha ou o CSV como grade, para quem lê outros formatos (o demonstrativo do convênio). */
+export async function gradeDoArquivo(arquivo: File): Promise<string[][]> {
+  const ext = arquivo.name.toLowerCase().split(".").pop() ?? "";
+  if (ext === "xls") throw new Error("Esta é a planilha antiga (.xls). Salve como .xlsx ou CSV e tente de novo.");
+  if (ext === "xlsx") {
+    const { gradeDoXlsx } = await import("@/lib/xlsx-leitura");
+    return gradeDoXlsx(await arquivo.arrayBuffer());
+  }
+  if (ext === "csv" || ext === "txt") return gradeDoCsvDoBanco(await textoDoArquivo(arquivo));
+  throw new Error("Envie o demonstrativo em planilha (.xlsx) ou CSV. PDF ainda não é lido aqui.");
+}

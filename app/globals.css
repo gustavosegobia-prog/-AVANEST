@@ -11047,3 +11047,17 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
 .escalaCopiaModo label>span{display:grid;gap:2px}
 .escalaCopiaModo small{font-size:12.5px;color:var(--cor-tinta-fraca)}
 .escalaCopiaResumo{font-weight:600}
+
+/* CONFERIR O DEMONSTRATIVO DO CONVÊNIO (17/12/2026): quatro números e a
+   situação de cada linha. A cor acompanha o rótulo escrito, nunca sozinha. */
+.finDemoNumeros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
+.finDemoNumeros>div{display:grid;gap:2px;min-width:0;padding:10px 12px;border:1px solid var(--cor-borda);border-radius:10px;background:var(--cor-superficie)}
+.finDemoNumeros>div.alerta{border-color:color-mix(in srgb,var(--cor-atencao) 55%,var(--cor-borda))}
+.finDemoNumeros dt{font-size:12px;color:var(--cor-tinta-fraca)}
+.finDemoNumeros dd{margin:0;font-size:16px;font-weight:700;color:var(--cor-tinta-forte);font-variant-numeric:tabular-nums;white-space:nowrap}
+.finExtratoLista>li.glosa{border-left-color:var(--cor-perigo)}
+.finDemoSelo{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--cor-superficie-suave);color:var(--cor-tinta)}
+.finDemoSelo.pago{background:var(--cor-sucesso-suave);color:var(--fin-recebido,var(--cor-sucesso))}
+.finDemoSelo.a_menor,.finDemoSelo.glosado{background:var(--cor-perigo-suave);color:var(--cor-perigo)}
+.finDemoSelo.a_mais,.finDemoSelo.sem_par{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
+@media (max-width:640px){.finDemoNumeros{grid-template-columns:repeat(2,minmax(0,1fr))}}
