@@ -204,6 +204,28 @@ Regras que valem para todas as fases, conforme os dois prompts:
   
   Também conferido na prévia em 1280 px e 390 px.
 
+### Financeiro, fase 5.4 — conferir o demonstrativo do convênio contra o faturado (19/12/2026)
+
+- **"Conferir demonstrativo"** no topo do financeiro do grupo. Lê o demonstrativo de pagamento do convênio (planilha .xlsx ou CSV) no aparelho e cruza com o que o grupo faturou: avaliações e anestesias enviadas ao grupo.
+- **Como acha o par**, cada item respondendo por uma linha só:
+  1. pela guia;
+  2. pelo nome do beneficiário e a data (até 7 dias);
+  3. pelo valor igual na mesma data.
+- **O convênio se escolhe sozinho:** fica o que mais casa com a planilha, e a pessoa pode trocar.
+- **O que mostra:**
+  - apresentado, pago, quanto faltou (a menos e glosado) e o faturado do período que nem aparece no demonstrativo;
+  - cada linha como paga inteira, a menos, glosada, a mais ou sem par, com o motivo do convênio e o item do AVANEST.
+- **Só confere, não grava.** "Baixar CSV" entrega a conferência para quem fatura. "Central de glosas" leva ao lugar onde a glosa é registrada, com motivo, prazo e recurso. Não há mudança no banco.
+- O nome do beneficiário aparece, como na lista de trabalho das glosas: é por ele que se acha a guia. A planilha não fica guardada.
+- PDF ainda não é lido: o convênio costuma mandar também em planilha.
+- Testado em `lib/demonstrativo-convenio.test.ts`:
+  - leitura, com cabeçalho no meio da planilha e total ignorado;
+  - guia, nome e valor;
+  - fora do demonstrativo;
+  - totais, CSV e nenhuma gravação.
+
+  Também conferido na prévia em 1280 px e 390 px.
+
 ### Financeiro, fase 5.3 — conferir o extrato no financeiro do grupo (17/12/2026)
 
 - **"Conferir extrato" no topo do financeiro do grupo.** Lê o extrato da conta do grupo (OFX, CSV ou .xlsx) no aparelho e cruza com o que o grupo tem a receber:
@@ -357,7 +379,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 2. Design e experiência (componentes financeiros, gráficos, filtros) | Em parte: gráficos com tabela, gaveta, cores validadas e pagador clicável já publicados |
 | 3. Gestão financeira (pendências, recebimentos avançados, calendário, regras de vencimento, metas) | **Pronta:** vencimentos, regras de pagamento e calendário (PR #241), recebimento parcial (#242), central de pendências (#243), insights (#244) e metas com simulador |
 | 4. Gestão empresarial (conferência, faturamento, glosas, repasses, fechamento) | **Em andamento:** dez áreas e conferência (PR #246), fluxo do faturamento (#247), central de glosas (#248); repasses com regra por período e fechamento (#249) e o resultado gerencial |
-| 5. Inteligência e validação (insights, conciliação, performance) | **Em andamento:** conciliação do extrato no Meu financeiro e no financeiro do grupo; falta o demonstrativo do convênio |
+| 5. Inteligência e validação (insights, conciliação, performance) | **Pronta:** extrato no Meu financeiro e no financeiro do grupo e o demonstrativo do convênio; insights já publicados. Falta a performance |
 
 ### Plataforma (prompt mestre AVANEST 2.0)
 
@@ -407,6 +429,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 - Conferência do grupo e as dez áreas: `lib/conferencia-do-grupo.test.ts` e `lib/visao-geral-financeiro.test.ts`.
 - Fluxo do faturamento: `lib/fluxo-do-faturamento.test.ts`.
 - Central de glosas: `lib/central-de-glosas.test.ts` e `lib/glosa-com-recurso.test.ts`.
+- Demonstrativo do convênio: `lib/demonstrativo-convenio.test.ts`.
 - Conferir extrato: `lib/conciliacao.test.ts` (OFX, CSV, valores e datas dos bancos, sugestões, já registrado, nenhuma gravação).
 - Copiar a escala do mês anterior: `lib/escala-copiar.test.ts`.
 - Indicadores da escala do grupo: `lib/escala-indicadores.test.ts` (dia e noite, por profissional, cobertura, sem julgamento).
@@ -420,5 +443,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Financeiro, fase 5:** o demonstrativo do convênio contra o faturado (seção 20), com confirmação antes de qualquer baixa.
+1. **Banco, ajuste pendente:** a migração `202612170002` (o desfazer da conciliação do grupo recusa avaliação com repasse já pago). A tela já trava; falta aplicar no banco, com autorização.
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
