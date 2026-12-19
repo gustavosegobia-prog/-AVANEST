@@ -35,3 +35,34 @@ test("a letra do sistema é carregada (next/font) e o CSS do sistema usa a vari�
   assert.doesNotMatch(css, /font-family:Inter,ui-sans-serif/, "nenhum lugar pede Inter sem a variável");
   assert.match(css, /\.clinicalShell\{[^}]*font-family:var\(--fonte-sistema,Inter\)/);
 });
+
+// Fase 2 (19/12/2026): botões e campos medidos nas telas tinham 46 variantes
+// (rótulo de 12 a 16px, peso de 600 a 800, cantos de 8, 10 e 12px). O guia
+// fixou o rótulo e o campo compacto; o CSS dos componentes tem de bater.
+const bloco = (nome: string) => frente.match(new RegExp(`^ {2}${nome}:\\n((?: {4}.*\\n)+)`, "m"))?.[1] ?? "";
+const valor = (nome: string, prop: string) => bloco(nome).match(new RegExp(`^ {4}${prop}: "?([^"\\n]+)"?$`, "m"))?.[1];
+// a última regra com exatamente esse seletor é a que vale (a camada de tokens vem depois das antigas)
+const regra = (seletor: string) => [...css.matchAll(new RegExp(`(?:^|\\n)${seletor.replace(/[.]/g, "\\.")}\\{([^}]*)\\}`, "g"))].at(-1)?.[1] ?? "";
+
+test("o rótulo dos botões no CSS é o do guia (principal, compacto e secundário)", () => {
+  assert.equal(valor("botao", "fontSize"), "15px");
+  assert.equal(valor("botao-compacto", "fontSize"), "14px");
+  assert.match(regra(".primaryClinical"), new RegExp(`font-size:${valor("botao", "fontSize")};font-weight:${valor("botao", "fontWeight")}`));
+  assert.match(regra(".primaryClinical.compact"), new RegExp(`font-size:${valor("botao-compacto", "fontSize")}`));
+  assert.match(regra(".outlineClinical"), new RegExp(`font-size:${valor("botao-compacto", "fontSize")};font-weight:${valor("botao-compacto", "fontWeight")}`));
+  assert.equal(valor("botao-principal", "typography"), "{typography.botao}");
+  assert.equal(valor("botao-secundario", "typography"), "{typography.botao-compacto}");
+});
+
+test("as alturas de botão e campo do guia são os tokens do CSS", () => {
+  const raiz = css.match(/:root\{([\s\S]*?)\n\}/)?.[1] ?? "";
+  const token = (n: string) => raiz.match(new RegExp(`--${n}:(\\d+px)`))?.[1];
+  assert.equal(valor("botao-principal", "height"), token("alt-botao"));
+  assert.equal(valor("botao-principal-compacto", "height"), token("alt-botao-compacto"));
+  assert.equal(valor("campo", "height"), token("alt-campo"));
+  assert.equal(valor("campo-compacto", "height"), token("alt-campo-compacto"));
+  // os filtros das telas usam o token, e não uma altura digitada
+  for (const s of [".escalaFiltros select", ".medCampo input", ".financeMain .finFiltroCampo select"]) {
+    assert.match(regra(s), /var\(--alt-campo-compacto\)/, s);
+  }
+});

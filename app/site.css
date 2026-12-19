@@ -70,7 +70,7 @@
   --sombra-3:0 12px 32px rgba(8,25,42,.12);
 
   /* controles */
-  --alt-campo:44px; --alt-botao:42px; --alt-botao-compacto:36px;
+  --alt-campo:44px; --alt-campo-compacto:36px; --alt-botao:42px; --alt-botao-compacto:36px;
 
   /* janelas modais: um contorno só para todas */
   --raio-modal:16px; --borda-modal:1px solid var(--cor-borda); --sombra-modal:var(--sombra-3);
@@ -912,6 +912,8 @@ button:disabled{cursor:not-allowed}
 /* inline-flex nos dois: com height fixa e sem padding vertical, o <button>
    centraliza o texto por conta propria e o <a> encosta no topo da caixa. Eram
    os 5px que deixavam "Calculos" fora da linha dos outros. */
+/* No tema escuro, a regra antiga dos painéis (.clinicalDark .roleNav button) dava
+   caixa e contorno a cada área do menu; nos temas claros elas são só texto. */
 /* O número de plantões esperando a sua resposta, colado no nome da área.
    Cor de atenção, e não de perigo: é alguém pedindo cobertura, não um erro —
    mas precisa saltar de qualquer tela, porque o preço de não ver é o turno
@@ -973,11 +975,12 @@ button:disabled{cursor:not-allowed}
 
 /* Hierarquia das acoes: principal preenchida, secundaria contornada,
    destrutiva so contornada em vermelho — nunca a mais pesada da tela. */
-.primaryClinical{border-radius:var(--raio-1);height:var(--alt-botao);padding:0 var(--esp-6);box-shadow:none;background:var(--cor-marca);transition:background var(--transicao)}
+/* Rótulo do botão: 15px no principal, 14px no compacto e no secundário, sempre peso 700. */
+.primaryClinical{border-radius:var(--raio-1);height:var(--alt-botao);padding:0 var(--esp-6);box-shadow:none;background:var(--cor-marca);font-size:15px;font-weight:700;transition:background var(--transicao)}
 .primaryClinical:hover:not(:disabled){background:var(--cor-marca-forte)}
 /* O box-shadow:none acima (e o do .compact) apagava o anel de foco do teclado. */
 .primaryClinical:focus-visible,.primaryClinical.compact:focus-visible{box-shadow:var(--foco)}
-.primaryClinical.compact{height:var(--alt-botao-compacto);padding:0 var(--esp-4)}
+.primaryClinical.compact{height:var(--alt-botao-compacto);padding:0 var(--esp-4);font-size:14px}
 .primaryClinical:disabled{opacity:.55;cursor:not-allowed}
 
 /* Campos: mesma altura em todo o sistema, foco visivel, desabilitado obvio. */
@@ -1019,6 +1022,8 @@ button:disabled{cursor:not-allowed}
 /* Menu do usuario */
 /* Edição nova das Atualizações científicas ainda não aberta neste aparelho
    (o item da área médica, components/area-medica.tsx). */
+/* O botão "+ Nova avaliação" usava o estilo do selo acima (pílula de 12px, branco sobre o azul
+   claro do tema escuro: ilegível). Agora é o botão compacto do guia. */
 @media(max-width:760px){
   /* Sem teto de largura: a faixa usa o espaço que sobrar entre a marca e o
      menu. Com teto de 48vw ela ficava com menos de dois botões à mostra. */
@@ -3305,6 +3310,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 .medEscopo p{flex-basis:100%;margin:0;font-size:12.5px;color:var(--cor-tinta-fraca)}
 /* O cartão do topo se distingue pela superfície da marca, e não por uma faixa
    colorida na borda — e o rótulo é texto normal, não etiqueta em maiúsculas. */
+/* Sobre o azul suave do cartão, a tinta fraca ficava abaixo de 4,5:1. */
 /* Zero não é clicável, mas continua nítido: opacidade reduzida dava à
    tela inteira um ar de desfocada no celular. */
 .medLegenda{margin:0 0 var(--esp-3);font-size:12px;color:var(--cor-tinta-fraca)}
