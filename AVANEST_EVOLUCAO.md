@@ -248,6 +248,34 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Prompt mestre, fase 3 — busca global com Ctrl+K (20/12/2026)
+
+- **Como abre:** Ctrl+K (ou Cmd+K no Mac) de qualquer área do painel, ou o botão "Buscar" ao lado do sino. Abaixo de 1440px o botão vira só o ícone: a palavra e o atalho tomavam o lugar do nome do hospital ativo, que encolhia para "Hospital Exe…".
+- **O que acha:**
+  - as telas das áreas que o perfil abre (recepção, área médica, ficha, mapa cirúrgico, crises, atualizações, calculadoras, escores, escala, trocas, financeiro, as seções da administração, minha conta, trocar de hospital, ajuda);
+  - os pacientes que o painel já recebeu, pelo nome (sem acento) ou pelo CPF;
+  - os hospitais da pessoa;
+  - os protocolos de crise, pela mesma busca da tela de crises: pelo nome, pelo sinônimo ou pelo sinal no monitor ("PA caindo" traz Hipotensão grave). Fica de fora o que casou só no texto do resumo, que com poucas letras vira ruído.
+- **Privacidade:**
+  - não há consulta nova ao banco: a busca só olha o que a pessoa já vê abrindo as telas, filtrado pelo banco;
+  - do paciente, a sugestão mostra nome, idade, convênio e a situação da última avaliação ("em andamento", "concluída em 12/12"). O CPF serve para achar, mas não aparece;
+  - a recepção não recebe a lista de avaliações, então não as vê na busca.
+- **Para onde leva:**
+  - a tela escolhida, com as abas certas da Escala e do Admin;
+  - o paciente: a avaliação em andamento, ou senão a concluída, para quem tem a área médica; para a recepção, a própria Recepção com o nome já na caixa de busca;
+  - o hospital: troca o local ativo pelo mesmo caminho do topo (`/api/local`);
+  - o protocolo: abre a tela de crises já nele (`/crises?protocolo=…`). Só escolhe qual abre; o conteúdo dos protocolos não mudou.
+- **Teclado e acessibilidade:** ↑ ↓ escolhem, Enter abre e Esc fecha. O foco fica preso na janela e volta ao botão. A lista é um `listbox` ligado ao campo (`aria-activedescendant`).
+- **Pacote:** a janela, e com ela o catálogo dos protocolos, só baixa quando abre, fora do pacote inicial do painel.
+- **Testes:** `lib/busca-global.test.ts` (10):
+  - telas por permissão;
+  - pacientes por nome e CPF, sem o CPF aparecer;
+  - hospitais;
+  - destino do paciente;
+  - todas as rotas existem;
+  - as abas do Admin são as que ele entende;
+  - a ligação no painel.
+
 ### Financeiro, seção 24 — desempenho e o corte de mil linhas (20/12/2026)
 
 - **Como foi medido:**

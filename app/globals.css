@@ -1317,6 +1317,65 @@ button:disabled{cursor:not-allowed}
    aviso, e não só o número ao lado. */
 .avisosSino.pede{color:var(--cor-atencao)}
 .avisosSino:focus-visible{outline:0;box-shadow:var(--foco)}
+/* BUSCA GLOBAL (Ctrl+K, 20/12/2026). O botão do topo fica ao lado do sino; no
+   computador largo mostra a palavra e o atalho, no resto vira só o ícone. A
+   janela é a de comando: campo no alto, resultados agrupados, teclado manda. */
+.buscaGlobalAbrir{display:inline-flex;align-items:center;gap:var(--esp-2);height:var(--alt-botao-compacto);
+  padding:0 var(--esp-2) 0 var(--esp-3);border:1px solid var(--cor-borda);border-radius:var(--raio-1);
+  background:var(--cor-superficie);color:var(--cor-tinta-fraca);font:inherit;font-size:14px;font-weight:600;
+  cursor:pointer;flex:0 0 auto;transition:background var(--transicao),color var(--transicao)}
+.buscaGlobalAbrir:hover{background:var(--cor-superficie-suave);color:var(--cor-tinta)}
+.buscaGlobalAbrir:focus-visible{outline:0;box-shadow:var(--foco)}
+.buscaGlobalAtalho{font:inherit;font-size:11px;font-weight:700;line-height:1.5;padding:0 6px;border:1px solid var(--cor-borda);
+  border-radius:6px;color:var(--cor-tinta-fraca);background:var(--cor-superficie-suave);white-space:nowrap}
+/* Abaixo de 1440px vira só o ícone, como o sino: a palavra e o atalho tomavam o
+   espaço do nome do hospital ativo, que encolhia para "Hospital Exe…". */
+@media(max-width:1439px){
+  .buscaGlobalAbrirTexto,.buscaGlobalAtalho{display:none}
+  .buscaGlobalAbrir{width:var(--alt-botao-compacto);padding:0;justify-content:center;border-color:transparent;background:none}
+}
+.buscaGlobalFundo{position:fixed;inset:0;z-index:1300;background:rgba(8,25,42,.45);display:flex;justify-content:center;
+  align-items:flex-start;padding:12vh var(--esp-4) var(--esp-4)}
+.buscaGlobal{width:min(640px,100%);max-height:min(76vh,640px);display:flex;flex-direction:column;background:var(--cor-superficie);
+  color:var(--cor-tinta);border:var(--borda-modal);border-radius:var(--raio-modal);box-shadow:var(--sombra-modal);overflow:hidden}
+.buscaGlobalCampo{display:flex;align-items:center;gap:var(--esp-3);padding:0 var(--esp-2) 0 var(--esp-4);
+  border-bottom:1px solid var(--cor-borda);color:var(--cor-tinta-fraca)}
+.buscaGlobal .buscaGlobalCampo input{flex:1;min-width:0;height:56px;padding:0;border:0;border-radius:0;background:none;
+  color:var(--cor-tinta);font:inherit;font-size:16px;outline:0;box-shadow:none}
+/* O campo já é a faixa inteira: o anel de foco geral dos campos desenhava uma
+   segunda caixa dentro dela. O foco aparece no cursor piscando e na lista. */
+.buscaGlobal .buscaGlobalCampo input:focus,.buscaGlobal .buscaGlobalCampo input:focus-visible{outline:0;box-shadow:none;border:0}
+.buscaGlobalCampo:focus-within{box-shadow:inset 0 -2px 0 var(--cor-marca)}
+.buscaGlobalCampo input::placeholder{color:var(--cor-tinta-fraca)}
+.buscaGlobalFechar{display:grid;place-items:center;width:var(--alt-botao-compacto);height:var(--alt-botao-compacto);border:0;
+  border-radius:var(--raio-1);background:none;color:var(--cor-tinta-fraca);cursor:pointer}
+.buscaGlobalFechar:hover{background:var(--cor-superficie-suave);color:var(--cor-tinta)}
+.buscaGlobalFechar:focus-visible{outline:0;box-shadow:var(--foco)}
+.buscaGlobalLista{list-style:none;margin:0;padding:var(--esp-2);overflow-y:auto;flex:1}
+.buscaGlobalLista ul{list-style:none;margin:0;padding:0}
+.buscaGlobalGrupo+.buscaGlobalGrupo{margin-top:var(--esp-2)}
+.buscaGlobalGrupoNome{display:block;padding:var(--esp-2) var(--esp-3) var(--esp-1);font-size:12px;font-weight:700;color:var(--cor-tinta-fraca)}
+.buscaGlobalItem{display:flex;align-items:center;gap:var(--esp-3);min-height:44px;padding:var(--esp-2) var(--esp-3);
+  border-radius:var(--raio-1);cursor:pointer}
+.buscaGlobalItem.marcado{background:var(--cor-marca-suave)}
+.buscaGlobalIcone{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:var(--raio-1);
+  background:var(--cor-superficie-suave);color:var(--cor-tinta-fraca)}
+.buscaGlobalItem.marcado .buscaGlobalIcone{background:var(--cor-superficie);color:var(--cor-marca-forte)}
+.buscaGlobalTexto{display:grid;gap:2px;min-width:0}
+.buscaGlobalTexto strong{font-size:14px;font-weight:600;color:var(--cor-tinta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.buscaGlobalTexto small{font-size:13px;color:var(--cor-tinta-fraca);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Sobre o azul suave do item marcado, a tinta fraca fica abaixo de 4,5:1. */
+.buscaGlobalItem.marcado .buscaGlobalTexto small{color:var(--cor-tinta)}
+.buscaGlobalVazio{margin:0;padding:var(--esp-6);text-align:center;font-size:14px;color:var(--cor-tinta-fraca)}
+.buscaGlobalRodape{display:flex;gap:var(--esp-4);margin:0;padding:var(--esp-2) var(--esp-4);border-top:1px solid var(--cor-borda);
+  font-size:12px;color:var(--cor-tinta-fraca)}
+.buscaGlobalRodape kbd{font:inherit;font-size:11px;font-weight:700;padding:0 5px;margin-right:3px;border:1px solid var(--cor-borda);
+  border-radius:5px;background:var(--cor-superficie-suave)}
+@media(max-width:640px){
+  .buscaGlobalFundo{padding:var(--esp-2)}
+  .buscaGlobal{max-height:calc(100dvh - 16px)}
+  .buscaGlobalRodape{display:none}
+}
 /* O número conta só o que espera resposta SUA. Mesma cor do selo da aba
    Escala: é a mesma urgência, e duas cores para a mesma coisa fazem a pessoa
    procurar uma diferença que não existe. */

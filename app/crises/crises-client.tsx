@@ -11,7 +11,7 @@ import type { DadosDoPaciente } from "@/components/intercorrencias/paciente";
  * As doses do protocolo já saem calculadas com eles; a calculadora de doses
  * avulsa continua no menu da área médica.
  */
-export function CrisesClient({ superAdmin }: { superAdmin: boolean }) {
+export function CrisesClient({ superAdmin, protocolo }: { superAdmin: boolean; protocolo?: string }) {
   const [dados, setDados] = useState<DadosDoPaciente>({});
   const set = (c: string, v: string) => setDados((d) => ({ ...d, [c]: v }));
   return (
@@ -26,6 +26,7 @@ export function CrisesClient({ superAdmin }: { superAdmin: boolean }) {
           titulo="Manejo de crises em anestesia"
           dados={dados} set={set}
           previa={superAdmin}
+          protocoloInicial={protocolo}
         />
       </main>
     </div>

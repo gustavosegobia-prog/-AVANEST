@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { ChangeEvent, FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -72,6 +72,9 @@ const ConferirExtratoDoGrupo = dynamic(() => import("@/components/financeiro/gru
   { ssr: false });
 const ConferirDemonstrativo = dynamic(() => import("@/components/financeiro/grupo/conferir-demonstrativo").then((m) => m.ConferirDemonstrativo),
   { ssr: false });
+// A busca global (Ctrl+K) só baixa quando abre: o catálogo dos protocolos de
+// crise vem junto com ela.
+const BuscaGlobal = dynamic(() => import("@/components/busca-global").then((m) => m.BuscaGlobal), { ssr: false });
 
 import { CaixaDeAvisos } from "@/components/caixa-de-avisos";
 import { TutorialInicial, reabrirTutorial } from "@/components/tutorial-inicial";
@@ -81,6 +84,7 @@ import { NovidadeNoPainel } from "@/components/novidade-no-painel";
 import { PixDaOrganizacao } from "@/components/pagamento/pix-da-organizacao";
 import { WhatsappDaOrganizacao } from "@/components/whatsapp-da-organizacao";
 import { iniciais, plural } from "@/lib/escala";
+import { destinoDoPaciente, type AreaDaBusca, type PermissoesDaBusca, type ResultadoDaBusca } from "@/lib/busca-global";
 import { DIAS_ADIADO, DIAS_VISTO, chaveDeVisto, chaveDoAviso, type Aviso } from "@/lib/avisos";
 import { PainelRecolhivel } from "@/components/painel-recolhivel";
 import { nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
@@ -521,6 +525,23 @@ export function DashboardClient({
   const [pedidoDeChat, setPedidoDeChat] = useState<
     { aba: "equipe" | "suporte"; chamado?: string | null; token: number } | null
   >(abaDoChat ? { aba: abaDoChat, token: 0 } : null);
+  // BUSCA GLOBAL (20/12/2026): Ctrl+K ou Cmd+K de qualquer área, e o botão
+  // "Buscar" no topo. Ver lib/busca-global.ts.
+  const [buscaAberta, setBuscaAberta] = useState(false);
+  // No Mac o atalho é o Cmd; no servidor, "Ctrl" (sem diferença na hidratação).
+  const ehMac = useSyncExternalStore(() => () => {}, () => /Mac|iPhone|iPad/.test(navigator.platform), () => false);
+  /** O nome que a busca levou para a caixa de busca da Recepção. */
+  const [pedidoDeBuscaNaRecepcao, setPedidoDeBuscaNaRecepcao] = useState<{ texto: string; token: number } | null>(null);
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setBuscaAberta((a) => !a);
+      }
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, []);
   // O mesmo, para a Escala: em que aba ela deve abrir quando o clique veio do
   // sino. Mesma razão para o token — a aba é estado da tela da Escala, e a
   // pessoa pode ter saído dela entre um clique e outro.
@@ -935,6 +956,51 @@ export function DashboardClient({
     startAreaTransition(()=>router.push(`/dashboard?area=${nextView}`,{scroll:false}));
   };
 
+  // O que a busca global pode mostrar: as áreas que a barra mostra, e o mesmo
+  // corte clínico da página de crises.
+  const permissoesDaBusca=useMemo<PermissoesDaBusca>(()=>{
+    const lista:AreaDaBusca[]=[...allowedViews];
+    if(areas.includes("financeiro")&&!lista.includes("financeiro")) lista.push("financeiro");
+    const doPerfil=perfil.permissoes??[];
+    return {
+      areas:lista,
+      clinico:["medico","admin","owner"].includes(perfil.role)||perfil.atuacao_medica===true||doPerfil.includes("medico")||doPerfil.includes("todos"),
+      podeFicha:podeFichaAnestesica, podeCentro:podeMapaCirurgico,
+      producaoNoFinanceiro:faturamentoNoFinanceiro,
+      variosLocais:locais.filter((l)=>l.ativo).length>1,
+      superAdmin:perfil.super_admin===true,
+    };
+  },[allowedViews,areas,perfil.permissoes,perfil.role,perfil.atuacao_medica,perfil.super_admin,podeFichaAnestesica,podeMapaCirurgico,faturamentoNoFinanceiro,locais]);
+
+  /** Faz o que o resultado escolhido na busca pede, com os mesmos caminhos dos botões de cada área. */
+  async function escolherNaBusca(r:ResultadoDaBusca){
+    setBuscaAberta(false);
+    const a=r.acao;
+    if(a.tipo==="area"){
+      if(a.area==="admin"&&a.aba) setAberturaDoAdmin({aba:a.aba,token:Date.now()});
+      if(a.area==="plantoes"&&(a.aba==="trocas"||a.aba==="producao"||a.aba==="escala")) setAberturaDaEscala({aba:a.aba,token:Date.now()});
+      changeView(a.area);
+    } else if(a.tipo==="rota") router.push(a.href);
+    else if(a.tipo==="novo-paciente"||a.tipo==="nova-avaliacao"){ setDoCadastro({}); setOpen(true); }
+    else if(a.tipo==="conta"){ setContaAberta(true); setSenhaMsg(""); setSenha({atual:"",nova:"",confirma:""}); }
+    else if(a.tipo==="suporte") setPedidoDeChat({aba:"suporte",token:Date.now()});
+    else if(a.tipo==="paciente"){
+      const d=destinoDoPaciente(a.pacienteId,a.nome,{avaliacoes,podeAbrirAvaliacao:allowedViews.includes("medico"),temRecepcao:allowedViews.includes("recepcao")});
+      if(!d) return;
+      if(d.tipo==="rota") router.push(d.href);
+      else if(d.tipo==="recepcao"){ setPedidoDeBuscaNaRecepcao({texto:d.busca,token:Date.now()}); changeView("recepcao"); }
+      else changeView("medico");
+    } else if(a.tipo==="local"){
+      // O mesmo caminho da troca de local do topo (components/troca-de-local).
+      if(localAtivo?.id===a.localId) return;
+      try{
+        const resposta=await fetch("/api/local",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({localId:a.localId})});
+        if(!resposta.ok){ const corpo=await resposta.json().catch(()=>null); window.alert(corpo?.error??"Não foi possível trocar de local agora."); return; }
+        router.refresh();
+      }catch{ window.alert("Sem conexão com o servidor. Tente de novo."); }
+    }
+  }
+
   // A FAIXA DO TESTE.
   //
   // Fica ABAIXO da barra do topo e acima de tudo o mais: é o primeiro texto da
@@ -1029,6 +1095,12 @@ export function DashboardClient({
             O contador da aba Escala continua onde está. Ele responde outra
             pergunta — "tem coisa esperando LÁ DENTRO" — e some junto quando a
             resposta é dada. */}
+        <button type="button" className="buscaGlobalAbrir" onClick={()=>setBuscaAberta(true)}
+          aria-label="Buscar no AVANEST (Ctrl+K)" title="Buscar paciente, tela, hospital ou protocolo (Ctrl+K)">
+          <Icone nome="busca" tamanho={18}/>
+          <span className="buscaGlobalAbrirTexto">Buscar</span>
+          <kbd className="buscaGlobalAtalho" aria-hidden="true">{ehMac?"⌘ K":"Ctrl K"}</kbd>
+        </button>
         <CaixaDeAvisos
           avisos={avisos}
           // ASSUMIR PELO SINO NÃO É APAGAR O AVISO — é fazer a coisa.
@@ -1356,7 +1428,8 @@ export function DashboardClient({
         <RecepcaoView perfilId={perfil.id} institutionId={perfil.institution_id}
           podeReceber={(()=>{ const m=modulosDaOrganizacao(organizacao?.modulos); return m===null||m.includes("financeiro"); })()}
           pacientes={pacientes} agendamentos={agendamentos} erroExterno={open ? "" : error}
-          onNovoPaciente={(busca)=>{ setDoCadastro(cadastroDaBusca(busca)); setOpen(true); }} onAtualizar={()=>router.refresh()} />
+          onNovoPaciente={(busca)=>{ setDoCadastro(cadastroDaBusca(busca)); setOpen(true); }} onAtualizar={()=>router.refresh()}
+          pedidoDeBusca={pedidoDeBuscaNaRecepcao} />
       ) : view==="financeiro" && (!veFinanceiroDaClinica || (!contaIndividual && ambiente==="meu")) ? (
         // Meu financeiro: o único de quem não administra o do grupo, ou o que
         // quem administra escolheu na entrada.
@@ -1517,6 +1590,9 @@ export function DashboardClient({
         onIrPara={(area) => changeView(area as DashboardView)}
       />
       <ChatFlutuante perfil={perfil} abrirEm={pedidoDeChat} />
+      {buscaAberta&&<BuscaGlobal onFechar={()=>setBuscaAberta(false)} onEscolher={(r)=>void escolherNaBusca(r)}
+        permissoes={permissoesDaBusca} pacientes={pacientes} avaliacoes={avaliacoes}
+        locais={locais.filter((l)=>l.ativo)} hoje={hoje()}/>}
     </main>
   );
 }
