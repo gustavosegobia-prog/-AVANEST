@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Icone } from "@/components/icone";
+import { createClient } from "@/utils/supabase/client";
 import { andamentoPelasAvaliacoes, filaDoDia, momentoRelativo, paraRetomar, resumoDoDia, type AvaliacaoResumo } from "@/lib/area-medica";
-import { dataPorExtenso, etapaDaConsulta, horaCurta, NOME_DA_ETAPA, type ConsultaDaAgenda } from "@/lib/recepcao";
+import { dataPorExtenso, etapaDaConsulta, horaCurta, NOME_DA_ETAPA, type Andamento, type ConsultaDaAgenda } from "@/lib/recepcao";
 import { nomeCurto } from "@/lib/escala";
 import type { Aviso } from "@/lib/avisos";
 import {
@@ -67,7 +68,29 @@ export function Inicio({
   const temAgenda = areas.recepcao || areas.medico;
   const doDia = useMemo(() => agendamentos.filter((c) => c.data === hoje), [agendamentos, hoje]);
   const porId = useMemo(() => new Map(avaliacoes.map((a) => [a.id, a])), [avaliacoes]);
-  const andamento = useMemo(() => andamentoPelasAvaliacoes(doDia, porId), [doDia, porId]);
+  // O ANDAMENTO DE CADA CONSULTA (em atendimento, concluída). Quem tem a Área
+  // médica lê das avaliações, como lá. A recepção não recebe as avaliações:
+  // lê pela mesma função da tela dela (andamento_da_agenda), que devolve só a
+  // etapa. Sem isso, quem já está sendo atendido apareceria como aguardando.
+  const lerPeloBanco = temAgenda && !areas.medico;
+  const [andamentoDoBanco, setAndamentoDoBanco] = useState<Map<string, Andamento> | null>(null);
+  const [andamentoFalhou, setAndamentoFalhou] = useState(false);
+  useEffect(() => {
+    if (!lerPeloBanco) return;
+    let vivo = true;
+    void (async () => {
+      const { data, error } = await createClient().rpc("andamento_da_agenda", { p_de: hoje, p_ate: hoje });
+      if (!vivo) return;
+      setAndamentoFalhou(Boolean(error));
+      setAndamentoDoBanco(new Map(((data ?? []) as { agendamento_id: string; etapa: Andamento["etapa"]; medico_id: string | null }[])
+        .map((r) => [r.agendamento_id, { etapa: r.etapa, medico_id: r.medico_id }])));
+    })();
+    return () => { vivo = false; };
+  }, [lerPeloBanco, hoje, agendamentos]);
+  const peloLocal = useMemo(() => andamentoPelasAvaliacoes(doDia, porId), [doDia, porId]);
+  const andamento = lerPeloBanco ? andamentoDoBanco ?? new Map<string, Andamento>() : peloLocal;
+  /** Até o andamento chegar, os números não dizem nada (seriam todos "aguardando"). */
+  const aindaLendo = lerPeloBanco && andamentoDoBanco === null;
   const retomar = useMemo(() => paraRetomar(avaliacoes.filter((a) => !soOsMeus || a.created_by === perfilId)), [avaliacoes, soOsMeus, perfilId]);
   const resumo = resumoDoDia(doDia, andamento, retomar);
   const fila = filaDoDia(doDia, andamento).slice(0, 4);
@@ -110,11 +133,12 @@ export function Inicio({
           <section className="clinicalPanel inicioCartao" aria-labelledby="inicio-agenda">
             <header className="inicioCabeca"><h2 id="inicio-agenda">Hoje na agenda</h2></header>
             <dl className="inicioNumeros">
-              <div><dt>A chegar</dt><dd>{resumo.agendados}</dd></div>
-              <div><dt>Aguardando</dt><dd>{resumo.aguardando}</dd></div>
-              <div><dt>Em atendimento</dt><dd>{resumo.emAtendimento}</dd></div>
+              <div><dt>A chegar</dt><dd>{aindaLendo ? "—" : resumo.agendados}</dd></div>
+              <div><dt>Aguardando</dt><dd>{aindaLendo ? "—" : resumo.aguardando}</dd></div>
+              <div><dt>Em atendimento</dt><dd>{aindaLendo ? "—" : resumo.emAtendimento}</dd></div>
             </dl>
-            {fila.length ? (
+            {andamentoFalhou && <p className="inicioVazio">Não foi possível ler o andamento dos atendimentos agora; a etapa de cada um pode estar desatualizada.</p>}
+            {aindaLendo ? <p className="inicioVazio">Lendo o andamento de hoje…</p> : fila.length ? (
               <ul className="inicioLista">
                 {fila.map((c) => (
                   <li key={c.id}>

@@ -66,3 +66,10 @@ test("o Início não é etapa: sem a escolha da pessoa, o painel abre na área d
   assert.match(cliente, /data-area="inicio"/);
   assert.match(cliente, /`\$\{COOKIE_DO_INICIO\}=1; path=\/; max-age=31536000; SameSite=Lax`/);
 });
+
+test("o Início da recepção lê o andamento pela função da Recepção, e não mostra número antes de ler", () => {
+  const tela = readFileSync(new URL("../components/inicio.tsx", import.meta.url), "utf8");
+  assert.match(tela, /const lerPeloBanco = temAgenda && !areas\.medico;/);
+  assert.match(tela, /rpc\("andamento_da_agenda", \{ p_de: hoje, p_ate: hoje \}\)/);
+  assert.match(tela, /\{aindaLendo \? "—" : resumo\.aguardando\}/);
+});
