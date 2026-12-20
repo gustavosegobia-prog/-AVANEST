@@ -994,10 +994,12 @@ button:disabled{cursor:not-allowed}
 /* Selos de estado: cor com texto, nunca cor sozinha. */
 
 /* Estado vazio: menos papel em branco, mais orientacao. */
+/* O compacto (dentro de um painel menor) tinha padding:25px numa regra que a de cima apagava. */
 /* A tela de primeira vez do Financeiro: título, uma frase, um botão só — a
    ação que de fato destrava o resto, e não um menu de quatorze opções. */
 
 /* Mensagens */
+/* Aviso de sucesso: a mesma caixa do erro, em verde (tinha cantos de 10px e nenhum contorno). */
 
 /* Modal: cabecalho e rodape fixos, corpo rolando entre eles.
 
@@ -3219,6 +3221,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* -- Visão geral -- */
 
 /* -- Equipe -- */
+/* Cabeçalho de tabela é o rótulo do guia: 12px, peso 700, tinta fraca, sem maiúsculas. */
 
 /* Celular: a tabela vira cartões, sem rolagem horizontal. */
 
@@ -4920,6 +4923,7 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
   --fin-atraso-1:#9a3536;--fin-atraso-2:#c4484a;--fin-atraso-3:#e46b6c;--fin-atraso-4:#f5a3a4;
 }
 .finGraficos3{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Estado vazio do guia: frase centralizada no painel, sem caixa tracejada. */
 @keyframes finCrescerY{from{transform:scaleY(0)}}
 @keyframes finCrescerX{from{transform:scaleX(0)}}
 @keyframes finSurgir{from{opacity:0}}

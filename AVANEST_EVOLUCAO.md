@@ -248,6 +248,22 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Prompt mestre, fase 2 — avisos, estados vazios e tabelas (20/12/2026)
+
+- **Estados vazios.** O mesmo painel do Financeiro do grupo mostrava três estados vazios diferentes: caixa tracejada, frase centralizada e frase solta à esquerda. Agora seguem o guia:
+  - o vazio de painel (gráfico sem dados, fluxo, glosas e repasses sem itens) é uma frase centralizada, 14px em tinta fraca, sem caixa tracejada (`finGraficoVazio`, `finVencVazio`);
+  - o compacto (`compactEmpty`) tinha um padding que outra regra apagava; agora tem 24px de verdade;
+  - dentro de um cartão de resumo, quando só uma parte está vazia, continua como nota à esquerda, agora com 13px.
+- **Avisos.**
+  - O de sucesso passou a ser a mesma caixa do de erro: contorno de 1px na cor do estado, cantos de 8px, recuo de 12 × 16px.
+  - Os de atenção (Admin, Escala, convênio, termo, leitura de exame) ficaram com cantos de 8px; tinham 10, 11 e 12px.
+  - Os erros de campo usavam vermelhos escritos à mão, que no tema escuro não mudavam. Agora usam o token.
+  - O guia ganhou o "aviso de atenção" (âmbar suave): algo a conferir que não é erro.
+- **Tabelas.** O cabeçalho virou o rótulo do guia: 12px, peso 700, tinta fraca, sem MAIÚSCULAS espaçadas. Vale para Administração, Financeiro (pessoal, grupo, glosas, gráficos em tabela) e indicadores da Escala.
+  - Ficam de fora as tabelas clínicas (sedação, monitorização), as de impressão e a da página pública de cookies.
+- O guia ganhou as seções de estado vazio e de tabela. O teste `lib/guia-de-design.test.ts` ganhou três verificações: vazios sem caixa tracejada, aviso de sucesso igual ao de erro e cabeçalho de tabela sem maiúsculas.
+- A auditoria de contraste foi repetida nas 42 combinações (7 telas, 3 aparências, 1280 e 390 px): nenhum defeito real.
+
 ### Financeiro, fase 5.4 — conferir o demonstrativo do convênio contra o faturado (19/12/2026)
 
 - **"Conferir demonstrativo"** no topo do financeiro do grupo. Lê o demonstrativo de pagamento do convênio (planilha .xlsx ou CSV) no aparelho e cruza com o que o grupo faturou: avaliações e anestesias enviadas ao grupo.
@@ -489,5 +505,5 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 ## 6. Próximas etapas
 
-1. **Prompt mestre, fase 2 (continuação):** botões, campos de filtro e contraste já estão no guia (auditoria nas 7 telas, 3 aparências, 1280 e 390 px). Faltam os avisos, os estados vazios e as tabelas.
+1. **Prompt mestre, fase 2 (continuação):** botões, campos de filtro e contraste já estão no guia (auditoria nas 7 telas, 3 aparências, 1280 e 390 px). Avisos, estados vazios e tabelas também, em 20/12. Falta conferir as telas menos usadas (configurações, janelas de cadastro) com a mesma auditoria.
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.

@@ -384,7 +384,7 @@ a,button,input,select,textarea,label,summary,[role=button]{touch-action:manipula
 .deleteAssessmentButton{border:1px solid #d93f45;background:#fff;border-radius:22px;padding:10px 18px;color:#b4232a;font-weight:700}
 .deleteAssessmentButton:disabled{opacity:.55;cursor:wait}
 .evalControls .deleteAssessmentButton{margin-left:auto}
-.deleteAssessmentError{margin:-30px 0 24px;color:#b4232a;font-weight:700}
+.deleteAssessmentError{margin:-30px 0 24px;color:var(--cor-perigo-forte);font-weight:700}
 .documentsHeading~.deleteAssessmentError{margin:0 0 18px}
 .deleteConfirmStrip{background:var(--cor-perigo-suave);border:1px solid #e3b3b6;border-radius:14px;padding:15px 20px;margin:-30px 0 30px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .documentsHeading~.deleteConfirmStrip{margin:0 0 18px}
@@ -576,7 +576,7 @@ a,button,input,select,textarea,label,summary,[role=button]{touch-action:manipula
 .evalSteps{position:sticky;top:72px;z-index:25;background:var(--cor-fundo);border-bottom:1px solid var(--cor-borda);padding:12px max(30px,calc((100vw - 1360px)/2));display:flex;gap:9px;overflow-x:auto}
 .evalSteps button{white-space:nowrap;border:1px solid var(--cor-borda);background:#fff;color:var(--cor-tinta-fraca);border-radius:22px;padding:9px 14px;font-weight:750;cursor:pointer}
 .evalSteps button:hover,.evalSteps button:focus-visible{border-color:var(--cor-marca);color:var(--cor-marca-forte)}
-.fieldError{color:#b4232c;font-size:12px;font-weight:750;margin-top:7px}
+.fieldError{color:var(--cor-perigo-forte);font-size:12px;font-weight:750;margin-top:7px}
 .invalidField{border-color:var(--cor-perigo)!important;background:#fff1f1!important}
 .detailChips{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}
 .detailChips button{border:1px solid var(--cor-borda);background:var(--cor-superficie-suave);color:var(--cor-tinta-fraca);border-radius:20px;padding:8px 13px;cursor:pointer}
@@ -1448,6 +1448,8 @@ button:disabled{cursor:not-allowed}
 /* Estado vazio: menos papel em branco, mais orientacao. */
 .emptyClinical{padding:var(--esp-7) var(--esp-6);color:var(--cor-tinta-fraca);font-size:14px}
 .emptyClinical strong{display:block;color:var(--cor-tinta);font-size:15px;margin-bottom:var(--esp-1)}
+/* O compacto (dentro de um painel menor) tinha padding:25px numa regra que a de cima apagava. */
+.emptyClinical.compactEmpty{padding:var(--esp-6)}
 /* A tela de primeira vez do Financeiro: título, uma frase, um botão só — a
    ação que de fato destrava o resto, e não um menu de quatorze opções. */
 .financePrimeiraVez{text-align:center;max-width:440px;margin:0 auto;padding:var(--esp-8) var(--esp-6)}
@@ -1456,6 +1458,8 @@ button:disabled{cursor:not-allowed}
 
 /* Mensagens */
 .clinicalError{border-radius:var(--raio-1);border:1px solid var(--cor-perigo);background:var(--cor-perigo-suave);color:var(--cor-perigo-forte);padding:var(--esp-3) var(--esp-4)}
+/* Aviso de sucesso: a mesma caixa do erro, em verde (tinha cantos de 10px e nenhum contorno). */
+.financeSuccess{border-radius:var(--raio-1);border:1px solid var(--cor-sucesso);background:var(--cor-sucesso-suave);color:var(--cor-sucesso);padding:var(--esp-3) var(--esp-4)}
 
 /* Modal: cabecalho e rodape fixos, corpo rolando entre eles.
 
@@ -3832,8 +3836,7 @@ button.localAtivoBadge{border:0;background:none;font:inherit;cursor:pointer;text
 .financeTabela{width:100%;border-collapse:collapse;font-size:14.5px;min-width:560px}
 .financeTabela th,.financeTabela td{padding:11px 14px;text-align:left;
   border-bottom:1px solid var(--cor-borda);white-space:nowrap}
-.financeTabela th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;
-  color:var(--cor-tinta-fraca);font-weight:800}
+.financeTabela th{font-size:12px;color:var(--cor-tinta-fraca);font-weight:700}
 /* Dinheiro alinhado à direita e em tabular: é o que deixa a coluna comparável
    de cima a baixo sem o olho ter de reler cada número. */
 .financeTabela .num{text-align:right;font-variant-numeric:tabular-nums}
@@ -3856,7 +3859,7 @@ button.localAtivoBadge{border:0;background:none;font:inherit;cursor:pointer;text
 /* O aviso de convênio sem preço configurado. Mesmo desenho do "A receber":
    é uma pendência que pede uma ação, não um rodapé explicativo. */
 .convenioAvisoPendente{color:var(--cor-tinta);background:var(--cor-atencao-suave);
-  border-radius:12px;padding:12px 14px;font-weight:600;margin:0 0 14px}
+  border-radius:var(--raio-1);padding:var(--esp-3) var(--esp-4);font-weight:600;margin:0 0 14px}
 
 /* ── Meu financeiro: o resumo do plantonista ─────────────────────────────── */
 
@@ -4606,7 +4609,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
    campos ao lado. */
 .plantaoLancarGrade .plantaoFilaCampo{grid-column:1/-1;align-self:start}
 .plantaoLancarGrade .plantaoDuracoes{grid-column:1/-1;margin:0}
-.plantaoNota{margin:14px 0 0;padding:11px 14px;border-radius:10px;font-size:13px;
+.plantaoNota{margin:14px 0 0;padding:var(--esp-3) var(--esp-4);border-radius:var(--raio-1);font-size:13px;
   background:var(--cor-marca-suave);color:var(--cor-tinta)}
 .plantaoLancarGrade .plantaoNota{grid-column:1/-1;margin:0}
 /* Dica presa ao campo, e não solta no rodapé do formulário: quem abre um
@@ -4990,7 +4993,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
    o mesmo defeito que já custou o Meu financeiro. */
 .termoAdmin{padding:var(--esp-5)}
 .termoAviso{border:1px solid var(--cor-borda);background:var(--cor-superficie-suave);
-  border-radius:10px;padding:var(--esp-3) var(--esp-4);margin:0 0 var(--esp-3);font-size:13.5px;
+  border-radius:var(--raio-1);padding:var(--esp-3) var(--esp-4);margin:0 0 var(--esp-3);font-size:13.5px;
   color:var(--cor-tinta)}
 .termoAviso p{margin:0}
 .termoAviso.cuidado{border-color:var(--cor-atencao);background:var(--cor-atencao-suave);
@@ -5209,7 +5212,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* O retorno da leitura fica visível sem virar alarme: não é erro, é um aviso
    de que aquilo ali precisa de conferência. */
 .examLeituraAviso{margin-top:10px;background:var(--cor-atencao-suave);
-  color:#8a5a00;border-radius:10px;padding:12px 16px;font-size:14px;line-height:1.5}
+  color:var(--cor-atencao);border-radius:var(--raio-1);padding:var(--esp-3) var(--esp-4);font-size:14px;line-height:1.5}
 
 /* ---------------------------------------------------------------------------
    A gaveta de excluir organização, no painel do super-admin
@@ -5384,7 +5387,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 .pfCartaoTopo{display:flex;align-items:center;justify-content:space-between;gap:var(--esp-3);flex-wrap:wrap;margin-bottom:var(--esp-2)}
 .pfCartaoTopo h2{margin:0;font-size:16px;font-weight:800}
 .pfCartaoTopo>span{font-size:13px;color:var(--cor-tinta-fraca)}
-.pfVazio{margin:0;color:var(--cor-tinta-fraca);font-size:13.5px}
+.pfVazio{margin:0;color:var(--cor-tinta-fraca);font-size:13px}
 .pfNota{margin:var(--esp-2) 0 0;color:var(--cor-tinta-fraca);font-size:12.5px;line-height:1.45}
 
 /* -- Atenção hoje: uma linha por pendência -- */
@@ -5504,7 +5507,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 .pfResumo dd{margin:2px 0 0;font-size:15px;font-weight:800}
 .pfTabelaRolavel{overflow-x:auto}
 .pfTabela{width:100%;border-collapse:collapse;font-size:13px}
-.pfTabela th{text-align:left;font-size:11.5px;font-weight:800;color:var(--cor-tinta-fraca);padding:6px 8px;border-bottom:1px solid var(--cor-borda)}
+.pfTabela th{text-align:left;font-size:12px;font-weight:700;color:var(--cor-tinta-fraca);padding:6px 8px;border-bottom:1px solid var(--cor-borda)}
 .pfTabela td{padding:7px 8px;border-bottom:1px solid var(--cor-borda);vertical-align:top}
 .pfTabela td small{display:block;font-size:11.5px;color:var(--cor-tinta-fraca)}
 .pfTabela .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -5656,7 +5659,8 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 
 .admTabela{width:100%;border-collapse:separate;border-spacing:0;background:var(--cor-superficie);border:1px solid var(--cor-borda);
   border-radius:var(--raio-3);overflow:hidden;box-shadow:var(--sombra-1)}
-.admTabela th{text-align:left;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--cor-tinta-fraca);
+/* Cabeçalho de tabela é o rótulo do guia: 12px, peso 700, tinta fraca, sem maiúsculas. */
+.admTabela th{text-align:left;font-size:12px;font-weight:700;color:var(--cor-tinta-fraca);
   padding:10px 14px;background:var(--cor-superficie-suave);border-bottom:1px solid var(--cor-borda)}
 .admTabela td{padding:12px 14px;border-bottom:1px solid var(--cor-borda);vertical-align:middle;font-size:14px}
 .admTabela tr:last-child td{border-bottom:0}
@@ -5763,7 +5767,7 @@ td[data-rotulo="Acesso"] .admTextoFraco{display:block;margin-top:3px;font-size:1
 .admAjuda{font-size:12.5px;color:var(--cor-tinta-fraca);line-height:1.45}
 .admValorFixo{margin:0;padding:10px 12px;border-radius:var(--raio-1);background:var(--cor-superficie-suave);font-size:14px}
 .admLinhaDupla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--esp-3)}
-.admAlerta{display:grid;gap:6px;padding:var(--esp-3) var(--esp-4);border-radius:var(--raio-2);background:var(--cor-atencao-suave);
+.admAlerta{display:grid;gap:6px;padding:var(--esp-3) var(--esp-4);border-radius:var(--raio-1);background:var(--cor-atencao-suave);
   border:1px solid color-mix(in srgb,var(--cor-atencao) 30%,transparent);font-size:13.5px}
 .admAlerta.comErro{border-color:var(--cor-perigo)}
 .admAlerta small{color:var(--cor-tinta-fraca)}
@@ -8427,7 +8431,7 @@ a.fcAtalho{text-decoration:none}
   border-left:1px solid var(--cor-borda);color:var(--cor-marca-forte);font-size:14px;font-weight:650;text-decoration:none;
   transition:background .12s ease}
 .fcImprimir:hover{background:var(--cor-superficie-suave)}
-.fcVazio{margin:0;padding:18px;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:14px;
+.fcVazio{margin:0;padding:18px;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:var(--raio-2);
   font-size:14.5px;color:var(--cor-tinta-fraca)}
 /* A tela sem internet (app/sem-internet): o título com a explicação embaixo,
    a lista das fichas guardadas no aparelho e o "Tentar de novo", numa coluna. */
@@ -10243,7 +10247,8 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
 .finSegmento.pequeno button{min-height:28px;padding:0 10px;border-radius:6px;font-size:12.5px}
 .finIntervalo{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--cor-tinta-fraca)}
 .finIntervalo input{height:30px;padding:0 6px;border:1px solid var(--cor-borda);border-radius:6px;background:var(--cor-superficie);color:var(--cor-tinta);font:inherit;font-size:12.5px}
-.finGraficoVazio{margin:0;padding:28px 16px;text-align:center;font-size:13.5px;line-height:1.5;color:var(--cor-tinta-fraca);border:1px dashed var(--cor-borda);border-radius:8px}
+/* Estado vazio do guia: frase centralizada no painel, sem caixa tracejada. */
+.finGraficoVazio{margin:0;padding:var(--esp-7) var(--esp-6);text-align:center;font-size:14px;line-height:1.5;color:var(--cor-tinta-fraca)}
 .finGraficoLegenda{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--cor-tinta)}
 .finGraficoLegenda li{display:inline-flex;align-items:center;gap:6px}
 .finChave{display:inline-block;flex:none;width:10px;height:10px;border-radius:3px;background:var(--cor)}
@@ -10308,7 +10313,7 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
 .finTabelaSimples{overflow-x:auto;background:var(--cor-superficie);border:1px solid var(--cor-borda);border-radius:var(--fin-raio,10px)}
 .finGraficoTabela{overflow-x:auto;max-height:320px;overflow-y:auto}
 .finTabelaSimples table,.finGraficoTabela table{width:100%;border-collapse:collapse;font-size:13px}
-.finTabelaSimples th,.finGraficoTabela th{position:sticky;top:0;padding:9px 12px;text-align:left;font-size:12px;font-weight:600;color:var(--cor-tinta-fraca);background:var(--cor-superficie);border-bottom:1px solid var(--cor-borda);white-space:nowrap}
+.finTabelaSimples th,.finGraficoTabela th{position:sticky;top:0;padding:9px 12px;text-align:left;font-size:12px;font-weight:700;color:var(--cor-tinta-fraca);background:var(--cor-superficie);border-bottom:1px solid var(--cor-borda);white-space:nowrap}
 .finTabelaSimples td,.finGraficoTabela td{padding:9px 12px;color:var(--cor-tinta);border-bottom:1px solid var(--cor-borda)}
 .finTabelaSimples tr:last-child td,.finGraficoTabela tr:last-child td{border-bottom:0}
 .finTabelaSimples .num,.finGraficoTabela .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -10349,7 +10354,7 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
 .finVencBloco+.finVencBloco{padding-top:18px;border-top:1px solid var(--cor-borda)}
 .finVencBlocoTopo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .finVencBlocoTopo h3{margin:0;font-size:14px;font-weight:650;color:var(--cor-tinta-forte)}
-.finVencVazio{margin:0;padding:12px 14px;border:1px dashed var(--cor-borda);border-radius:10px;font-size:13.5px;line-height:1.5;color:var(--cor-tinta-fraca)}
+.finVencVazio{margin:0;padding:var(--esp-6);text-align:center;font-size:14px;line-height:1.5;color:var(--cor-tinta-fraca)}
 .finVencRegras{margin:0;padding:0;list-style:none;border:1px solid var(--cor-borda);border-radius:10px;background:var(--cor-superficie)}
 .finVencRegras li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--cor-borda)}
 .finVencRegras li:last-child{border-bottom:0}
@@ -10760,7 +10765,7 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
 .finGlosasGrupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .finGlosasGrupos h3,.finGlosasSub{margin:0 0 6px;font-size:14px;color:var(--cor-tinta)}
 .finGlosasTabela{width:100%;border-collapse:collapse;font-size:13px}
-.finGlosasTabela th{padding:6px 8px;border-bottom:1px solid var(--cor-borda);text-align:left;font-size:12px;font-weight:650;color:var(--cor-tinta-fraca)}
+.finGlosasTabela th{padding:6px 8px;border-bottom:1px solid var(--cor-borda);text-align:left;font-size:12px;font-weight:700;color:var(--cor-tinta-fraca)}
 .finGlosasTabela td{padding:7px 8px;border-bottom:1px solid var(--cor-borda);color:var(--cor-tinta);overflow-wrap:anywhere}
 .finGlosasTabela th:not(:first-child),.finGlosasTabela td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .finGlosasLista{display:grid;gap:10px;margin:0;padding:0;list-style:none}
@@ -11009,7 +11014,7 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
 .escInd i.noite{background:var(--graf-3)}
 .escIndTabela{width:100%;border-collapse:collapse;font-size:13.5px}
 .escIndTabela th,.escIndTabela td{padding:8px 10px;border-bottom:1px solid var(--cor-borda);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--cor-tinta)}
-.escIndTabela thead th{font-size:12px;font-weight:600;color:var(--cor-tinta-fraca);vertical-align:bottom;white-space:normal}
+.escIndTabela thead th{font-size:12px;font-weight:700;color:var(--cor-tinta-fraca);vertical-align:bottom;white-space:normal}
 .escIndTabela th:first-child{min-width:9.5em;padding-left:0;text-align:left;font-weight:600;white-space:normal}
 .escIndTabela td:last-child{padding-right:0}
 .escIndTabela small{font-size:12px;color:var(--cor-tinta-fraca)}
