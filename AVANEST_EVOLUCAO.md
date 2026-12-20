@@ -248,6 +248,36 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Prompt mestre, fase 3 — a página Início (20/12/2026)
+
+- **Não é etapa.** O painel continua abrindo na área de sempre. "Início" é o primeiro item da barra, e quem quiser marca "Abrir o AVANEST aqui no Início" (cookie `avanest_inicio`, lido pelo servidor quando o endereço não diz a área).
+- **A central do dia**, com só o que é real e já autorizado; cada bloco aparece só para quem tem a área dele:
+  - a saudação pelo horário de Brasília (e não pelo do servidor, que está em UTC), a data e o hospital ativo;
+  - os avisos do sino (até três), com "Ver todos";
+  - **Hoje na agenda** (Recepção ou Área médica): quantos a chegar, aguardando e em atendimento, e a fila de hoje. As contas são as mesmas da Área médica (`resumoDoDia`, `filaDoDia`);
+  - **Avaliações em andamento** (Área médica): as do médico; quem administra sem atender vê as de todos;
+  - **Próximo plantão** (Escala): de hoje em diante, sem os cancelados, com hora e local. Sai das mesmas linhas dos lembretes de dinheiro, só com a hora e o local a mais na consulta;
+  - **Envios para conferir** (Financeiro da clínica): os mesmos contadores do Financeiro;
+  - **Equipe** (Administração): pessoas ativas;
+  - **Ações rápidas** por permissão: nova avaliação ou novo paciente, ficha, escala, protocolos de crise, financeiro, equipe, buscar. "Escolher atalhos" esconde o que a pessoa não usa, e a escolha fica no aparelho.
+- **Dados:** o Início de quem tem agenda carrega o mesmo da Área médica, e nada além disso. O de quem confere o financeiro leva só os dois contadores.
+- **Barra do topo:** com uma área a mais, no computador médio (1101–1440px) as áreas ficaram um pouco mais justas, para o nome do hospital ativo continuar inteiro.
+- A busca global ganhou o destino "Início".
+- **Ficou para depois:**
+  - a produção financeira resumida e os próximos recebimentos: exigem as contas do Meu financeiro, que carrega no navegador, e não vale recalcular de outro jeito no Início;
+  - os questionários e as impressões da recepção;
+  - os turnos descobertos da escala.
+- **Conferido:**
+  - contraste em 12 combinações (dois perfis, três aparências, 1280 e 390 px), sem nenhum defeito;
+  - o roteiro no navegador, sem erro no console.
+- **Testes:** `lib/inicio.test.ts` (6):
+  - saudação no fuso de Brasília;
+  - hoje e amanhã;
+  - próximo plantão;
+  - atalhos por perfil;
+  - a lista guardada no aparelho;
+  - o Início não é etapa.
+
 ### Prompt mestre, fase 3 — busca global com Ctrl+K (20/12/2026)
 
 - **Como abre:** Ctrl+K (ou Cmd+K no Mac) de qualquer área do painel, ou o botão "Buscar" ao lado do sino. Abaixo de 1440px o botão vira só o ícone: a palavra e o atalho tomavam o lugar do nome do hospital ativo, que encolhia para "Hospital Exe…".

@@ -53,7 +53,7 @@ test("cada um tem o seu Financeiro; o do grupo continua com a permissão", () =>
   // Sem a permissão, o Financeiro é só o seu; com ela, o Meu financeiro é o ambiente "meu".
   assert.match(painel, /view==="financeiro" && \(!veFinanceiroDaClinica \|\| \(!contaIndividual && ambiente==="meu"\)\) \? \(/);
   // O servidor deixa abrir; os dados da clínica continuam só com a permissão.
-  assert.match(pagina, /const podeAbrir = \(v: DashboardView\) => allowedViews\.includes\(v\) \|\| \(v === "financeiro" && temFinanceiroPessoal\);/);
+  assert.match(pagina, /const podeAbrir = \(v: DashboardView\) => \(v === "inicio" && allowedViews\.length > 0\)\s+\|\| allowedViews\.includes\(v\) \|\| \(v === "financeiro" && temFinanceiroPessoal\);/);
   assert.match(pagina, /const needsFinanceData = initialView === "financeiro" && canFinance;/);
   // Um mês só na tela: o da competência.
   assert.match(painel, /mesDoFinanceiro=\{mes\} onMesDoFinanceiro=\{onMes\}/);

@@ -85,6 +85,8 @@ import { PixDaOrganizacao } from "@/components/pagamento/pix-da-organizacao";
 import { WhatsappDaOrganizacao } from "@/components/whatsapp-da-organizacao";
 import { iniciais, plural } from "@/lib/escala";
 import { destinoDoPaciente, type AreaDaBusca, type PermissoesDaBusca, type ResultadoDaBusca } from "@/lib/busca-global";
+import { COOKIE_DO_INICIO, type PlantaoDoInicio } from "@/lib/inicio";
+import { Inicio } from "@/components/inicio";
 import { DIAS_ADIADO, DIAS_VISTO, chaveDeVisto, chaveDoAviso, type Aviso } from "@/lib/avisos";
 import { PainelRecolhivel } from "@/components/painel-recolhivel";
 import { nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
@@ -290,7 +292,8 @@ type Periodo = { id:string; periodo:string; status:string; conferido_at:string|n
 type ConvenioValor = { id:string; institution_id:string; convenio:string; procedimento:string|null; hospital:string|null; valor:number; repasse_percentual:number|null; ativo:boolean; created_at:string; updated_at:string;
   /** Preço zero por DECISÃO (SUS/cortesia) — e não por ninguém ter preenchido. Só importa quando `valor` é 0. */
   gratuito:boolean };
-export type DashboardView = "medico" | "plantoes" | "recepcao" | "financeiro" | "admin";
+/** "inicio" é a central do dia (components/inicio.tsx): abre para todo mundo que tem alguma área. */
+export type DashboardView = "inicio" | "medico" | "plantoes" | "recepcao" | "financeiro" | "admin";
 
 // A lista de convênios é a mesma no cadastro do paciente e no financeiro:
 // os padrão, mais os que a organização cadastrou, menos os que ela removeu.
@@ -372,6 +375,8 @@ export function DashboardClient({
   trocasEsperando = 0,
   podeFichaAnestesica = false,
   podeMapaCirurgico = false,
+  proximoPlantao = null,
+  abrirNoInicio: abrirNoInicioDoServidor = false,
   tutorialNoPrimeiroAcesso = false,
   primeirosPassos = null,
   testeAte,
@@ -437,6 +442,10 @@ export function DashboardClient({
   podeFichaAnestesica?: boolean;
   /** O mapa cirúrgico está ligado para a organização e a pessoa pode vê-lo (pode_ver_centro). */
   podeMapaCirurgico?: boolean;
+  /** O próximo plantão da pessoa, para o Início (lib/inicio.ts). */
+  proximoPlantao?: PlantaoDoInicio | null;
+  /** A pessoa escolheu abrir o painel no Início (cookie avanest_inicio). */
+  abrirNoInicio?: boolean;
   /** O tutorial abre sozinho só no primeiro acesso da conta (lib/tutorial.ts). */
   tutorialNoPrimeiroAcesso?: boolean;
   /** Os primeiros passos da organização nova (lib/primeiros-passos.ts); nulo quando não aparecem. */
@@ -504,7 +513,7 @@ export function DashboardClient({
   const areas = useMemo<DashboardView[]>(
     () => veFinanceiroDaClinica || !temFinanceiroPessoal ? allowedViews : [...allowedViews, "financeiro"],
     [allowedViews, veFinanceiroDaClinica, temFinanceiroPessoal]);
-  const view = initialView && areas.includes(initialView) ? initialView : allowedViews[0];
+  const view = initialView && (areas.includes(initialView) || (initialView === "inicio" && allowedViews.length > 0)) ? initialView : allowedViews[0];
   const [isAreaPending, startAreaTransition] = useTransition();
   // A área tocada fica marcada NA HORA; a página dela chega em seguida.
   const [areaPedida, setAreaPedida] = useState<DashboardView | null>(null);
@@ -528,6 +537,15 @@ export function DashboardClient({
   // BUSCA GLOBAL (20/12/2026): Ctrl+K ou Cmd+K de qualquer área, e o botão
   // "Buscar" no topo. Ver lib/busca-global.ts.
   const [buscaAberta, setBuscaAberta] = useState(false);
+  // "Abrir o AVANEST no Início" (lib/inicio.ts): guardado num cookie que o
+  // servidor lê para escolher a área quando o endereço não diz qual.
+  const [abrirNoInicio, setAbrirNoInicio] = useState(abrirNoInicioDoServidor);
+  const mudarAbrirNoInicio = useCallback((sim: boolean) => {
+    setAbrirNoInicio(sim);
+    document.cookie = sim
+      ? `${COOKIE_DO_INICIO}=1; path=/; max-age=31536000; SameSite=Lax`
+      : `${COOKIE_DO_INICIO}=; path=/; max-age=0; SameSite=Lax`;
+  }, []);
   // No Mac o atalho é o Cmd; no servidor, "Ctrl" (sem diferença na hidratação).
   const ehMac = useSyncExternalStore(() => () => {}, () => /Mac|iPhone|iPad/.test(navigator.platform), () => false);
   /** O nome que a busca levou para a caixa de busca da Recepção. */
@@ -1065,6 +1083,7 @@ export function DashboardClient({
               continua na frente de propósito: um anestesiologista que também
               tem Recepção quer abrir na fila dele, não no balcão. As duas
               ordens respondem perguntas diferentes e por isso são duas. */}
+          <button data-area="inicio" disabled={isAreaPending} className={naBarra === "inicio" ? "active" : ""} aria-current={view==="inicio"?"page":undefined} onClick={() => changeView("inicio")} onPointerEnter={() => prefetchar("inicio")} onFocus={() => prefetchar("inicio")}>Início</button>
           {allowedViews.includes("recepcao")&&<button data-area="recepcao" disabled={isAreaPending} className={naBarra === "recepcao" ? "active" : ""} aria-current={view==="recepcao"?"page":undefined} onClick={() => changeView("recepcao")} onPointerEnter={() => prefetchar("recepcao")} onFocus={() => prefetchar("recepcao")}>Recepção</button>}
           {allowedViews.includes("medico")&&<button data-area="medico" disabled={isAreaPending} className={naBarra === "medico" ? "active" : ""} aria-current={view==="medico"?"page":undefined} onClick={() => changeView("medico")} onPointerEnter={() => prefetchar("medico")} onFocus={() => prefetchar("medico")}>Médico</button>}
           {/* O contador de trocas fica AQUI, no topo, e não só dentro da
@@ -1354,6 +1373,29 @@ export function DashboardClient({
               Fale com o administrador de {organizacao?.nome ?? "sua organização"}.</p>
           </div>
         </div>
+      ) : view === "inicio" ? (
+        <Inicio nome={perfil.nome} perfilId={perfil.id} hoje={hoje()} localNome={localAtivo ? nomeDoLocal(localAtivo) : null}
+          areas={{
+            recepcao:allowedViews.includes("recepcao"), medico:allowedViews.includes("medico"), plantoes:allowedViews.includes("plantoes"),
+            financeiro:areas.includes("financeiro"), financeiroDaClinica:veFinanceiroDaClinica, admin:allowedViews.includes("admin"),
+            clinico:permissoesDaBusca.clinico, ficha:podeFichaAnestesica,
+          }}
+          agendamentos={agendamentos} avaliacoes={avaliacoes.map(a=>({...a,created_by:a.created_by??null,concluida_at:a.concluida_at??null,local_atendimento_id:a.local_atendimento_id??null}))}
+          nomeDoPaciente={(id)=>pacientes.find((p)=>p.id===id)?.nome??"Paciente"}
+          soOsMeus={perfil.atuacao_medica ?? perfil.role==="medico"}
+          proximoPlantao={proximoPlantao} enviosAguardando={enviosAguardando}
+          equipeAtiva={allowedViews.includes("admin")&&perfis.length?perfis.filter((p)=>p.status==="ativo").length:null}
+          avisos={avisos} abrirNoInicio={abrirNoInicio} onAbrirNoInicio={mudarAbrirNoInicio}
+          onAtalho={(a)=>{
+            const x=a.acao;
+            if(x.tipo==="area") changeView(x.area);
+            else if(x.tipo==="rota") router.push(x.href);
+            else if(x.tipo==="buscar") setBuscaAberta(true);
+            else { setDoCadastro({}); setOpen(true); }
+          }}
+          onAbrirAvaliacao={(id)=>router.push(`/avaliacoes/${id}`)}
+          onAbrirAvisos={()=>document.querySelector<HTMLButtonElement>(".avisosSino")?.click()}
+        />
       ) : view === "medico" ? (
         /* A área médica mora em components/area-medica.tsx: Agenda do dia,
            Avaliações, Pendências e Documentos. Abrir e iniciar avaliação

@@ -1376,6 +1376,66 @@ button:disabled{cursor:not-allowed}
   .buscaGlobal{max-height:calc(100dvh - 16px)}
   .buscaGlobalRodape{display:none}
 }
+
+/* INÍCIO (20/12/2026, components/inicio.tsx): a central do dia. Painéis do
+   guia lado a lado, cada um com um título, o número que importa e uma saída
+   para a área. Sem gráfico e sem enfeite: é a tela de antes do trabalho. */
+.inicioTopo h1{font-size:24px}
+.inicioGrade{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--esp-4);margin:var(--esp-4) 0}
+.inicioGrade>.clinicalPanel{margin:0}
+.inicioCartao,.inicioAvisos,.inicioAtalhos{display:flex;flex-direction:column;gap:var(--esp-3);padding:var(--esp-4) var(--esp-5)}
+.inicioCabeca{display:flex;align-items:center;justify-content:space-between;gap:var(--esp-3)}
+.inicioCabeca h2{margin:0;font-size:16px;font-weight:700;color:var(--cor-tinta)}
+.inicioContador{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:var(--raio-cheio);
+  background:var(--cor-marca-suave);color:var(--cor-marca-forte);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.inicioNumeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--esp-2);margin:0}
+/* O número em cima e o rótulo embaixo: quando o rótulo quebra em duas linhas
+   ("Em atendimento" num cartão estreito), os números continuam alinhados. */
+.inicioNumeros>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:2px;padding:var(--esp-2);
+  border-radius:var(--raio-1);background:var(--cor-superficie-suave);min-width:0}
+.inicioNumeros dt{font-size:12px;font-weight:700;color:var(--cor-tinta-fraca)}
+.inicioNumeros dd{margin:0;font-size:22px;font-weight:700;line-height:1.1;color:var(--cor-tinta);font-variant-numeric:tabular-nums}
+.inicioLista{list-style:none;margin:0;padding:0;display:grid}
+.inicioLista>li{display:flex;align-items:center;gap:var(--esp-3);padding:var(--esp-2) 0;border-top:1px solid var(--cor-borda);min-width:0}
+.inicioLista>li:first-child{border-top:0}
+.inicioLista time{flex:none;width:44px;font-size:14px;font-weight:700;color:var(--cor-tinta);font-variant-numeric:tabular-nums}
+.inicioLista span{display:grid;gap:1px;min-width:0}
+.inicioLista strong{font-size:14px;font-weight:600;color:var(--cor-tinta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inicioLista small{font-size:13px;color:var(--cor-tinta-fraca);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inicioLista>li>svg{flex:none;color:var(--cor-tinta-fraca)}
+.inicioLista>li.pede>svg{color:var(--cor-atencao)}
+.inicioLista>li:has(.inicioLinha){padding:0}
+.inicioLinha{display:flex;align-items:center;justify-content:space-between;gap:var(--esp-3);width:100%;min-height:44px;padding:var(--esp-2) 0;
+  border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.inicioLinha>svg{flex:none;color:var(--cor-tinta-fraca)}
+.inicioLinha:hover strong{color:var(--cor-marca-forte)}
+.inicioPlantao{display:grid;gap:2px}
+.inicioPlantao strong{font-size:20px;font-weight:700;color:var(--cor-tinta);text-transform:none}
+.inicioPlantao span{font-size:15px;font-weight:600;color:var(--cor-tinta);font-variant-numeric:tabular-nums}
+.inicioPlantao small{font-size:13px;color:var(--cor-tinta-fraca)}
+.inicioGrande{display:flex;align-items:baseline;gap:var(--esp-2);margin:0;flex-wrap:wrap}
+.inicioGrande strong{font-size:30px;font-weight:700;line-height:1;color:var(--cor-tinta);font-variant-numeric:tabular-nums}
+.inicioGrande span{font-size:14px;color:var(--cor-tinta-fraca)}
+.inicioVazio{margin:0;font-size:13px;color:var(--cor-tinta-fraca)}
+.inicioLink{align-self:flex-start;margin-top:auto;padding:0;border:0;background:none;color:var(--cor-marca-forte);font:inherit;font-size:14px;
+  font-weight:700;cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+.inicioCabeca .inicioLink{margin-top:0;align-self:center}
+.inicioLink:hover{text-decoration-color:currentColor}
+.inicioBotoes{display:flex;flex-wrap:wrap;gap:var(--esp-2)}
+.inicioBotoes .outlineClinical{gap:var(--esp-2)}
+.inicioEscolha{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--esp-2) var(--esp-4);margin:0;padding:0;border:0}
+.inicioEscolha legend{grid-column:1/-1;padding:0;margin-bottom:var(--esp-2);font-size:13px;color:var(--cor-tinta-fraca)}
+.inicioEscolha label{display:flex;align-items:center;gap:var(--esp-2);min-height:36px;font-size:14px;color:var(--cor-tinta);cursor:pointer}
+.inicioEscolha input,.inicioPreferencia input{width:18px;height:18px;accent-color:var(--cor-marca);flex:none}
+.inicioPreferencia{display:flex;align-items:flex-start;gap:var(--esp-2);margin:var(--esp-2) 0 var(--esp-6);font-size:14px;font-weight:600;color:var(--cor-tinta);cursor:pointer}
+.inicioPreferencia span{display:grid;gap:2px}
+.inicioPreferencia small{font-size:13px;font-weight:500;color:var(--cor-tinta-fraca)}
+@media(max-width:640px){
+  .inicioGrade{grid-template-columns:1fr}
+  .inicioCartao,.inicioAvisos,.inicioAtalhos{padding:var(--esp-4)}
+  .inicioBotoes{display:grid;grid-template-columns:1fr 1fr}
+  .inicioBotoes .outlineClinical{height:auto;min-height:44px;padding:var(--esp-2) var(--esp-3);white-space:normal;text-align:left;justify-content:flex-start;line-height:1.25}
+}
 /* O número conta só o que espera resposta SUA. Mesma cor do selo da aba
    Escala: é a mesma urgência, e duas cores para a mesma coisa fazem a pessoa
    procurar uma diferença que não existe. */
@@ -3135,6 +3195,11 @@ button.localAtivoBadge{border:0;background:none;font:inherit;cursor:pointer;text
 @media(min-width:1101px) and (max-width:1400px){
   .clinicalTopbar>.orgBadge{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
   .clinicalTopbar>.orgBadge strong{max-width:none}
+}
+/* Com o Início, a barra ganhou uma área: no computador médio as áreas ficam um
+   pouco mais justas, para o nome do hospital ativo continuar inteiro. */
+@media(min-width:1101px) and (max-width:1440px){
+  .roleNav button,.roleNav a{padding:0 var(--esp-2)}
 }
 @media(max-width:1100px){
   /* A base de antes, que o celular (bloco do fim do arquivo) continua usando. */

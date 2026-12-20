@@ -36,7 +36,7 @@ test("a busca só mostra as telas das áreas que o perfil abre", () => {
 
 test("sem texto, a busca oferece as áreas da pessoa como atalho", () => {
   const r = buscarNoSistema("", { permissoes: medico, hoje });
-  assert.deepEqual(r.map((x) => x.titulo), ["Área médica", "Escala", "Financeiro"]);
+  assert.deepEqual(r.map((x) => x.titulo), ["Início", "Área médica", "Escala", "Financeiro"]);
 });
 
 test("acha sem acento e por palavra parecida", () => {

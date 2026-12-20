@@ -940,6 +940,12 @@ button:disabled{cursor:not-allowed}
 /* O campo já é a faixa inteira: o anel de foco geral dos campos desenhava uma
    segunda caixa dentro dela. O foco aparece no cursor piscando e na lista. */
 /* Sobre o azul suave do item marcado, a tinta fraca fica abaixo de 4,5:1. */
+
+/* INÍCIO (20/12/2026, components/inicio.tsx): a central do dia. Painéis do
+   guia lado a lado, cada um com um título, o número que importa e uma saída
+   para a área. Sem gráfico e sem enfeite: é a tela de antes do trabalho. */
+/* O número em cima e o rótulo embaixo: quando o rótulo quebra em duas linhas
+   ("Em atendimento" num cartão estreito), os números continuam alinhados. */
 /* O número conta só o que espera resposta SUA. Mesma cor do selo da aba
    Escala: é a mesma urgência, e duas cores para a mesma coisa fazem a pessoa
    procurar uma diferença que não existe. */
@@ -2020,6 +2026,8 @@ button:disabled{cursor:not-allowed}
 
    No celular (até 700 px) vale o bloco do fim do arquivo: marca, local e menu
    em cima, as áreas numa linha delas. */
+/* Com o Início, a barra ganhou uma área: no computador médio as áreas ficam um
+   pouco mais justas, para o nome do hospital ativo continuar inteiro. */
 @media(max-width:1100px){
   /* A base de antes, que o celular (bloco do fim do arquivo) continua usando. */
 }

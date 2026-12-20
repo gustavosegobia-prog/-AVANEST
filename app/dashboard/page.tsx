@@ -3,7 +3,7 @@ import { exigeDuasEtapas } from "@/lib/duas-etapas";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { DashboardClient, type DashboardView } from "./dashboard-client";
-import { COOKIE_LOCAL, decidirLocalDaSessao, type LocalDisponivel } from "@/lib/local-ativo";
+import { COOKIE_LOCAL, decidirLocalDaSessao, nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
 import { edicaoCientificaNova, escalaPublicada, lembreteDeConfirmacao, lembretesDoDinheiro, montarAvisos, semOsAdiados } from "@/lib/avisos";
 import { mostrarPrimeirosPassos, noPrimeiroMes, primeirosPassos, type Passo } from "@/lib/primeiros-passos";
 import { nomeCurto } from "@/lib/escala";
@@ -13,6 +13,7 @@ import { faltaCartao } from "@/lib/teste-gratis";
 import { abreTutorialSozinho } from "@/lib/tutorial";
 import { abreOCentro } from "@/lib/centro-cirurgico";
 import { todas } from "@/lib/paginar";
+import { COOKIE_DO_INICIO, proximoPlantao as acharProximoPlantao } from "@/lib/inicio";
 import type { ProducaoBruta } from "@/lib/receitas";
 
 export default async function DashboardPage({
@@ -183,7 +184,7 @@ export default async function DashboardPage({
   // leitura das avaliações no banco.
   const leAvaliacoes = hasLegacyFullAccess || doPapel.includes("medico");
   const canFinance = allowedViews.includes("financeiro");
-  const requestedView = ["recepcao", "medico", "plantoes", "financeiro", "admin"].includes(area ?? "")
+  const requestedView = ["inicio", "recepcao", "medico", "plantoes", "financeiro", "admin"].includes(area ?? "")
     ? area as DashboardView
     : undefined;
   // Pode não sobrar área nenhuma — um recepcionista numa organização que não
@@ -194,7 +195,13 @@ export default async function DashboardPage({
   // com o seu: a Produção e o Meu financeiro saíram da Escala. O da clínica
   // continua só com a permissão (`canFinance`), e é ela que decide os dados.
   const temFinanceiroPessoal = allowedViews.includes("plantoes");
-  const podeAbrir = (v: DashboardView) => allowedViews.includes(v) || (v === "financeiro" && temFinanceiroPessoal);
+  // O Início (lib/inicio.ts) abre para todo mundo que tem alguma área: cada
+  // bloco dele aparece só para quem tem a área do bloco.
+  const podeAbrir = (v: DashboardView) => (v === "inicio" && allowedViews.length > 0)
+    || allowedViews.includes(v) || (v === "financeiro" && temFinanceiroPessoal);
+  // "Abrir o AVANEST no Início": escolha da pessoa, guardada no aparelho. Sem
+  // ela, o painel abre na primeira área de sempre — o Início não é etapa.
+  const abrirNoInicio = cookieStore.get(COOKIE_DO_INICIO)?.value === "1";
   // A notificação "plantões sem receber" (lib/aviso-no-telefone.ts) ainda
   // aponta para a Escala; aqui ela é levada para onde a produção está agora.
   const producaoNoFinanceiro = temFinanceiroPessoal
@@ -202,7 +209,7 @@ export default async function DashboardPage({
   const initialView = producaoNoFinanceiro ? "financeiro"
     : requestedView && podeAbrir(requestedView)
       ? requestedView
-      : allowedViews[0];
+      : abrirNoInicio && podeAbrir("inicio") ? "inicio" as const : allowedViews[0];
   // A ABA DA ESCALA, quando o pedido veio de fora do sistema.
   //
   // O sino escolhe a aba por estado, porque o clique acontece com a tela já
@@ -234,14 +241,16 @@ export default async function DashboardPage({
   const abaDoChat = ["equipe", "suporte"].includes(chat ?? "")
     ? chat as "equipe" | "suporte"
     : undefined;
-  const needsClinicalData = initialView === "recepcao" || initialView === "medico";
+  // O Início mostra a agenda e as avaliações de quem tem Recepção ou Área médica.
+  const inicioClinico = initialView === "inicio" && (allowedViews.includes("recepcao") || allowedViews.includes("medico"));
+  const needsClinicalData = initialView === "recepcao" || initialView === "medico" || inicioClinico;
   const needsFinanceData = initialView === "financeiro" && canFinance;
   const needsAdminData = initialView === "admin" && canManage;
   // O Financeiro entrou na lista porque a tela passou a dizer quanto é de cada
   // um: sem os nomes, a tabela por profissional sairia com uma coluna de
   // identificadores.
   const needsProfiles = needsAdminData || initialView === "plantoes"
-    || needsFinanceData || (initialView === "medico" && canManage);
+    || needsFinanceData || (initialView === "medico" && canManage) || (initialView === "inicio" && canManage);
 
   // Seis meses para trás. O lembrete só olha os três últimos meses fechados;
   // o resto seria carregar anos de linhas para somar três números.
@@ -389,7 +398,7 @@ export default async function DashboardPage({
     // que alguém acabou de lançar. `created_at` e `created_by` são deste
     // último — é a diferença entre "entrou plantão meu" e "eu lancei um
     // plantão", e sem o autor o coordenador receberia aviso da própria escala.
-    supabase.from("plantoes").select("data,situacao,valor,confirmado_em,privado,created_at,created_by")
+    supabase.from("plantoes").select("data,situacao,valor,confirmado_em,privado,created_at,created_by,hora_inicio,hora_fim,local_id,local_texto")
       .eq("perfil_id", user.id).eq("natureza", "plantao").gte("data", seisMesesAtras),
 
     // A OUTRA fonte de receita do serviço, para o Financeiro. Era duas.
@@ -462,11 +471,11 @@ export default async function DashboardPage({
       ? todas((de, ate) => supabase.from("lancamentos_pessoais").select("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto,envio_status,vencimento,enviado_em")
           .not("enviado_em", "is", null).gte("data", dozeMesesAtras).order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
-    needsFinanceData
+    needsFinanceData || (initialView === "inicio" && canFinance)
       ? supabase.from("producao_do_dia").select("id", { count: "exact", head: true })
           .not("enviado_em", "is", null).eq("envio_status", "enviado")
       : Promise.resolve({ count: 0 }),
-    needsFinanceData
+    needsFinanceData || (initialView === "inicio" && canFinance)
       ? supabase.from("lancamentos_pessoais").select("id", { count: "exact", head: true })
           .not("enviado_em", "is", null).eq("envio_status", "enviado")
       : Promise.resolve({ count: 0 }),
@@ -488,6 +497,10 @@ export default async function DashboardPage({
   // O painel recebe a avaliação no formato de sempre (`dados.asa`); só o ASA
   // veio do banco (ver a consulta acima).
   const avaliacoesDoPainel = (avaliacoes ?? []).map(({ asa, ...a }) => ({ ...a, dados: asa ? { asa } : null }));
+  // O próximo plantão do Início sai das mesmas linhas dos lembretes de dinheiro
+  // (os plantões da própria pessoa, de seis meses atrás em diante).
+  const proximoPlantaoDoInicio = acharProximoPlantao(plantoesDoDinheiro ?? [], hoje,
+    (id) => { const l = disponiveis.find((x) => x.id === id); return l ? nomeDoLocal(l) : null; });
 
   // As mensagens da sala depois do seu último olhar. Vem em consulta separada
   // porque depende do resultado da anterior — e é `head`, só a contagem: o
@@ -599,6 +612,8 @@ export default async function DashboardPage({
       totalDeLocais={disponiveis.length}
       pacientes={pacientes ?? []}
       avaliacoes={avaliacoesDoPainel}
+      proximoPlantao={proximoPlantaoDoInicio}
+      abrirNoInicio={abrirNoInicio}
       agendamentos={agendamentos ?? []}
       financeiro={financeiro ?? []}
       pagamentos={pagamentos ?? []}

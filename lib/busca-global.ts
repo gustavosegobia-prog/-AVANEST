@@ -13,7 +13,7 @@
  * Funções puras, para o teste (lib/busca-global.test.ts).
  */
 
-export type AreaDaBusca = "recepcao" | "medico" | "plantoes" | "financeiro" | "admin";
+export type AreaDaBusca = "inicio" | "recepcao" | "medico" | "plantoes" | "financeiro" | "admin";
 
 export type AcaoDaBusca =
   | { tipo: "area"; area: AreaDaBusca; aba?: string }
@@ -68,6 +68,7 @@ type Destino = {
 const tem = (a: AreaDaBusca) => (p: PermissoesDaBusca) => p.areas.includes(a);
 
 export const DESTINOS: readonly Destino[] = [
+  { titulo: "Início", detalhe: "Seu dia: agenda, plantão, pendências e atalhos", palavras: ["inicio", "hoje", "resumo", "painel", "dia"], icone: "painel", acao: { tipo: "area", area: "inicio" }, pode: (p) => p.areas.length > 0 },
   // Recepção
   { titulo: "Recepção", detalhe: "Agenda do dia e chegada dos pacientes", palavras: ["agenda", "chegada", "balcao", "fila"], icone: "calendario", acao: { tipo: "area", area: "recepcao" }, pode: tem("recepcao") },
   { titulo: "Novo paciente", detalhe: "Cadastrar e agendar", palavras: ["cadastrar", "cadastro", "agendar", "agendamento"], icone: "pessoa", acao: { tipo: "novo-paciente" }, pode: tem("recepcao") },
