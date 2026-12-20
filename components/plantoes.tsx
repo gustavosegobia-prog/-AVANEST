@@ -32,6 +32,7 @@ import {
   botaoDeRepetir, perguntaDeRepetir, ultimoValorNoLocal, zeradosNoMesmoLocal,
 } from "@/lib/valor-do-hospital";
 import { hoje, dataLocal, mesAtual, somarMeses, ultimoDiaDoMes } from "@/lib/data-local";
+import { todas } from "@/lib/paginar";
 import {
   contagem, contagemEscrita, dataCurta, diaDaSemanaCurto, diasDaSemana, emOrdemDoDia, faltamConfirmar, filtrarEscala, filtrosAtivos, quantosFiltros,
   horarioEscrito, horarioNovoEscrito, inicioDaSemana, OPCOES_DE_SITUACAO, pendenciasDaEscala, semanaEscrita, situacaoDaConfirmacao,
@@ -1269,7 +1270,9 @@ export function Plantoes({
     const ultimo = ultimoDiaDoMes(mes);
     const [{ data: mods }, { data: plans, error }, { data: trs }, { data: onde }] = await Promise.all([
       supabase.from("modelos_plantao").select("*").eq("ativo", true).order("nome"),
-      supabase.from("plantoes").select("*").gte("data", primeiro).lte("data", ultimo).order("data"),
+      // Paginado (lib/paginar.ts): um grupo de vinte anestesiologistas em três
+      // turnos passa de mil plantões no mês, e o banco corta a resposta em mil.
+      todas<Plantao>((de, ate) => supabase.from("plantoes").select("*").gte("data", primeiro).lte("data", ultimo).order("data").order("id").range(de, ate)),
       supabase.from("trocas_plantao").select("*").eq("status", "pendente").order("created_at", { ascending: false }),
       // Em que hospitais ESTA pessoa trabalha — de qualquer mês, e não só do
       // que está aberto: quem cobre um lugar uma vez por trimestre veria a
@@ -2029,8 +2032,9 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
     if (fora.length === 0) return;
     let vivo = true;
     void (async () => {
-      const { data } = await createClient().from("plantoes").select("*")
-        .gte("data", fora[0]).lte("data", fora[fora.length - 1]).order("data");
+      const sb = createClient();
+      const { data } = await todas<Plantao>((de, ate) => sb.from("plantoes").select("*")
+        .gte("data", fora[0]).lte("data", fora[fora.length - 1]).order("data").order("id").range(de, ate));
       if (vivo) setForaDoMes(((data ?? []) as Plantao[]).sort(emOrdemDoDia));
     })();
     return () => { vivo = false; };

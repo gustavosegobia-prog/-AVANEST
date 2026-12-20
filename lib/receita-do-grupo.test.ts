@@ -50,7 +50,7 @@ test("a página só busca plantão para o Financeiro na conta individual", () =>
   // enquanto o dado chegar à tela, alguém volta a somá-lo sem querer. Na conta
   // individual (07/12/2026) o plantão é da pessoa e do serviço ao mesmo tempo.
   const pagina = ler("app/dashboard/page.tsx");
-  assert.match(pagina, /needsFinanceData && instituicao\?\.tipo === "individual"\s*\? supabase\.from\("plantoes"\)/,
+  assert.match(pagina, /needsFinanceData && instituicao\?\.tipo === "individual"\s*\? todas\(\(de, ate\) => supabase\.from\("plantoes"\)/,
     "a consulta de plantões para o Financeiro voltou a valer para o grupo");
   assert.equal(pagina.match(/supabase\.from\("plantoes"\)/g)?.length, 3,
     "apareceu outra consulta de plantões na página");

@@ -56,6 +56,22 @@ const ProducaoRecebida = dynamic(
 // quando estiver pronto, e um "abrindo" solto no canto da tela seria ruído.
 const ChatFlutuante = dynamic(() => import("@/components/chat-flutuante").then((m) => m.ChatFlutuante),
   { ssr: false });
+// MÓDULOS SECUNDÁRIOS DO FINANCEIRO SOB DEMANDA (20/12/2026). Entravam no
+// pacote inicial do painel de todo mundo — inclusive de quem só usa a Recepção
+// — com o leitor de planilhas das conferências junto. Agora cada um baixa
+// quando é aberto, como a Escala e os gráficos acima.
+const FinanceiroPessoal = dynamic(() => import("@/components/financeiro-pessoal").then((m) => m.FinanceiroPessoal),
+  { ssr: false, loading: carregando("o seu financeiro") });
+const FluxoDoFaturamento = dynamic(() => import("@/components/financeiro/grupo/fluxo").then((m) => m.FluxoDoFaturamento),
+  { ssr: false, loading: carregando("o fluxo do faturamento") });
+const CentralDeGlosas = dynamic(() => import("@/components/financeiro/grupo/glosas").then((m) => m.CentralDeGlosas),
+  { ssr: false, loading: carregando("as glosas") });
+const RepassesDoGrupo = dynamic(() => import("@/components/financeiro/grupo/repasses").then((m) => m.RepassesDoGrupo),
+  { ssr: false, loading: carregando("os repasses") });
+const ConferirExtratoDoGrupo = dynamic(() => import("@/components/financeiro/grupo/conferir-extrato").then((m) => m.ConferirExtratoDoGrupo),
+  { ssr: false });
+const ConferirDemonstrativo = dynamic(() => import("@/components/financeiro/grupo/conferir-demonstrativo").then((m) => m.ConferirDemonstrativo),
+  { ssr: false });
 
 import { CaixaDeAvisos } from "@/components/caixa-de-avisos";
 import { TutorialInicial, reabrirTutorial } from "@/components/tutorial-inicial";
@@ -68,18 +84,12 @@ import { iniciais, plural } from "@/lib/escala";
 import { DIAS_ADIADO, DIAS_VISTO, chaveDeVisto, chaveDoAviso, type Aviso } from "@/lib/avisos";
 import { PainelRecolhivel } from "@/components/painel-recolhivel";
 import { nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
-import { FinanceiroPessoal } from "@/components/financeiro-pessoal";
 import { EntradaDoFinanceiro, SeletorDeAmbiente, nomeCurtoDoGrupo, tituloDoFinanceiroPessoal, type Ambiente } from "@/components/financeiro/entrada";
 import { LancamentosDoGrupo, LancamentosEnviados } from "@/components/financeiro/paineis-do-grupo";
 import { FilaDeConferencia, ProducaoPorMedicoEHospital, RepassesDoMes, type LinhaDaProducao } from "@/components/financeiro/grupo/paineis";
 import { GavetaDoGrupoAberta, GraficosDoGrupo, KpisDoGrupo, ProximosVencimentosDoGrupo, useRepassesDoMes, type GavetaDoGrupo, type Kpi } from "@/components/financeiro/grupo/graficos";
 import { DestaqueDaConferencia } from "@/components/financeiro/grupo/conferencia";
-import { FluxoDoFaturamento } from "@/components/financeiro/grupo/fluxo";
-import { CentralDeGlosas } from "@/components/financeiro/grupo/glosas";
-import { RepassesDoGrupo } from "@/components/financeiro/grupo/repasses";
 import { ResultadoGerencial, useRepassesDoResultado } from "@/components/financeiro/grupo/resultado";
-import { ConferirExtratoDoGrupo } from "@/components/financeiro/grupo/conferir-extrato";
-import { ConferirDemonstrativo } from "@/components/financeiro/grupo/conferir-demonstrativo";
 import { demonstrativoDeCompetencia, intervaloDe } from "@/lib/resultado-gerencial";
 import type { ConsultaDoFluxo } from "@/lib/fluxo-do-faturamento";
 import { resumoDaConferencia } from "@/lib/conferencia-do-grupo";
