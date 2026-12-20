@@ -14,7 +14,9 @@ export const metadata: Metadata = {
 // Quem entra: quem tem acesso clínico (médico, administrador, proprietário) e
 // o super-admin. Todos veem os mesmos protocolos. Nada aqui lê ou grava dado
 // de paciente.
-export default async function CrisesPage() {
+export default async function CrisesPage({ searchParams }: { searchParams: Promise<{ protocolo?: string }> }) {
+  // Da busca global do painel: abre já no protocolo escolhido.
+  const { protocolo } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -26,5 +28,5 @@ export default async function CrisesPage() {
     || permissoes.includes("medico") || permissoes.includes("todos");
   if (!clinico && perfil.super_admin !== true) redirect("/dashboard");
 
-  return <CrisesClient superAdmin={perfil.super_admin === true} />;
+  return <CrisesClient superAdmin={perfil.super_admin === true} protocolo={typeof protocolo === "string" ? protocolo.slice(0, 80) : undefined} />;
 }

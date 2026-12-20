@@ -65,8 +65,10 @@ const ICONE_DA_ETAPA: Record<Etapa, Parameters<typeof Icone>[0]["nome"]> = {
 type FiltroDeEtapa = "todas" | Etapa | "fora";
 
 export function RecepcaoView({
-  perfilId, institutionId, pacientes, agendamentos, onNovoPaciente, onAtualizar, erroExterno = "", podeReceber = false,
+  perfilId, institutionId, pacientes, agendamentos, onNovoPaciente, onAtualizar, erroExterno = "", podeReceber = false, pedidoDeBusca = null,
 }: {
+  /** O nome escolhido na busca global (Ctrl+K): entra na caixa de busca daqui. */
+  pedidoDeBusca?: { texto: string; token: number } | null;
   /** A organização tem o Financeiro: a agenda registra e cobra o pagamento da consulta. */
   podeReceber?: boolean;
   /** Aviso vindo do cadastro (ex.: consulta marcada, recebimento não registrado). */
@@ -83,7 +85,13 @@ export function RecepcaoView({
   const [dia, setDia] = useState(hoje);
   const [medicoFiltro, setMedicoFiltro] = useState("todos");
   const [etapaFiltro, setEtapaFiltro] = useState<FiltroDeEtapa>("todas");
-  const [busca, setBusca] = useState("");
+  const [busca, setBusca] = useState(pedidoDeBusca?.texto ?? "");
+  // Um pedido novo da busca global troca o texto da caixa (o token diz que é novo).
+  const [tokenDaBusca, setTokenDaBusca] = useState(pedidoDeBusca?.token ?? null);
+  if (pedidoDeBusca && pedidoDeBusca.token !== tokenDaBusca) {
+    setTokenDaBusca(pedidoDeBusca.token);
+    setBusca(pedidoDeBusca.texto);
+  }
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
   const [ocupado, setOcupado] = useState("");

@@ -932,6 +932,14 @@ button:disabled{cursor:not-allowed}
    regras de coluna dos três pontos de quebra seguem valendo. */
 /* Com algo esperando resposta, o sino deixa de ser cinza: a cor faz parte do
    aviso, e não só o número ao lado. */
+/* BUSCA GLOBAL (Ctrl+K, 20/12/2026). O botão do topo fica ao lado do sino; no
+   computador largo mostra a palavra e o atalho, no resto vira só o ícone. A
+   janela é a de comando: campo no alto, resultados agrupados, teclado manda. */
+/* Abaixo de 1440px vira só o ícone, como o sino: a palavra e o atalho tomavam o
+   espaço do nome do hospital ativo, que encolhia para "Hospital Exe…". */
+/* O campo já é a faixa inteira: o anel de foco geral dos campos desenhava uma
+   segunda caixa dentro dela. O foco aparece no cursor piscando e na lista. */
+/* Sobre o azul suave do item marcado, a tinta fraca fica abaixo de 4,5:1. */
 /* O número conta só o que espera resposta SUA. Mesma cor do selo da aba
    Escala: é a mesma urgência, e duas cores para a mesma coisa fazem a pessoa
    procurar uma diferença que não existe. */

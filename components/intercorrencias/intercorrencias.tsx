@@ -54,8 +54,10 @@ const LIBERADOS = PROTOCOLOS_LIBERADOS;
 const emValidacao = (p: Protocolo) => (aprovado(p) || rascunhoDe(p.id) === p ? "" : "em validação");
 
 export function Intercorrencias({
-  dados, set, daFicha = false, titulo = "Intercorrências anestésicas", previa = false,
+  dados, set, daFicha = false, titulo = "Intercorrências anestésicas", previa = false, protocoloInicial,
 }: {
+  /** Abre já neste protocolo (vindo da busca global: /crises?protocolo=id). Só escolhe qual abre; o conteúdo é o de sempre. */
+  protocoloInicial?: string;
   /** "Manejo de crises em anestesia" no menu da área médica. */
   titulo?: string;
   dados: DadosDoPaciente;
@@ -72,8 +74,9 @@ export function Intercorrencias({
   const busca = useRef<HTMLInputElement>(null);
   const grade = useRef<HTMLDivElement>(null);
   /** A categoria aberta na coluna da esquerda: abrir uma não muda a tela, só mostra os protocolos dela. */
-  const [expandida, setExpandida] = useState<Categoria | null>(null);
-  const [aberto, setAberto] = useState<string | null>(null);
+  const inicial = protocoloInicial ? disponiveis.find((p) => p.id === protocoloInicial) : undefined;
+  const [expandida, setExpandida] = useState<Categoria | null>(inicial?.categoria ?? null);
+  const [aberto, setAberto] = useState<string | null>(inicial?.id ?? null);
   const [termo, setTermo] = useState("");
   const [favoritos, setFavoritos] = useState<string[]>(lerFavoritos);
 
