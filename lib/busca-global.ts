@@ -51,6 +51,8 @@ export type PermissoesDaBusca = {
   producaoNoFinanceiro?: boolean;
   /** Mais de um hospital disponível: "Trocar de hospital" faz sentido. */
   variosLocais?: boolean;
+  /** As calculadoras (/calculos) ainda só abrem para o super-admin. */
+  superAdmin?: boolean;
 };
 
 type Destino = {
@@ -76,7 +78,7 @@ export const DESTINOS: readonly Destino[] = [
   { titulo: "Mapa cirúrgico", detalhe: "Salas e cirurgias do centro cirúrgico", palavras: ["centro cirurgico", "salas", "cirurgias", "mapa"], icone: "predio", acao: { tipo: "rota", href: "/centro-cirurgico" }, pode: (p) => p.podeCentro },
   { titulo: "Manejo de crises em anestesia", detalhe: "Protocolos de intercorrência", palavras: ["crise", "protocolo", "intercorrencia", "emergencia", "codigo"], icone: "boia", acao: { tipo: "rota", href: "/crises" }, pode: (p) => p.clinico },
   { titulo: "Atualizações científicas", detalhe: "Estudos recentes por área", palavras: ["artigos", "estudos", "ciencia", "edicao"], icone: "livro", acao: { tipo: "rota", href: "/atualizacoes" }, pode: (p) => p.clinico },
-  { titulo: "Calculadoras", detalhe: "Doses, fluidos e conversões", palavras: ["calculo", "dose", "ferramentas", "peso"], icone: "calculadora", acao: { tipo: "rota", href: "/calculos" }, pode: () => true },
+  { titulo: "Calculadoras", detalhe: "Doses, fluidos e conversões", palavras: ["calculo", "dose", "ferramentas", "peso"], icone: "calculadora", acao: { tipo: "rota", href: "/calculos" }, pode: (p) => Boolean(p.superAdmin) },
   { titulo: "Escores", detalhe: "Escores e classificações de risco", palavras: ["escore", "risco", "classificacao", "asa", "ferramentas"], icone: "calculadora", acao: { tipo: "rota", href: "/escores" }, pode: () => true },
   // Escala
   { titulo: "Escala", detalhe: "Plantões do mês", palavras: ["plantao", "plantoes", "calendario", "mes"], icone: "calendario", acao: { tipo: "area", area: "plantoes" }, pode: tem("plantoes") },
@@ -174,7 +176,11 @@ export function buscarNoSistema(texto: string, fontes: {
     const atual = ultima.get(a.patient_id);
     if (!atual || a.updated_at > atual.updated_at) ultima.set(a.patient_id, a);
   }
-  const pacientes = (fontes.pacientes ?? [])
+  // Paciente só entra para quem tem onde abri-lo (a Recepção ou a Área médica).
+  // O Financeiro recebe a lista para os lançamentos dele, mas clicar levaria a
+  // uma área que o perfil não abre.
+  const abrePaciente = fontes.permissoes.areas.includes("recepcao") || fontes.permissoes.areas.includes("medico");
+  const pacientes = (abrePaciente ? fontes.pacientes ?? [] : [])
     .map((p) => ({ p, n: porCpf ? (digitos(p.cpf).includes(numeros) ? 1 : null) : pontos(palavras, p.nome) }))
     .filter((x): x is { p: PacienteDaBusca; n: number } => x.n !== null)
     .sort((a, b) => a.n - b.n || a.p.nome.localeCompare(b.p.nome, "pt-BR"))
@@ -206,7 +212,7 @@ export function destinoDoPaciente(pacienteId: string, nome: string, contexto: {
   avaliacoes: readonly AvaliacaoDaBusca[];
   podeAbrirAvaliacao: boolean;
   temRecepcao: boolean;
-}): { tipo: "rota"; href: string } | { tipo: "recepcao"; busca: string } | { tipo: "medico" } {
+}): { tipo: "rota"; href: string } | { tipo: "recepcao"; busca: string } | { tipo: "medico" } | null {
   if (contexto.podeAbrirAvaliacao) {
     const minhas = contexto.avaliacoes.filter((a) => a.patient_id === pacienteId).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
     const rascunho = minhas.find((a) => a.status === "rascunho");
@@ -215,5 +221,5 @@ export function destinoDoPaciente(pacienteId: string, nome: string, contexto: {
     if (concluida) return { tipo: "rota", href: `/avaliacoes/${concluida.id}/documentos` };
   }
   if (contexto.temRecepcao) return { tipo: "recepcao", busca: nome };
-  return { tipo: "medico" };
+  return contexto.podeAbrirAvaliacao ? { tipo: "medico" } : null;
 }

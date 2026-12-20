@@ -968,8 +968,9 @@ export function DashboardClient({
       podeFicha:podeFichaAnestesica, podeCentro:podeMapaCirurgico,
       producaoNoFinanceiro:faturamentoNoFinanceiro,
       variosLocais:locais.filter((l)=>l.ativo).length>1,
+      superAdmin:perfil.super_admin===true,
     };
-  },[allowedViews,areas,perfil.permissoes,perfil.role,perfil.atuacao_medica,podeFichaAnestesica,podeMapaCirurgico,faturamentoNoFinanceiro,locais]);
+  },[allowedViews,areas,perfil.permissoes,perfil.role,perfil.atuacao_medica,perfil.super_admin,podeFichaAnestesica,podeMapaCirurgico,faturamentoNoFinanceiro,locais]);
 
   /** Faz o que o resultado escolhido na busca pede, com os mesmos caminhos dos botões de cada área. */
   async function escolherNaBusca(r:ResultadoDaBusca){
@@ -985,6 +986,7 @@ export function DashboardClient({
     else if(a.tipo==="suporte") setPedidoDeChat({aba:"suporte",token:Date.now()});
     else if(a.tipo==="paciente"){
       const d=destinoDoPaciente(a.pacienteId,a.nome,{avaliacoes,podeAbrirAvaliacao:allowedViews.includes("medico"),temRecepcao:allowedViews.includes("recepcao")});
+      if(!d) return;
       if(d.tipo==="rota") router.push(d.href);
       else if(d.tipo==="recepcao"){ setPedidoDeBuscaNaRecepcao({texto:d.busca,token:Date.now()}); changeView("recepcao"); }
       else changeView("medico");

@@ -60,6 +60,20 @@ test("pacientes: pelo nome (sem acento) e pelo CPF, mas o CPF não aparece", () 
   assert.equal(bebe.detalhe, "0 anos");
 });
 
+test("perfil só do Financeiro recebe a lista de pacientes, mas a busca não os mostra (não teria onde abrir)", () => {
+  const financeiro: PermissoesDaBusca = { areas: ["financeiro"], clinico: false, podeFicha: false, podeCentro: false };
+  const r = buscarNoSistema("maria", { permissoes: financeiro, pacientes, avaliacoes, hoje });
+  assert.equal(r.filter((x) => x.grupo === "Pacientes").length, 0);
+  assert.equal(destinoDoPaciente("p1", "Maria", { avaliacoes, podeAbrirAvaliacao: false, temRecepcao: false }), null);
+});
+
+test("as calculadoras só aparecem para o super-admin, como a página /calculos", () => {
+  assert.ok(!titulos(buscarNoSistema("calculadora", { permissoes: dono, hoje })).includes("Ir para: Calculadoras"));
+  assert.ok(titulos(buscarNoSistema("calculadora", { permissoes: { ...dono, superAdmin: true }, hoje })).includes("Ir para: Calculadoras"));
+  // Os escores são abertos a todos.
+  assert.ok(titulos(buscarNoSistema("escores", { permissoes: recepcao, hoje })).includes("Ir para: Escores"));
+});
+
 test("sem a lista de pacientes (perfil que não recebe), nenhum paciente aparece", () => {
   const r = buscarNoSistema("maria", { permissoes: recepcao, hoje });
   assert.equal(r.filter((x) => x.grupo === "Pacientes").length, 0);
