@@ -48,7 +48,8 @@ test("segunda via da avaliação: o banco libera só a concluída e vigente, e a
   // A tela inicial da recepção não puxa a lista de avaliações (com o conteúdo clínico).
   const pagina = ler("app/dashboard/page.tsx");
   assert.match(pagina, /const leAvaliacoes = hasLegacyFullAccess \|\| doPapel\.includes\("medico"\);/);
-  assert.match(pagina, /\(needsClinicalData \|\| needsFinanceData\) && leAvaliacoes\s*\? supabase\.from\("avaliacoes"\)/);
+  // Paginada desde 20/12/2026 (lib/paginar.ts).
+  assert.match(pagina, /\(needsClinicalData \|\| needsFinanceData\) && leAvaliacoes\s*\? todas\(\(de, ate\) => supabase\.from\("avaliacoes"\)/);
   // A página de documentos, para quem não é médico, só imprime e assina com quem fez.
   const doc = ler("app/avaliacoes/[id]/documentos/page.tsx");
   assert.match(doc, /const segundaVia=!clinico;/);

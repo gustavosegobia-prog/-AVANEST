@@ -10,7 +10,7 @@ import { lancamentosDoArquivo } from "@/components/financeiro/extrato-arquivo";
 import { conferirCreditos, escolhasPara, formaDaDescricao, type CreditoConferidoDe, type LancamentoDoExtrato, type SugestaoDe } from "@/lib/conciliacao";
 import { conciliacaoDoGrupo, metodoDoPagamento, valoresDaBaixa, type DadosDoGrupo, type ItemDoGrupo } from "@/lib/conciliacao-do-grupo";
 import { somarMeses } from "@/lib/data-local";
-import { todas } from "@/components/financeiro/pessoal/dados";
+import { todas } from "@/lib/paginar";
 
 // CONFERIR O EXTRATO NO FINANCEIRO DO GRUPO (17/12/2026, seção 20). A conta
 // mora em lib/conciliacao-do-grupo.ts e a gravação em conciliar_extrato_do_grupo

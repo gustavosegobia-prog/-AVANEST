@@ -91,7 +91,8 @@ test("conta individual: um Financeiro só, com Minha produção e Plantões; o g
 });
 
 test("na conta individual o plantão é receita do serviço; no grupo, não", () => {
-  assert.match(pagina, /needsFinanceData && instituicao\?\.tipo === "individual"\s*\? supabase\.from\("plantoes"\)/);
+  // Paginada desde 20/12/2026 (lib/paginar.ts): o banco corta em mil linhas.
+  assert.match(pagina, /needsFinanceData && instituicao\?\.tipo === "individual"\s*\? todas\(\(de, ate\) => supabase\.from\("plantoes"\)/);
   // Anotação pessoal (férias, aniversário) não é plantão (202612100001).
   assert.match(pagina, /\.eq\("perfil_id", user\.id\)\.eq\("natureza", "plantao"\)\.gte\("data", dozeMesesAtras\)\.lte\("data", hoje\)/);
   assert.match(painel, /for\(const item of plantoesDaReceita\)\{ const r=dePlantao\(item\); if\(r\) lista\.push\(r\); \}/);

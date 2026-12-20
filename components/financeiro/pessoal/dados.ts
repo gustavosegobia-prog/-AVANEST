@@ -13,6 +13,7 @@ import {
 import { pagamentosPorItem, type ParteCrua } from "@/lib/recebimentos-pessoais";
 import { COLUNAS_DA_META, type MetaPessoal, type PeriodoDaMeta, type TipoDeMeta } from "@/lib/metas-financeiras";
 import { COLUNAS_DA_REGRA, type RegraDePagamento, type VencimentoParaGravar } from "@/lib/regras-de-pagamento";
+import { todas } from "@/lib/paginar";
 
 // Os dados do Meu financeiro: só os da própria pessoa. O banco já devolve só
 // o dela (RLS); o `.eq("perfil_id")` deixa isso escrito aqui também.
@@ -21,19 +22,8 @@ const COLUNAS_DO_PLANTAO = "id,data,valor,horas,situacao,local_id,local_texto,pr
 const COLUNAS_DA_PRODUCAO = "id,data,paciente,convenio,pagador,procedimento,valor,situacao,local_id,honorario_situacao,valor_recebido,faturado_em,recebido_em,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em,vencimento,vencimento_origem";
 const COLUNAS_DO_LANCAMENTO = "id,data,tipo,descricao,convenio,valor,vencimento,vencimento_origem,situacao,recebido_em,local_id,local_texto,enviado_em,envio_status,devolvido_motivo,grupo_recebido_em,repassado_em";
 
-type Resposta<T> = { data: T[] | null; error: { message: string; code?: string } | null };
-
-/** Busca de 1000 em 1000: o servidor corta cada resposta em mil linhas. */
-export async function todas<T>(pagina: (de: number, ate: number) => PromiseLike<Resposta<T>>): Promise<Resposta<T>> {
-  const juntas: T[] = [];
-  for (let de = 0; ; de += 1000) {
-    const r = await pagina(de, de + 999);
-    if (r.error) return { data: null, error: r.error };
-    juntas.push(...(r.data ?? []));
-    if (!r.data || r.data.length < 1000) break;
-  }
-  return { data: juntas, error: null };
-}
+/** Busca de 1000 em 1000: o servidor corta cada resposta em mil linhas (lib/paginar.ts). */
+export { todas };
 
 /**
  * O que a pessoa fez nos últimos 24 meses, no mês de referência e nos

@@ -248,6 +248,35 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Financeiro, seção 24 — desempenho e o corte de mil linhas (20/12/2026)
+
+- **Como foi medido:**
+  - tamanho real das tabelas em produção, por contagem (só leitura);
+  - os alertas de desempenho do Supabase;
+  - dois builds de produção, antes e depois, somando o JavaScript que o painel baixa ao abrir.
+- **O risco maior não era lentidão, era número errado.** O servidor do banco corta cada resposta em 1.000 linhas sem avisar. O painel carregava sem paginar:
+  - pacientes, avaliações, agenda e atendimentos/pagamentos do financeiro;
+  - nos últimos 12 meses: produção, despesas, plantões da conta individual e lançamentos do grupo;
+  - os plantões de dois meses usados nos avisos de troca;
+  - na Escala, o mês inteiro.
+
+  Um grupo de 20 anestesiologistas em três turnos passa de 1.800 plantões por mês, e a Escala e os somatórios mostrariam só as primeiras 1.000 linhas, sem nenhum aviso. Agora tudo isso passa por `lib/paginar.ts` (`todas`), que busca de mil em mil com ordem estável terminando no `id`. Com menos de mil linhas continua sendo uma requisição só.
+- **O painel parou de baixar o conteúdo clínico das avaliações.** Só a contagem de "ASA III ou mais" da Área médica usava esse conteúdo. A consulta traz `asa:dados->>asa` em vez da coluna inteira:
+  - hoje, 161 KB viram 0,3 KB (48 avaliações, cerca de 3,4 KB cada);
+  - com 2.000 avaliações, seriam uns 7 MB a cada abertura do painel;
+  - também é menos dado clínico no navegador de quem só abre o Financeiro.
+- **Módulos secundários do Financeiro sob demanda.** Meu financeiro, Fluxo do faturamento, Central de glosas, Repasses e as janelas de conferir extrato e demonstrativo (com o leitor de planilhas) entravam no pacote inicial de todo mundo, inclusive de quem só usa a Recepção. O JavaScript inicial do painel caiu de **1.206 KB para 865 KB** (de 342 para 249 KB comprimidos, 28% a menos).
+- **Ficou para depois, de propósito:**
+  - índices que o Supabase sugere (chaves estrangeiras sem índice): com as tabelas do tamanho de hoje não mudam nada, e exigiriam migration em produção;
+  - cache dos lançamentos entre os painéis do grupo: com poucos dados o ganho é pequeno, e uma invalidação mal feita mostraria valor velho depois de uma baixa.
+- **Testes:** `lib/paginar.test.ts` (7):
+  - páginas juntas sem repetir nem pular;
+  - exatamente mil linhas;
+  - erro no meio;
+  - as cargas do painel e da Escala paginadas;
+  - as avaliações só com o ASA;
+  - os módulos secundários fora do pacote inicial.
+
 ### Prompt mestre, fase 2 — avisos, estados vazios e tabelas (20/12/2026)
 
 - **Estados vazios.** O mesmo painel do Financeiro do grupo mostrava três estados vazios diferentes: caixa tracejada, frase centralizada e frase solta à esquerda. Agora seguem o guia:
@@ -458,7 +487,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 10 | Protocolos e ferramentas | A fazer |
 | 11 | Mobile e PWA | A fazer (o app já tem PWA e funcionamento sem internet) |
 | 12 | Site público e onboarding | A fazer |
-| 13 | Performance e validação integral | A fazer |
+| 13 | Performance e validação integral | Em parte: Financeiro e Escala sem o corte de mil linhas, avaliações sem o conteúdo clínico no painel, módulos secundários do Financeiro sob demanda (20/12). Falta a validação integral |
 
 ## 4. Decisões técnicas
 

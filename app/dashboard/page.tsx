@@ -12,6 +12,8 @@ import { areasLiberadas, areasNoTeste, modulosDaOrganizacao } from "@/lib/modulo
 import { faltaCartao } from "@/lib/teste-gratis";
 import { abreTutorialSozinho } from "@/lib/tutorial";
 import { abreOCentro } from "@/lib/centro-cirurgico";
+import { todas } from "@/lib/paginar";
+import type { ProducaoBruta } from "@/lib/receitas";
 
 export default async function DashboardPage({
   searchParams,
@@ -287,22 +289,27 @@ export default async function DashboardPage({
     { data: conveniosDaOrganizacao },
   ] = await Promise.all([
     needsFinanceData && perfil.role === "financeiro"
-      ? supabase.rpc("financeiro_listar_pacientes")
+      ? todas((de, ate) => supabase.rpc("financeiro_listar_pacientes").order("created_at", { ascending: false }).order("id").range(de, ate))
       : needsClinicalData || needsFinanceData
-        ? supabase.from("pacientes").select("*").order("created_at", { ascending: false })
+        ? todas((de, ate) => supabase.from("pacientes").select("*").order("created_at", { ascending: false }).order("id").range(de, ate))
         : Promise.resolve({ data: [] }),
     // Só quem é médico (ou administra) carrega as avaliações (10/12/2026): a
     // recepção pode LER a concluída para a segunda via (202612100002), mas o
     // conteúdo clínico só chega ao navegador dela quando ela abre uma para
     // imprimir — nunca a lista inteira na tela inicial.
+    //
+    // E mesmo para quem carrega, do conteúdo clínico (`dados`, 3 a 7 kB por
+    // avaliação) o painel só usa o ASA, para a contagem de "ASA III ou mais" da
+    // Área médica. A avaliação inteira é lida quando é aberta, na página dela
+    // (20/12/2026).
     (needsClinicalData || needsFinanceData) && leAvaliacoes
-      ? supabase.from("avaliacoes").select("id,patient_id,created_by,status,versao,updated_at,created_at,concluida_at,dados,local_atendimento_id").order("updated_at", { ascending: false })
+      ? todas((de, ate) => supabase.from("avaliacoes").select("id,patient_id,created_by,status,versao,updated_at,created_at,concluida_at,asa:dados->>asa,local_atendimento_id").order("updated_at", { ascending: false }).order("id").range(de, ate))
       : Promise.resolve({ data: [], error: null }),
     needsClinicalData
-      ? supabase.from("agendamentos").select("*").order("data", { ascending: true }).order("horario", { ascending: true })
+      ? todas((de, ate) => supabase.from("agendamentos").select("*").order("data", { ascending: true }).order("horario", { ascending: true }).order("id").range(de, ate))
       : Promise.resolve({ data: [], error: null }),
-    needsFinanceData ? supabase.from("financeiro_atendimentos").select("*").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
-    needsFinanceData ? supabase.from("financeiro_pagamentos").select("*").order("paid_at", { ascending: false }) : Promise.resolve({ data: [] }),
+    needsFinanceData ? todas((de, ate) => supabase.from("financeiro_atendimentos").select("*").order("created_at", { ascending: false }).order("id").range(de, ate)) : Promise.resolve({ data: [] }),
+    needsFinanceData ? todas((de, ate) => supabase.from("financeiro_pagamentos").select("*").order("paid_at", { ascending: false }).order("id").range(de, ate)) : Promise.resolve({ data: [] }),
     needsProfiles ? supabase.from("perfis").select("id,institution_id,nome,role,status,crm,rqe,permissoes,sem_acesso,na_escala,escalista,cor_escala,created_at,updated_at,atuacao_medica,pausada_motivo").order("nome") : Promise.resolve({ data: [] }),
     needsAdminData ? supabase.from("auditoria").select("id,actor_id,entidade,entidade_id,acao,detalhes,created_at").order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
     needsFinanceData ? supabase.from("financeiro_periodos").select("*").order("periodo", { ascending: false }) : Promise.resolve({ data: [] }),
@@ -352,8 +359,8 @@ export default async function DashboardPage({
     // linhas seriam as de algum canto do ano — o aviso da troca de amanhã
     // ficaria sem data. Ninguém troca o plantão do ano passado, e a janela de
     // dois meses cobre a troca mais antiga que ainda faz sentido responder.
-    supabase.from("plantoes").select("id,data,hora_inicio,hora_fim")
-      .gte("data", doisMesesAtras),
+    todas((de, ate) => supabase.from("plantoes").select("id,data,hora_inicio,hora_fim")
+      .gte("data", doisMesesAtras).order("id").range(de, ate)),
     // O nome de quem oferece. A lista completa de perfis só é carregada em
     // algumas áreas; o aviso aparece em todas.
     supabase.from("perfis").select("id,nome").eq("status", "ativo"),
@@ -416,19 +423,19 @@ export default async function DashboardPage({
     //
     // A função soma o que foi ENVIADO ao financeiro, com a permissão certa.
     needsFinanceData
-      ? supabase.rpc("producao_do_periodo", { p_de: dozeMesesAtras, p_ate: hoje })
+      ? todas<ProducaoBruta>((de, ate) => supabase.rpc("producao_do_periodo", { p_de: dozeMesesAtras, p_ate: hoje }).order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
 
     // O outro lado do caixa. Doze meses porque o lembrete de despesa recorrente
     // olha o histórico para saber o que se repete — com um mês só, toda conta
     // pareceria nova.
     needsFinanceData
-      ? supabase.from("despesas")
+      ? todas((de, ate) => supabase.from("despesas")
           .select("id,perfil_id,data,descricao,categoria,valor,recorrente,local_id,observacoes")
           // Só as do grupo: as pessoais de quem administra ficam no Meu
           // financeiro dele (202612090001), fora das contas da clínica.
           .eq("escopo", "grupo")
-          .gte("data", dozeMesesAtras).order("data", { ascending: false })
+          .gte("data", dozeMesesAtras).order("data", { ascending: false }).order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
 
     // NA CONTA INDIVIDUAL O PLANTÃO É RECEITA DO SERVIÇO (07/12/2026).
@@ -436,9 +443,10 @@ export default async function DashboardPage({
     // Sozinho, a pessoa é o serviço: "vai direto para o faturamento". Só os
     // dela, e só o que já aconteceu (lib/receitas.ts, dePlantao).
     needsFinanceData && instituicao?.tipo === "individual"
-      ? supabase.from("plantoes")
+      ? todas((de, ate) => supabase.from("plantoes")
           .select("id,perfil_id,data,valor,situacao,local_id,local_texto")
           .eq("perfil_id", user.id).eq("natureza", "plantao").gte("data", dozeMesesAtras).lte("data", hoje)
+          .order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
 
     // O FINANCEIRO DO GRUPO RECEBE (09/12/2026, docs/financeiro-dois-ambientes.md):
@@ -447,12 +455,12 @@ export default async function DashboardPage({
     // regra do banco também devolve os do próprio administrador, enviados ou
     // não. E quantos envios esperam aprovação, para a Atenção hoje.
     needsFinanceData
-      ? supabase.from("lancamentos_do_grupo").select("id,tipo,data,valor,situacao,medico_id,descricao,convenio,local_id,local_texto,vencimento,recebido_em")
-          .gte("data", dozeMesesAtras)
+      ? todas((de, ate) => supabase.from("lancamentos_do_grupo").select("id,tipo,data,valor,situacao,medico_id,descricao,convenio,local_id,local_texto,vencimento,recebido_em")
+          .gte("data", dozeMesesAtras).order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
     needsFinanceData
-      ? supabase.from("lancamentos_pessoais").select("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto,envio_status,vencimento,enviado_em")
-          .not("enviado_em", "is", null).gte("data", dozeMesesAtras)
+      ? todas((de, ate) => supabase.from("lancamentos_pessoais").select("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto,envio_status,vencimento,enviado_em")
+          .not("enviado_em", "is", null).gte("data", dozeMesesAtras).order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
     needsFinanceData
       ? supabase.from("producao_do_dia").select("id", { count: "exact", head: true })
@@ -465,7 +473,7 @@ export default async function DashboardPage({
     // O hospital de cada anestesia enviada, para o filtro por hospital do
     // Financeiro do grupo (a função producao_do_periodo não devolve o local).
     needsFinanceData
-      ? supabase.from("producao_do_dia").select("id,local_id,envio_status,grupo_recebido_em,enviado_em").not("enviado_em", "is", null).gte("data", dozeMesesAtras)
+      ? todas((de, ate) => supabase.from("producao_do_dia").select("id,local_id,envio_status,grupo_recebido_em,enviado_em").not("enviado_em", "is", null).gte("data", dozeMesesAtras).order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
 
     // Os convênios da organização para o cadastro de paciente. A tabela de
@@ -476,6 +484,10 @@ export default async function DashboardPage({
       ? supabase.rpc("convenios_da_organizacao")
       : Promise.resolve({ data: [] }),
   ]);
+
+  // O painel recebe a avaliação no formato de sempre (`dados.asa`); só o ASA
+  // veio do banco (ver a consulta acima).
+  const avaliacoesDoPainel = (avaliacoes ?? []).map(({ asa, ...a }) => ({ ...a, dados: asa ? { asa } : null }));
 
   // As mensagens da sala depois do seu último olhar. Vem em consulta separada
   // porque depende do resultado da anterior — e é `head`, só a contagem: o
@@ -586,7 +598,7 @@ export default async function DashboardPage({
       locais={disponiveis}
       totalDeLocais={disponiveis.length}
       pacientes={pacientes ?? []}
-      avaliacoes={avaliacoes ?? []}
+      avaliacoes={avaliacoesDoPainel}
       agendamentos={agendamentos ?? []}
       financeiro={financeiro ?? []}
       pagamentos={pagamentos ?? []}

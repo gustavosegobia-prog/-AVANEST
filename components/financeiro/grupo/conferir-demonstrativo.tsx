@@ -6,7 +6,7 @@ import { Dialogo } from "@/components/financeiro/dialogo";
 import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { gradeDoArquivo } from "@/components/financeiro/extrato-arquivo";
-import { todas } from "@/components/financeiro/pessoal/dados";
+import { todas } from "@/lib/paginar";
 import { somarMeses } from "@/lib/data-local";
 import {
   conferenciaEmCsv, conferirDemonstrativo, lerDemonstrativo, ROTULO_DA_SITUACAO,
