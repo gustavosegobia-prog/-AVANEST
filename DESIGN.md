@@ -142,6 +142,18 @@ components:
     backgroundColor: "{colors.sucesso-suave}"
     textColor: "{colors.sucesso}"
     rounded: "{rounded.pequeno}"
+  aviso-de-atencao:
+    backgroundColor: "{colors.atencao-suave}"
+    textColor: "{colors.tinta}"
+    rounded: "{rounded.pequeno}"
+    padding: "12px 16px"
+  estado-vazio:
+    textColor: "{colors.tinta-fraca}"
+    typography: "{typography.corpo}"
+    padding: "32px 24px"
+  tabela-cabecalho:
+    textColor: "{colors.tinta-fraca}"
+    typography: "{typography.rotulo}"
 ---
 
 # Design System: AVANEST
@@ -268,9 +280,19 @@ Firmes e previsíveis: o mesmo tamanho em toda tela, a ação principal sempre r
 
 ### Avisos
 - **Erro** (vermelho), **sucesso** (verde) e **nota** (tinta fraca, sem caixa) — o texto diz o que aconteceu e o que fazer, em português, sem código de erro.
+- Erro e sucesso são a mesma caixa: fundo suave, contorno de 1 px na cor do estado, cantos de 8 px, recuo de 12 × 16 px.
+- **Atenção** (âmbar suave, texto em tinta ou no âmbar do estado): algo a conferir que não é erro — configuração pendente, leitura de exame a confirmar. Mesma forma da caixa de erro.
+- A nota tem 13 px.
 
 ### Estado vazio
-- Frase curta dizendo por que está vazio e o que fazer ("Nenhum plantão lançado neste hospital no mês."), centralizada no painel, sem ilustração.
+- Frase curta dizendo por que está vazio e o que fazer ("Nenhum plantão lançado neste hospital no mês."), centralizada no painel, sem ilustração e sem caixa tracejada.
+- 14 px em tinta fraca, recuo de 32 × 24 px (24 px no compacto, dentro de um painel menor).
+- Dentro de um cartão de resumo, quando só uma parte está vazia ("Nada vence nos próximos 30 dias."), vira nota: texto à esquerda, 13 px.
+
+### Tabelas
+- Cabeçalho é o rótulo: 12 px, peso 700, tinta fraca, sem maiúsculas.
+- Linhas separadas por linha fina; dinheiro à direita, com algarismos tabulares.
+- No celular, a tabela vira bloco por item (rótulo em cima, valor embaixo) ou rola dentro do próprio painel, nunca a página.
 
 ### Janela modal
 - Título e descrição curta no alto, fechar à direita, corpo que rola por dentro, ações no rodapé (principal à esquerda). Fecha no Esc e tocando fora quando não há formulário pela metade.

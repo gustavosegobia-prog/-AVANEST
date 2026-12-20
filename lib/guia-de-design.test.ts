@@ -66,3 +66,36 @@ test("as alturas de botão e campo do guia são os tokens do CSS", () => {
     assert.match(regra(s), /var\(--alt-campo-compacto\)/, s);
   }
 });
+
+// Fase 2, avisos, estados vazios e tabelas (20/12/2026): o mesmo painel do
+// Financeiro do grupo mostrava três estados vazios diferentes (caixa tracejada,
+// centralizado e solto), e os cabeçalhos de tabela alternavam MAIÚSCULAS
+// espaçadas com texto normal.
+test("estados vazios do sistema seguem o guia: centralizados, sem caixa tracejada", () => {
+  for (const s of [".finGraficoVazio", ".finVencVazio"]) {
+    const r = regra(s);
+    assert.match(r, /text-align:center/, s);
+    assert.match(r, /font-size:14px/, s);
+    assert.doesNotMatch(r, /dashed/, s);
+  }
+  assert.match(regra(".emptyClinical.compactEmpty"), /padding:var\(--esp-6\)/);
+});
+
+test("avisos de erro e sucesso são a mesma caixa, e os de atenção usam os cantos do guia", () => {
+  const caixa = (r: string) => [r.match(/border-radius:([^;]+)/)?.[1], r.match(/padding:([^;]+)/)?.[1]];
+  assert.deepEqual(caixa(regra(".financeSuccess")), caixa(regra(".clinicalError")));
+  for (const s of [".admAlerta", ".plantaoNota", ".convenioAvisoPendente", ".termoAviso", ".examLeituraAviso"]) {
+    assert.match(regra(s), /border-radius:var\(--raio-1\)/, s);
+  }
+  assert.doesNotMatch(regra(".fieldError") + regra(".deleteAssessmentError"), /#[0-9a-f]{6}/i, "erro de campo sem cor escrita à mão");
+});
+
+test("cabeçalho das tabelas do sistema é o rótulo do guia, sem maiúsculas", () => {
+  assert.equal(valor("rotulo", "fontSize"), "12px");
+  for (const s of [".financeTabela th", ".admTabela th", ".pfTabela th", ".finGlosasTabela th", ".escIndTabela thead th"]) {
+    const r = regra(s);
+    assert.match(r, /font-size:12px/, s);
+    assert.match(r, /font-weight:700/, s);
+    assert.doesNotMatch(r, /uppercase/, s);
+  }
+});
