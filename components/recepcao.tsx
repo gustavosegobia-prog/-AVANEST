@@ -160,11 +160,16 @@ export function RecepcaoView({
     return () => { vivo = false; };
   }, []);
   const mesDoDia = dia.slice(0, 7);
+  // O andamento cobre o mês do dia E a semana dele: a semana que atravessa a
+  // virada do mês mostraria os dias do vizinho com a etapa errada (21/12/2026).
+  const [inicioDaSemana, fimDaSemana] = [semanaDe(dia)[0], semanaDe(dia)[6]];
   useEffect(() => {
     let vivo = true;
     void (async () => {
-      const de = `${mesDoDia}-01`;
-      const ate = somarDiasIso(somarDiasIso(`${mesDoDia}-28`, 4).slice(0, 7) + "-01", -1);
+      const inicioDoMes = `${mesDoDia}-01`;
+      const fimDoMes = somarDiasIso(somarDiasIso(`${mesDoDia}-28`, 4).slice(0, 7) + "-01", -1);
+      const de = inicioDaSemana < inicioDoMes ? inicioDaSemana : inicioDoMes;
+      const ate = fimDaSemana > fimDoMes ? fimDaSemana : fimDoMes;
       const { data, error } = await createClient().rpc("andamento_da_agenda", { p_de: de, p_ate: ate });
       if (!vivo) return;
       setAndamentoFalhou(Boolean(error));
@@ -173,7 +178,7 @@ export function RecepcaoView({
     })();
     return () => { vivo = false; };
     // `agendamentos` entra para o andamento acompanhar cada atualização da agenda.
-  }, [mesDoDia, agendamentos]);
+  }, [mesDoDia, inicioDaSemana, fimDaSemana, agendamentos]);
 
   // Sem o nome (médico que saiu da equipe, lista que não carregou) a linha diz
   // isso — antes saía "Médico: Médico", que parece defeito e não informa nada.
@@ -418,12 +423,15 @@ export function RecepcaoView({
               <button key={v} type="button" aria-pressed={visao === v} className={visao === v ? "ativo" : ""} onClick={() => setVisao(v)}>{nome}</button>
             ))}
           </div>
-          {hospitais.length > 1 && (
+          {/* Fica à vista enquanto houver hospital escolhido, mesmo num mês em
+              que ele não aparece: senão o filtro valia escondido e a agenda
+              ficava vazia sem ter como limpar. */}
+          {(hospitais.length > 1 || hospitalFiltro !== "todos") && (
             <label className="recFiltro">
               <span>Hospital</span>
               <select value={hospitalFiltro} onChange={(e) => setHospitalFiltro(e.target.value)}>
                 <option value="todos">Todos</option>
-                {hospitais.map((h) => <option key={h} value={h}>{h}</option>)}
+                {[...new Set([...hospitais, ...(hospitalFiltro !== "todos" ? [hospitalFiltro] : [])])].map((h) => <option key={h} value={h}>{h}</option>)}
               </select>
             </label>
           )}

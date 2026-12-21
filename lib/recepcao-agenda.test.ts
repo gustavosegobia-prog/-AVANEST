@@ -55,3 +55,12 @@ test("a grade do mês começa na segunda e marca os dias de fora", () => {
 test("os hospitais da agenda, sem repetir e sem vazios", () => {
   assert.deepEqual(hospitaisDaAgenda([{ hospital: "Hospital B" }, { hospital: " Hospital A " }, { hospital: null }, { hospital: "" }, { hospital: "Hospital B" }]), ["Hospital A", "Hospital B"]);
 });
+
+test("a tela: o andamento cobre a semana que atravessa o mês, e o filtro de hospital não some escolhido", async () => {
+  const { readFileSync } = await import("node:fs");
+  const tela = readFileSync(new URL("../components/recepcao.tsx", import.meta.url), "utf8");
+  assert.match(tela, /const de = inicioDaSemana < inicioDoMes \? inicioDaSemana : inicioDoMes;/);
+  assert.match(tela, /const ate = fimDaSemana > fimDoMes \? fimDaSemana : fimDoMes;/);
+  assert.match(tela, /\}, \[mesDoDia, inicioDaSemana, fimDaSemana, agendamentos\]\);/);
+  assert.match(tela, /\(hospitais\.length > 1 \|\| hospitalFiltro !== "todos"\) && \(/);
+});
