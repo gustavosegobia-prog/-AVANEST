@@ -7,7 +7,8 @@ import { Dialogo, Gaveta } from "@/components/admin-ui";
 import { PainelRecolhivel } from "@/components/painel-recolhivel";
 import { SegundaViaDaAvaliacao } from "@/components/segunda-via-da-avaliacao";
 import { AvisoFlutuante } from "@/components/aviso-flutuante";
-import { dataLocal, hoje as hojeNoBrasil } from "@/lib/data-local";
+import { dataLocal, hoje as hojeNoBrasil, somarMeses } from "@/lib/data-local";
+import { atrasoDaConsulta, ESPERA_LONGA, esperaDaConsulta, gradeDoMes, hospitaisDaAgenda, nomeDoMesDaAgenda as nomeDoMes, semanaDe, textoDeMinutos } from "@/lib/recepcao-agenda";
 import { EnviarQuestionario, rotuloDoEnvio, SeloDoQuestionario, useQuestionarios } from "@/components/questionario/na-recepcao";
 import { CobrarPix, RegistrarPagamento, usePixDaOrganizacao, type Pagamento } from "@/components/pagamento/na-recepcao";
 import { rotuloDoPagamento } from "@/lib/pix";
@@ -62,7 +63,9 @@ const ICONE_DA_ETAPA: Record<Etapa, Parameters<typeof Icone>[0]["nome"]> = {
   faltou: "alerta", cancelado: "fechar", reagendado: "troca",
 };
 
-type FiltroDeEtapa = "todas" | Etapa | "fora";
+/** As etapas, e mais dois cortes do dia: as confirmadas e quem ainda não respondeu o questionário. */
+type FiltroDeEtapa = "todas" | Etapa | "fora" | "confirmadas" | "aconfirmar" | "questionario";
+type VisaoDaAgenda = "dia" | "semana" | "mes";
 
 export function RecepcaoView({
   perfilId, institutionId, pacientes, agendamentos, onNovoPaciente, onAtualizar, erroExterno = "", podeReceber = false, pedidoDeBusca = null,
@@ -85,6 +88,19 @@ export function RecepcaoView({
   const [dia, setDia] = useState(hoje);
   const [medicoFiltro, setMedicoFiltro] = useState("todos");
   const [etapaFiltro, setEtapaFiltro] = useState<FiltroDeEtapa>("todas");
+  const [hospitalFiltro, setHospitalFiltro] = useState("todos");
+  // DIA, SEMANA OU MÊS (21/12/2026). O balcão vive no dia; a semana e o mês são
+  // para marcar e para ver o movimento — tocar num dia volta para ele.
+  const [visao, setVisao] = useState<VisaoDaAgenda>("dia");
+  // O relógio do atraso e da espera: só no navegador (o servidor não sabe a
+  // hora do balcão) e a cada minuto.
+  const [agora, setAgora] = useState<Date | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a hora só existe depois de montar
+    setAgora(new Date());
+    const id = window.setInterval(() => setAgora(new Date()), 60000);
+    return () => window.clearInterval(id);
+  }, []);
   const [busca, setBusca] = useState(pedidoDeBusca?.texto ?? "");
   // Um pedido novo da busca global troca o texto da caixa (o token diz que é novo).
   const [tokenDaBusca, setTokenDaBusca] = useState(pedidoDeBusca?.token ?? null);
@@ -192,19 +208,29 @@ export function RecepcaoView({
 
   // ── O dia ──────────────────────────────────────────────────────────────
   const doDia = consultas.filter((c) => c.data === dia).sort(ordemDaAgenda);
-  const doDiaDoMedico = doDia.filter((c) => {
+  // O hospital da consulta, ou o do cadastro quando a consulta não diz.
+  const hospitalDe = (c: ConsultaDaRecepcao) => (c.hospital || pacientePorId.get(c.patient_id)?.hospital || "").trim();
+  const passaNosFiltros = (c: ConsultaDaRecepcao) => {
+    if (hospitalFiltro !== "todos" && hospitalDe(c) !== hospitalFiltro) return false;
     if (medicoFiltro === "todos") return true;
     const m = medicoDaConsulta(c, andamento.get(c.id));
     return medicoFiltro === "sem" ? !m : m === medicoFiltro;
-  });
+  };
+  const doDiaDoMedico = doDia.filter(passaNosFiltros);
+  const hospitais = hospitaisDaAgenda(consultas.filter((c) => c.data.slice(0, 7) === dia.slice(0, 7)).map((c) => ({ hospital: hospitalDe(c) })));
   const indicadores = indicadoresDoDia(doDiaDoMedico, andamento);
+  const { mapa: questionarios, recarregar: recarregarQuestionarios, pronto: questionarioPronto } =
+    useQuestionarios(doDia.map((c) => c.patient_id));
+  const semQuestionario = (c: ConsultaDaRecepcao) => !FORA_DO_FLUXO(c.status) && c.status !== "faltou"
+    && questionarios.get(c.patient_id)?.situacao !== "respondido";
   const visiveis = doDiaDoMedico.filter((c) => {
     if (etapaFiltro === "todas") return true;
+    if (etapaFiltro === "confirmadas") return c.status === "confirmado";
+    if (etapaFiltro === "aconfirmar") return c.status === "agendado";
+    if (etapaFiltro === "questionario") return semQuestionario(c);
     const e = etapaDaConsulta(c, andamento.get(c.id));
     return etapaFiltro === "fora" ? ["faltou", "cancelado", "reagendado"].includes(e) : e === etapaFiltro;
   });
-  const { mapa: questionarios, recarregar: recarregarQuestionarios, pronto: questionarioPronto } =
-    useQuestionarios(doDia.map((c) => c.patient_id));
   const proxima = proximaDataComConsultas(consultas, dia);
   const totais = totaisDoMes(consultas, mesDoDia);
   const resultados = buscarPacientes(pacientes, busca);
@@ -213,6 +239,8 @@ export function RecepcaoView({
   function irPara(novo: string) {
     setDia(novo); setMenu(""); setAviso(""); setErro("");
   }
+  /** A seta anda um dia, uma semana ou um mês, conforme a visão. */
+  const passo = (n: number) => visao === "dia" ? somarDiasIso(dia, n) : visao === "semana" ? somarDiasIso(dia, 7 * n) : `${somarMeses(dia.slice(0, 7), n)}-01`;
 
   // ── Ações ──────────────────────────────────────────────────────────────
   async function executar(c: ConsultaDaRecepcao, acao: Acao) {
@@ -377,14 +405,28 @@ export function RecepcaoView({
       <section className="clinicalPanel recAgenda" data-secao="hoje">
         <div className="recBarra">
           <div className="plantaoMesNav recNavDia">
-            <button type="button" className="outlineClinical" onClick={() => irPara(somarDiasIso(dia, -1))} aria-label="Dia anterior">‹</button>
+            <button type="button" className="outlineClinical" onClick={() => irPara(passo(-1))} aria-label={visao === "dia" ? "Dia anterior" : visao === "semana" ? "Semana anterior" : "Mês anterior"}>‹</button>
             <label className="recData">
               <span className="sr-only">Data da agenda</span>
               <input type="date" value={dia} onChange={(e) => e.target.value && irPara(e.target.value)} />
             </label>
-            <button type="button" className="outlineClinical" onClick={() => irPara(somarDiasIso(dia, 1))} aria-label="Próximo dia">›</button>
+            <button type="button" className="outlineClinical" onClick={() => irPara(passo(1))} aria-label={visao === "dia" ? "Próximo dia" : visao === "semana" ? "Próxima semana" : "Próximo mês"}>›</button>
             <button type="button" className="outlineClinical" disabled={dia === hoje} onClick={() => irPara(hoje)}>Hoje</button>
           </div>
+          <div className="recVisao" role="group" aria-label="Ver a agenda por">
+            {([["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"]] as [VisaoDaAgenda, string][]).map(([v, nome]) => (
+              <button key={v} type="button" aria-pressed={visao === v} className={visao === v ? "ativo" : ""} onClick={() => setVisao(v)}>{nome}</button>
+            ))}
+          </div>
+          {hospitais.length > 1 && (
+            <label className="recFiltro">
+              <span>Hospital</span>
+              <select value={hospitalFiltro} onChange={(e) => setHospitalFiltro(e.target.value)}>
+                <option value="todos">Todos</option>
+                {hospitais.map((h) => <option key={h} value={h}>{h}</option>)}
+              </select>
+            </label>
+          )}
           <label className="recFiltro">
             <span>Médico</span>
             <select value={medicoFiltro} onChange={(e) => setMedicoFiltro(e.target.value)}>
@@ -395,16 +437,77 @@ export function RecepcaoView({
           </label>
         </div>
         <h2 className="recDiaTitulo">
-          {dataPorExtenso(dia).replace(/^./, (c) => c.toUpperCase())}
-          {dia === hoje && <em> · hoje</em>}
+          {visao === "dia" ? <>{dataPorExtenso(dia).replace(/^./, (c) => c.toUpperCase())}{dia === hoje && <em> · hoje</em>}</>
+            : visao === "semana" ? `Semana de ${dataCurtaBr(semanaDe(dia)[0])} a ${dataCurtaBr(semanaDe(dia)[6])}`
+            : nomeDoMes(dia.slice(0, 7))}
         </h2>
 
+        {visao === "semana" && (
+          <ol className="recSemana">
+            {semanaDe(dia).map((d) => {
+              const doDiaD = consultas.filter((c) => c.data === d && passaNosFiltros(c)).sort(ordemDaAgenda);
+              const ativas = doDiaD.filter((c) => !FORA_DO_FLUXO(c.status));
+              return (
+                <li key={d} className={d === hoje ? "hoje" : undefined}>
+                  <button type="button" className="recSemanaDia" onClick={() => { setDia(d); setVisao("dia"); }}>
+                    <strong>{dataPorExtenso(d).split(",")[0].replace(/^./, (x) => x.toUpperCase())}, {dataCurtaBr(d)}</strong>
+                    <span>{ativas.length ? `${ativas.length} ${ativas.length === 1 ? "consulta" : "consultas"}` : "Sem consultas"}</span>
+                  </button>
+                  {ativas.length > 0 && (
+                    <ul>
+                      {ativas.slice(0, 6).map((c) => (
+                        <li key={c.id}>
+                          <time>{c.horario ? horaCurta(c.horario) : "—"}</time>
+                          <span>{pacientePorId.get(c.patient_id)?.nome ?? "Paciente"}</span>
+                          <small>{NOME_DA_ETAPA[etapaDaConsulta(c, andamento.get(c.id))]}</small>
+                        </li>
+                      ))}
+                      {ativas.length > 6 && <li className="recSemanaMais">e mais {ativas.length - 6}</li>}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        {visao === "mes" && (
+          <div className="recMes" role="grid" aria-label={`Consultas de ${nomeDoMes(dia.slice(0, 7))}`}>
+            <div className="recMesCabeca" role="row">
+              {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((n) => <span key={n} role="columnheader">{n}</span>)}
+            </div>
+            {gradeDoMes(dia.slice(0, 7)).map((semana) => (
+              <div key={semana[0].dia} className="recMesSemana" role="row">
+                {semana.map(({ dia: d, doMes }) => {
+                  const doDiaD = consultas.filter((c) => c.data === d && passaNosFiltros(c));
+                  const marcadas = doDiaD.filter((c) => !FORA_DO_FLUXO(c.status)).length;
+                  const faltas = doDiaD.filter((c) => c.status === "faltou").length;
+                  return (
+                    <button key={d} type="button" role="gridcell" disabled={!doMes}
+                      className={`recMesDia${doMes ? "" : " fora"}${d === hoje ? " hoje" : ""}${d === dia ? " escolhido" : ""}`}
+                      aria-label={`${dataCurtaBr(d)}: ${marcadas} ${marcadas === 1 ? "consulta" : "consultas"}${faltas ? `, ${faltas} ${faltas === 1 ? "falta" : "faltas"}` : ""}`}
+                      onClick={() => { setDia(d); setVisao("dia"); }}>
+                      <span className="recMesNumero">{Number(d.slice(8, 10))}</span>
+                      {doMes && marcadas > 0 && <b>{marcadas}</b>}
+                      {doMes && faltas > 0 && <small>{faltas} {faltas === 1 ? "falta" : "faltas"}</small>}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {visao === "dia" && (<>
         {/* No celular os cinco cartões de número somem (globals.css): as etapas
             logo abaixo já trazem a contagem de cada uma. O que só os cartões
             diziam — quantas previstas e quantas a confirmar — vira esta linha. */}
         <p className="recResumoCurto">
           <b>{indicadores.previstas}</b> {indicadores.previstas === 1 ? "prevista" : "previstas"}
-          {indicadores.confirmacoesPendentes > 0 && <> · <b className="atencao">{indicadores.confirmacoesPendentes}</b> a confirmar</>}
+          {/* "a confirmar" filtra a lista: é a lista de quem ligar (21/12/2026). */}
+          {indicadores.confirmacoesPendentes > 0 && <> · <button type="button" className="recAConfirmar" aria-pressed={etapaFiltro === "aconfirmar"}
+            onClick={() => setEtapaFiltro(etapaFiltro === "aconfirmar" ? "todas" : "aconfirmar")}>
+            <b className="atencao">{indicadores.confirmacoesPendentes}</b> a confirmar</button></>}
         </p>
 
         {/* AS ETAPAS, com a contagem de cada uma. Tocar filtra a lista. */}
@@ -423,6 +526,14 @@ export function RecepcaoView({
           <button type="button" aria-pressed={etapaFiltro === "fora"} onClick={() => setEtapaFiltro("fora")}>
             <Icone nome="alerta" tamanho={13} /> Faltas e desmarcadas <b>{indicadores.faltas + indicadores.canceladas + doDiaDoMedico.filter((c) => c.status === "reagendado").length}</b>
           </button>
+          <button type="button" aria-pressed={etapaFiltro === "confirmadas"} onClick={() => setEtapaFiltro("confirmadas")}>
+            <Icone nome="confirmado" tamanho={13} /> Confirmadas <b>{doDiaDoMedico.filter((c) => c.status === "confirmado").length}</b>
+          </button>
+          {questionarioPronto && (
+            <button type="button" aria-pressed={etapaFiltro === "questionario"} onClick={() => setEtapaFiltro("questionario")}>
+              <Icone nome="nota" tamanho={13} /> Questionário pendente <b>{doDiaDoMedico.filter(semQuestionario).length}</b>
+            </button>
+          )}
         </div>
 
         {visiveis.length === 0 ? (
@@ -434,7 +545,7 @@ export function RecepcaoView({
             </p>
             <div>
               {doDia.length > 0 && (
-                <button type="button" className="outlineClinical" onClick={() => { setEtapaFiltro("todas"); setMedicoFiltro("todos"); }}>Limpar filtros</button>
+                <button type="button" className="outlineClinical" onClick={() => { setEtapaFiltro("todas"); setMedicoFiltro("todos"); setHospitalFiltro("todos"); }}>Limpar filtros</button>
               )}
               {proxima && (
                 <button type="button" className="outlineClinical" onClick={() => irPara(proxima)}>
@@ -481,6 +592,14 @@ export function RecepcaoView({
                         <Icone nome="whatsapp" tamanho={12} /> Pediu para remarcar
                       </span>
                     )}
+                    {(() => {
+                      if (!agora) return null;
+                      const atraso = atrasoDaConsulta(c, etapa, agora, hoje);
+                      if (atraso !== null) return <span className="recTempo atraso"><Icone nome="relogio" tamanho={12} /> Atrasada {textoDeMinutos(atraso)}</span>;
+                      const espera = esperaDaConsulta(c, etapa, agora);
+                      if (espera !== null) return <span className={`recTempo espera${espera >= ESPERA_LONGA ? " longa" : ""}`}><Icone nome="ampulheta" tamanho={12} /> Esperando há {textoDeMinutos(espera)}</span>;
+                      return null;
+                    })()}
                     <SeloDoQuestionario linha={questionarios.get(c.patient_id)} />
                     {c.pago_em && (
                       <span className="recPago"><Icone nome="dinheiro" tamanho={12} /> {rotuloDoPagamento(c.pago_metodo, c.pago_referencia, c.pago_valor)}</span>
@@ -541,6 +660,7 @@ export function RecepcaoView({
             })}
           </ol>
         )}
+        </>)}
       </section>
 
       {/* OS TOTAIS DO MÊS, recolhidos por padrão: servem para conferir, não

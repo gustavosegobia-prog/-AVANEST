@@ -248,6 +248,35 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Prompt mestre, fase 4 — a agenda da Recepção (21/12/2026)
+
+- **O que já existia e ficou:**
+  - o dia com busca por nome, CPF e telefone;
+  - o filtro por médico e os filtros por etapa, com a contagem de cada uma;
+  - confirmar, chegada, reagendar, cancelar e falta;
+  - o próximo horário livre (`proximoHorarioLivre`) e os totais do mês;
+  - o questionário pelo WhatsApp com a situação de cada paciente.
+- **Dia, Semana ou Mês.** A semana mostra os sete dias, de segunda a domingo, com as consultas de cada um. O mês mostra a grade com quantas consultas e faltas há em cada dia. Tocar num dia volta para ele, e as setas andam um dia, uma semana ou um mês conforme a visão.
+- **Filtro por hospital.** O da consulta, ou o do cadastro quando a consulta não diz. Aparece quando o mês tem mais de um hospital e vale nas três visões.
+- **Atraso e tempo de espera em cada linha, pelo relógio de Brasília:**
+  - "Atrasada 20 min": só hoje, só quem ainda não chegou, depois de 15 minutos de tolerância;
+  - "Esperando há 35 min": desde a chegada registrada, em âmbar a partir de 30 minutos.
+- **Filtros novos:**
+  - "Confirmadas";
+  - "Questionário pendente": quem do dia ainda não respondeu;
+  - o "N a confirmar" da linha-resumo, que vira a lista de quem ligar.
+- **Testes:** `lib/recepcao-agenda.test.ts` (7):
+  - relógio de Brasília;
+  - atraso;
+  - espera;
+  - semana de segunda a domingo, atravessando a virada do ano;
+  - grade do mês;
+  - hospitais da agenda.
+- **Questionário: o que falta:**
+  - resumo antes do envio (lado do paciente);
+  - revogar o link e o histórico dos envios (lado da recepção), que precisam de funções novas no banco;
+  - diferenciar na avaliação o que o paciente declarou do que o médico verificou (módulo clínico).
+
 ### Prompt mestre, fase 3 — a página Início (20/12/2026)
 
 - **Não é etapa.** O painel continua abrindo na área de sempre. "Início" é o primeiro item da barra, e quem quiser marca "Abrir o AVANEST aqui no Início" (cookie `avanest_inicio`, lido pelo servidor quando o endereço não diz a área).
