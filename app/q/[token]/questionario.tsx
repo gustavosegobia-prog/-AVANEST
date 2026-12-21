@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import {
-  BLOCOS, detalheAberto, faltandoNoBloco, limparRespostas, MAX_FOTOS, NAO, NAO_SEI, perguntasDoBloco, SIM,
+  BLOCOS, detalheAberto, faltandoNoBloco, limparRespostas, MAX_FOTOS, NAO, NAO_SEI, perguntasDoBloco, resumoDasRespostas, SIM,
   type Contexto, type Pergunta, type Respostas,
 } from "@/lib/questionario-pre";
 import estilo from "./questionario.module.css";
@@ -59,6 +59,10 @@ export function Questionario({ token, nome, organizacao, sexo, validade }: {
   const [enviando, setEnviando] = useState(false);
   const [mandandoFoto, setMandandoFoto] = useState(false);
   const [pronto, setPronto] = useState(false);
+  // O RESUMO ANTES DO ENVIO (21/12/2026): depois da última parte vem uma tela
+  // com tudo o que foi respondido. "Corrigir" leva à parte, e de lá o botão
+  // volta direto ao resumo, sem obrigar a passar pelas partes de novo.
+  const [corrigindo, setCorrigindo] = useState(false);
   const [carregado, setCarregado] = useState(false);
   const topo = useRef<HTMLDivElement>(null);
 
@@ -69,7 +73,7 @@ export function Questionario({ token, nome, organizacao, sexo, validade }: {
     if (g) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- o guardado é do aparelho, só existe depois de montar
       setRespostas(g.respostas ?? {});
-      setPasso(typeof g.passo === "number" ? Math.min(g.passo, BLOCOS.length - 1) : -1);
+      setPasso(typeof g.passo === "number" ? Math.min(g.passo, BLOCOS.length) : -1);
       setConsentimento(Boolean(g.consentimento));
       setFotos((g.fotos ?? []).map((caminho) => ({ caminho })));
     }
@@ -110,16 +114,15 @@ export function Questionario({ token, nome, organizacao, sexo, validade }: {
       requestAnimationFrame(() => document.getElementById(`p-${falta[0]}`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
       return;
     }
-    if (passo < BLOCOS.length - 1) {
-      // A parte vai para o banco: quem parar aqui e não voltar já deixou o
-      // que respondeu para o médico. Sem rede, segue assim mesmo: o celular
-      // guarda tudo, e a próxima parte leva junto o que faltou.
-      void createClient().rpc("salvar_parte_do_questionario", {
-        p_token: token, p_respostas: limparRespostas(respostas, ctx), p_parte: passo + 1, p_consentimento: consentimento,
-      }).then(() => undefined);
-      irPara(passo + 1);
-    }
-    else void enviar();
+    // A parte vai para o banco: quem parar aqui e não voltar já deixou o
+    // que respondeu para o médico. Sem rede, segue assim mesmo: o celular
+    // guarda tudo, e a próxima parte leva junto o que faltou.
+    void createClient().rpc("salvar_parte_do_questionario", {
+      p_token: token, p_respostas: limparRespostas(respostas, ctx), p_parte: passo + 1, p_consentimento: consentimento,
+    }).then(() => undefined);
+    // Da última parte (ou de uma correção), o próximo passo é o resumo.
+    if (corrigindo || passo >= BLOCOS.length - 1) { setCorrigindo(false); irPara(BLOCOS.length); }
+    else irPara(passo + 1);
   }
 
   async function enviar() {
@@ -177,8 +180,8 @@ export function Questionario({ token, nome, organizacao, sexo, validade }: {
         <small>{organizacao}</small>
         <strong>Questionário pré-anestésico</strong>
         {passo >= 0 && !pronto && (
-          <div className={estilo.progresso} aria-label={`Parte ${passo + 1} de ${total}`}>
-            <span style={{ width: `${((passo + 1) / total) * 100}%` }} />
+          <div className={estilo.progresso} aria-label={passo >= total ? "Revisão antes do envio" : `Parte ${passo + 1} de ${total}`}>
+            <span style={{ width: `${(Math.min(passo + 1, total) / total) * 100}%` }} />
           </div>
         )}
       </div>
@@ -210,6 +213,38 @@ export function Questionario({ token, nome, organizacao, sexo, validade }: {
             <button type="button" className={estilo.principal}
               onClick={() => (consentimento ? irPara(0) : setErro("Para continuar, marque que concorda."))}>
               Começar
+            </button>
+          </div>
+        </section>
+      ) : passo >= total ? (
+        <section className={estilo.bloco}>
+          <p className={estilo.parte}>Antes de enviar</p>
+          <h1>Confira suas respostas</h1>
+          <p className={estilo.ajuda}>Se algo estiver errado, toque em Corrigir. Nada vai para a equipe até você tocar em Enviar.</p>
+          {resumoDasRespostas(respostas, ctx).map((b) => {
+            const indice = BLOCOS.findIndex((x) => x.titulo === b.titulo);
+            return (
+              <div key={b.titulo} className={estilo.resumoBloco}>
+                <div className={estilo.resumoTopo}>
+                  <h2>{b.titulo}</h2>
+                  {indice >= 0 && (
+                    <button type="button" className={estilo.corrigir} onClick={() => { setCorrigindo(true); irPara(indice); }}>Corrigir</button>
+                  )}
+                </div>
+                <dl>
+                  {b.itens.map((i) => (
+                    <div key={i.pergunta}><dt>{i.pergunta}</dt><dd>{i.resposta}</dd></div>
+                  ))}
+                </dl>
+              </div>
+            );
+          })}
+          {fotos.length > 0 && <p className={estilo.ajuda}>{fotos.length === 1 ? "1 foto da receita vai junto." : `${fotos.length} fotos da receita vão junto.`}</p>}
+          {erro && <p className={estilo.erro} role="alert">{erro}</p>}
+          <div className={estilo.acoes}>
+            <button type="button" className={estilo.voltar} onClick={() => irPara(total - 1)} disabled={enviando}>Voltar</button>
+            <button type="button" className={estilo.principal} onClick={() => void enviar()} disabled={enviando} aria-busy={enviando}>
+              {enviando ? "Enviando…" : "Enviar respostas"}
             </button>
           </div>
         </section>
@@ -254,8 +289,8 @@ export function Questionario({ token, nome, organizacao, sexo, validade }: {
           )}
           <div className={estilo.acoes}>
             <button type="button" className={estilo.voltar} onClick={() => irPara(passo - 1)} disabled={enviando}>Voltar</button>
-            <button type="button" className={estilo.principal} onClick={continuar} disabled={enviando || mandandoFoto} aria-busy={enviando}>
-              {passo === total - 1 ? (enviando ? "Enviando…" : "Enviar respostas") : "Continuar"}
+            <button type="button" className={estilo.principal} onClick={continuar} disabled={enviando || mandandoFoto}>
+              {corrigindo ? "Voltar ao resumo" : passo === total - 1 ? "Revisar respostas" : "Continuar"}
             </button>
           </div>
         </section>
