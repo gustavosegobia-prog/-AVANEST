@@ -6219,6 +6219,59 @@ div.fcLinha:hover{background:none}
 .recEtapas button b{font-weight:800}
 .recEtapas button[aria-pressed="true"]{border-color:var(--cor-marca);background:var(--cor-marca-suave);color:var(--cor-marca-forte)}
 .recEtapas button:focus-visible{outline:0;box-shadow:var(--foco)}
+/* AGENDA EM DIA, SEMANA OU MÊS (21/12/2026). */
+.recVisao{display:inline-flex;border:1px solid var(--cor-borda-forte);border-radius:var(--raio-1);overflow:hidden;align-self:flex-end}
+.recVisao button{min-height:var(--alt-campo-compacto);padding:0 var(--esp-4);border:0;border-left:1px solid var(--cor-borda);
+  background:var(--cor-superficie);color:var(--cor-tinta-fraca);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.recVisao button:first-child{border-left:0}
+.recVisao button.ativo{background:var(--cor-marca);color:var(--cor-marca-contraste)}
+.recVisao button:focus-visible{outline:0;box-shadow:inset var(--foco)}
+/* "N a confirmar", na linha-resumo, filtra a lista: é a lista de quem ligar. */
+.recAConfirmar{padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;
+  text-decoration-color:var(--cor-borda-forte);text-underline-offset:3px}
+.recAConfirmar[aria-pressed="true"]{color:var(--cor-marca-forte);text-decoration-color:currentColor}
+.recAConfirmar:focus-visible{outline:0;box-shadow:var(--foco)}
+/* Atraso e espera: o tempo escrito, com a cor de atenção quando passa do razoável. */
+.recTempo{display:inline-flex;align-items:center;gap:5px;border-radius:var(--raio-cheio);padding:3px 10px;font-size:12px;font-weight:700;
+  background:var(--cor-superficie-suave);color:var(--cor-tinta);font-variant-numeric:tabular-nums}
+.recTempo.atraso,.recTempo.espera.longa{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
+.recSemana{list-style:none;margin:0;padding:var(--esp-2) var(--esp-5) var(--esp-4);display:grid;gap:var(--esp-2)}
+.recSemana>li{border:1px solid var(--cor-borda);border-radius:var(--raio-1);overflow:hidden}
+.recSemana>li.hoje{border-color:var(--cor-marca)}
+.recSemanaDia{display:flex;justify-content:space-between;align-items:center;gap:var(--esp-3);width:100%;min-height:44px;padding:var(--esp-2) var(--esp-4);
+  border:0;background:var(--cor-superficie-suave);color:var(--cor-tinta);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.recSemanaDia span{font-size:13px;color:var(--cor-tinta-fraca)}
+.recSemanaDia:hover{background:var(--cor-marca-suave)}
+.recSemanaDia:focus-visible{outline:0;box-shadow:inset var(--foco)}
+.recSemana ul{list-style:none;margin:0;padding:var(--esp-1) var(--esp-4) var(--esp-2)}
+.recSemana ul li{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:var(--esp-3);align-items:baseline;padding:6px 0;
+  border-top:1px solid var(--cor-borda);font-size:14px}
+.recSemana ul li:first-child{border-top:0}
+.recSemana ul time{font-weight:700;font-variant-numeric:tabular-nums}
+.recSemana ul span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recSemana ul small{font-size:12px;color:var(--cor-tinta-fraca)}
+.recSemana li.recSemanaMais{display:block;color:var(--cor-tinta-fraca);font-size:13px}
+.recMes{padding:var(--esp-2) var(--esp-5) var(--esp-4);display:grid;gap:4px}
+.recMesCabeca,.recMesSemana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.recMesCabeca span{font-size:12px;font-weight:700;color:var(--cor-tinta-fraca);text-align:center;padding:2px 0}
+.recMesDia{display:grid;align-content:start;justify-items:start;gap:2px;min-height:76px;padding:6px 8px;border:1px solid var(--cor-borda);
+  border-radius:var(--raio-1);background:var(--cor-superficie);color:var(--cor-tinta);font:inherit;cursor:pointer;text-align:left}
+.recMesDia:hover:not(:disabled){border-color:var(--cor-borda-forte);background:var(--cor-superficie-suave)}
+.recMesDia:focus-visible{outline:0;box-shadow:var(--foco)}
+.recMesDia.fora{background:none;border-color:transparent;color:var(--cor-tinta-fraca);cursor:default}
+.recMesDia.hoje{border-color:var(--cor-marca)}
+.recMesDia.escolhido{box-shadow:inset 0 0 0 1px var(--cor-marca)}
+.recMesNumero{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.recMesDia b{font-size:18px;font-weight:700;line-height:1.1;color:var(--cor-marca-forte);font-variant-numeric:tabular-nums}
+.recMesDia small{font-size:11.5px;font-weight:700;color:var(--cor-atencao)}
+@media(max-width:640px){
+  .recSemana,.recMes{padding-left:var(--esp-3);padding-right:var(--esp-3)}
+  .recMesDia{min-height:54px;padding:4px 5px}
+  .recMesDia small{display:none}
+  .recMesDia b{font-size:15px}
+  .recVisao{width:100%}
+  .recVisao button{flex:1;min-height:44px}
+}
 .recAgendaLista{list-style:none;margin:0;padding:0}
 /* O menu "Mais ▾" da última consulta passava da borda do quadro e o quadro o
    cortava (.clinicalPanel esconde o que sai): só "Confirmar" aparecia, e
