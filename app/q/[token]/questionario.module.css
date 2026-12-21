@@ -278,3 +278,4 @@
 .resumoBloco dl div:first-child { padding-top: 0; border-top: 0; }
 .resumoBloco dt { font-size: 16px; color: var(--q-fraca); }
 .resumoBloco dd { margin: 0; font-size: 18px; font-weight: 600; color: var(--q-tinta); overflow-wrap: anywhere; }
+.corrigir:disabled { opacity: .5; cursor: default; }

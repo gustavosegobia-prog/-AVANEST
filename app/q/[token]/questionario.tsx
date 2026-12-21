@@ -120,9 +120,25 @@ export function Questionario({ token, nome, organizacao, sexo, validade }: {
     void createClient().rpc("salvar_parte_do_questionario", {
       p_token: token, p_respostas: limparRespostas(respostas, ctx), p_parte: passo + 1, p_consentimento: consentimento,
     }).then(() => undefined);
-    // Da última parte (ou de uma correção), o próximo passo é o resumo.
-    if (corrigindo || passo >= BLOCOS.length - 1) { setCorrigindo(false); irPara(BLOCOS.length); }
+    // Da última parte (ou de uma correção), o próximo passo é o resumo — se
+    // nenhuma outra parte tiver ficado incompleta (quem corrige pode voltar
+    // pelas partes e apagar uma resposta obrigatória sem passar pela conferência).
+    if (corrigindo || passo >= BLOCOS.length - 1) {
+      if (abrirPrimeiraIncompleta()) return;
+      setCorrigindo(false); irPara(BLOCOS.length);
+    }
     else irPara(passo + 1);
+  }
+
+  /** Abre a primeira parte com resposta obrigatória faltando, se houver. */
+  function abrirPrimeiraIncompleta(): boolean {
+    const i = BLOCOS.findIndex((b) => faltandoNoBloco(b, respostas, ctx).length > 0);
+    if (i < 0) return false;
+    const falta = faltandoNoBloco(BLOCOS[i], respostas, ctx);
+    setCorrigindo(true);
+    irPara(i);
+    setFaltando(falta);
+    return true;
   }
 
   async function enviar() {
@@ -220,7 +236,7 @@ export function Questionario({ token, nome, organizacao, sexo, validade }: {
         <section className={estilo.bloco}>
           <p className={estilo.parte}>Antes de enviar</p>
           <h1>Confira suas respostas</h1>
-          <p className={estilo.ajuda}>Se algo estiver errado, toque em Corrigir. Nada vai para a equipe até você tocar em Enviar.</p>
+          <p className={estilo.ajuda}>Se algo estiver errado, toque em Corrigir. A equipe já pode ver as partes que você respondeu; ao tocar em Enviar, o questionário fica completo.</p>
           {resumoDasRespostas(respostas, ctx).map((b) => {
             const indice = BLOCOS.findIndex((x) => x.titulo === b.titulo);
             return (
@@ -228,7 +244,7 @@ export function Questionario({ token, nome, organizacao, sexo, validade }: {
                 <div className={estilo.resumoTopo}>
                   <h2>{b.titulo}</h2>
                   {indice >= 0 && (
-                    <button type="button" className={estilo.corrigir} onClick={() => { setCorrigindo(true); irPara(indice); }}>Corrigir</button>
+                    <button type="button" className={estilo.corrigir} disabled={enviando} onClick={() => { setCorrigindo(true); irPara(indice); }}>Corrigir</button>
                   )}
                 </div>
                 <dl>
@@ -243,7 +259,7 @@ export function Questionario({ token, nome, organizacao, sexo, validade }: {
           {erro && <p className={estilo.erro} role="alert">{erro}</p>}
           <div className={estilo.acoes}>
             <button type="button" className={estilo.voltar} onClick={() => irPara(total - 1)} disabled={enviando}>Voltar</button>
-            <button type="button" className={estilo.principal} onClick={() => void enviar()} disabled={enviando} aria-busy={enviando}>
+            <button type="button" className={estilo.principal} onClick={() => { if (!abrirPrimeiraIncompleta()) void enviar(); }} disabled={enviando} aria-busy={enviando}>
               {enviando ? "Enviando…" : "Enviar respostas"}
             </button>
           </div>

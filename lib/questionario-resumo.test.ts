@@ -11,8 +11,14 @@ const tela = readFileSync(new URL("../app/q/[token]/questionario.tsx", import.me
 
 test("a última parte leva ao resumo, e o envio só sai do resumo", () => {
   assert.match(tela, /\{corrigindo \? "Voltar ao resumo" : passo === total - 1 \? "Revisar respostas" : "Continuar"\}/);
-  assert.match(tela, /if \(corrigindo \|\| passo >= BLOCOS\.length - 1\) \{ setCorrigindo\(false\); irPara\(BLOCOS\.length\); \}/);
+  assert.match(tela, /if \(corrigindo \|\| passo >= BLOCOS\.length - 1\) \{\s+if \(abrirPrimeiraIncompleta\(\)\) return;\s+setCorrigindo\(false\); irPara\(BLOCOS\.length\);/);
   assert.equal(tela.match(/void enviar\(\)/g)?.length, 1, "um único lugar envia: o botão do resumo");
+  // Antes de enviar (e antes de mostrar o resumo depois de uma correção), todas
+  // as partes são conferidas: a primeira incompleta abre.
+  assert.match(tela, /onClick=\{\(\) => \{ if \(!abrirPrimeiraIncompleta\(\)\) void enviar\(\); \}\}/);
+  assert.match(tela, /if \(abrirPrimeiraIncompleta\(\)\) return;/);
+  assert.match(tela, /className=\{estilo\.corrigir\} disabled=\{enviando\}/);
+  assert.doesNotMatch(tela, /Nada vai para a equipe/, "as partes já são salvas ao avançar");
   assert.match(tela, /<h1>Confira suas respostas<\/h1>/);
   // Quem sai no resumo volta para ele.
   assert.match(tela, /Math\.min\(g\.passo, BLOCOS\.length\)/);
