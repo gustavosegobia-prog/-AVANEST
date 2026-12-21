@@ -262,3 +262,20 @@
 @media (prefers-reduced-motion: reduce) {
   .progresso span { transition: none; }
 }
+
+/* O resumo antes do envio (21/12/2026): cada parte com o que foi respondido, e
+   um "Corrigir" grande ao lado do título. */
+.resumoBloco { margin: 18px 0 0; padding: 16px 18px; border: 1px solid var(--q-borda); border-radius: 12px; background: var(--cor-superficie, #fff); }
+.resumoTopo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.resumoTopo h2 { margin: 0; font-size: 19px; line-height: 1.25; }
+.corrigir {
+  flex: none; min-height: 48px; padding: 0 18px; border: 1.5px solid var(--q-borda-forte); border-radius: 10px;
+  background: var(--cor-superficie, #fff); color: var(--q-marca-forte); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+}
+.corrigir:focus-visible { outline: 3px solid var(--q-marca); outline-offset: 2px; }
+.resumoBloco dl { margin: 10px 0 0; display: grid; gap: 10px; }
+.resumoBloco dl div { display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--q-borda); }
+.resumoBloco dl div:first-child { padding-top: 0; border-top: 0; }
+.resumoBloco dt { font-size: 16px; color: var(--q-fraca); }
+.resumoBloco dd { margin: 0; font-size: 18px; font-weight: 600; color: var(--q-tinta); overflow-wrap: anywhere; }
+.corrigir:disabled { opacity: .5; cursor: default; }

@@ -272,8 +272,13 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - semana de segunda a domingo, atravessando a virada do ano;
   - grade do mês;
   - hospitais da agenda.
+- **Questionário: resumo antes do envio (21/12/2026).** Depois da última parte, o paciente vê "Confira suas respostas":
+  - cada parte com o que respondeu, montada pela mesma `resumoDasRespostas` que o médico lê;
+  - um "Corrigir" grande, que leva à parte; de lá, o botão volta direto ao resumo;
+  - o envio só sai dessa tela, e quem sai no resumo volta para ele;
+  - as perguntas e o conteúdo clínico não mudaram.
+  - Testes em `lib/questionario-resumo.test.ts`.
 - **Questionário: o que falta:**
-  - resumo antes do envio (lado do paciente);
   - revogar o link e o histórico dos envios (lado da recepção), que precisam de funções novas no banco;
   - diferenciar na avaliação o que o paciente declarou do que o médico verificou (módulo clínico).
 
