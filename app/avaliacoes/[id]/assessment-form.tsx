@@ -490,7 +490,9 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
     <div className="evalPaciente" aria-label="Paciente desta avaliação">
       <strong>{paciente.nome}</strong>
       <span>{[
-        age===null?null:age>=1?`${age} ${age===1?"ano":"anos"}`:`${idade.meses??0} ${idade.meses===1?"mês":"meses"}`,
+        // Abaixo de 1 ano, os meses saem da data de nascimento. Sem ela (só
+        // "0 anos" informado), não há como dizer quantos meses.
+        age===null?null:age>=1?`${age} ${age===1?"ano":"anos"}`:idade.meses==null?"menos de 1 ano":`${idade.meses} ${idade.meses===1?"mês":"meses"}`,
         isFilled(draft.peso)?`${decimalNaTela(draft.peso)} kg`:null,
         String(draft.cirurgia||paciente.cirurgia||paciente.procedimento||"").trim()||null,
         String(paciente.hospital||"").trim()||null,

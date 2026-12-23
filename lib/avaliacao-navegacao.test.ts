@@ -51,6 +51,12 @@ test("a identificação do paciente fica no bloco fixo, com CPF mascarado", () =
   assert.doesNotMatch(fixo, /\{paciente\.cpf\}/, "o CPF inteiro não pode aparecer no topo");
 });
 
+test("bebê sem data de nascimento não aparece como \"0 meses\"", () => {
+  const fixo = fonte.slice(fonte.indexOf('className="evalPaciente"'), fonte.indexOf("</div>", fonte.indexOf('className="evalPaciente"')));
+  assert.match(fixo, /idade\.meses==null\?"menos de 1 ano"/);
+  assert.doesNotMatch(fixo, /idade\.meses\?\?0/);
+});
+
 test("a próxima pendente ganha da regra geral dos botões do menu de etapas", () => {
   // .evalSteps button tem mais peso que uma classe sozinha: sem o .evalSteps
   // na frente, o estilo do celular não entrava e o botão cobria os passos.
