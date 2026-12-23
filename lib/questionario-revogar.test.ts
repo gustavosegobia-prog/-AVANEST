@@ -88,3 +88,19 @@ test("a Recepção só oferece revogar quando podeRevogar, e as janelas não ped
   assert.match(janelas, /titulo="Revogar o link do questionário"[^>]*perigo/);
   assert.match(janelas, /continua com o médico/);
 });
+
+test("o WhatsApp automático não desfaz uma revogação feita no meio do envio", () => {
+  const rota = readFileSync(new URL("../app/api/whatsapp/processar/route.ts", import.meta.url), "utf8");
+  const funcao = rota.slice(rota.indexOf("async function questionarioDoPaciente"), rota.indexOf("const { data: orgs }"));
+  // A renovação é um comando só, que reconfere prazo e revogação.
+  const renovacao = funcao.slice(funcao.indexOf(".update({ expires_at: validade"), funcao.indexOf(".select(\"id, token\").maybeSingle()"));
+  assert.match(renovacao, /\.is\("revogado_em", null\)/);
+  assert.match(renovacao, /\.gt\("expires_at", /);
+  assert.match(renovacao, /\.eq\("status", "enviado"\)/);
+  // Se nada foi renovado, segue para um link novo, em vez de devolver o token antigo.
+  assert.match(funcao, /if \(renovado\) return \{ id: String\(renovado\.id\), token: String\(renovado\.token\) \};/);
+  assert.doesNotMatch(funcao, /return \{ id: String\(aberto\.id\), token: String\(aberto\.token\) \}/);
+  // Na recepção, criar_questionario renova num comando só que já reconfere o prazo.
+  const criar = readFileSync(new URL("../supabase/migrations/202611100001_questionario_pre_anestesico.sql", import.meta.url), "utf8");
+  assert.match(criar, /set expires_at = now\(\) \+ interval '7 days',[\s\S]{0,200}and q\.status = 'enviado' and q\.expires_at > now\(\)/);
+});

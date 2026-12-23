@@ -49,11 +49,19 @@ export async function GET(request: NextRequest) {
   async function questionarioDoPaciente(institutionId: string, patientId: string, agendamentoId: string) {
     const validade = new Date(Date.now() + 7 * 86_400_000).toISOString();
     const { data: aberto } = await admin.from("questionarios_pre").select("id, token")
-      .eq("institution_id", institutionId).eq("patient_id", patientId).eq("status", "enviado")
+      .eq("institution_id", institutionId).eq("patient_id", patientId).eq("status", "enviado").is("revogado_em", null)
       .gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (aberto) {
-      await admin.from("questionarios_pre").update({ expires_at: validade, agendamento_id: agendamentoId }).eq("id", aberto.id);
-      return { id: String(aberto.id), token: String(aberto.token) };
+      // A renovação reconfere o prazo e a revogação no mesmo comando (23/12/2026).
+      // Sem isso, uma revogação feita pela recepção entre a leitura acima e
+      // esta gravação era desfeita: o prazo voltava a 7 dias e o link revogado
+      // abria de novo. Se o link deixou de valer nesse meio-tempo, segue para
+      // um questionário novo, com outro link.
+      const { data: renovado } = await admin.from("questionarios_pre")
+        .update({ expires_at: validade, agendamento_id: agendamentoId })
+        .eq("id", aberto.id).eq("status", "enviado").is("revogado_em", null).gt("expires_at", new Date().toISOString())
+        .select("id, token").maybeSingle();
+      if (renovado) return { id: String(renovado.id), token: String(renovado.token) };
     }
     const { data: novo } = await admin.from("questionarios_pre")
       .insert({ institution_id: institutionId, patient_id: patientId, agendamento_id: agendamentoId })
