@@ -303,9 +303,19 @@ Só a navegação da tela de avaliação (`app/avaliacoes/[id]/assessment-form.t
   - o envio só sai dessa tela, e quem sai no resumo volta para ele;
   - as perguntas e o conteúdo clínico não mudaram.
   - Testes em `lib/questionario-resumo.test.ts`.
-- **Questionário: o que falta:**
-  - revogar o link e o histórico dos envios (lado da recepção), que precisam de funções novas no banco;
-  - diferenciar na avaliação o que o paciente declarou do que o médico verificou (módulo clínico).
+- **Questionário: revogar o link e ver os envios (23/12/2026).** Migração `202612210001`, aplicada em produção com autorização do dono. No menu de cada consulta da Recepção:
+  - **"Revogar o link do questionário…"** só aparece com o link no prazo e sem resposta final (`podeRevogar`). O link deixa de abrir na hora e ninguém mais responde por ele.
+  - **O que o paciente já respondeu continua com o médico.** A revogação vence o prazo e não cancela o questionário.
+  - **A revogação fica registrada:** na auditoria (`questionario_revogado`) e no selo "Link revogado" da agenda. Para responder de novo, envia-se um questionário novo, que vai com outro link.
+  - **"Envios do questionário"** mostra, por link, só datas e nomes:
+    - quem preparou e quando a equipe mandou;
+    - quando o paciente abriu, salvou parte ou enviou;
+    - quando venceu ou quem revogou.
+    "Mensagem enviada" é o que a equipe fez (abriu o WhatsApp ou copiou a mensagem); a tela avisa que isso não confirma a entrega. Nenhuma resposta passa por essa janela.
+  - **Testes:**
+    - `supabase/testes/questionario-revogar-banco.mjs` (PGlite, dentro do `npm run test:banco`): outra organização não revoga, o link revogado não abre nem aceita resposta, as parciais ficam com o médico, auditoria, link novo depois de revogar, histórico sem respostas;
+    - `lib/questionario-revogar.test.ts`: regras da tela e textos.
+- **Questionário: o que falta:** diferenciar na avaliação o que o paciente declarou do que o médico verificou (módulo clínico, precisa de revisão médica).
 
 ### Prompt mestre, fase 3 — a página Início (20/12/2026)
 
@@ -595,7 +605,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 1 | Auditoria, segurança e integridade dos dados | Inventário e revisão de segurança feitos (ver "Revisão de segurança"); as duas brechas encontradas foram corrigidas. Falta uma decisão de privacidade do dono (contato dos colegas) |
 | 2 | Design System e componentes globais | Em andamento: guia de design (`DESIGN.md`, "Prontuário de sala") e a letra do sistema carregada em todo aparelho; falta levar as telas antigas aos componentes do guia |
 | 3 | Navegação e página inicial | Feito: busca global com Ctrl+K e página Início por perfil (20/12) |
-| 4 | Recepção e questionário | Feito: agenda por dia, semana e mês, hospital, atraso e espera, e resumo do questionário antes do envio (21/12). Falta revogar o link e o histórico dos envios, que dependem de uma migration aguardando autorização |
+| 4 | Recepção e questionário | Feito: agenda por dia, semana e mês, hospital, atraso e espera, e resumo do questionário antes do envio (21/12). Revogar o link e histórico dos envios feitos em 23/12 (migração `202612210001` aplicada com autorização) |
 | 5 | Área médica e avaliação | Feito: identificação fixa, próxima pendente, atalho de teclado e checklist que leva à etapa (21/12). Fica a separação entre declarado e verificado, que precisa de revisão médica |
 | 6 | Ficha anestésica e documentos | A fazer (pendências de dados recusados e de ficha excluída já corrigidas) |
 | 7 | Escala e integração financeira | Em parte: fase 2 da Escala, indicadores do mês, todos os hospitais juntos e copiar o mês anterior. Faltam as trocas (histórico e notificações) e a cor por hospital |

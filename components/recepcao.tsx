@@ -9,7 +9,10 @@ import { SegundaViaDaAvaliacao } from "@/components/segunda-via-da-avaliacao";
 import { AvisoFlutuante } from "@/components/aviso-flutuante";
 import { dataLocal, hoje as hojeNoBrasil, somarMeses } from "@/lib/data-local";
 import { atrasoDaConsulta, ESPERA_LONGA, esperaDaConsulta, gradeDoMes, hospitaisDaAgenda, nomeDoMesDaAgenda as nomeDoMes, semanaDe, textoDeMinutos } from "@/lib/recepcao-agenda";
-import { EnviarQuestionario, rotuloDoEnvio, SeloDoQuestionario, useQuestionarios } from "@/components/questionario/na-recepcao";
+import {
+  EnviarQuestionario, EnviosDoQuestionario, RevogarQuestionario, rotuloDoEnvio, SeloDoQuestionario, useQuestionarios,
+} from "@/components/questionario/na-recepcao";
+import { podeRevogar } from "@/lib/questionario-pre";
 import { CobrarPix, RegistrarPagamento, usePixDaOrganizacao, type Pagamento } from "@/components/pagamento/na-recepcao";
 import { rotuloDoPagamento } from "@/lib/pix";
 import {
@@ -122,6 +125,8 @@ export function RecepcaoView({
   const [historicoDe, setHistoricoDe] = useState<ConsultaDaRecepcao | null>(null);
   // O questionário pré-anestésico, pelo WhatsApp (components/questionario).
   const [questionarioDe, setQuestionarioDe] = useState<ConsultaDaRecepcao | null>(null);
+  // Revogar o link e ver os envios (migração 202612210001).
+  const [questionarioAcao, setQuestionarioAcao] = useState<{ consulta: ConsultaDaRecepcao; tipo: "revogar" | "envios" } | null>(null);
   // O pagamento da consulta: registrar (maquininha, dinheiro…) ou cobrar por Pix.
   const [pagamentoDe, setPagamentoDe] = useState<{ consulta: ConsultaDaRecepcao; modo: "registrar" | "pix" } | null>(null);
   const { pix, pronto: pagamentoPronto } = usePixDaOrganizacao(podeReceber);
@@ -655,6 +660,16 @@ export function RecepcaoView({
                               {rotuloDoEnvio(questionarios.get(c.patient_id))}
                             </button>
                           )}
+                          {questionarioPronto && p && podeRevogar(questionarios.get(c.patient_id)) && (
+                            <button type="button" role="menuitem" onClick={() => { setMenu(""); setQuestionarioAcao({ consulta: c, tipo: "revogar" }); }}>
+                              Revogar o link do questionário…
+                            </button>
+                          )}
+                          {questionarioPronto && p && questionarios.get(c.patient_id) && (
+                            <button type="button" role="menuitem" onClick={() => { setMenu(""); setQuestionarioAcao({ consulta: c, tipo: "envios" }); }}>
+                              Envios do questionário
+                            </button>
+                          )}
                           <button type="button" role="menuitem" autoFocus={outras.length === 0 && FORA_DO_FLUXO(c.status)}
                             onClick={() => { setMenu(""); setHistoricoDe(c); }}>
                             Ver histórico
@@ -774,6 +789,11 @@ export function RecepcaoView({
         <EnviarQuestionario paciente={pacientePorId.get(questionarioDe.patient_id)!} agendamentoId={questionarioDe.id}
           onFechar={() => setQuestionarioDe(null)} onEnviado={recarregarQuestionarios} />
       )}
+      {questionarioAcao && pacientePorId.get(questionarioAcao.consulta.patient_id) && (questionarioAcao.tipo === "revogar"
+        ? <RevogarQuestionario paciente={pacientePorId.get(questionarioAcao.consulta.patient_id)!}
+            onFechar={() => setQuestionarioAcao(null)} onRevogado={recarregarQuestionarios} />
+        : <EnviosDoQuestionario paciente={pacientePorId.get(questionarioAcao.consulta.patient_id)!}
+            onFechar={() => setQuestionarioAcao(null)} />)}
     </div>
   );
 }
