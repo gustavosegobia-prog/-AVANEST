@@ -19,6 +19,7 @@ import {
 import { BrandMark, NomeDaMarca } from "@/components/brand-mark";
 import { QuestionarioNaAvaliacao, type QuestionarioRespondido } from "@/components/questionario/na-avaliacao";
 import { Icone } from "@/components/icone";
+import { cpfMascarado } from "@/lib/area-medica";
 import { antropometriaPlausivel, avisoDeFaixa, avisoDePressao, decimalNaTela, lerDecimal, normalizarDecimal } from "@/lib/numero-clinico";
 import {
   AVISO_CLINICO,
@@ -27,6 +28,19 @@ import {
 } from "@/lib/calculos/via-aerea-pediatrica";
 
 const STEPS = ["Identificação", "Procedimento", "Anamnese", "Medicamentos", "Exame físico", "Via aérea", "Exames", "Escores", "Conclusão"];
+/**
+ * Rola até a etapa descontando o bloco fixo do topo (cabeçalho, paciente,
+ * alergia e progresso). Com scrollIntoView, o título da etapa parava escondido
+ * atrás dele (21/12/2026).
+ */
+function rolarParaEtapa(n: number) {
+  const alvo = document.getElementById(`etapa-${n}`);
+  if (!alvo) return;
+  const fixo = document.querySelector(".evalFixo")?.getBoundingClientRect().bottom ?? 0;
+  window.scrollTo({ top: alvo.getBoundingClientRect().top + window.scrollY - Math.max(0, fixo) - 8, behavior: "smooth" });
+}
+/** Em que etapa se corrige cada grupo do checklist final. */
+const ETAPA_DO_GRUPO: Record<string, number> = { "Identificação": 1, "Procedimento": 2, "ASA": 8, "Conduta": 9, "Avaliação final e assinatura": 9 };
 type Draft = Record<string, string | boolean>;
 type Assessment = { id: string; institution_id: string; patient_id: string; status: string; versao: number; dados: Draft | null; updated_at: string; lock_version:number };
 type Profile = { id:string; nome:string; crm:string|null; rqe:string|null; role:string };
@@ -225,6 +239,21 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `save` lê refs; registrar uma vez basta
   }, []);
 
+  // ATALHO DE TECLADO (21/12/2026): Alt+↓ e Alt+↑ andam uma etapa. Só fora
+  // dos campos — num <select>, Alt+↓ abre a lista de opções (Windows), e
+  // dentro de um texto a seta é do texto.
+  useEffect(()=>{
+    const tecla=(e:KeyboardEvent)=>{
+      if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||(e.key!=="ArrowDown"&&e.key!=="ArrowUp"))return;
+      const alvo=e.target as HTMLElement|null;
+      if(alvo&&(alvo.isContentEditable||["INPUT","SELECT","TEXTAREA"].includes(alvo.tagName)))return;
+      e.preventDefault();
+      rolarParaEtapa(Math.min(STEPS.length,Math.max(1,etapaAtual+1+(e.key==="ArrowDown"?1:-1))));
+    };
+    window.addEventListener("keydown",tecla);
+    return ()=>window.removeEventListener("keydown",tecla);
+  },[etapaAtual]);
+
   // Marca no stepper a etapa que está sob os olhos. Sem isso o profissional
   // rola a página e perde a referência de onde está.
   useEffect(() => {
@@ -389,6 +418,14 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
     Boolean(isFilled(draft.jejum_solidos)&&isFilled(draft.jejum_liquidos)&&isFilled(draft.tecnica)&&isFilled(draft.conclusao)&&isFilled(draft.anestesiologista)&&isFilled(draft.crm)),
   ];
   const progress=Math.round(completedSteps.filter(Boolean).length/completedSteps.length*100);
+  /** Leva à etapa (1 a 9). Só navegação: nada do que está preenchido muda. */
+  const irParaEtapa=rolarParaEtapa;
+  // A próxima etapa pendente depois da que está na tela (ou a primeira, se as
+  // seguintes já estiverem completas).
+  const proximaPendente=(()=>{
+    const depois=completedSteps.findIndex((feita,i)=>!feita&&i>etapaAtual);
+    return depois>=0?depois:completedSteps.findIndex((feita)=>!feita);
+  })();
   const concluidas=completedSteps.filter(Boolean).length;
 
   const numericLimits:Record<string,{min:number;max:number;step?:number}> = {
@@ -426,7 +463,7 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
           antes o anestesiologista via o erro e não tinha o que fazer. */}
       <span className={`evalSave ${saveState}`} role="status" aria-live="polite">
         <i aria-hidden="true"/>
-        {saveState==="saved"?`Salvo às ${savedAt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`
+        {saveState==="saved"?`Salvo às ${savedAt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"})}`
           :saveState==="saving"?"Salvando…"
           :saveState==="pending"?"Alterações não salvas"
           :"Não foi possível salvar"}
@@ -447,6 +484,21 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
         </button>
       </nav>
     </header>
+    {/* DE QUEM É ESTA AVALIAÇÃO (21/12/2026): o nome, a idade, o peso, o
+        procedimento e o CPF mascarado acompanham a rolagem. Na via aérea ou
+        nos escores, o nome só aparecia lá em cima, na etapa 1. Só leitura. */}
+    <div className="evalPaciente" aria-label="Paciente desta avaliação">
+      <strong>{paciente.nome}</strong>
+      <span>{[
+        // Abaixo de 1 ano, os meses saem da data de nascimento. Sem ela (só
+        // "0 anos" informado), não há como dizer quantos meses.
+        age===null?null:age>=1?`${age} ${age===1?"ano":"anos"}`:idade.meses==null?"menos de 1 ano":`${idade.meses} ${idade.meses===1?"mês":"meses"}`,
+        isFilled(draft.peso)?`${decimalNaTela(draft.peso)} kg`:null,
+        String(draft.cirurgia||paciente.cirurgia||paciente.procedimento||"").trim()||null,
+        String(paciente.hospital||"").trim()||null,
+        cpfMascarado(paciente.cpf)?`CPF ${cpfMascarado(paciente.cpf)}`:null,
+      ].filter(Boolean).join(" · ")}</span>
+    </div>
     {/* Alergia é informação de alta prioridade: acompanha a rolagem em vez de
         sumir na primeira etapa. Ícone, rótulo e valor — sem caixa alta no
         texto inteiro, que atrapalha a leitura. O tipo sanguíneo e o Rh da
@@ -460,6 +512,10 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
     <div className="evalMain">
       <nav className="evalSteps" aria-label="Etapas da avaliação">
         <p className="evalStepsResumo">Etapa {etapaAtual+1} de {STEPS.length} · {concluidas} concluída{concluidas===1?"":"s"}</p>
+        {proximaPendente>=0&&<button type="button" className="evalProximaPendente" onClick={()=>irParaEtapa(proximaPendente+1)}
+          title="Também com Alt + ↓ e Alt + ↑, fora dos campos">
+          <span>Próxima<span className="evalProximaLonga"> pendente</span>: {STEPS[proximaPendente]}</span> <Icone nome="avancar" tamanho={14}/>
+        </button>}
         {STEPS.map((name,index)=>{
           const feita=completedSteps[index];
           const atual=index===etapaAtual;
@@ -469,7 +525,7 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
             key={name}
             className={`${feita?"done":""} ${atual?"atual":""}`.trim()}
             aria-current={atual?"step":undefined}
-            onClick={()=>document.getElementById(`etapa-${index+1}`)?.scrollIntoView({behavior:"smooth",block:"start"})}
+            onClick={()=>rolarParaEtapa(index+1)}
           >
             {/* O símbolo acompanha a cor: quem não distingue verde de cinza
                 continua conseguindo ler o estado. */}
@@ -557,7 +613,7 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
       <div id="etapa-6"><Airway draft={draft} set={set} rascunho={avaliacao.status!=="concluida"}/></div>
       <div id="etapa-7"><ComplementaryExams draft={draft} set={set}/></div>
       <div id="etapa-8"><Scores draft={draft} set={set} age={age} sex={paciente.sexo} imc={imc}/></div>
-      <div id="etapa-9"><Conclusion draft={draft} set={set} paciente={paciente} age={age} idadeMeses={idade.meses} conclude={conclude} retrySave={()=>void save()} saveState={saveState} saveError={saveError}/></div>
+      <div id="etapa-9"><Conclusion draft={draft} set={set} paciente={paciente} age={age} idadeMeses={idade.meses} conclude={conclude} retrySave={()=>void save()} saveState={saveState} saveError={saveError} irParaEtapa={irParaEtapa}/></div>
     </div>
   </main>;
 }
@@ -1424,7 +1480,7 @@ function Scores({draft,set,age,sex,imc}:{draft:Draft;set:(name:string,value:stri
   </div><section className="evalSection functionalCapacity"><strong>CAPACIDADE FUNCIONAL</strong><div className="asaButtons">{["< 4 METs","4–10 METs","> 10 METs","Não avaliável"].map(item=><button className={draft.capacidade_funcional===item?"selected":""} onClick={()=>set("capacidade_funcional",item)} key={item}>{item}</button>)}</div></section></>;
 }
 
-function Conclusion({draft,set,paciente,age,idadeMeses,conclude,retrySave,saveState,saveError}:{draft:Draft;set:(name:string,value:string|boolean)=>void;paciente:Patient;age:number|null;idadeMeses:number|undefined;conclude:()=>Promise<void>;retrySave:()=>void;saveState:"saved"|"pending"|"saving"|"error";saveError:string}) {
+function Conclusion({draft,set,paciente,age,idadeMeses,conclude,retrySave,saveState,saveError,irParaEtapa}:{draft:Draft;set:(name:string,value:string|boolean)=>void;paciente:Patient;age:number|null;idadeMeses:number|undefined;conclude:()=>Promise<void>;retrySave:()=>void;saveState:"saved"|"pending"|"saving"|"error";saveError:string;irParaEtapa:(n:number)=>void}) {
   const medications=readMedications(draft.medicamentos_json);
   const lastAutomaticPlan=useRef("");
   /* Tubo pediátrico no planejamento: peso e data de nascimento já estão na
@@ -1525,5 +1581,9 @@ function Conclusion({draft,set,paciente,age,idadeMeses,conclude,retrySave,saveSt
     <label className="evalField"><span>Tubo e profundidade (sai na ficha impressa)</span><input value={String(draft.tubo_traqueal??"")} onChange={e=>set("tubo_traqueal",e.target.value)} placeholder="Toque numa opção acima ou escreva"/></label>
     <p className="evalHint">{AVISO_CLINICO}</p>
   </div>}<label className="evalField"><span>Orientações finais da avaliação (preenchidas automaticamente e editáveis)</span><textarea rows={8} value={String(draft.plano_anestesico??"")} onChange={e=>{set("plano_anestesico",e.target.value);set("plano_anestesico_editado",true)}}/><small>{planManuallyEdited?"Texto editado manualmente — será impresso exatamente como está. Use “Atualizar orientações finais automaticamente” para reconstruí-lo.":"O texto acompanha as escolhas de jejum, técnica anestésica e conduta dos medicamentos. Depois de uma edição manual, ele passa a ser impresso exatamente como você escreveu."}</small></label></section>
-  <section className="evalSection"><h2>Checklist final <small className="optionalField">Somente estes campos são obrigatórios</small></h2><div className="finalChecklist">{checklist.map(([label,ok])=><span className={ok?"ok":"missing"} key={String(label)}><Icone nome={ok?"confirmado":"alerta"} tamanho={14}/> {label} {ok?"completo":"incompleto"}</span>)}</div><h2>Conclusão</h2><div className="conclusionOptions">{conclusions.map(item=><button type="button" className={draft.conclusao===item?"selected":""} onClick={()=>set("conclusao",item)} key={item}>{item}</button>)}</div><div className="signatureGrid"><label className="evalField"><span>Anestesiologista</span><input value={String(draft.anestesiologista??"")} onChange={e=>set("anestesiologista",e.target.value)}/></label><label className="evalField"><span>CRM / UF</span><input value={String(draft.crm??"")} onChange={e=>set("crm",e.target.value)}/></label><label className="evalField"><span>RQE</span><input value={String(draft.rqe??"")} onChange={e=>set("rqe",e.target.value)}/></label><button type="button" className="finishAssessment" title={saveState==="error"?saveError:undefined} disabled={!allComplete||saveState==="saving"||saveState==="error"} onClick={conclude}>✓ {saveState==="saving"?"Salvando…":"Concluir avaliação"}</button></div>{!allComplete&&<p className="completionWarning">Ainda falta preencher: <strong>{missingFields.join(", ")}.</strong> Revise somente esses campos antes de concluir.</p>}{saveState==="error"&&<p className="completionWarning">{saveError||"Não foi possível sincronizar o rascunho agora."} <button type="button" className="outlineClinical" onClick={retrySave}>Tentar salvar novamente</button></p>}</section></>;
+  <section className="evalSection"><h2>Checklist final <small className="optionalField">Somente estes campos são obrigatórios</small></h2><div className="finalChecklist">{checklist.map(([label,ok])=>ok
+      ?<span className="ok" key={String(label)}><Icone nome="confirmado" tamanho={14}/> {label} completo</span>
+      // O incompleto leva à etapa onde se corrige (21/12/2026).
+      :<button type="button" className="missing" key={String(label)} onClick={()=>irParaEtapa(ETAPA_DO_GRUPO[String(label)]??9)}
+        title={`Ir para a etapa ${ETAPA_DO_GRUPO[String(label)]??9}`}><Icone nome="alerta" tamanho={14}/> {label} incompleto <Icone nome="avancar" tamanho={13}/></button>)}</div><h2>Conclusão</h2><div className="conclusionOptions">{conclusions.map(item=><button type="button" className={draft.conclusao===item?"selected":""} onClick={()=>set("conclusao",item)} key={item}>{item}</button>)}</div><div className="signatureGrid"><label className="evalField"><span>Anestesiologista</span><input value={String(draft.anestesiologista??"")} onChange={e=>set("anestesiologista",e.target.value)}/></label><label className="evalField"><span>CRM / UF</span><input value={String(draft.crm??"")} onChange={e=>set("crm",e.target.value)}/></label><label className="evalField"><span>RQE</span><input value={String(draft.rqe??"")} onChange={e=>set("rqe",e.target.value)}/></label><button type="button" className="finishAssessment" title={saveState==="error"?saveError:undefined} disabled={!allComplete||saveState==="saving"||saveState==="error"} onClick={conclude}>✓ {saveState==="saving"?"Salvando…":"Concluir avaliação"}</button></div>{!allComplete&&<p className="completionWarning">Ainda falta preencher: <strong>{missingFields.join(", ")}.</strong> Revise somente esses campos antes de concluir.</p>}{saveState==="error"&&<p className="completionWarning">{saveError||"Não foi possível sincronizar o rascunho agora."} <button type="button" className="outlineClinical" onClick={retrySave}>Tentar salvar novamente</button></p>}</section></>;
 }

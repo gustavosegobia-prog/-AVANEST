@@ -1248,6 +1248,9 @@ button:disabled{cursor:not-allowed}
 }
 /* Os simbolos dos alertas agora sao svg dentro do quadrado colorido. */
 .alertItem i svg{display:block}
+/* O grupo incompleto do checklist final leva à etapa onde se corrige (21/12/2026). */
+/* DE QUEM É A AVALIAÇÃO: uma linha que acompanha a rolagem, abaixo do topo. */
+/* "Próxima pendente", no fim da fila das etapas. */
 
 /* ============================================================================
    Página de planos (/planos)
@@ -1705,6 +1708,7 @@ button:disabled{cursor:not-allowed}
   /* "Etapa 1 de 9" sai da fila que rola. Como item da fila ela ficava com
      90 px e quebrava em três linhas; fora do fluxo, ocupa uma linha só e os
      passos rolam embaixo dela. */
+  /* No celular, a "próxima pendente" fica na linha do "Etapa 1 de 9", à direita. */
 
   /* Corpo menor onde dá. Campo de digitação fica de fora de propósito: abaixo
      de 16 px o iPhone dá zoom sozinho ao tocar, e a tela inteira sai do lugar
