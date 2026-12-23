@@ -3301,6 +3301,9 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 /* Falta, desmarcada e remarcada saem do fluxo do dia: fundo de superfície, e
    o texto continua legível. Era opacidade de 72%, e o cinza caía para 3:1. */
 /* O questionário pré-anestésico (components/questionario/na-recepcao.tsx). */
+/* Revogado e cancelado ficam neutros: o link não vale mais, mas não há nada a
+   corrigir. O cadeado e o texto dizem o que houve. */
+/* Os envios do questionário: um bloco por link, com os passos em ordem. */
 /* O pagamento da consulta (components/pagamento). */
 @media(max-width:560px){
   /* No celular a agenda precisa aparecer cedo. Os cinco cartões repetiam as

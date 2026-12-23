@@ -633,7 +633,7 @@ export function whatsappDoPaciente(telefone: string | null | undefined, mensagem
 
 // ── A situação, para a recepção (sem o conteúdo) ───────────────────────────
 
-export type Situacao = "enviado" | "aberto" | "incompleto" | "respondido" | "vencido";
+export type Situacao = "enviado" | "aberto" | "incompleto" | "respondido" | "vencido" | "revogado";
 
 export const NOME_DA_SITUACAO: Record<Situacao, string> = {
   enviado: "Questionário enviado",
@@ -641,4 +641,72 @@ export const NOME_DA_SITUACAO: Record<Situacao, string> = {
   incompleto: "Questionário incompleto",
   respondido: "Questionário respondido",
   vencido: "Questionário vencido",
+  revogado: "Link revogado",
+};
+
+/**
+ * Revogar só faz sentido com o link ainda no prazo e sem resposta final
+ * (é o mesmo filtro de revogar_questionario, migração 202612210001). Um
+ * "incompleto" pode já ter vencido: a situação põe "incompleto" antes de
+ * "vencido", para o médico saber que há respostas parciais.
+ */
+export function podeRevogar(
+  linha: { situacao: string; expires_at?: string | null } | null | undefined,
+  agora: Date = new Date(),
+): boolean {
+  if (!linha || !["enviado", "aberto", "incompleto"].includes(linha.situacao)) return false;
+  if (!linha.expires_at) return false;
+  return new Date(linha.expires_at).getTime() > agora.getTime();
+}
+
+// ── O histórico dos envios (historico_dos_questionarios) ────────────────────
+// Só datas e nomes: nenhuma resposta passa por aqui.
+
+export type EnvioNoHistorico = {
+  id: string;
+  criado_em: string;
+  enviado_em: string | null;
+  aberto_em: string | null;
+  salvo_em: string | null;
+  respondido_em: string | null;
+  expires_at: string;
+  revogado_em: string | null;
+  situacao: Situacao | "preparado" | "cancelado";
+  criado_por: string | null;
+  revogado_por: string | null;
+};
+
+export type PassoDoEnvio = { quando: string; texto: string };
+
+/** Data e hora no fuso de Brasília, como "21/12/2026, 14:05". */
+export function dataHoraNoBrasil(iso: string): string {
+  return new Date(iso).toLocaleString("pt-BR", {
+    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",
+  });
+}
+
+/**
+ * Os passos de um envio, na ordem em que aconteceram. "Enviado" é quando a
+ * equipe abriu o WhatsApp ou copiou a mensagem: não confirma a entrega. Só
+ * "aberto" (o paciente abriu o link) vem do lado do paciente.
+ */
+export function passosDoEnvio(e: EnvioNoHistorico, agora: Date = new Date()): PassoDoEnvio[] {
+  const passos: PassoDoEnvio[] = [
+    { quando: e.criado_em, texto: e.criado_por ? `Link preparado por ${e.criado_por}` : "Link preparado" },
+  ];
+  if (e.enviado_em) passos.push({ quando: e.enviado_em, texto: "Mensagem enviada pela equipe" });
+  if (e.aberto_em) passos.push({ quando: e.aberto_em, texto: "Paciente abriu o link" });
+  if (e.salvo_em && !e.respondido_em) passos.push({ quando: e.salvo_em, texto: "Paciente salvou parte das respostas" });
+  if (e.respondido_em) passos.push({ quando: e.respondido_em, texto: "Paciente enviou as respostas" });
+  if (e.revogado_em) passos.push({ quando: e.revogado_em, texto: e.revogado_por ? `Link revogado por ${e.revogado_por}` : "Link revogado" });
+  else if (!e.respondido_em && e.situacao !== "cancelado" && new Date(e.expires_at).getTime() <= agora.getTime()) {
+    passos.push({ quando: e.expires_at, texto: "Link venceu" });
+  }
+  return passos.sort((a, b) => new Date(a.quando).getTime() - new Date(b.quando).getTime());
+}
+
+export const NOME_NO_HISTORICO: Record<EnvioNoHistorico["situacao"], string> = {
+  ...NOME_DA_SITUACAO,
+  preparado: "Preparado, sem envio",
+  cancelado: "Cancelado",
 };

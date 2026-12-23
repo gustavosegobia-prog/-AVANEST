@@ -6333,6 +6333,15 @@ div.fcLinha:hover{background:none}
 .recQuestionario.respondido{background:var(--cor-sucesso-suave);color:var(--cor-sucesso)}
 .recQuestionario.vencido{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
 .recQuestionario.incompleto{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
+/* Revogado e cancelado ficam neutros: o link não vale mais, mas não há nada a
+   corrigir. O cadeado e o texto dizem o que houve. */
+.recQuestionario.revogado,.recQuestionario.cancelado,.recQuestionario.preparado{background:var(--cor-superficie-suave);color:var(--cor-tinta-fraca)}
+/* Os envios do questionário: um bloco por link, com os passos em ordem. */
+.recEnvios{list-style:none;margin:var(--esp-3) 0 0;padding:0;display:grid;gap:var(--esp-3)}
+.recEnvios>li{border:1px solid var(--cor-borda);border-radius:var(--raio-2);padding:var(--esp-3) var(--esp-4)}
+.recEnviosTopo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--esp-2);margin:0 0 var(--esp-2)}
+.recEnviosPassos{display:grid;grid-template-columns:max-content 1fr;column-gap:var(--esp-3);row-gap:4px;font-size:14px;color:var(--cor-tinta)}
+.recEnviosPassos time{color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums}
 /* O pagamento da consulta (components/pagamento). */
 .recPago{display:inline-flex;align-items:center;gap:5px;border-radius:var(--raio-cheio);padding:3px 10px;
   font-size:12px;font-weight:700;background:var(--cor-sucesso-suave);color:var(--cor-sucesso)}

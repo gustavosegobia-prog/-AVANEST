@@ -5,14 +5,18 @@ import { createClient } from "@/utils/supabase/client";
 import { Dialogo } from "@/components/admin-ui";
 import { Icone } from "@/components/icone";
 import {
-  linkDoQuestionario, mensagemDoQuestionario, NOME_DA_SITUACAO, whatsappDoPaciente, type Situacao,
+  dataHoraNoBrasil, linkDoQuestionario, mensagemDoQuestionario, NOME_DA_SITUACAO, NOME_NO_HISTORICO, passosDoEnvio,
+  whatsappDoPaciente, type EnvioNoHistorico, type Situacao,
 } from "@/lib/questionario-pre";
 
 // A parte da recepção no questionário pré-anestésico: manda o link e vê a
 // situação. O conteúdo das respostas não passa por aqui, nem pelo que esta
 // tela pede ao banco (situacao_dos_questionarios devolve só a situação).
 
-type Linha = { patient_id: string; situacao: Situacao | "cancelado"; enviado_em: string | null; respondido_em: string | null };
+type Linha = {
+  patient_id: string; situacao: Situacao | "cancelado"; enviado_em: string | null; respondido_em: string | null;
+  expires_at: string | null;
+};
 
 /**
  * A situação de cada paciente do dia, e se o questionário existe no banco.
@@ -40,7 +44,7 @@ export function useQuestionarios(pacientes: string[]) {
 }
 
 const ICONE: Record<Situacao, Parameters<typeof Icone>[0]["nome"]> = {
-  enviado: "enviar", aberto: "olho", incompleto: "ampulheta", respondido: "confirmado", vencido: "relogio",
+  enviado: "enviar", aberto: "olho", incompleto: "ampulheta", respondido: "confirmado", vencido: "relogio", revogado: "cadeado",
 };
 
 export function SeloDoQuestionario({ linha }: { linha?: Linha }) {
@@ -55,7 +59,7 @@ export function SeloDoQuestionario({ linha }: { linha?: Linha }) {
 /** O nome no menu da consulta, conforme a situação. */
 export function rotuloDoEnvio(linha?: Linha): string {
   if (!linha || linha.situacao === "cancelado") return "Enviar questionário pelo WhatsApp…";
-  if (linha.situacao === "respondido") return "Enviar questionário novo…";
+  if (linha.situacao === "respondido" || linha.situacao === "revogado") return "Enviar questionário novo…";
   return "Reenviar questionário…";
 }
 
@@ -127,6 +131,106 @@ export function EnviarQuestionario({ paciente, agendamentoId, onFechar, onEnviad
         </>
       )}
       <p className="recQuestionarioNota">O link vale 7 dias. As respostas chegam para o médico, na avaliação do paciente.</p>
+    </Dialogo>
+  );
+}
+
+
+/**
+ * REVOGAR O LINK (21/12/2026). O link deixa de abrir na hora; o que o
+ * paciente já respondeu continua com o médico (revogar_questionario vence o
+ * prazo, não cancela). Para responder de novo, manda-se um questionário novo,
+ * que vai com outro link.
+ */
+export function RevogarQuestionario({ paciente, onFechar, onRevogado }: {
+  paciente: { id: string; nome: string };
+  onFechar: () => void;
+  onRevogado: () => void;
+}) {
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState("");
+  const [nenhum, setNenhum] = useState(false);
+
+  const revogar = async () => {
+    setOcupado(true); setErro("");
+    const { data, error } = await createClient().rpc("revogar_questionario", { p_patient_id: paciente.id });
+    setOcupado(false);
+    if (error) { setErro("Não foi possível revogar agora. Tente de novo."); return; }
+    onRevogado();
+    if (Number(data) > 0) onFechar();
+    else setNenhum(true);
+  };
+
+  if (nenhum) {
+    return (
+      <Dialogo titulo="Nada para revogar" confirmar="" cancelar="Fechar" semConfirmar onConfirmar={onFechar} onCancelar={onFechar}>
+        <p>O link de <b>{paciente.nome}</b> já não estava valendo: venceu, foi respondido ou já tinha sido revogado.</p>
+      </Dialogo>
+    );
+  }
+  return (
+    <Dialogo titulo="Revogar o link do questionário" confirmar="Revogar o link" confirmando="Revogando…" perigo
+      ocupado={ocupado} erro={erro} onCancelar={onFechar} onConfirmar={() => void revogar()}>
+      <p>O link que <b>{paciente.nome}</b> recebeu deixa de abrir agora, e ninguém mais consegue responder por ele.</p>
+      <p>O que o paciente já respondeu continua com o médico, na avaliação.</p>
+      <p className="recQuestionarioNota">Use quando o link foi para o número errado ou para a pessoa errada. Para o paciente responder, envie um questionário novo: ele vai com outro link.</p>
+    </Dialogo>
+  );
+}
+
+/** Os envios do questionário de um paciente: só datas e nomes, nunca respostas. */
+export function EnviosDoQuestionario({ paciente, onFechar }: {
+  paciente: { id: string; nome: string };
+  onFechar: () => void;
+}) {
+  const [envios, setEnvios] = useState<EnvioNoHistorico[] | null>(null);
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    let vivo = true;
+    void (async () => {
+      const { data, error } = await createClient().rpc("historico_dos_questionarios", { p_patient_id: paciente.id });
+      if (!vivo) return;
+      if (error) { setErro("Não foi possível carregar os envios agora."); return; }
+      setEnvios((data ?? []) as EnvioNoHistorico[]);
+    })();
+    return () => { vivo = false; };
+  }, [paciente.id]);
+
+  return (
+    <Dialogo titulo="Envios do questionário" confirmar="" cancelar="Fechar" semConfirmar
+      erro={erro} onConfirmar={onFechar} onCancelar={onFechar}>
+      <p><b>{paciente.nome}</b></p>
+      {!envios && !erro && <p aria-live="polite">Carregando…</p>}
+      {envios && envios.length === 0 && <p>Nenhum questionário foi preparado para este paciente.</p>}
+      {envios && envios.length > 0 && (
+        <ol className="recEnvios">
+          {envios.map((e) => (
+            <li key={e.id}>
+              <p className="recEnviosTopo">
+                <b>{dataHoraNoBrasil(e.criado_em)}</b>
+                <span className={`recQuestionario ${e.situacao}`}>{NOME_NO_HISTORICO[e.situacao]}</span>
+              </p>
+              {/* Hora e texto numa grade de duas colunas: o texto quebra na
+                  coluna dele, sem cair embaixo da hora. No mesmo dia do
+                  preparo, só a hora. */}
+              <div className="recEnviosPassos">
+                {passosDoEnvio(e).map((passo, i) => {
+                  const [dia, hora] = dataHoraNoBrasil(passo.quando).split(", ");
+                  const diaDoPreparo = dataHoraNoBrasil(e.criado_em).split(", ")[0];
+                  const mostrado = dia === diaDoPreparo ? hora
+                    : dia.slice(6) === diaDoPreparo.slice(6) ? `${dia.slice(0, 5)}, ${hora}` : `${dia}, ${hora}`;
+                  return [
+                    <time key={`t${i}`} dateTime={passo.quando} title={`${dia}, ${hora}`}>{mostrado}</time>,
+                    <span key={`s${i}`}>{passo.texto}</span>,
+                  ];
+                })}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="recQuestionarioNota">“Mensagem enviada” é quando a equipe abriu o WhatsApp ou copiou a mensagem: não confirma que chegou. As respostas não aparecem aqui; ficam com o médico, na avaliação.</p>
     </Dialogo>
   );
 }
