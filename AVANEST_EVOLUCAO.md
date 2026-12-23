@@ -248,6 +248,31 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Prompt mestre, fase 5 — andar pela avaliação pré-anestésica (21/12/2026)
+
+Só a navegação da tela de avaliação (`app/avaliacoes/[id]/assessment-form.tsx`). Nenhum campo, pergunta, critério, escore ou texto clínico mudou.
+
+- **O paciente fica sempre à vista.** No bloco fixo do topo, logo abaixo do cabeçalho, aparecem:
+  - nome, idade (em meses abaixo de 1 ano) e peso;
+  - cirurgia ou procedimento e hospital;
+  - CPF mascarado (`cpfMascarado`, o mesmo da Área médica).
+  Rolando até o exame físico ou os escores, não há dúvida de quem é a ficha.
+- **"Próxima pendente".** Ao lado das etapas, leva à primeira etapa ainda não concluída depois da atual (ou, se não houver, à primeira em aberto). No celular fica na linha do "Etapa 1 de 9" e diz só "Próxima: …".
+- **Atalho Alt + ↓ / Alt + ↑.** Anda uma etapa. Não vale dentro de campo, lista ou texto: no Windows, Alt + ↓ abre a lista de opções de um campo, e a seta dentro de um texto é do texto.
+- **O checklist final leva à etapa.** Cada item incompleto (Identificação, Procedimento, ASA, Conduta, Avaliação final) virou botão que leva à etapa onde se corrige. O item completo continua sendo só texto.
+- **Rolagem que não esconde o título.** Pular de etapa pelo menu deixava o título embaixo do bloco fixo (o bloco termina a 230 px e o título parava a 184). Agora a rolagem desconta o bloco: a etapa começa a 238 px e o título fica à vista.
+- **"Salvo às" no horário de Brasília.** O servidor escrevia a hora em UTC e o navegador em Brasília, e a tela era montada de novo no navegador. Agora os dois usam o mesmo fuso.
+- **Conferido** na prévia com dados fictícios, a 1280 e 390 px, sem erro no console:
+  - a identificação continua visível na etapa 6;
+  - Alt + ↓ foi da etapa 5 para a 6;
+  - "ASA incompleto" leva à etapa 8 (Escores).
+- Testes em `lib/avaliacao-navegacao.test.ts`. Cobrem:
+  - cada grupo do checklist ter uma etapa existente;
+  - o atalho ignorar os campos;
+  - o CPF não aparecer inteiro no topo;
+  - o fuso do "Salvo às".
+- **Fica para depois:** diferenciar o que o paciente declarou no questionário do que o médico verificou. Mexe no conteúdo clínico, então precisa de revisão médica antes.
+
 ### Prompt mestre, fase 4 — a agenda da Recepção (21/12/2026)
 
 - **O que já existia e ficou:**
@@ -569,9 +594,9 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 |---|---|---|
 | 1 | Auditoria, segurança e integridade dos dados | Inventário e revisão de segurança feitos (ver "Revisão de segurança"); as duas brechas encontradas foram corrigidas. Falta uma decisão de privacidade do dono (contato dos colegas) |
 | 2 | Design System e componentes globais | Em andamento: guia de design (`DESIGN.md`, "Prontuário de sala") e a letra do sistema carregada em todo aparelho; falta levar as telas antigas aos componentes do guia |
-| 3 | Navegação e página inicial | A fazer |
-| 4 | Recepção e questionário | A fazer (melhorias anteriores já publicadas: busca por palavra, CEP e cadastro pela busca) |
-| 5 | Área médica e avaliação | A fazer |
+| 3 | Navegação e página inicial | Feito: busca global com Ctrl+K e página Início por perfil (20/12) |
+| 4 | Recepção e questionário | Feito: agenda por dia, semana e mês, hospital, atraso e espera, e resumo do questionário antes do envio (21/12). Falta revogar o link e o histórico dos envios, que dependem de uma migration aguardando autorização |
+| 5 | Área médica e avaliação | Feito: identificação fixa, próxima pendente, atalho de teclado e checklist que leva à etapa (21/12). Fica a separação entre declarado e verificado, que precisa de revisão médica |
 | 6 | Ficha anestésica e documentos | A fazer (pendências de dados recusados e de ficha excluída já corrigidas) |
 | 7 | Escala e integração financeira | Em parte: fase 2 da Escala, indicadores do mês, todos os hospitais juntos e copiar o mês anterior. Faltam as trocas (histórico e notificações) e a cor por hospital |
 | 8 | Financeiro pessoal e empresarial | Ver a tabela do Financeiro acima |

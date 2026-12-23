@@ -1994,6 +1994,22 @@ button:disabled{cursor:not-allowed}
 /* Os simbolos dos alertas agora sao svg dentro do quadrado colorido. */
 .alertItem i svg{display:block}
 .finalChecklist span{display:inline-flex;align-items:center;gap:var(--esp-2)}
+/* O grupo incompleto do checklist final leva à etapa onde se corrige (21/12/2026). */
+.finalChecklist button.missing{display:inline-flex;align-items:center;gap:var(--esp-2);padding:0;border:0;background:none;font:inherit;
+  font-weight:700;color:var(--cor-atencao);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+.finalChecklist button.missing:hover{text-decoration-color:currentColor}
+.finalChecklist button.missing:focus-visible{outline:0;box-shadow:var(--foco);border-radius:var(--raio-1)}
+/* DE QUEM É A AVALIAÇÃO: uma linha que acompanha a rolagem, abaixo do topo. */
+.evalPaciente{display:flex;align-items:baseline;gap:var(--esp-3);min-width:0;padding:6px max(30px,calc((100vw - 1360px)/2));
+  background:var(--cor-superficie);border-bottom:1px solid var(--cor-borda);font-size:14px;white-space:nowrap;overflow:hidden}
+.evalPaciente strong{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;font-size:15px;color:var(--cor-tinta)}
+.evalPaciente span{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--cor-tinta-fraca)}
+/* "Próxima pendente", no fim da fila das etapas. */
+.evalSteps .evalProximaPendente{order:99;align-self:center;display:inline-flex;align-items:center;gap:6px;flex:none;min-height:36px;padding:0 var(--esp-3);
+  border:1px solid var(--cor-borda-forte);border-radius:var(--raio-1);background:var(--cor-superficie);color:var(--cor-marca-forte);
+  font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.evalSteps .evalProximaPendente:hover{background:var(--cor-superficie-suave)}
+.evalSteps .evalProximaPendente:focus-visible{outline:0;box-shadow:var(--foco)}
 .closingFooter span{display:inline-flex;align-items:center;gap:var(--esp-2)}
 
 /* ============================================================================
@@ -2618,6 +2634,11 @@ button:disabled{cursor:not-allowed}
      passos rolam embaixo dela. */
   .evalSteps{padding-top:24px}
   .evalStepsResumo{position:absolute;top:2px;left:0;margin:0;white-space:nowrap}
+  /* No celular, a "próxima pendente" fica na linha do "Etapa 1 de 9", à direita. */
+  .evalSteps .evalProximaPendente{position:absolute;top:0;right:0;min-height:22px;padding:0;border:0;background:none;font-size:12px}
+  .evalProximaLonga{display:none}
+  .evalPaciente{padding:5px 14px;font-size:13px}
+  .evalPaciente strong{font-size:14px;max-width:55%}
 
   /* Corpo menor onde dá. Campo de digitação fica de fora de propósito: abaixo
      de 16 px o iPhone dá zoom sozinho ao tocar, e a tela inteira sai do lugar
