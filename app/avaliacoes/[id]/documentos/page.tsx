@@ -5,7 +5,9 @@ import { PrintDocuments } from "./print-documents";
 export default async function DocumentsPage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{doc?:string}>}) {
   const {id}=await params;
   const {doc}=await searchParams;
-  const docInicial=doc==="assessment"||doc==="consent"||doc==="guidance"?doc:null;
+  // As orientações pré-anestésicas estão fora da tela de documentos (escondidas
+  // no CSS, sem opção na lateral). ?doc=guidance imprimia uma folha em branco.
+  const docInicial=doc==="assessment"||doc==="consent"?doc:null;
   const supabase=await createClient();
   const {data:{user}}=await supabase.auth.getUser();
   if(!user)redirect("/login");

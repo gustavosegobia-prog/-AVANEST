@@ -248,6 +248,39 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Prompt mestre, fase 6 — ficha anestésica e documentos impressos (24/12/2026)
+
+- **Ficha anestésica (§9): auditada, sem mudança.** O que o prompt pede já estava lá:
+  - aviso de sem internet e conflito de gravação;
+  - zoom e navegação na linha do tempo;
+  - histórico de cada ponto, com a hora do registro ao lado da hora do evento;
+  - gráfico que mostra a falha de monitorização em vez de ligar os pontos;
+  - topo fixo, encerrar e reabrir.
+  Por ser módulo clínico, nada foi mexido.
+- **Auditoria dos documentos em PDF (§17).** Cada documento gerado em A4 pelo Chromium, com dados fictícios em dois casos, curto e longo. Documentos:
+  - ficha anestésica com Cirurgia segura, RPA e orientações de alta;
+  - ficha de avaliação pré-anestésica;
+  - termo de consentimento;
+  - avaliação e termo juntos.
+
+  Medido em cada um:
+  - número de folhas;
+  - folhas quase vazias;
+  - botões e campos da tela que vazam para o papel;
+  - erros na página.
+  Resultado: nenhuma folha em branco, nenhum controle impresso, nenhum erro.
+- **O que a auditoria achou e foi corrigido:**
+  - **A segunda folha da avaliação longa não dizia de quem era.** Saía só com o fim da anamnese e a assinatura. Agora cada folha da avaliação e do termo leva, na margem de baixo, o nome do paciente, o documento e o código (AVA-…), e à direita "Folha X de Y".
+    - O rodapé fica na margem da página (CSS `@page`), fora do conteúdo: o número de folhas não mudou em nenhum dos casos.
+    - A numeração é do maço impresso, porque o Chrome não zera a contagem por documento (testado). Por isso cada rodapé também diz o documento.
+    - No Safari o rodapé não aparece, e o resto sai igual. Código em `lib/rodape-de-impressao.ts`, com o texto à prova de aspas e de `</style>`.
+  - **Fundo cinza da tela no papel.** Com "gráficos de fundo" ligado, a sobra da última folha saía cinza-azulada. A tela dos documentos fica branca na impressão.
+  - **`?doc=guidance` imprimia uma folha em branco.** As orientações pré-anestésicas estão fora da tela de documentos de propósito (escondidas, sem opção na lateral); o endereço agora é ignorado.
+- Testes em `lib/rodape-de-impressao.test.ts`.
+- **Fica para depois:**
+  - a mesma auditoria na escala, nos demonstrativos financeiros e nos relatórios do centro cirúrgico;
+  - a sedação ambulatorial (§10) já mostra as etapas na ficha; falta revisar se a tela deixa claro o que falta antes da alta.
+
 ### Prompt mestre, fase 5 — andar pela avaliação pré-anestésica (21/12/2026)
 
 Só a navegação da tela de avaliação (`app/avaliacoes/[id]/assessment-form.tsx`). Nenhum campo, pergunta, critério, escore ou texto clínico mudou.
@@ -607,7 +640,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 3 | Navegação e página inicial | Feito: busca global com Ctrl+K e página Início por perfil (20/12) |
 | 4 | Recepção e questionário | Feito: agenda por dia, semana e mês, hospital, atraso e espera, e resumo do questionário antes do envio (21/12). Revogar o link e histórico dos envios feitos em 23/12 (migração `202612210001` aplicada com autorização) |
 | 5 | Área médica e avaliação | Feito: identificação fixa, próxima pendente, atalho de teclado e checklist que leva à etapa (21/12). Fica a separação entre declarado e verificado, que precisa de revisão médica |
-| 6 | Ficha anestésica e documentos | A fazer (pendências de dados recusados e de ficha excluída já corrigidas) |
+| 6 | Ficha anestésica e documentos | Em parte: ficha auditada (já cobria o §9); avaliação e termo com rodapé de identificação e "Folha X de Y", auditados em PDF curto e longo (24/12). Faltam escala, financeiro e relatórios na auditoria de impressão |
 | 7 | Escala e integração financeira | Em parte: fase 2 da Escala, indicadores do mês, todos os hospitais juntos e copiar o mês anterior. Faltam as trocas (histórico e notificações) e a cor por hospital |
 | 8 | Financeiro pessoal e empresarial | Ver a tabela do Financeiro acima |
 | 9 | Administração e permissões | A fazer |
