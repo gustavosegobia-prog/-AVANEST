@@ -11,6 +11,7 @@ import {aplicarDados,termoVigenteEm,type VersaoDoTermo} from "@/lib/termo-consen
 import { antropometriaPlausivel } from "@/lib/numero-clinico";
 import { sangueDaGestanteTexto } from "@/lib/sangue-da-gestante";
 import { EnvioAoProntuario } from "./envio-ao-prontuario";
+import { regrasDoRodape } from "@/lib/rodape-de-impressao";
 
 type Data=Record<string,string|boolean>;
 /**
@@ -496,6 +497,12 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
       </div>}
       {deleteError&&<p className="deleteAssessmentError" role="alert">{deleteError}</p>}
       <div className="documentInfo">Paciente: <b>{paciente.nome}</b> · Avaliação de {formatDate(avaliacao.concluida_at||avaliacao.updated_at)} · {text(dados.anestesiologista,perfil.nome)} ({text(dados.crm,perfil.crm||"CRM não informado")})</div>
+      {/* Rodapé de cada folha impressa: paciente, documento e "Folha X de Y"
+          (lib/rodape-de-impressao). Só na impressão, na margem da página. */}
+      <style>{regrasDoRodape([
+        {pagina:"avaliacao",classe:"assessmentPaper",identificacao:`${paciente.nome} · Avaliação pré-anestésica AVA-${avaliacao.id.slice(0,8)} v${avaliacao.versao}`},
+        {pagina:"termo",classe:"consentPaper",identificacao:`${paciente.nome} · Termo de consentimento anestésico AVA-${avaliacao.id.slice(0,8)} v${avaliacao.versao}`},
+      ])}</style>
       <div className="documentsLayout"><div className="paperStack">
         <article className={`printPaper assessmentPaper${rascunho?" rascunho":""} ${selected.assessment?"":"notSelected"}`}><CabecalhoInstitucional local={local} clinica={clinica} titulo="FICHA DE AVALIAÇÃO PRÉ-ANESTÉSICA" referencia={`AVA-${avaliacao.id.slice(0,8)} · v${avaliacao.versao}`}/>{dados.alergias==="Sim"&&dados.alergias_detalhes&&<div className="paperAllergy">⚠ ALERGIA: {text(dados.alergias_detalhes).toUpperCase()}</div>}{sangueDaGestanteTexto(dados)&&<div className="paperAllergy paperSangue">⚠ GESTANTE · {sangueDaGestanteTexto(dados).toUpperCase()}</div>}
           {/* Duas linhas, e a divisão é de propósito: em cima quem é o

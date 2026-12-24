@@ -537,7 +537,7 @@ a,button,input,select,textarea,label,summary,[role=button]{touch-action:manipula
 .paperSignature{margin-top:24px;padding-top:0}.documentsTopbar .roleNav{display:none}}
 @media screen and (max-width:760px){.documentsMain{width:calc(100% - 24px);padding-top:22px}.documentsHeading{align-items:flex-start;flex-direction:column}.documentsSidebar{grid-template-columns:1fr}.printPaper{padding:20px 16px;font-size:9px;overflow:auto}.paperPatientGrid{grid-template-columns:repeat(2,1fr)}.paperPatientGrid span{border-bottom:1px solid #aaa}.paperColumns,.consentSignatures{grid-template-columns:1fr}.paperExam{grid-template-columns:1fr 1fr}.docSaved{display:none}}
 @page{size:A4;margin:10mm}
-@media print{@page{size:A4 portrait;margin:7mm}body{background:#fff!important;-webkit-text-size-adjust:100%;text-size-adjust:100%}.documentsTopbar,.documentsHeading,.documentInfo,.documentsSidebar,.deleteConfirmStrip,.deleteAssessmentError{display:none!important}.documentsMain{width:100%;padding:0}.documentsLayout,.paperStack{display:block}
+@media print{@page{size:A4 portrait;margin:7mm}body{background:#fff!important;-webkit-text-size-adjust:100%;text-size-adjust:100%}.documentsShell{background:#fff!important;min-height:0}.documentsTopbar,.documentsHeading,.documentInfo,.documentsSidebar,.deleteConfirmStrip,.deleteAssessmentError{display:none!important}.documentsMain{width:100%;padding:0}.documentsLayout,.paperStack{display:block}
 /* A altura da folha em MILÍMETROS, e nunca mais em vh. Aqui está a razão.
 
    No papel, `100vh` só significa "a altura da página" porque o Chrome e o
