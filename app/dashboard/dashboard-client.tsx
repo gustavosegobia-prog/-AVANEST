@@ -104,6 +104,7 @@ import { buscarCep, cepCompleto, enderecoEscrito } from "@/lib/cep";
 import { SeletorDeMes } from "@/components/financeiro/seletor-de-mes";
 import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
 import { EquipeEAcessos, FILTROS_LIMPOS, useDadosDaEquipe, type Filtros } from "@/components/admin-equipe";
+import { PerfisEPermissoes } from "@/components/admin-permissoes";
 import { NovaPessoa, PainelDaPessoa } from "@/components/admin-pessoa";
 import { VisaoGeralDaAdministracao } from "@/components/admin-visao-geral";
 import { HistoricoDeAtividades } from "@/components/admin-auditoria";
@@ -3268,7 +3269,7 @@ function PainelAssinatura({onRefresh}:{onRefresh:()=>void}) {
   </PainelRecolhivel>;
 }
 
-type SecaoDoAdmin = "visao" | "equipe" | "organizacao" | "documentos" | "plano" | "historico";
+type SecaoDoAdmin = "visao" | "equipe" | "organizacao" | "permissoes" | "documentos" | "plano" | "historico";
 
 /**
  * A Administração em seis seções.
@@ -3287,7 +3288,7 @@ function traduzirAbaDoAdmin(aba:string):{secao:SecaoDoAdmin;equipe?:"pessoas"|"c
     case "termo": return {secao:"documentos"};
     case "assinatura": return {secao:"plano"};
     case "auditoria": return {secao:"historico"};
-    default: return {secao:(["visao","equipe","organizacao","documentos","plano","historico"].includes(aba)?aba:"visao") as SecaoDoAdmin};
+    default: return {secao:(["visao","equipe","organizacao","permissoes","documentos","plano","historico"].includes(aba)?aba:"visao") as SecaoDoAdmin};
   }
 }
 
@@ -3373,12 +3374,13 @@ function AdminView({perfil,organizacao,perfis,auditoria,localAtivo=null,onRefres
 
   // O mesmo desenho do menu do Financeiro: ícone e nome em negrito.
   const ICONE_DA_SECAO:Record<SecaoDoAdmin,NomeDoIcone>={
-    visao:"painel",equipe:"pessoa",organizacao:"predio",documentos:"nota",plano:"assinatura",historico:"relogio",
+    visao:"painel",equipe:"pessoa",organizacao:"predio",permissoes:"cadeado",documentos:"nota",plano:"assinatura",historico:"relogio",
   };
   const navegacao:[SecaoDoAdmin,string,number?][]=[
     ["visao","Visão geral",lista.length||undefined],
     ["equipe","Equipe e acessos"],
     ["organizacao","Organização e locais"],
+    ["permissoes","Perfis e permissões"],
     ["documentos","Documentos e termos"],
     ["plano","Plano e cobrança"],
     ["historico","Histórico de atividades"],
@@ -3443,6 +3445,10 @@ function AdminView({perfil,organizacao,perfis,auditoria,localAtivo=null,onRefres
           // quem está marcando — descobrir isso pelo efeito é descobrir tarde.
           resumoEscala={podeEscolherEscalista(perfil)?explicarEscala(perfis):undefined}/>}
 
+        {secao==="permissoes"&&<section className="admSecao">
+          <PerfisEPermissoes pessoas={perfis} ctx={ctx}
+            onVerPessoas={funcao=>{setFiltros({...FILTROS_LIMPOS,funcao});irParaEquipe("pessoas")}}/>
+        </section>}
         {secao==="organizacao"&&<section className="admSecao">
           <header className="admSecaoTopo"><div><h2>Organização e locais</h2>
             <p>Os dados que saem impressos e os lugares onde a equipe atende.</p></div></header>

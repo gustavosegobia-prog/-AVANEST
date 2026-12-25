@@ -90,6 +90,7 @@ export const DESTINOS: readonly Destino[] = [
   // Administração
   { titulo: "Administração", detalhe: "Visão geral da organização", palavras: ["admin", "gestao"], icone: "ajustes", acao: { tipo: "area", area: "admin", aba: "visao" }, pode: tem("admin") },
   { titulo: "Equipe e acessos", detalhe: "Pessoas, funções e permissões", palavras: ["pessoas", "usuarios", "permissoes", "acesso", "equipe"], icone: "grupo", acao: { tipo: "area", area: "admin", aba: "equipe" }, pode: tem("admin") },
+  { titulo: "Perfis e permissões", detalhe: "Quem pode ver, cadastrar, editar, aprovar e exportar", palavras: ["permissoes", "perfis", "funcoes", "quem pode", "matriz", "acesso"], icone: "ajustes", acao: { tipo: "area", area: "admin", aba: "permissoes" }, pode: tem("admin") },
   { titulo: "Convites", detalhe: "Convidar e acompanhar convites", palavras: ["convidar", "convite"], icone: "grupo", acao: { tipo: "area", area: "admin", aba: "convites" }, pode: tem("admin") },
   { titulo: "Locais de atendimento", detalhe: "Hospitais e clínicas da organização", palavras: ["hospital", "hospitais", "clinica", "locais"], icone: "predio", acao: { tipo: "area", area: "admin", aba: "locais" }, pode: tem("admin") },
   { titulo: "Dados da organização", detalhe: "Nome, CNPJ e endereço que saem impressos", palavras: ["organizacao", "cnpj", "endereco", "empresa"], icone: "ajustes", acao: { tipo: "area", area: "admin", aba: "dados" }, pode: tem("admin") },

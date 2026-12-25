@@ -5,10 +5,10 @@ import { createClient } from "@/utils/supabase/client";
 import { Icone } from "@/components/icone";
 import { Dialogo, Gaveta } from "@/components/admin-ui";
 import {
-  AREAS_CONCEDIVEIS, FUNCOES, NOME_DA_AREA_EXTRA, ROTULO_DO_ACESSO, areasEfetivas, concessoesLegadas,
+  AREAS_CONCEDIVEIS, FUNCOES, NIVEIS, NOME_DA_AREA_EXTRA, ROTULO_DO_ACESSO, areasEfetivas, concessoesLegadas,
   estadoDoAcesso, explicacaoDoAcesso, formatarCRM, lerCRM, mostraRegistroMedico, possiveisDuplicados,
   profissao, resumoDaMudanca, rotuloDaFuncao,
-  type ConviteDeLink, type Contexto, type Login, type Nivel, type Pessoa, type ResumoDaMudanca,
+  type ConviteDeLink, type Contexto, type Login, type Pessoa, type ResumoDaMudanca,
 } from "@/lib/equipe";
 import { autorDoEvento, diferencas, rotuloDaAcao, type EventoDeAuditoria } from "@/lib/auditoria";
 import { linkDoConvite, mensagemDoConvite } from "@/lib/convite-mensagem";
@@ -22,7 +22,6 @@ import { bloqueioDaExclusao, oQueSaiDeVez, type SaiComAPessoa } from "@/lib/excl
 
 export type Ator = { id: string; role: string; permissoes?: string[] | null };
 
-const NIVEIS: Nivel[] = ["Visualizar", "Cadastrar", "Editar", "Aprovar", "Administrar"];
 const dataBr = (iso: string) => new Date(iso).toLocaleDateString("pt-BR");
 const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 const APOIO = ["recepcao", "financeiro", "centro"];

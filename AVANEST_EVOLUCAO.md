@@ -248,6 +248,32 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Prompt mestre, fase 7 — administração: perfis e permissões (25/12/2026)
+
+- **O que já existia e ficou:**
+  - a Administração em seções: visão geral com pendências, equipe e acessos (busca e filtros por função, acesso e profissão), convites, organização e locais, documentos e termos, plano e cobrança, histórico de atividades;
+  - na pessoa: dados, acesso com a tabela de permissões dela e o resumo do que muda antes de gravar, histórico;
+  - desativação sem apagar o histórico.
+- **Seção nova "Perfis e permissões": a matriz de quem pode o quê.** Uma linha por função (proprietário, administrador, área médica, recepção, financeiro, centro cirúrgico) e uma coluna por área. Em cada célula, os níveis: visualizar, cadastrar, editar, aprovar, exportar, administrar.
+  - **Não é uma tabela escrita à parte.** Sai da mesma regra da tela de cada pessoa (`areasEfetivas`, que espelha as políticas do banco), aplicada a um cadastro-modelo de cada função. O teste confere célula por célula que as duas dizem o mesmo.
+  - **Mostra o estado da organização:**
+    - área não contratada aparece marcada;
+    - quem monta a escala do grupo segue o escalista eleito.
+  - **Ao lado de cada função:** quantos cadastros há e quantos entram no sistema. "Ver cadastros" abre Equipe e acessos já filtrada pela função.
+  - **É só leitura.** Mudar o acesso de alguém continua sendo na pessoa, com o resumo antes de gravar. Nenhum acesso novo é concedido.
+  - **Notas:**
+    - quem monta a escala do grupo;
+    - o que são as áreas extras;
+    - quem não usa nenhuma área (sem conta, desativado).
+  - **Glossários:** o que cada nível quer dizer, e "onde cada coisa vale" (organização, grupo, hospital, clínica e consultório, local particular, usuário, profissional sem acesso).
+  - No computador é uma tabela. Abaixo de 900 px vira um cartão por função, com o nome da área em cada célula.
+- **Nível "Exportar".** Entrou onde a exportação existe de verdade: os relatórios do Financeiro (lançamentos e fechamento do mês em planilha) e o relatório do mês do centro cirúrgico. A tabela de permissões de cada pessoa ganhou a mesma coluna.
+- **Busca global:** "Perfis e permissões" abre a seção, só para quem administra.
+- Testes em `lib/matriz-de-permissoes.test.ts`.
+- **Fica para depois:**
+  - transferir as responsabilidades de quem sai (avaliações em andamento, plantões futuros) para outra pessoa, com registro;
+  - o histórico de mudanças de permissão na própria matriz.
+
 ### Prompt mestre, fase 6 — ficha anestésica e documentos impressos (24/12/2026)
 
 - **Ficha anestésica (§9): auditada, sem mudança.** O que o prompt pede já estava lá:
@@ -643,7 +669,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 6 | Ficha anestésica e documentos | Em parte: ficha auditada (já cobria o §9); avaliação e termo com rodapé de identificação e "Folha X de Y", auditados em PDF curto e longo (24/12). Faltam escala, financeiro e relatórios na auditoria de impressão |
 | 7 | Escala e integração financeira | Em parte: fase 2 da Escala, indicadores do mês, todos os hospitais juntos e copiar o mês anterior. Faltam as trocas (histórico e notificações) e a cor por hospital |
 | 8 | Financeiro pessoal e empresarial | Ver a tabela do Financeiro acima |
-| 9 | Administração e permissões | A fazer |
+| 9 | Administração e permissões | Em parte: matriz de permissões por função, nível Exportar e glossário (25/12). Falta a transferência de responsabilidades de quem sai |
 | 10 | Protocolos e ferramentas | A fazer |
 | 11 | Mobile e PWA | A fazer (o app já tem PWA e funcionamento sem internet) |
 | 12 | Site público e onboarding | A fazer |
