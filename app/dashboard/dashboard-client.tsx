@@ -585,6 +585,16 @@ export function DashboardClient({
     tarefaDoFinanceiro === "minhaproducao" ? "meu" : tarefaDoFinanceiro === "producao-enviada" ? "grupo" : null);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- a área vem da URL; sair dela zera a escolha
   useEffect(() => { if (view !== "financeiro") setAmbiente(null); }, [view]);
+  // NO CELULAR O MENU DAS ÁREAS ROLA DE LADO (25/12/2026, prompt mestre §19):
+  // a 320 px, aberto o Financeiro ou a Administração, a aba ativa ficava
+  // escondida à direita. A faixa rola até ela, sem mexer na rolagem da página.
+  const menuDasAreas = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = menuDasAreas.current;
+    const ativo = nav?.querySelector<HTMLElement>("button.active");
+    if (!nav || !ativo || nav.scrollWidth <= nav.clientWidth + 1) return;
+    nav.scrollLeft += ativo.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - ativo.offsetWidth) / 2;
+  }, [view]);
   const nomeDoGrupo = organizacao?.nome?.trim() || "Grupo";
   const locaisComNome = useMemo(() => locais.map((l) => ({ id: l.id, nome: nomeDoLocal(l) })), [locais]);
   const nomeDoLocalPorId = useCallback((id: string | null) => {
@@ -1072,7 +1082,7 @@ export function DashboardClient({
             plantão abrir o telefone e não achar a Escala — sem nada na tela
             dizendo que ela existia noutro tamanho de janela. Área que some é
             área que o usuário conclui que o sistema não tem. */}
-        <nav className="roleNav" aria-label="Áreas do sistema">
+        <nav ref={menuDasAreas} className="roleNav" aria-label="Áreas do sistema">
           {/* A ORDEM AQUI É A DO DIA DE TRABALHO, e não a do menu antigo: o
               paciente entra pela Recepção, passa pelo Médico, o plantão vira
               Escala, o dinheiro cai no Financeiro, e o Admin fica por último

@@ -248,6 +248,31 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Prompt mestre, fase 9 — celular: auditoria em dez larguras (25/12/2026)
+
+- **Como foi medido.** As seis áreas do painel (Início, Recepção, Área médica, Escala, Financeiro, Administração), com dados fictícios, nas larguras do prompt: 320, 360, 375, 390, 430, 768, 1024, 1366, 1440 e 1920 px, como celular de toque até 430. Medido em cada uma:
+  - rolagem lateral da página e o elemento culpado;
+  - botão ou campo cortado por um contêiner que esconde o excesso (não conta o que está numa faixa que rola de propósito, como o menu das áreas e as etapas);
+  - campo com letra abaixo de 16 px;
+  - alvo de toque menor que 32 px;
+  - se a aba da área aberta aparece no menu do topo.
+- **O que já estava bem:** nenhuma área tinha rolagem lateral em nenhuma das dez larguras.
+- **O que a auditoria achou e foi corrigido:**
+  - **Zoom sozinho no iPhone.** Campos de busca, data e filtro com 14–15 px (Recepção, agenda da Área médica, Escala, Financeiro, Administração, despesas, produção, termo) faziam o iPhone dar zoom ao tocar. Em tela de toque até 768 px eles passam a 16 px, numa regra só.
+    - Fica de fora a ficha anestésica (`evo*`, `fc*`): módulo clínico, com a grade desenhada para tablet.
+    - `lib/celular.test.ts` lê o CSS e falha se aparecer campo novo com letra pequena fora da lista.
+  - **Aba ativa escondida.** A 320 px, aberto o Financeiro ou a Administração, a aba da área ficava fora da vista à direita do menu. A faixa agora rola até ela, sem mexer na rolagem da página.
+  - **Navegação de mês e de dia a 320 px.** Na Escala o "‹" e o "Hoje" saíam da caixa; na Recepção o "Hoje" era cortado. Abaixo de 380 px o nome do mês encolhe, e na Recepção o "Hoje" desce para a linha de baixo.
+  - **Caixa de busca da Recepção a 320 px.** Passava 14 px da borda: a grade não deixava a caixa ficar mais estreita que o tamanho natural do campo. A coluna agora encolhe.
+  - **Links em texto que são botões** (os "Abrir…" do Início e o "a confirmar" da Recepção): tinham 21 px de altura. Em tela de toque a área de toque cresce para além do texto, sem mudar o desenho.
+- **Avaliado e mantido:**
+  - os dias do calendário a 320 px (31×60 px) estão acima do mínimo de acessibilidade (24 px);
+  - o app instalado já tem manifesto, ícones normais e adaptáveis, atalhos (Ficha, Escala), tela própria e service worker.
+- **Barra inferior (o prompt pede avaliar): não entrou.** O menu das áreas no topo agora mostra sempre a área aberta. Uma barra embaixo repetiria a mesma navegação. Fica para decidir com o uso real no celular.
+- **Fica para depois:**
+  - a mesma medição dentro das janelas (cadastro, lançamentos) e da ficha anestésica no tablet;
+  - `viewport-fit=cover` para as áreas seguras do iPhone, que pede teste num aparelho de verdade.
+
 ### Prompt mestre, fase 8 — manejo de crises: modo de emergência e abertos há pouco (25/12/2026)
 
 Só a forma de ver e navegar. Nenhuma sequência, dose, aviso ou referência dos protocolos mudou.
@@ -698,7 +723,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 8 | Financeiro pessoal e empresarial | Ver a tabela do Financeiro acima |
 | 9 | Administração e permissões | Em parte: matriz de permissões por função, nível Exportar e glossário (25/12). Falta a transferência de responsabilidades de quem sai |
 | 10 | Protocolos e ferramentas | Em parte: crises com modo de emergência, tela cheia e abertos há pouco (25/12). Calculadoras inventariadas, sem central nova por serem poucas. Falta avaliar protocolos sem internet |
-| 11 | Mobile e PWA | A fazer (o app já tem PWA e funcionamento sem internet) |
+| 11 | Mobile e PWA | Em parte: auditoria das seis áreas em dez larguras e correções (zoom do iPhone, aba ativa, navegação de mês, busca, área de toque) (25/12). PWA já completo. Faltam as janelas e a ficha no tablet |
 | 12 | Site público e onboarding | A fazer |
 | 13 | Performance e validação integral | Em parte: Financeiro e Escala sem o corte de mil linhas, avaliações sem o conteúdo clínico no painel, módulos secundários do Financeiro sob demanda (20/12). Falta a validação integral |
 
