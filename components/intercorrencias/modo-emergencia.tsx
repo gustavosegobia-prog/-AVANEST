@@ -58,7 +58,9 @@ export function BotoesDoModo({ emergencia, alternarEmergencia, telaCheia, podeTe
         <span className={estilos.soNoCelular}>Emergência</span>
       </button>
       {podeTelaCheia && (
-        <button type="button" className={estilos.botao} aria-pressed={telaCheia} onClick={alternarTelaCheia}>
+        // No celular o texto some e fica só o ícone: o nome vai no aria-label.
+        <button type="button" className={estilos.botao} aria-pressed={telaCheia} onClick={alternarTelaCheia}
+          aria-label={telaCheia ? "Sair da tela cheia" : "Tela cheia"}>
           <Icone nome="painel" tamanho={18} /><span className={estilos.someNoCelular}>{telaCheia ? "Sair da tela cheia" : "Tela cheia"}</span>
         </button>
       )}

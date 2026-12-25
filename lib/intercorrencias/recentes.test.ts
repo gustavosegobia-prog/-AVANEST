@@ -59,4 +59,6 @@ test("os botões do modo estão no topo e na barra do protocolo", () => {
   assert.match(tela, /modo=\{botoesDoModo\}/);
   assert.match(modo, /requestFullscreen\(\)/);
   assert.match(modo, /aria-pressed=\{emergencia\}/);
+  // No celular a tela cheia fica só com o ícone: precisa de nome acessível.
+  assert.match(modo, /aria-label=\{telaCheia \? "Sair da tela cheia" : "Tela cheia"\}/);
 });
