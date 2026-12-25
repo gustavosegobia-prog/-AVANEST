@@ -248,6 +248,86 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Prompt mestre, fase 11 — revisão final (25/12/2026)
+
+**Desempenho (§24), medido antes e depois.**
+- **Build de produção** com variáveis falsas: passa, 88 rotas, sem erro nem aviso.
+- **JavaScript inicial do painel: de 905 KB para 842 KB** (260 → 244 KB comprimido). As telas da Administração (equipe, permissões, pessoa, visão geral, histórico) iam no pacote de todo mundo, inclusive de quem nunca abre a Administração. Agora carregam quando ela abre.
+  - O que o primeiro desenho usa (o gancho que lê logins e convites e os filtros da equipe) foi para `components/admin-dados.ts`.
+  - Teste em `lib/paginar.test.ts`.
+  - Conferido no navegador: as quatro seções e o painel da pessoa abrem sem erro.
+- **Outras páginas:**
+
+  | Página | JavaScript inicial |
+  |---|---|
+  | Avaliação | 430 KB (123 KB comprimido) |
+  | Ficha anestésica | 1.086 KB (302 KB) |
+  | Crises | 584 KB (157 KB) |
+  | Capa do site | 41 KB (14 KB) |
+
+  A ficha é a maior; reduzir passa por mexer no módulo clínico e fica para uma revisão própria.
+- **Verificador de desempenho do Supabase:**
+  - **22 chaves estrangeiras sem índice.** 9 delas pesam em leitura (`institution_id`, `medico_id`, `local_id`). A migração `202612250001_indices_das_chaves_mais_lidas` está pronta e guardada fora do repositório, esperando autorização para aplicar em produção. As outras 13 são de autoria e só pesariam ao apagar um perfil.
+  - **77 índices nunca usados.** Não foram apagados: o banco ainda é pequeno, e "nunca usado" agora não quer dizer inútil quando ele crescer.
+  - **6 tabelas com mais de uma regra de leitura.** É de propósito: segunda via da recepção, despesas pessoais e do grupo, repasse do médico e do financeiro.
+  - **Conexões do login em número fixo.** Configuração no painel do Supabase, fora do código.
+
+**Segurança (verificador do Supabase).** Nada novo desde a revisão de 12/12:
+- as 10 funções que rodam sem login são as mesmas, todas esperadas;
+- as 6 tabelas sem regra de leitura são de uso só do servidor;
+- as 109 funções para usuário logado seguem o padrão, com a checagem de permissão dentro.
+
+**Matriz de testes por perfil (§25).** O que é testado automaticamente, a cada mudança:
+
+| Perfil | Testes de regra (`npm test`) | Testes no banco (`npm run test:banco`, PGlite) |
+|---|---|---|
+| Proprietário e administrador | permissões efetivas e matriz por função (`equipe.test`, `matriz-de-permissoes.test`), administração | segurança, exclusão de pessoa e de cadastro, aceites |
+| Médico do grupo e médico individual | área médica, avaliação, ficha, escala, financeiro pessoal, produção sozinha | honorários, produção sozinha, recebimentos, metas, vencimentos |
+| Recepção | agenda, questionário, revogar e envios, segunda via, busca | questionário (envio, revogar, histórico), pagamento por Pix |
+| Responsável financeiro | Financeiro do grupo, conferências, repasses, glosas | conciliação do grupo, recebimentos, repasses |
+| Centro cirúrgico | mapa e relatório | mapa compartilhado |
+| Sem acesso à área | a matriz garante que nenhuma função ganha área que não tem; e-mail e celular só do próprio | contato só do próprio, retornos sem contato do colega |
+
+- Resultado final: **2.389 testes de regra e 179 verificações no banco (19 baterias), todos passando**.
+- Além dos testes automáticos, a cada fase:
+  - prévia no navegador com dados fictícios;
+  - impressão em PDF (curta e longa);
+  - celular em dez larguras;
+  - SEO lido no site no ar.
+
+**Ambientes testados de fato.**
+- **Navegador:** só o Chromium (Playwright), simulando computador, tablet e celular (toque e tela pequena).
+- **Não testados aqui:** Safari (Mac e iPhone), Firefox, Edge e Chrome no Android de verdade. Recomenda-se uma passada manual, principalmente no Safari do iPhone, por causa do zoom nos campos e das áreas seguras.
+- **Não há testes ponta a ponta** com login de verdade contra o banco de produção, de propósito: produção não recebe dado fictício.
+
+**Critérios de conclusão (§28), com honestidade.**
+- Feito e verificado:
+  - os módulos seguem funcionando, com o build validado e todos os testes passando;
+  - a identidade visual foi padronizada;
+  - a navegação está consistente, com busca global e Início;
+  - os dados estão protegidos (revisão de segurança, contato só do próprio, áreas privadas fora da busca);
+  - as permissões foram preservadas, com matriz e testes;
+  - o layout é responsivo, auditado em dez larguras;
+  - os documentos estão íntegros, auditados em PDF.
+- Feito em parte: ver as pendências abaixo, item por item.
+
+**Pendências consolidadas.**
+- **Precisam do dono:**
+  - autorizar a migração dos 9 índices;
+  - cadastrar Eder, Taylor, Juliano e Alessandra em "FUNDHOSPAR — Centro Cirúrgico" para reimportar a escala;
+  - revisão médica antes de separar, na avaliação, o que o paciente declarou do que o médico verificou;
+  - decidir sobre a barra de navegação embaixo no celular, depois de usar.
+- **Técnicas, sem bloqueio:**
+  - trocas de plantão (histórico e avisos) e cor por hospital na Escala;
+  - auditoria de impressão da escala, dos demonstrativos e dos relatórios do centro;
+  - a mesma medição de celular dentro das janelas e na ficha no tablet;
+  - `viewport-fit=cover` (testar num iPhone);
+  - transferir as responsabilidades de quem sai da equipe;
+  - passo do CRM nos Primeiros passos;
+  - protocolos de crise sem internet, com versão e aviso de desatualização;
+  - reduzir o pacote inicial da ficha anestésica;
+  - passada manual nos navegadores não testados.
+
 ### Prompt mestre, fase 10 — site público, busca e primeiro acesso (25/12/2026)
 
 - **Auditoria de SEO no site no ar.** Só leitura, das 20 páginas do sitemap e de cinco endereços privados. Resultado das páginas públicas:
@@ -748,7 +828,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 10 | Protocolos e ferramentas | Em parte: crises com modo de emergência, tela cheia e abertos há pouco (25/12). Calculadoras inventariadas, sem central nova por serem poucas. Falta avaliar protocolos sem internet |
 | 11 | Mobile e PWA | Em parte: auditoria das seis áreas em dez larguras e correções (zoom do iPhone, aba ativa, navegação de mês, busca, área de toque) (25/12). PWA já completo. Faltam as janelas e a ficha no tablet |
 | 12 | Site público e onboarding | Em parte: auditoria de SEO no ar sem pendências nas páginas públicas, noindex em todas as áreas privadas, passo do local nos Primeiros passos (25/12). Falta o passo do CRM |
-| 13 | Performance e validação integral | Em parte: Financeiro e Escala sem o corte de mil linhas, avaliações sem o conteúdo clínico no painel, módulos secundários do Financeiro sob demanda (20/12). Falta a validação integral |
+| 13 | Performance e validação integral | Feito: build validado, Administração sob demanda (painel de 905 para 842 KB), verificadores do Supabase revisados, matriz de testes por perfil e ambientes testados documentados (25/12). Índices aguardando autorização |
 
 ## 4. Decisões técnicas
 

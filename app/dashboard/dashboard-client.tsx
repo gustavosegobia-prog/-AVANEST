@@ -45,6 +45,16 @@ const Plantoes = dynamic(() => import("@/components/plantoes").then((m) => m.Pla
 const GraficosFinanceiro = dynamic(
   () => import("@/components/graficos-financeiro").then((m) => m.GraficosFinanceiro),
   { ssr: false, loading: carregando("os gráficos") });
+const EquipeEAcessos = dynamic(() => import("@/components/admin-equipe").then((m) => m.EquipeEAcessos),
+  { loading: carregando("a equipe") });
+const PerfisEPermissoes = dynamic(() => import("@/components/admin-permissoes").then((m) => m.PerfisEPermissoes),
+  { loading: carregando("as permissões") });
+const NovaPessoa = dynamic(() => import("@/components/admin-pessoa").then((m) => m.NovaPessoa));
+const PainelDaPessoa = dynamic(() => import("@/components/admin-pessoa").then((m) => m.PainelDaPessoa));
+const VisaoGeralDaAdministracao = dynamic(() => import("@/components/admin-visao-geral").then((m) => m.VisaoGeralDaAdministracao),
+  { loading: carregando("a administração") });
+const HistoricoDeAtividades = dynamic(() => import("@/components/admin-auditoria").then((m) => m.HistoricoDeAtividades),
+  { loading: carregando("o histórico") });
 const LocaisAdmin = dynamic(() => import("@/components/locais-admin").then((m) => m.LocaisAdmin),
   { ssr: false, loading: carregando("os locais") });
 const TermoAdmin = dynamic(() => import("@/components/termo-admin").then((m) => m.TermoAdmin),
@@ -103,11 +113,10 @@ import { carteiraPorFaixa, entradasDoGrupo, semPacienteNasReceitas, type LinhaDe
 import { buscarCep, cepCompleto, enderecoEscrito } from "@/lib/cep";
 import { SeletorDeMes } from "@/components/financeiro/seletor-de-mes";
 import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
-import { EquipeEAcessos, FILTROS_LIMPOS, useDadosDaEquipe, type Filtros } from "@/components/admin-equipe";
-import { PerfisEPermissoes } from "@/components/admin-permissoes";
-import { NovaPessoa, PainelDaPessoa } from "@/components/admin-pessoa";
-import { VisaoGeralDaAdministracao } from "@/components/admin-visao-geral";
-import { HistoricoDeAtividades } from "@/components/admin-auditoria";
+// A Administração sob demanda (25/12/2026, prompt mestre §24): as telas dela
+// iam no pacote inicial de todo mundo, inclusive de quem nunca a abre. Aqui
+// fica só o que ela usa no primeiro desenho (admin-dados).
+import { FILTROS_LIMPOS, useDadosDaEquipe, type Filtros } from "@/components/admin-dados";
 import { EtiquetaDeEscopo } from "@/components/admin-ui";
 import { indicadores as indicadoresDaEquipe, pendencias as pendenciasDaEquipe } from "@/lib/equipe";
 import { ENTIDADES_ADMINISTRATIVAS, type EventoDeAuditoria } from "@/lib/auditoria";
