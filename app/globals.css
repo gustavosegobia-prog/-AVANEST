@@ -6223,7 +6223,7 @@ td[data-rotulo="Acesso"] .admTextoFraco{display:block;margin-top:3px;font-size:1
 @media(min-width:681px){.recTopo{align-items:center}}
 .recTopoAcoes{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .recAgendar{display:inline-flex;align-items:center;gap:8px;padding:0 20px}
-.recBusca{display:grid;gap:6px;padding:14px 18px;margin-top:var(--esp-3)}
+.recBusca{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:14px 18px;margin-top:var(--esp-3)}
 .recBuscaCampo{display:flex;align-items:center;gap:10px;border:1px solid var(--cor-borda-forte);border-radius:var(--raio-2);
   padding:0 12px;background:var(--cor-superficie);color:var(--cor-tinta-fraca)}
 .recSegundaVia{display:grid;gap:10px}
@@ -11322,3 +11322,37 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
 .finDemoSelo.a_menor,.finDemoSelo.glosado{background:var(--cor-perigo-suave);color:var(--cor-perigo)}
 .finDemoSelo.a_mais,.finDemoSelo.sem_par{background:var(--cor-atencao-suave);color:var(--cor-atencao)}
 @media (max-width:640px){.finDemoNumeros{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ============================================================================
+   CAMPO SEM ZOOM NO CELULAR (25/12/2026, prompt mestre §19)
+   O iPhone dá zoom sozinho ao tocar num campo com letra abaixo de 16 px, e a
+   tela inteira sai do lugar. Em tela de toque até 768 px, os campos compactos
+   sobem para 16 px. Fica de fora a ficha anestésica (evo*, fc*): a grade dela
+   é desenhada para tablet e é módulo clínico. lib/celular.test.ts confere que
+   todo campo novo com letra pequena entra nesta lista.
+   ========================================================================== */
+@media (max-width:768px) and (pointer:coarse){
+  .financeItemFields input,.financeItemFields select,.adminFiltros select,.paymentRow input,.paymentRow select,
+  .planoAdminPreco input,.avnCupomCampo input,.producaoTextoLido textarea,.despesaForm input,.despesaForm select,
+  .producaoCorrigir input,.escalaLinha input,.escalaLinha select,.termoLista textarea,.admFiltros select,.admLinkGerado input,
+  .escalaFiltros select,.recOutraData input,.recBuscaCampo input,.recData input,.medCampo input,
+  .finFiltroCampo select,.finFiltroCampo input,.finFiltroCampo textarea,.financeMain .finFiltroCampo select,
+  .finFormLancamento input,.finFormLancamento select,.finInformarValor input,.finIntervalo input,.finFiltroTopo select,
+  .finVencData input,.finVencEditor input,.finRepAjuste input,.finExtratoParte input,.finExtratoForma select{font-size:16px}
+}
+/* Navegação de mês e de dia em tela estreita (320 px): o nome do mês encolhe
+   em vez de empurrar "‹" e "Hoje" para fora da caixa; na Recepção, onde o
+   campo de data não encolhe, o "Hoje" desce para a linha de baixo. */
+@media (max-width:380px){
+  .plantaoMesNav{gap:6px}
+  .plantaoMesNav strong{min-width:0;flex:1 1 auto;font-size:15px}
+  .recNavDia{flex-wrap:wrap}
+  .recNavDia .recData{flex:1 1 120px;min-width:0}
+  .recNavDia .recData input{width:100%;min-width:0}
+}
+/* Link em texto que é botão (Início, "a confirmar" da Recepção): a área de
+   toque cresce para além do texto, sem mudar o desenho nem empurrar nada. */
+@media (pointer:coarse){
+  .inicioLink,.recAConfirmar{position:relative}
+  .inicioLink::after,.recAConfirmar::after{content:"";position:absolute;inset:-12px -6px}
+}

@@ -5033,3 +5033,20 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
 
 /* CONFERIR O DEMONSTRATIVO DO CONVÊNIO (17/12/2026): quatro números e a
    situação de cada linha. A cor acompanha o rótulo escrito, nunca sozinha. */
+
+/* ============================================================================
+   CAMPO SEM ZOOM NO CELULAR (25/12/2026, prompt mestre §19)
+   O iPhone dá zoom sozinho ao tocar num campo com letra abaixo de 16 px, e a
+   tela inteira sai do lugar. Em tela de toque até 768 px, os campos compactos
+   sobem para 16 px. Fica de fora a ficha anestésica (evo*, fc*): a grade dela
+   é desenhada para tablet e é módulo clínico. lib/celular.test.ts confere que
+   todo campo novo com letra pequena entra nesta lista.
+   ========================================================================== */
+@media (max-width:768px) and (pointer:coarse){
+  .adminFiltros select{font-size:16px}
+}
+/* Navegação de mês e de dia em tela estreita (320 px): o nome do mês encolhe
+   em vez de empurrar "‹" e "Hoje" para fora da caixa; na Recepção, onde o
+   campo de data não encolhe, o "Hoje" desce para a linha de baixo. */
+/* Link em texto que é botão (Início, "a confirmar" da Recepção): a área de
+   toque cresce para além do texto, sem mudar o desenho nem empurrar nada. */
