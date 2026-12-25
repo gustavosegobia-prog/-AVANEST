@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import estilos from "./intercorrencias.module.css";
 import {
   bloqueioDoRamo, calcularDose, calcularVolume, conferirPaciente, doseServe, frascosDaDose, numero, passosDe, pesoNaFaixa, populacaoDe, ramoDe,
@@ -196,8 +196,10 @@ function tituloDosVolumes(lista: VolumeDoProtocolo[]): string {
 
 export function ProtocoloTela({
   p, dados, set, daFicha, favorito, aoFavoritar, aoVoltar, aoBuscar, aoAbrirProtocolo,
-  disponivel = (x) => Boolean(acharProtocolo(x)), versaoDe = acharProtocolo,
+  disponivel = (x) => Boolean(acharProtocolo(x)), versaoDe = acharProtocolo, modo,
 }: {
+  /** Os botões do modo de emergência e da tela cheia (modo-emergencia.tsx), na barra de ações. */
+  modo?: ReactNode;
   p: Protocolo;
   dados: DadosDoPaciente;
   set: (c: string, v: string) => void;
@@ -273,6 +275,7 @@ export function ProtocoloTela({
           aria-label={favorito ? "Tirar dos favoritos" : "Favoritar"}>
           <Icone nome="estrela" tamanho={18} /><span className={estilos.someNoCelular}>{favorito ? "Favorito" : "Favoritar"}</span>
         </button>
+        {modo}
         <button type="button" className={estilos.botao} onClick={() => window.print()} aria-label="Imprimir ou salvar em PDF">
           <Icone nome="imprimir" tamanho={18} /><span className={estilos.someNoCelular}>PDF</span>
         </button>
