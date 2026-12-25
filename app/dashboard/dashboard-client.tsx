@@ -1335,7 +1335,11 @@ export function DashboardClient({
       )}
 
       {primeirosPassos && primeirosPassos.length > 0 && (
-        <PrimeirosPassos passos={primeirosPassos} onIrPara={(area) => changeView(area)} />
+        <PrimeirosPassos passos={primeirosPassos} onIrPara={(area, aba) => {
+          // Na Administração, abre já na seção do passo (o "Cadastre onde você atende" vai a Locais).
+          if (area === "admin" && aba) setAberturaDoAdmin({ aba, token: Date.now() });
+          changeView(area);
+        }} />
       )}
 
       {/* A novidade da área, uma por vez, até "Entendi" (lib/novidades.ts). */}

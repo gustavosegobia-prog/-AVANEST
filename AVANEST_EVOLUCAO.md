@@ -248,6 +248,29 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Prompt mestre, fase 10 — site público, busca e primeiro acesso (25/12/2026)
+
+- **Auditoria de SEO no site no ar.** Só leitura, das 20 páginas do sitemap e de cinco endereços privados. Resultado das páginas públicas:
+  - todas têm título, descrição (70–165 caracteres), endereço canônico, prévia de link completa (título, descrição e imagem), um `<h1>` só, imagens com texto alternativo e dados estruturados;
+  - nenhum título ou descrição repetido;
+  - nenhum dos 46 links internos quebrado;
+  - o robots.txt bloqueia todas as áreas privadas e o sitemap traz todas as públicas.
+- **O que a auditoria achou e foi corrigido.** O `/dashboard`, sem login, respondia a casca do painel sem a marca de "não indexar", e outras áreas privadas também não tinham a marca: avaliações, locais, organizações, assinatura, calculadora, começar, financeiro e as telas de senha.
+  - O robots.txt já pedia para o robô não entrar, mas o Google pode listar um endereço bloqueado se alguém linkar para ele.
+  - Agora todas levam `noindex, nofollow` pelo `AREA_PRIVADA` (`lib/metadados.ts`), no layout de cada área.
+  - `lib/area-privada.test.ts` lê a lista do robots.txt e falha se alguma página de um caminho privado ficar sem a marca.
+- **Primeiro acesso (§21).** O que já existia e ficou:
+  - a pergunta "Como você vai usar o AVANEST?" (individual, criar um grupo, entrar num grupo com convite);
+  - o tutorial de onde fica cada coisa;
+  - a lista de "Primeiros passos", que se marca sozinha pelo uso, pode ser fechada e some depois de 30 dias;
+  - ninguém é obrigado a configurar o financeiro para fazer uma avaliação.
+- **Passo novo nos Primeiros passos: "Cadastre onde você atende".** Vem primeiro, porque o local sai no cabeçalho da ficha e dos documentos e, na clínica, abre a ficha no modo de sedação. Leva direto a Organização e locais, e se marca sozinho quando há um local ativo.
+- **Conteúdo do site: sem mudança.** Já foi refeito antes, com capturas de dados fictícios e sem depoimentos, números ou selos inventados. Preços e prazo do teste continuam os vigentes.
+- Testes em `lib/area-privada.test.ts` e `lib/primeiros-passos.test.ts`.
+- **Fica para depois:**
+  - o passo de completar o CRM (para quem atua como médico), que precisa de um atalho até o próprio cadastro;
+  - as opções "clínica" e "recepção autorizada" na pergunta do primeiro acesso: hoje entram como grupo e por convite.
+
 ### Prompt mestre, fase 9 — celular: auditoria em dez larguras (25/12/2026)
 
 - **Como foi medido.** As seis áreas do painel (Início, Recepção, Área médica, Escala, Financeiro, Administração), com dados fictícios, nas larguras do prompt: 320, 360, 375, 390, 430, 768, 1024, 1366, 1440 e 1920 px, como celular de toque até 430. Medido em cada uma:
@@ -724,7 +747,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 9 | Administração e permissões | Em parte: matriz de permissões por função, nível Exportar e glossário (25/12). Falta a transferência de responsabilidades de quem sai |
 | 10 | Protocolos e ferramentas | Em parte: crises com modo de emergência, tela cheia e abertos há pouco (25/12). Calculadoras inventariadas, sem central nova por serem poucas. Falta avaliar protocolos sem internet |
 | 11 | Mobile e PWA | Em parte: auditoria das seis áreas em dez larguras e correções (zoom do iPhone, aba ativa, navegação de mês, busca, área de toque) (25/12). PWA já completo. Faltam as janelas e a ficha no tablet |
-| 12 | Site público e onboarding | A fazer |
+| 12 | Site público e onboarding | Em parte: auditoria de SEO no ar sem pendências nas páginas públicas, noindex em todas as áreas privadas, passo do local nos Primeiros passos (25/12). Falta o passo do CRM |
 | 13 | Performance e validação integral | Em parte: Financeiro e Escala sem o corte de mil linhas, avaliações sem o conteúdo clínico no painel, módulos secundários do Financeiro sob demanda (20/12). Falta a validação integral |
 
 ## 4. Decisões técnicas

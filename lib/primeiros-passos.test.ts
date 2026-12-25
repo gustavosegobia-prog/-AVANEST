@@ -32,5 +32,20 @@ test("primeiros passos: o painel calcula pelo banco e mostra abaixo da faixa do 
   assert.match(pagina, /equipe: instituicao\?\.tipo === "individual" \? null : \(perfis\?\.length \?\? 0\) > 1,/);
   assert.match(pagina, /primeirosPassos=\{passos\}/);
   const painel = ler("app/dashboard/dashboard-client.tsx");
-  assert.match(painel, /<PrimeirosPassos passos=\{primeirosPassos\} onIrPara=\{\(area\) => changeView\(area\)\} \/>/);
+  assert.match(painel, /<PrimeirosPassos passos=\{primeirosPassos\} onIrPara=\{\(area, aba\) => \{/);
+  assert.match(painel, /if \(area === "admin" && aba\) setAberturaDoAdmin\(\{ aba, token: Date\.now\(\) \}\);\s*changeView\(area\);/);
+});
+
+test("primeiros passos: o local vem primeiro, leva a Locais e se marca com um local ativo (25/12/2026)", () => {
+  const semLocal = primeirosPassos({ local: false, escala: false, avaliacao: false, ficha: null, equipe: null });
+  assert.equal(semLocal[0].chave, "local");
+  assert.equal(semLocal[0].feito, false);
+  assert.deepEqual(semLocal[0].destino, { area: "admin", aba: "locais" });
+  assert.equal(primeirosPassos({ local: true, escala: false, avaliacao: false, ficha: null, equipe: null })[0].feito, true);
+  // Sem a informação, o passo não entra (e a lista antiga continua igual).
+  assert.deepEqual(primeirosPassos({ escala: false, avaliacao: false, ficha: null, equipe: null }).map((p) => p.chave), ["escala", "avaliacao"]);
+  const pagina = ler("app/dashboard/page.tsx");
+  assert.match(pagina, /local: disponiveis\.length > 0,/);
+  const cartao = ler("components/primeiros-passos.tsx");
+  assert.match(cartao, /onIrPara\(d\.area, d\.aba\)/);
 });

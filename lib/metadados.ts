@@ -25,6 +25,14 @@ export const IMAGEM_DE_COMPARTILHAMENTO = {
   alt: "AVANEST, da recepção ao fechamento do mês: recepção, consulta pré-anestésica, ficha anestésica, manejo de crises, escala e financeiro.",
 };
 
+/**
+ * ÁREA PRIVADA FORA DA BUSCA (25/12/2026, prompt mestre §20). O robots.txt já
+ * pede para o robô não entrar; esta marca é a segunda tranca: se alguém linkar
+ * um endereço de dentro, o Google não lista nem a casca da página. Vai no
+ * layout de cada área privada (lib/area-privada.test.ts confere a lista).
+ */
+export const AREA_PRIVADA: Metadata = { robots: { index: false, follow: false } };
+
 export function paginaPublica(a: {
   /** O <title> inteiro, já com a marca. */
   titulo: string;

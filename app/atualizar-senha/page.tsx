@@ -1,5 +1,10 @@
 import { AppLogo } from "@/components/app-logo";
 import { UpdatePasswordForm } from "./update-password-form";
+import type { Metadata } from "next";
+import { AREA_PRIVADA } from "@/lib/metadados";
+
+// Área privada: fora da busca (lib/metadados.ts).
+export const metadata: Metadata = AREA_PRIVADA;
 
 export default function UpdatePasswordPage() {
   return (

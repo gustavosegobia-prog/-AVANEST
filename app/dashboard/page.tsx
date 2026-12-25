@@ -574,6 +574,8 @@ export default async function DashboardPage({
       ? await supabase.from("evolucao_registros").select("id", { count: "exact", head: true })
       : { count: null };
     const lista = primeirosPassos({
+      // Os locais ativos que a pessoa pode escolher (os da organização e os particulares dela).
+      local: disponiveis.length > 0,
       escala: (plantoesDoDinheiro?.length ?? 0) > 0,
       avaliacao: (avaliacoes?.length ?? 0) > 0,
       ficha: podeFicha === true ? (registrosDeFicha ?? 0) > 0 : null,

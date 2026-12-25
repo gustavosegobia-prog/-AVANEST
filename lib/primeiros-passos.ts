@@ -10,6 +10,11 @@
 // dela, até os passos acabarem — ou até a pessoa fechar.
 
 export type EstadoDosPassos = {
+  /**
+   * Há local de atendimento ativo (hospital, clínica) para escolher? Nulo ou
+   * ausente: o passo não entra (25/12/2026, prompt mestre §21).
+   */
+  local?: boolean | null;
   /** Tem plantão na escala (dele). */
   escala: boolean;
   /** A organização tem alguma avaliação pré-anestésica. */
@@ -21,16 +26,27 @@ export type EstadoDosPassos = {
 };
 
 export type Passo = {
-  chave: "escala" | "avaliacao" | "ficha" | "equipe";
+  chave: "local" | "escala" | "avaliacao" | "ficha" | "equipe";
   titulo: string;
   detalhe: string;
   feito: boolean;
   /** Para onde o toque leva: uma área do painel, ou um endereço. */
-  destino: { area: "plantoes" | "medico" | "admin" } | { href: string };
+  destino: { area: "plantoes" | "medico" | "admin"; aba?: string } | { href: string };
 };
 
 export function primeirosPassos(e: EstadoDosPassos): Passo[] {
-  const passos: Passo[] = [
+  const passos: Passo[] = [];
+  // O LOCAL VEM PRIMEIRO (25/12/2026): ele sai no cabeçalho da ficha e dos
+  // documentos, e é o que decide se a ficha abre no modo de sedação
+  // ambulatorial. Leva direto a Organização e locais.
+  if (typeof e.local === "boolean") {
+    passos.push({
+      chave: "local", feito: e.local, destino: { area: "admin", aba: "locais" },
+      titulo: "Cadastre onde você atende",
+      detalhe: "O hospital ou a clínica sai no cabeçalho da ficha e dos documentos; na clínica, a ficha abre no modo de sedação.",
+    });
+  }
+  passos.push(
     {
       chave: "escala", feito: e.escala, destino: { area: "plantoes" },
       titulo: "Ponha a escala do mês",
@@ -41,7 +57,7 @@ export function primeirosPassos(e: EstadoDosPassos): Passo[] {
       titulo: "Faça uma consulta pré-anestésica",
       detalhe: "Cadastre o paciente e preencha a avaliação; os documentos saem prontos para imprimir.",
     },
-  ];
+  );
   if (e.ficha !== null) {
     passos.push({
       chave: "ficha", feito: e.ficha, destino: { href: "/evolucao" },
