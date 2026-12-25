@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { Icone } from "@/components/icone";
 import { CabecalhoDeSecao, Dialogo } from "@/components/admin-ui";
 import {
   NOME_DA_AREA_EXTRA, ROTULO_DO_ACESSO, concessoesLegadas, estadoDoAcesso,
   estadoDoConvite, formatarCRM, indicadores, profissao, rotuloDaFuncao,
-  type ConviteDeLink, type EstadoDoAcesso, type Login, type Pessoa,
+  type Login, type Pessoa,
 } from "@/lib/equipe";
 import { linkDoConvite, mensagemDoConvite } from "@/lib/convite-mensagem";
 
@@ -18,45 +18,10 @@ import { linkDoConvite, mensagemDoConvite } from "@/lib/convite-mensagem";
 // etiquetas misturadas ("Anestesiologista · + Financeiro · Escalista · Sem
 // acesso · Ativo") virou colunas separadas.
 
-export type ConviteCompleto = ConviteDeLink & { token: string };
-
-/** Login de cada pessoa e convites por link — lidos uma vez para a Administração toda. */
-export function useDadosDaEquipe(ativo: boolean) {
-  const [logins, setLogins] = useState<Map<string, Login> | null>(null);
-  const [erroLogins, setErroLogins] = useState(false);
-  const [convites, setConvites] = useState<ConviteCompleto[]>([]);
-  const [erroConvites, setErroConvites] = useState(false);
-  const [versao, setVersao] = useState(0);
-  useEffect(() => {
-    if (!ativo) return;
-    let vivo = true;
-    const supabase = createClient();
-    void supabase.rpc("situacao_de_acesso_da_equipe").then(({ data, error }) => {
-      if (!vivo) return;
-      setErroLogins(Boolean(error));
-      setLogins(error ? null : new Map(((data ?? []) as (Login & { perfil_id: string })[]).map((l) => [l.perfil_id, l])));
-    });
-    void supabase.from("convites").select("id,email,role,token,status,expires_at,created_at")
-      .order("created_at", { ascending: false }).limit(200)
-      .then(({ data, error }) => {
-        if (!vivo) return;
-        setErroConvites(Boolean(error));
-        setConvites((data ?? []) as ConviteCompleto[]);
-      });
-    return () => { vivo = false; };
-  }, [ativo, versao]);
-  const recarregar = useCallback(() => setVersao((v) => v + 1), []);
-  return { logins, erroLogins, convites, erroConvites, recarregar };
-}
-
-export type Filtros = {
-  busca: string;
-  funcao: string;
-  acesso: "todos" | EstadoDoAcesso | "desativado_ou_pausado";
-  profissao: "todas" | "medico" | "nao_medico" | "nao_informada";
-  revisar: boolean;
-};
-export const FILTROS_LIMPOS: Filtros = { busca: "", funcao: "todas", acesso: "todos", profissao: "todas", revisar: false };
+// O gancho, os filtros e o tipo do convite moram em admin-dados.ts (o painel
+// os usa no primeiro desenho); daqui eles seguem exportados como antes.
+export { FILTROS_LIMPOS, useDadosDaEquipe, type ConviteCompleto, type Filtros } from "./admin-dados";
+import { FILTROS_LIMPOS, type ConviteCompleto, type Filtros } from "./admin-dados";
 
 /** "Acesso elevado": quem administra, tem área extra ou concessão antiga. */
 const acessoElevado = (p: Pessoa) =>

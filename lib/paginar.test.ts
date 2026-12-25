@@ -74,3 +74,13 @@ test("os módulos secundários do Financeiro carregam sob demanda", () => {
     assert.match(cliente, new RegExp(`dynamic\\(\\(\\) => import\\("@/components/${modulo}"\\)`), `${modulo} com dynamic()`);
   }
 });
+
+test("as telas da Administração carregam sob demanda (25/12/2026)", () => {
+  // 905 → 842 KB no pacote inicial do painel (260 → 244 KB comprimido).
+  for (const modulo of ["admin-equipe", "admin-permissoes", "admin-pessoa", "admin-visao-geral", "admin-auditoria"]) {
+    assert.doesNotMatch(cliente, new RegExp(`^import [^\\n]*"@/components/${modulo}"`, "m"), `${modulo} fora do pacote inicial`);
+    assert.match(cliente, new RegExp(`dynamic\\(\\(\\) => import\\("@/components/${modulo}"\\)`), `${modulo} com dynamic()`);
+  }
+  // O que o primeiro desenho usa vem do módulo pequeno.
+  assert.match(cliente, /^import \{ FILTROS_LIMPOS, useDadosDaEquipe, type Filtros \} from "@\/components\/admin-dados";/m);
+});
