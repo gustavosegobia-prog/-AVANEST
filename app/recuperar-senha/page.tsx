@@ -1,5 +1,10 @@
 import { AppLogo } from "@/components/app-logo";
 import { RecoveryForm } from "./recovery-form";
+import type { Metadata } from "next";
+import { AREA_PRIVADA } from "@/lib/metadados";
+
+// Área privada: fora da busca (lib/metadados.ts).
+export const metadata: Metadata = AREA_PRIVADA;
 
 export default async function RecoveryPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const query = await searchParams;

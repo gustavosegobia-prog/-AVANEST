@@ -23,7 +23,8 @@ function fechadoNoAparelho(): boolean {
 
 export function PrimeirosPassos({ passos, onIrPara }: {
   passos: Passo[];
-  onIrPara: (area: "plantoes" | "medico" | "admin") => void;
+  /** A área do painel e, na Administração, a seção (ex.: "locais"). */
+  onIrPara: (area: "plantoes" | "medico" | "admin", aba?: string) => void;
 }) {
   const fechadoAntes = useSyncExternalStore(assinar, fechadoNoAparelho, () => true);
   const [fechadoAgora, setFechadoAgora] = useState(false);
@@ -55,7 +56,7 @@ export function PrimeirosPassos({ passos, onIrPara }: {
               {"href" in p.destino
                 ? <Link href={p.destino.href} aria-label={`${p.titulo}${p.feito ? " (feito)" : ""}`}>{conteudo}</Link>
                 : (
-                  <button type="button" onClick={() => onIrPara((p.destino as { area: "plantoes" | "medico" | "admin" }).area)}
+                  <button type="button" onClick={() => { const d = p.destino as { area: "plantoes" | "medico" | "admin"; aba?: string }; onIrPara(d.area, d.aba); }}
                     aria-label={`${p.titulo}${p.feito ? " (feito)" : ""}`}>{conteudo}</button>
                 )}
             </li>
