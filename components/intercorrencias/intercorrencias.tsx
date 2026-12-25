@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import estilos from "./intercorrencias.module.css";
 import { buscar, CATEGORIAS, itensDaCategoria, PROTOCOLOS_DA_PREVIA, PROTOCOLOS_LIBERADOS, rascunhoDe } from "@/lib/intercorrencias/catalogo";
@@ -9,6 +9,8 @@ import type { Categoria, Protocolo } from "@/lib/intercorrencias/tipos";
 import { Icone } from "@/components/icone";
 import { CamposDoPaciente, type DadosDoPaciente } from "./paciente";
 import { ProtocoloTela } from "./protocolo";
+import { BotoesDoModo, useModoDeEmergencia } from "./modo-emergencia";
+import { CHAVE_DOS_RECENTES, comRecente, lerRecentes } from "@/lib/intercorrencias/recentes";
 
 /**
  * INTERCORRÊNCIAS ANESTÉSICAS — a consulta da crise.
@@ -28,7 +30,13 @@ import { ProtocoloTela } from "./protocolo";
 
 const FAVORITOS = "avanest:intercorrencias:favoritos";
 
-/** Lido na inicialização: o módulo só aparece depois de um toque, nunca na primeira pintura do servidor. */
+/** Os protocolos abertos há pouco: só o código, guardado neste aparelho (lib/intercorrencias/recentes). */
+function lerRecentesGuardados(): string[] {
+  if (typeof window === "undefined") return [];
+  try { return lerRecentes(window.localStorage.getItem(CHAVE_DOS_RECENTES)); } catch { return []; }
+}
+
+/** Os favoritos guardados neste aparelho (lidos depois de montar, ver abaixo). */
 function lerFavoritos(): string[] {
   if (typeof window === "undefined") return [];
   try {
@@ -78,13 +86,28 @@ export function Intercorrencias({
   const [expandida, setExpandida] = useState<Categoria | null>(inicial?.categoria ?? null);
   const [aberto, setAberto] = useState<string | null>(inicial?.id ?? null);
   const [termo, setTermo] = useState("");
-  const [favoritos, setFavoritos] = useState<string[]>(lerFavoritos);
+  // Favoritos e recentes moram neste aparelho: lidos depois de montar. Lidos já
+  // no primeiro desenho, a página do servidor (que não os vê) não batia com a
+  // do navegador, e o React refazia a tela inteira (25/12/2026).
+  const [favoritos, setFavoritos] = useState<string[]>([]);
+  const [recentes, setRecentes] = useState<string[]>([]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- preferências do aparelho, só existem no cliente
+    setFavoritos(lerFavoritos()); setRecentes(lerRecentesGuardados());
+  }, []);
+  const raiz = useRef<HTMLDivElement>(null);
+  const modo = useModoDeEmergencia(raiz);
 
   const abrir = (p: Protocolo) => {
     // Aberto pela busca ou por "Abrir também": a coluna passa a mostrar a categoria dele.
     if (!expandida || !itensDaCategoria(expandida, disponiveis).prontos.includes(p)) setExpandida(p.categoria);
     setTermo("");
     setAberto(p.id);
+    setRecentes((v) => {
+      const novo = comRecente(v, p.id);
+      try { window.localStorage.setItem(CHAVE_DOS_RECENTES, JSON.stringify(novo)); } catch { /* sem storage */ }
+      return novo;
+    });
   };
 
   const alternarFavorito = (x: string) => setFavoritos((v) => {
@@ -108,11 +131,18 @@ export function Intercorrencias({
 
   const achados = buscar(termo, disponiveis);
   const favoritados = favoritos.map((x) => disponiveis.find((p) => p.id === x)).filter((p): p is Protocolo => Boolean(p));
+  // Os recentes que não estão nos favoritos (lá eles já aparecem).
+  const recentesAbertos = recentes.filter((x) => !favoritos.includes(x))
+    .map((x) => disponiveis.find((p) => p.id === x)).filter((p): p is Protocolo => Boolean(p));
+  const botoesDoModo: ReactNode = <BotoesDoModo {...modo} />;
 
   return (
-    <div className={`${estilos.modulo} ${estilos.casca} ${protocolo ? estilos.comProtocolo : ""} ${buscando ? estilos.buscando : ""}`}>
+    <div ref={raiz} className={`${estilos.modulo} ${estilos.casca} ${protocolo ? estilos.comProtocolo : ""} ${buscando ? estilos.buscando : ""} ${modo.emergencia ? estilos.emergencia : ""}`}>
       <header className={`${estilos.cabeca} ${estilos.naoImprimir}`}>
-        <h2>{titulo}</h2>
+        <div className={estilos.cabecaTopo}>
+          <h2>{titulo}</h2>
+          <div className={estilos.cabecaModo}>{botoesDoModo}</div>
+        </div>
         <p>Reconhecer, agir agora e as doses para este paciente. Auxílio cognitivo: não substitui o julgamento médico.</p>
       </header>
 
@@ -140,6 +170,21 @@ export function Intercorrencias({
                       <button type="button" className={`${estilos.indiceItem} ${estilos.indiceFavorito}`}
                         aria-current={p.id === protocolo?.id ? "page" : undefined} onClick={() => abrir(p)}>
                         <Icone nome="estrela" tamanho={15} /><span className={estilos.indiceNome}>{p.titulo}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {recentesAbertos.length > 0 && (
+              <>
+                <h3 className={estilos.indiceTitulo}>Abertos há pouco</h3>
+                <ul className={estilos.indiceLista}>
+                  {recentesAbertos.map((p) => (
+                    <li key={p.id}>
+                      <button type="button" className={`${estilos.indiceItem} ${estilos.indiceRecente}`}
+                        aria-current={p.id === protocolo?.id ? "page" : undefined} onClick={() => abrir(p)}>
+                        <Icone nome="relogio" tamanho={15} /><span className={estilos.indiceNome}>{p.titulo}</span>
                       </button>
                     </li>
                   ))}
@@ -193,6 +238,7 @@ export function Intercorrencias({
               aoAbrirProtocolo={(x) => { const alvo = disponiveis.find((p) => p.id === x); if (alvo) abrir(alvo); }}
               disponivel={disponivel}
               versaoDe={(x) => disponiveis.find((p) => p.id === x)}
+              modo={botoesDoModo}
             />
           ) : buscando ? (
             <section className={estilos.folha} aria-live="polite" aria-labelledby={`${id}-achados`}>

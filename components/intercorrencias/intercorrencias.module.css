@@ -100,6 +100,8 @@
 .indiceItem[aria-expanded="true"] .indiceSeta { transform: rotate(180deg); }
 .indiceFavorito { grid-template-columns: 18px minmax(0, 1fr); }
 .indiceFavorito svg { color: var(--cor-atencao); fill: currentColor; }
+.indiceRecente { grid-template-columns: 18px minmax(0, 1fr); }
+.indiceRecente svg { color: var(--cor-tinta-fraca); }
 .indiceSubs { display: grid; gap: 1px; list-style: none; margin: 2px 0 10px; padding: 0 0 0 14px; }
 .indiceSub {
   display: grid; gap: 1px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px; background: none;
@@ -469,9 +471,53 @@
   .buscando .indice { display: none; }
 }
 
+/* ---------------- Modo de emergência (modo-emergencia.tsx) ----------------
+   O MESMO conteúdo, mais fácil de ler sob pressão. Aqui só se aumenta, escurece
+   e simplifica a navegação: nenhuma regra deste bloco esconde passo, dose,
+   aviso ou referência do protocolo. */
+.cabecaTopo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.cabecaModo { display: flex; flex-wrap: wrap; gap: 8px; }
+.botaoModoLigado { background: var(--cor-perigo-suave); border-color: var(--cor-perigo); color: var(--cor-perigo-forte); }
+.botaoModoLigado:hover { background: var(--cor-perigo-suave); border-color: var(--cor-perigo-forte); }
+.botao.botaoModoLigado[aria-pressed="true"] svg { color: var(--cor-perigo-forte); fill: none; }
+.soNoCelular { display: none; }
+@media (max-width: 640px) {
+  .soNoCelular { display: inline; }
+}
+/* Contraste alto nos dois temas: o texto fraco passa a ser o forte, e as bordas
+   ganham a cor do texto. Funciona no claro e no escuro porque parte dos tokens. */
+.emergencia {
+  --cor-tinta: var(--cor-tinta-forte);
+  --cor-tinta-fraca: var(--cor-tinta-forte);
+  --cor-borda: color-mix(in srgb, var(--cor-tinta-forte) 45%, transparent);
+  --cor-borda-forte: color-mix(in srgb, var(--cor-tinta-forte) 72%, transparent);
+}
+/* Letra e controles maiores no protocolo e nos resultados (zoom escala tudo junto, sem desmontar a ordem). */
+.emergencia .principal { zoom: 1.18; }
+.emergencia .botao { min-height: 52px; padding: 0 18px; font-size: 16px; border-width: 2px; }
+.emergencia .busca input { height: 56px; font-size: 19px; }
+.emergencia .indiceItem { font-size: 17px; min-height: 48px; }
+.emergencia .indiceSub { font-size: 16.5px; min-height: 46px; }
+.emergencia .cabeca h2 { font-size: 28px; }
+/* Navegação simples: com o protocolo aberto, só ele na tela; "Buscar outra" leva de volta. */
+@container crises (min-width: 940px) {
+  .emergencia.comProtocolo .grade { grid-template-columns: minmax(0, 1fr); }
+  .emergencia.comProtocolo .lateral { display: none; }
+  .emergencia .soNoEstreito { display: inline-flex !important; }
+}
+@media (max-width: 640px) {
+  .emergencia .barraAcoes .botao { min-height: 50px; padding: 0 14px; font-size: 15px; }
+  .emergencia .principal { zoom: 1.12; }
+}
+/* Tela cheia: o módulo ocupa a tela, com o fundo do tema e rolagem própria. */
+.modulo:fullscreen { background: var(--cor-fundo); overflow-y: auto; padding: 16px clamp(12px, 3vw, 32px); }
+.modulo::backdrop { background: var(--cor-fundo); }
+
 /* ---------------- Impressão / PDF ---------------- */
 .soImpressao { display: none; }
 @media print {
+  .emergencia .principal { zoom: 1; }
+
   /* Só quando há um protocolo aberto para imprimir. Era `body *` sozinho, e a
      folha de estilo fica na página depois que se sai da tela de crises (o
      React não tira o CSS de uma tela que já foi aberta; o painel de crises

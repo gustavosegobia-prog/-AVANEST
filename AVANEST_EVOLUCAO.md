@@ -248,6 +248,33 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Prompt mestre, fase 8 — manejo de crises: modo de emergência e abertos há pouco (25/12/2026)
+
+Só a forma de ver e navegar. Nenhuma sequência, dose, aviso ou referência dos protocolos mudou.
+
+- **O que já existia e ficou:**
+  - busca por nome, sinônimo e sinal no monitor;
+  - categorias e favoritos;
+  - a versão, a data e as referências de cada protocolo;
+  - os dados do paciente no alto, que não vão para o prontuário.
+- **Abertos há pouco.** Os últimos cinco protocolos abertos aparecem acima das categorias, sem repetir os que já estão nos favoritos. Fica guardado neste aparelho só o código do protocolo: nada do paciente.
+- **Modo de emergência (opcional).** Um botão no topo e na barra de cada protocolo. A escolha fica neste aparelho. Muda só a apresentação:
+  - letra maior e botões grandes;
+  - contraste alto: o texto fraco passa a ser o forte e as bordas escurecem, no tema claro e no escuro;
+  - com um protocolo aberto, só ele na tela (a lista lateral sai e o "Buscar outra" aparece);
+  - na impressão, o tamanho volta ao normal.
+  Nenhuma regra do modo esconde conteúdo do protocolo; o teste confere isso no CSS.
+- **Tela cheia.** O módulo ocupa a tela, quando o navegador permite. O iPhone não permite em página, então o botão não aparece lá.
+- **Correção de passagem.** Favoritos, recentes e o modo passaram a ser lidos depois de a página abrir. Lidos no primeiro desenho, a página do servidor (que não vê o aparelho) não batia com a do navegador, e o React refazia a tela inteira. Os favoritos já tinham esse problema antes.
+- **Calculadoras (§12): inventário, sem central nova.**
+  - Hoje há a calculadora de doses, ainda só para o super-admin, e os escores públicos STOP-Bang, Apfel, Lee e ASA.
+  - Gasometria, eletrólitos, gap osmolar, débito cardíaco, PCA e ROTEM foram tirados antes, de propósito.
+  - Uma central com busca e favoritos para tão poucas ferramentas não compensa. Volta quando houver mais ferramentas liberadas.
+- Testes em `lib/intercorrencias/recentes.test.ts`.
+- **Fica para depois:**
+  - protocolos sem internet, com controle de versão e aviso de desatualização (o prompt pede avaliar);
+  - a versão do protocolo também no alto, se o responsável médico quiser: hoje fica no fim do cartão, por pedido dele.
+
 ### Prompt mestre, fase 7 — administração: perfis e permissões (25/12/2026)
 
 - **O que já existia e ficou:**
@@ -670,7 +697,7 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 | 7 | Escala e integração financeira | Em parte: fase 2 da Escala, indicadores do mês, todos os hospitais juntos e copiar o mês anterior. Faltam as trocas (histórico e notificações) e a cor por hospital |
 | 8 | Financeiro pessoal e empresarial | Ver a tabela do Financeiro acima |
 | 9 | Administração e permissões | Em parte: matriz de permissões por função, nível Exportar e glossário (25/12). Falta a transferência de responsabilidades de quem sai |
-| 10 | Protocolos e ferramentas | A fazer |
+| 10 | Protocolos e ferramentas | Em parte: crises com modo de emergência, tela cheia e abertos há pouco (25/12). Calculadoras inventariadas, sem central nova por serem poucas. Falta avaliar protocolos sem internet |
 | 11 | Mobile e PWA | A fazer (o app já tem PWA e funcionamento sem internet) |
 | 12 | Site público e onboarding | A fazer |
 | 13 | Performance e validação integral | Em parte: Financeiro e Escala sem o corte de mil linhas, avaliações sem o conteúdo clínico no painel, módulos secundários do Financeiro sob demanda (20/12). Falta a validação integral |
