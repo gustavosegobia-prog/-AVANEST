@@ -210,7 +210,10 @@ export const vinculoAtivo = (p: Pessoa) => p.status === "ativo";
 
 // ── Permissões efetivas ───────────────────────────────────────────────────
 
-export type Nivel = "Visualizar" | "Cadastrar" | "Editar" | "Aprovar" | "Administrar";
+export type Nivel = "Visualizar" | "Cadastrar" | "Editar" | "Aprovar" | "Exportar" | "Administrar";
+
+/** Os níveis na ordem em que aparecem nas tabelas (prompt mestre §16). */
+export const NIVEIS: Nivel[] = ["Visualizar", "Cadastrar", "Editar", "Aprovar", "Exportar", "Administrar"];
 
 export type AreaEfetiva = {
   id: "pacientes" | "avaliacoes" | "escala" | "financeiro" | "centro" | "administracao";
@@ -294,8 +297,10 @@ export function areasEfetivas(p: Pessoa, ctx: Contexto = {}): AreaEfetiva[] {
   if (finFuncao || extras.includes("financeiro") || todos) {
     lista.push({
       id: "financeiro", nome: "Financeiro",
-      niveis: ["Visualizar", "Cadastrar", "Editar", "Aprovar"],
-      descricao: "Vê e lança atendimentos, recebimentos e despesas, e confere e fecha o mês.",
+      // Exportar (24/12/2026): os relatórios do Financeiro baixam em planilha
+      // os lançamentos e o fechamento do mês — o mesmo que a pessoa já vê.
+      niveis: ["Visualizar", "Cadastrar", "Editar", "Aprovar", "Exportar"],
+      descricao: "Vê e lança atendimentos, recebimentos e despesas, confere e fecha o mês, e baixa os relatórios em planilha.",
       origem: origem(finFuncao, "financeiro"),
       foraDoPlano: !temModulo(ctx, "financeiro"),
     });
@@ -304,8 +309,8 @@ export function areasEfetivas(p: Pessoa, ctx: Contexto = {}): AreaEfetiva[] {
   if (p.role === "centro") {
     lista.push({
       id: "centro", nome: "Centro cirúrgico",
-      niveis: ["Visualizar", "Cadastrar", "Editar"],
-      descricao: "Vê e monta o mapa cirúrgico do dia, marca as etapas de cada paciente e abre a TV e o relatório do mês.",
+      niveis: ["Visualizar", "Cadastrar", "Editar", "Exportar"],
+      descricao: "Vê e monta o mapa cirúrgico do dia, marca as etapas de cada paciente e abre a TV e o relatório do mês, que baixa em planilha.",
       origem: "funcao",
     });
   }

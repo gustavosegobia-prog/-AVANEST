@@ -5933,7 +5933,7 @@ td[data-rotulo="Acesso"] .admTextoFraco{display:block;margin-top:3px;font-size:1
 .admCartaoEstado .outlineClinical{justify-self:start;margin-top:4px}
 
 .admPermissoes{display:grid;border:1px solid var(--cor-borda);border-radius:var(--raio-2);overflow:hidden}
-.admPermLinha{display:grid;grid-template-columns:minmax(0,2fr) repeat(5,minmax(78px,.62fr));align-items:center;border-top:1px solid var(--cor-borda)}
+.admPermLinha{display:grid;grid-template-columns:minmax(0,2fr) repeat(6,minmax(72px,.6fr));align-items:center;border-top:1px solid var(--cor-borda)}
 .admPermLinha:first-child{border-top:0}
 .admPermLinha>span{padding:8px 10px;font-size:13px;text-align:center}
 .admPermLinha.cabeca{background:var(--cor-superficie-suave)}
@@ -5943,11 +5943,50 @@ td[data-rotulo="Acesso"] .admTextoFraco{display:block;margin-top:3px;font-size:1
 .admPermLinha .sim{color:var(--cor-sucesso)}
 @media(max-width:560px){
   .admPermLinha.cabeca{display:none}
-  .admPermLinha{grid-template-columns:repeat(5,1fr)}
+  .admPermLinha{grid-template-columns:repeat(3,1fr)}
   .admPermLinha>.admPermArea{grid-column:1/-1}
   .admPermLinha>span[data-nivel]{font-size:11px}
   .admPermLinha>span[data-nivel]::after{content:attr(data-nivel);display:block;font-size:10px;color:var(--cor-tinta-fraca)}
   .admPermLinha>span.nao[data-nivel]{opacity:.45}
+}
+
+/* Perfis e permissões (components/admin-permissoes.tsx): a matriz por função. */
+.admMatriz{display:grid;border:1px solid var(--cor-borda);border-radius:var(--raio-2);overflow:hidden;margin-top:var(--esp-3)}
+.admMatrizLinha{display:grid;grid-template-columns:minmax(200px,1.6fr) repeat(6,minmax(0,1fr));border-top:1px solid var(--cor-borda)}
+.admMatrizLinha:first-child{border-top:0}
+.admMatrizLinha.cabeca{background:var(--cor-superficie-suave)}
+.admMatrizLinha.cabeca>span{padding:10px 8px;font-size:12px;font-weight:700;color:var(--cor-tinta-fraca)}
+.admMatrizLinha>span{padding:10px 8px;min-width:0}
+.admMatrizLinha>span+span{border-left:1px solid var(--cor-borda)}
+.admMatrizFuncao{display:grid;gap:4px;align-content:start}
+.admMatrizFuncao strong{font-size:14px;color:var(--cor-tinta)}
+.admMatrizFuncao small{font-size:12px;line-height:1.4;color:var(--cor-tinta-fraca)}
+.admMatrizPessoas{justify-self:start;display:inline-flex;align-items:center;gap:4px;margin-top:2px;padding:0;border:0;background:none;
+  font:inherit;font-size:12.5px;font-weight:700;color:var(--cor-marca-forte);cursor:pointer;text-align:left}
+.admMatrizPessoas:hover{text-decoration:underline}
+.admMatrizPessoas:focus-visible{outline:0;box-shadow:var(--foco);border-radius:var(--raio-1)}
+.admMatrizCelula ul{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:12.5px;color:var(--cor-tinta)}
+.admMatrizCelula li::before{content:"✓ ";color:var(--cor-sucesso);font-weight:700}
+.admMatrizCelula.vazia{color:var(--cor-tinta-fraca);text-align:center;align-self:stretch;display:grid;place-items:center}
+.admMatrizCelula.foraDoPlano ul{opacity:.6}
+.admMatrizCelula small{display:block;margin-top:4px;font-size:11px;color:var(--cor-atencao)}
+.admMatrizNotas{display:grid;gap:6px;margin:var(--esp-3) 0 0}
+.admMatrizNotas p{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:13px;color:var(--cor-tinta-fraca)}
+.admMatrizNotas p>svg{flex:none;margin-top:2px}
+.admMatrizSub{margin:var(--esp-4) 0 var(--esp-2);font-size:15px}
+.admGlossario{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--esp-2) var(--esp-4);margin:0}
+.admGlossario>div{display:grid;gap:2px;align-content:start}
+.admGlossario dt{font-size:13px;font-weight:700;color:var(--cor-tinta)}
+.admGlossario dd{margin:0;font-size:13px;line-height:1.45;color:var(--cor-tinta-fraca)}
+/* Abaixo de 900 px a matriz vira um cartão por função, com o nome da área em cada célula. */
+@media(max-width:900px){
+  .admMatrizLinha.cabeca{display:none}
+  .admMatrizLinha{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admMatrizLinha>.admMatrizFuncao{grid-column:1/-1;background:var(--cor-superficie-suave)}
+  .admMatrizLinha>span+span{border-left:0}
+  .admMatrizCelula::before{content:attr(data-area);display:block;margin-bottom:4px;font-size:11.5px;font-weight:700;color:var(--cor-tinta-fraca)}
+  .admMatrizCelula.vazia{display:block;text-align:left;place-items:normal}
+  .admGlossario{grid-template-columns:1fr}
 }
 
 .admZonaDeCuidado{border:1px solid color-mix(in srgb,var(--cor-perigo) 30%,var(--cor-borda));border-radius:var(--raio-2);padding:var(--esp-3) var(--esp-4);

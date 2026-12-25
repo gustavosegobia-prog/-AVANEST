@@ -3252,6 +3252,9 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
 
 /* -- Campos do cadastro -- */
 
+/* Perfis e permissões (components/admin-permissoes.tsx): a matriz por função. */
+/* Abaixo de 900 px a matriz vira um cartão por função, com o nome da área em cada célula. */
+
 /* -- Histórico de atividades -- */
 
 /* -- Locais -- */
