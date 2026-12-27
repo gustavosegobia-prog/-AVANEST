@@ -53,14 +53,26 @@ export function linhaDoHistorico(t: TrocaResolvida, eu: string, nome: (id: strin
     return { situacao: "recusada", quando, frase: `${quem ? nome(quem) : "O colega"} recusou o pedido de ${solicitante}` };
   }
   if (t.status === "cancelada") {
-    return { situacao: "cancelada", quando, frase: t.solicitante_id === eu ? "Você cancelou o pedido" : `${solicitante} cancelou o pedido` };
+    // Quem cancela à mão fica em respondido_por (cancelar_troca). Quando outro
+    // pedido do MESMO plantão é aceito, aceitar_troca encerra os demais sem
+    // respondido_por: ninguém cancelou, e a frase não pode dizer que sim.
+    if (!t.respondido_por) {
+      return { situacao: "cancelada", quando, frase: t.respondido_em ? "Encerrado: outro pedido deste plantão foi aceito" : "Pedido encerrado" };
+    }
+    if (t.respondido_por === eu) return { situacao: "cancelada", quando, frase: "Você cancelou o pedido" };
+    return { situacao: "cancelada", quando, frase: `${nome(t.respondido_por)} cancelou o pedido` };
   }
   return null; // pendente: fica nas seções de cima
 }
 
-/** As resolvidas que envolvem a pessoa, da mais recente para a mais antiga. */
-export function historicoDasTrocas<T extends TrocaResolvida>(trocas: readonly T[], eu: string): T[] {
+/**
+ * As resolvidas que envolvem a pessoa, da mais recente para a mais antiga.
+ * Com `desde`, só as RESOLVIDAS a partir dali — pela data da resposta, e não
+ * pela do pedido: um pedido antigo resolvido hoje é de hoje.
+ */
+export function historicoDasTrocas<T extends TrocaResolvida>(trocas: readonly T[], eu: string, desde?: string): T[] {
   return trocas
     .filter((t) => t.status !== "pendente" && envolve(t, eu))
+    .filter((t) => !desde || (t.respondido_em ?? t.created_at) >= desde)
     .sort((a, b) => (b.respondido_em ?? b.created_at).localeCompare(a.respondido_em ?? a.created_at));
 }

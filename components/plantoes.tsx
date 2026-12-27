@@ -4766,21 +4766,25 @@ function TrocasPainel({
   const chaveDasPendentes = trocas.map((t) => t.id).join(",");
   useEffect(() => {
     let vivo = true;
-    const desde = new Date(Date.now() - DIAS_DO_HISTORICO * 86_400_000).toISOString();
+    // Pela data da RESOLUÇÃO (todas as funções de troca gravam respondido_em):
+    // um pedido antigo resolvido hoje entra. O corte dos 90 dias é feito na
+    // tela (historicoDasTrocas), sobre as mais recentes.
     void createClient().from("trocas_plantao")
       .select("id,plantao_id,solicitante_id,destinatario_id,status,respondido_por,respondido_em,created_at,plantao:plantoes(data,hora_inicio,hora_fim,local_id,local_texto)")
-      .neq("status", "pendente").gte("created_at", desde)
+      .neq("status", "pendente")
       .or(`solicitante_id.eq.${perfilId},destinatario_id.eq.${perfilId},respondido_por.eq.${perfilId}`)
-      .order("created_at", { ascending: false }).limit(50)
+      .order("respondido_em", { ascending: false, nullsFirst: false }).limit(100)
       .then(({ data, error }) => {
         if (!vivo) return;
         setErroDoHistorico(Boolean(error));
-        setHistorico(error ? [] : (data ?? []) as unknown as (TrocaResolvida & { plantao: PlantaoDoHistorico | null })[]);
+        const desde = new Date(Date.now() - DIAS_DO_HISTORICO * 86_400_000).toISOString();
+        setHistorico(error ? [] : historicoDasTrocas((data ?? []) as unknown as (TrocaResolvida & { plantao: PlantaoDoHistorico | null })[], perfilId, desde));
       });
     return () => { vivo = false; };
   }, [perfilId, chaveDasPendentes]);
   const nomeNoHistorico = (id: string | null) => (id ? nomePorId.get(id) ?? "Um colega" : "Um colega");
-  const resolvidas = historico ? historicoDasTrocas(historico, perfilId) : [];
+  // Já filtrado e ordenado no carregamento (o corte usa o relógio, que não entra no desenho).
+  const resolvidas = historico ?? [];
   const SELO: Record<string, [string, string]> = { aceita: ["present", "Concluída"], recusada: ["paused", "Recusada"], cancelada: ["paused", "Cancelada"] };
 
   // Recebidos: o que foi dirigido a mim, mais o que foi aberto ao grupo por

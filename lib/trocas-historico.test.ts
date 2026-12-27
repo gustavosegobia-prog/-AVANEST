@@ -21,14 +21,28 @@ test("aceita: quem passou, quem assumiu, ou dois colegas", () => {
 test("recusada e cancelada, do ponto de vista de quem lê", () => {
   assert.equal(linhaDoHistorico(t({ status: "recusada", destinatario_id: "ana", respondido_por: "ana" }), "eu", nome)?.frase, "Ana recusou o seu pedido");
   assert.equal(linhaDoHistorico(t({ status: "recusada", solicitante_id: "beto", destinatario_id: "eu", respondido_por: "eu" }), "eu", nome)?.frase, "Você recusou o pedido de Beto");
-  assert.equal(linhaDoHistorico(t({ status: "cancelada" }), "eu", nome)?.frase, "Você cancelou o pedido");
-  assert.equal(linhaDoHistorico(t({ status: "cancelada", solicitante_id: "beto", destinatario_id: "eu" }), "eu", nome)?.frase, "Beto cancelou o pedido");
+  assert.equal(linhaDoHistorico(t({ status: "cancelada", respondido_por: "eu" }), "eu", nome)?.frase, "Você cancelou o pedido");
+  assert.equal(linhaDoHistorico(t({ status: "cancelada", solicitante_id: "beto", destinatario_id: "eu", respondido_por: "beto" }), "eu", nome)?.frase, "Beto cancelou o pedido");
 });
 
 test("pendente não entra no histórico; a data é a da resposta", () => {
   assert.equal(linhaDoHistorico(t({ status: "pendente" }), "eu", nome), null);
   assert.equal(linhaDoHistorico(t({ respondido_por: "ana" }), "eu", nome)?.quando, "2026-12-20T15:00:00Z");
   assert.equal(linhaDoHistorico(t({ status: "cancelada", respondido_em: null }), "eu", nome)?.quando, "2026-12-19T12:00:00Z");
+});
+
+test("encerrado porque outro pedido do mesmo plantão foi aceito não vira 'você cancelou'", () => {
+  // aceitar_troca encerra os demais pedidos sem respondido_por (revisão do PR #273).
+  const auto = linhaDoHistorico(t({ status: "cancelada", respondido_por: null, respondido_em: "2026-12-20T15:00:00Z" }), "eu", nome)!;
+  assert.equal(auto.frase, "Encerrado: outro pedido deste plantão foi aceito");
+  assert.doesNotMatch(auto.frase, /cancelou/);
+  assert.equal(linhaDoHistorico(t({ status: "cancelada", respondido_por: null, respondido_em: null }), "eu", nome)?.frase, "Pedido encerrado");
+});
+
+test("os 90 dias contam da resolução, não do pedido", () => {
+  const antigoResolvidoHoje = t({ id: "x", created_at: "2026-08-01T10:00:00Z", respondido_em: "2026-12-26T10:00:00Z", respondido_por: "ana" });
+  const resolvidoHaMuito = t({ id: "y", created_at: "2026-08-01T10:00:00Z", respondido_em: "2026-08-02T10:00:00Z", respondido_por: "ana" });
+  assert.deepEqual(historicoDasTrocas([antigoResolvidoHoje, resolvidoHaMuito], "eu", "2026-09-28T00:00:00Z").map((x) => x.id), ["x"]);
 });
 
 test("só as trocas que envolvem a pessoa, da mais recente para a mais antiga", () => {
@@ -47,6 +61,9 @@ test("a tela lê o histórico só para leitura, com o plantão junto e as trocas
   const painel = tela.slice(tela.indexOf("function TrocasPainel"), tela.indexOf("Quem entra na escala."));
   assert.match(painel, /plantao:plantoes\(data,hora_inicio,hora_fim,local_id,local_texto\)/);
   assert.match(painel, /\.neq\("status", "pendente"\)/);
+  // Ordena pela resolução e não filtra a consulta pela data do pedido.
+  assert.match(painel, /\.order\("respondido_em", \{ ascending: false, nullsFirst: false \}\)/);
+  assert.doesNotMatch(painel, /\.gte\("created_at", desde\)/);
   assert.match(painel, /\.or\(`solicitante_id\.eq\.\$\{perfilId\},destinatario_id\.eq\.\$\{perfilId\},respondido_por\.eq\.\$\{perfilId\}`\)/);
   assert.match(painel, /Histórico das trocas/);
   // Nada de gravar no histórico: a troca só muda pelas funções do banco.
