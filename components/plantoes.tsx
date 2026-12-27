@@ -44,6 +44,7 @@ import { ImportarEscala } from "@/components/importar-escala";
 import { ImportarEscalaDoGrupo } from "@/components/importar-escala-do-grupo";
 import { IndicadoresDaEscala } from "@/components/indicadores-da-escala";
 import { copiarMes, type Copia, type ModoDaCopia, type PlantaoDaCopia } from "@/lib/escala-copiar";
+import { DIAS_DO_HISTORICO, historicoDasTrocas, linhaDoHistorico, type TrocaResolvida } from "@/lib/trocas-historico";
 
 // Plantões: a escala, o valor e a troca.
 //
@@ -4753,6 +4754,35 @@ function TrocasPainel({
   onResponder: (id: string, acao: "aceitar_troca" | "recusar_troca" | "cancelar_troca") => void;
 }) {
   const plantaoPorId = new Map(plantoes.map((p) => [p.id, p]));
+
+  // O HISTÓRICO (27/12/2026, lib/trocas-historico.ts): as trocas resolvidas dos
+  // últimos 90 dias que envolvem esta pessoa, com o plantão junto (a regra de
+  // leitura do banco vale também para ele: plantão que a pessoa não vê volta
+  // vazio). Recarrega quando a lista de pendentes muda — responder uma troca
+  // a faz descer para cá.
+  type PlantaoDoHistorico = Pick<Plantao, "data" | "hora_inicio" | "hora_fim" | "local_id" | "local_texto">;
+  const [historico, setHistorico] = useState<(TrocaResolvida & { plantao: PlantaoDoHistorico | null })[] | null>(null);
+  const [erroDoHistorico, setErroDoHistorico] = useState(false);
+  const chaveDasPendentes = trocas.map((t) => t.id).join(",");
+  useEffect(() => {
+    let vivo = true;
+    const desde = new Date(Date.now() - DIAS_DO_HISTORICO * 86_400_000).toISOString();
+    void createClient().from("trocas_plantao")
+      .select("id,plantao_id,solicitante_id,destinatario_id,status,respondido_por,respondido_em,created_at,plantao:plantoes(data,hora_inicio,hora_fim,local_id,local_texto)")
+      .neq("status", "pendente").gte("created_at", desde)
+      .or(`solicitante_id.eq.${perfilId},destinatario_id.eq.${perfilId},respondido_por.eq.${perfilId}`)
+      .order("created_at", { ascending: false }).limit(50)
+      .then(({ data, error }) => {
+        if (!vivo) return;
+        setErroDoHistorico(Boolean(error));
+        setHistorico(error ? [] : (data ?? []) as unknown as (TrocaResolvida & { plantao: PlantaoDoHistorico | null })[]);
+      });
+    return () => { vivo = false; };
+  }, [perfilId, chaveDasPendentes]);
+  const nomeNoHistorico = (id: string | null) => (id ? nomePorId.get(id) ?? "Um colega" : "Um colega");
+  const resolvidas = historico ? historicoDasTrocas(historico, perfilId) : [];
+  const SELO: Record<string, [string, string]> = { aceita: ["present", "Concluída"], recusada: ["paused", "Recusada"], cancelada: ["paused", "Cancelada"] };
+
   // Recebidos: o que foi dirigido a mim, mais o que foi aberto ao grupo por
   // outra pessoa. Os meus próprios pedidos nunca entram aqui.
   const recebidos = trocas.filter((t) => t.solicitante_id !== perfilId
@@ -4855,6 +4885,36 @@ function TrocasPainel({
         {enviados.length === 0
           ? <div className="emptyClinical compactEmpty">Você não tem pedidos em aberto. Para pedir, abra o plantão na Escala e use “Passar plantão”.</div>
           : enviados.map((t) => <Linha key={t.id} troca={t} lado="enviado" />)}
+      </section>
+
+      <section className="clinicalPanel">
+        <div className="panelTitle">
+          <strong>Histórico das trocas</strong>
+          <span>últimos {DIAS_DO_HISTORICO} dias</span>
+        </div>
+        {historico === null ? <div className="emptyClinical compactEmpty">Carregando…</div>
+          : erroDoHistorico ? <div className="emptyClinical compactEmpty">Não foi possível carregar o histórico agora.</div>
+          : resolvidas.length === 0 ? <div className="emptyClinical compactEmpty">Nenhuma troca resolvida nos últimos {DIAS_DO_HISTORICO} dias.</div>
+          : resolvidas.map((t) => {
+            const linha = linhaDoHistorico(t, perfilId, nomeNoHistorico);
+            if (!linha) return null;
+            const p = t.plantao;
+            const [classe, rotulo] = SELO[linha.situacao];
+            const em = new Date(linha.quando).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+            return (
+              <div className="plantaoLinha" key={t.id}>
+                <span className="plantaoQuando">
+                  <strong>{p ? `${Number(p.data.slice(8, 10))}/${p.data.slice(5, 7)}` : "—"}</strong>
+                  {p && <small>{hhmm(p.hora_inicio)}–{hhmm(p.hora_fim)}</small>}
+                </span>
+                <span className="plantaoOnde">
+                  <strong>{linha.frase}</strong>
+                  <small>{p ? ondeFica(p, localPorId) : "Plantão fora da sua escala"} · em {em}</small>
+                </span>
+                <span className={`statusChip ${classe}`}>{rotulo}</span>
+              </div>
+            );
+          })}
       </section>
     </>
   );

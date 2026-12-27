@@ -248,6 +248,28 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - as alturas de botão, campo e campo compacto do guia são os tokens do CSS, e os filtros usam o token.
 - Os módulos clínicos (avaliação e ficha) não mudaram de comportamento. Só herdam o rótulo padrão do botão.
 
+### Escala — histórico das trocas de plantão (27/12/2026)
+
+- **O que já existia e ficou:**
+  - pedido aberto ao grupo ou convite a uma pessoa;
+  - aceite, recusa (só no convite) e cancelamento, todos por funções do banco;
+  - aviso por notificação quando a troca é pedida e quando é resolvida.
+
+  Aceitar passa o plantão inteiro para quem assume (uma linha, um dono), então a troca não duplica remuneração nem horas.
+- **Novo: "Histórico das trocas"** na aba Trocas. Mostra as trocas resolvidas dos últimos 90 dias que envolvem a pessoa: as que pediu, as que recebeu por convite e as que respondeu. Cada linha traz:
+  - o dia e o horário do plantão, com o hospital;
+  - o que aconteceu, do ponto de vista de quem lê ("Você passou para Ana", "Você assumiu de Beto", "Ana recusou o seu pedido", "Você cancelou o pedido");
+  - quando foi resolvida, no horário de Brasília;
+  - um selo: concluída, recusada ou cancelada.
+
+  Antes, a troca sumia da tela depois de resolvida.
+- **Só leitura, sem mudança no banco.** A regra de leitura já deixava a equipe ver as trocas da organização. O plantão vem junto na mesma consulta, e a regra de leitura dele também vale: plantão que a pessoa não vê aparece como "Plantão fora da sua escala".
+- Testes em `lib/trocas-historico.test.ts`. A forma da consulta foi conferida contra o banco real com a chave pública: passa na checagem da ligação entre as tabelas e só para na regra de acesso, como esperado sem login.
+- **Fica para depois:**
+  - escolher a cor de cada hospital no calendário (hoje é automática, fixa por hospital), que precisa de uma coluna nova e de autorização para a migração;
+  - aprovação do escalista antes da troca valer, se o grupo quiser;
+  - a visão de todas as trocas do grupo para quem monta a escala.
+
 ### Prompt mestre, fase 11 — revisão final (25/12/2026)
 
 **Desempenho (§24), medido antes e depois.**
@@ -318,7 +340,7 @@ Regras que valem para todas as fases, conforme os dois prompts:
   - revisão médica antes de separar, na avaliação, o que o paciente declarou do que o médico verificou;
   - decidir sobre a barra de navegação embaixo no celular, depois de usar.
 - **Técnicas, sem bloqueio:**
-  - trocas de plantão (histórico e avisos) e cor por hospital na Escala;
+  - cor escolhida por hospital na Escala (o histórico das trocas entrou em 27/12);
   - auditoria de impressão da escala, dos demonstrativos e dos relatórios do centro;
   - a mesma medição de celular dentro das janelas e na ficha no tablet;
   - `viewport-fit=cover` (testar num iPhone);
