@@ -126,7 +126,7 @@ export default async function HomePage() {
   const ano = new Date().getFullYear();
 
   return (
-    <div className={`capa ${fonteDosTitulos.variable} ${fonteDoTexto.variable}`}>
+    <div className={`capa capaAzul ${fonteDosTitulos.variable} ${fonteDoTexto.variable}`}>
       {/* Aberto pelo atalho da tela de início, vai direto para o login. */}
       <AbrirNoLogin />
       <script

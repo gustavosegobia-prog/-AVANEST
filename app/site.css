@@ -5174,3 +5174,29 @@ html[data-tema=escuro]:has(.temaApp),html[data-aparencia=azul]:has(.temaApp):not
   .capaRodape{justify-content:center;text-align:center;padding:16px 20px 22px}
   .capaRodape nav{justify-content:center}
 }
+
+/* A CAPA NO AZUL DA MARCA (prévia, dezembro de 2026): o mesmo desenho sobre o
+   azul-marinho do site e do login. O título fica branco, "em um só lugar." no
+   verde-água, e o cartão do login continua branco, para ler bem. */
+.capa.capaAzul{--capa-fundo:#071c2f;background:radial-gradient(1200px 700px at 85% 40%,rgba(67,200,184,.10),transparent 60%),
+  linear-gradient(160deg,#071c2f 0%,#0a2640 55%,#0d2f4d 100%);color:#e6eef5}
+.capaAzul ::selection{background:rgba(67,200,184,.35);color:#fff}
+.capaAzul a:focus-visible,.capaAzul button:focus-visible,.capaAzul summary:focus-visible{outline-color:#43c8b8}
+.capaAzul .avnMark{border-color:#43c8b8;color:#43c8b8}
+.capaAzul .avnBrand small{color:#8fa9bf}
+.capaAzul .capaMenu a{color:#b6c7d6}
+.capaAzul .capaMenu a:hover{color:#fff}
+.capaAzul .capaApresentacao h1{color:#fff}
+.capaAzul .capaApresentacao h1 span{color:#43c8b8}
+.capaAzul .capaSubtitulo{color:#a9bdcf}
+.capaAzul .capaTeste{background:transparent;border-color:rgba(255,255,255,.28);color:#fff}
+.capaAzul .capaTeste:hover{border-color:#43c8b8;color:#43c8b8}
+.capaAzul .capaTracadoBase{stroke:rgba(255,255,255,.12)}
+.capaAzul .capaTracadoLinha{stroke:#43c8b8}
+.capaAzul .capaTracadoPonto{fill:#43c8b8}
+.capaAzul .capaCartao{box-shadow:0 1px 2px rgba(0,0,0,.2),0 28px 60px -24px rgba(0,0,0,.55)}
+.capaAzul .capaRodape{border-top-color:rgba(255,255,255,.10);color:#8fa6ba}
+.capaAzul .capaRodape a{color:#8fa6ba}
+.capaAzul .capaRodape a:hover{color:#fff}
+.capaAzul .capaMenuCelular summary{color:#fff}
+.capaAzul .capaMenuCelular[open] summary{background:rgba(255,255,255,.1);box-shadow:none}
