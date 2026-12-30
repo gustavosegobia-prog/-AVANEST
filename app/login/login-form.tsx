@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { useCaptcha } from "@/components/turnstile";
 import Link from "next/link";
+import { Icone } from "@/components/icone";
 import { codigoDigitado, exigeDuasEtapas } from "@/lib/duas-etapas";
 import { faltaCartao } from "@/lib/teste-gratis";
 import { apagarTodas } from "@/lib/evolucao/guardadas";
@@ -175,8 +176,11 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "" }:
       <label htmlFor="password">Senha</label>
       <div className="avnPasswordField">
         <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Sua senha" required />
-        <button type="button" onClick={() => setShowPassword((value) => !value)}>
-          {showPassword ? "Ocultar" : "Mostrar"}
+        {/* O olho no lugar da palavra (dezembro de 2026): o nome do botão vai
+            para o leitor de tela pelo aria-label, e o estado pelo aria-pressed. */}
+        <button type="button" className="avnSenhaOlho" onClick={() => setShowPassword((value) => !value)}
+          aria-label={showPassword ? "Ocultar a senha" : "Mostrar a senha"} aria-pressed={showPassword}>
+          <Icone nome={showPassword ? "olhoFechado" : "olho"} tamanho={18} />
         </button>
       </div>
       {captcha.widget}

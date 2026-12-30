@@ -11356,3 +11356,128 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
   .inicioLink,.recAConfirmar{position:relative}
   .inicioLink::after,.recAConfirmar::after{content:"";position:absolute;inset:-12px -6px}
 }
+
+/* ============================================================================
+   CAPA (dezembro de 2026, pedido do dono): a porta de entrada. Login sempre
+   aberto, uma frase, o traçado do monitor e nada mais. Azul-marinho e
+   verde-petróleo da marca sobre cinza claríssimo; Manrope nos títulos, Inter
+   no texto. A vitrine detalhada fica em /recursos e /planos.
+   ========================================================================== */
+.capa{--capa-marinho:#071c2f;--capa-marinho-hover:#0e2f4d;--capa-tinta:#0f2438;--capa-fraca:#566c81;
+  --capa-petroleo:#0b6a69;--capa-agua:#2fb5a6;--capa-fundo:#f6f8fa;--capa-borda:#e2e8ee;--capa-borda-forte:#cfd9e2;
+  min-height:100vh;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;background:var(--capa-fundo);
+  color:var(--capa-tinta);font-family:var(--fonte-capa-texto),Inter,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.capa ::selection{background:color-mix(in srgb,var(--capa-agua) 28%,transparent);color:var(--capa-marinho)}
+.capa a:focus-visible,.capa button:focus-visible,.capa summary:focus-visible{outline:2px solid var(--capa-petroleo);outline-offset:3px;border-radius:6px}
+
+.capaTopo{display:flex;align-items:center;justify-content:space-between;gap:24px;width:100%;max-width:1200px;margin:0 auto;
+  padding:22px clamp(20px,4vw,48px)}
+.capaMarca{display:inline-flex;text-decoration:none;border-radius:10px}
+.capa .avnMark{width:40px;height:40px;border-radius:12px;border-color:var(--capa-agua);color:var(--capa-agua)}
+.capa .avnBrand{gap:12px}
+.capa .avnBrand strong{font-size:20px;letter-spacing:.12em}
+.capa .avnBrand small{color:var(--capa-fraca);font-size:8px;letter-spacing:.2em}
+.capaMenu{display:flex;align-items:center;gap:clamp(20px,3vw,36px)}
+.capaMenu a{position:relative;padding:6px 0;font-size:14.5px;font-weight:500;color:var(--capa-fraca);text-decoration:none;transition:color .2s ease}
+.capaMenu a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:currentColor;transform:scaleX(0);
+  transform-origin:left;transition:transform .3s cubic-bezier(.16,1,.3,1)}
+.capaMenu a:hover{color:var(--capa-marinho)}
+.capaMenu a:hover::after{transform:scaleX(1)}
+.capaMenuCelular{display:none}
+
+.capaPrincipal{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,410px);align-items:center;gap:clamp(40px,7vw,112px);
+  width:100%;max-width:1200px;margin:0 auto;padding:clamp(12px,3vh,40px) clamp(20px,4vw,48px)}
+.capaPrincipal:focus{outline:none}
+.capaApresentacao h1{margin:0;font-family:var(--fonte-capa-titulo),Manrope,ui-sans-serif,system-ui,sans-serif;font-weight:700;
+  font-size:clamp(38px,4.4vw,58px);line-height:1.06;letter-spacing:-.03em;color:var(--capa-marinho);text-wrap:balance}
+.capaApresentacao h1 span{color:var(--capa-petroleo)}
+.capaSubtitulo{max-width:44ch;margin:22px 0 0;font-size:clamp(16px,1.25vw,18px);line-height:1.6;color:var(--capa-fraca)}
+.capaTeste{display:inline-flex;align-items:center;gap:10px;min-height:46px;margin-top:30px;padding:0 20px 0 22px;border:1px solid var(--capa-borda-forte);
+  border-radius:999px;background:#fff;color:var(--capa-marinho);font-size:15px;font-weight:600;text-decoration:none;
+  transition:border-color .2s ease,color .2s ease}
+.capaTeste svg{transition:transform .3s cubic-bezier(.16,1,.3,1)}
+.capaTeste:hover{border-color:var(--capa-petroleo);color:var(--capa-petroleo)}
+.capaTeste:hover svg{transform:translateX(3px)}
+.capaTracado{display:block;width:min(540px,100%);height:auto;margin-top:clamp(28px,6vh,60px);overflow:visible}
+.capaTracadoBase{stroke:var(--capa-borda);stroke-width:1;fill:none}
+.capaTracadoLinha{fill:none;stroke:var(--capa-agua);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:900;stroke-dashoffset:0;animation:capaTracar 2.2s cubic-bezier(.16,1,.3,1) .15s both}
+.capaTracadoPonto{fill:var(--capa-agua);animation:capaPonto .5s ease-out 1.9s both}
+@keyframes capaTracar{from{stroke-dashoffset:900}to{stroke-dashoffset:0}}
+@keyframes capaPonto{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
+.capaTracadoPonto{transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion:reduce){.capaTracadoLinha,.capaTracadoPonto{animation:none}}
+
+/* O cartão do login: só a sombra marca a elevação, sem borda por baixo. */
+.capaCartao{background:#fff;border-radius:16px;padding:clamp(26px,3vw,36px);
+  box-shadow:0 1px 2px rgba(7,28,47,.06),0 18px 44px -22px rgba(7,28,47,.24)}
+.capaCartao h2{margin:0 0 22px;font-family:var(--fonte-capa-titulo),Manrope,ui-sans-serif,system-ui,sans-serif;font-size:22px;font-weight:700;
+  letter-spacing:-.02em;color:var(--capa-marinho)}
+.capaCartaoNota{margin:-12px 0 22px;color:var(--capa-fraca);font-size:14.5px}
+.capaCartao .loginForm{display:grid;gap:8px;margin:0}
+.capaCartao .loginForm label{margin-top:6px;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--capa-tinta)}
+.capaCartao .loginForm label:first-of-type{margin-top:0}
+.capaCartao .loginForm input{width:100%;height:48px;margin:0;padding:0 14px;border:1px solid var(--capa-borda-forte);border-radius:10px;background:#fff;
+  font:inherit;font-size:16px;color:var(--capa-tinta);transition:border-color .2s ease,box-shadow .2s ease}
+.capaCartao .loginForm input::placeholder{color:#7d90a2}
+.capaCartao .loginForm input:hover{border-color:#b9c7d3}
+.capaCartao .loginForm input:focus{outline:none;border-color:var(--capa-petroleo);box-shadow:0 0 0 3px color-mix(in srgb,var(--capa-petroleo) 16%,transparent)}
+.capaCartao .avnPasswordField{position:relative;margin:0}
+.capaCartao .avnPasswordField input{padding-right:52px!important}
+.capaCartao .avnPasswordField .avnSenhaOlho{position:absolute;top:50%;right:6px;transform:translateY(-50%);display:grid;place-items:center;width:38px;height:38px;
+  padding:0;border:0;border-radius:8px;background:none;color:var(--capa-fraca);cursor:pointer;transition:color .2s ease,background .2s ease}
+.capaCartao .avnPasswordField .avnSenhaOlho:hover{color:var(--capa-marinho);background:var(--capa-fundo)}
+.capaCartao .avnForgotPassword{justify-self:end;margin:2px 0 6px;font-size:13.5px;font-weight:500;color:var(--capa-petroleo);text-decoration:none}
+.capaCartao .avnForgotPassword:hover{text-decoration:underline;text-underline-offset:3px}
+.capaCartao .avnLoginSubmit{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:0 18px;border:0;border-radius:10px;
+  background:var(--capa-marinho);box-shadow:none;color:#fff;font:inherit;font-size:15.5px;font-weight:600;text-decoration:none;cursor:pointer;
+  transition:background .2s ease}
+.capaCartao .avnLoginSubmit:hover{background:var(--capa-marinho-hover)}
+.capaCartao .avnLoginSubmit:disabled{opacity:.6;cursor:progress}
+.capaCartao .loginError{margin:0;padding:10px 12px;border-radius:8px;background:var(--cor-perigo-suave,#fde9e9);color:var(--cor-perigo,#c02a30);font-size:13.5px}
+.capaCartao .loginSuccess{margin:0 0 4px;padding:10px 12px;border-radius:8px;background:var(--cor-sucesso-suave,#e1f4ed);color:var(--cor-sucesso,#0d7a5b);font-size:13.5px}
+.capaCriar{margin:20px 0 0;padding-top:18px;border-top:1px solid var(--capa-borda);font-size:14px;line-height:1.5;color:var(--capa-fraca);text-align:center}
+.capaCriar a{color:var(--capa-petroleo);font-weight:600;text-decoration:none}
+.capaCriar a:hover{text-decoration:underline;text-underline-offset:3px}
+
+/* Um rodapé antigo do site pinta todo <footer> de preto com letra espaçada: aqui ele volta ao fundo da capa. */
+.capaRodape{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;width:100%;max-width:1200px;height:auto;margin:0 auto;
+  padding:18px clamp(20px,4vw,48px) 22px;border-top:1px solid var(--capa-borda);background:none;font-size:13px;font-weight:500;letter-spacing:0;color:var(--capa-fraca)}
+.capaRodape nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.capaRodape a{color:var(--capa-fraca);text-decoration:none;transition:color .2s ease}
+.capaRodape a:hover{color:var(--capa-marinho)}
+.capaRodape p{margin:0}
+
+/* Tablet: uma coluna, o cartão centralizado. */
+@media (max-width:900px){
+  .capaPrincipal{grid-template-columns:minmax(0,1fr);justify-items:center;gap:28px;text-align:center}
+  .capaApresentacao{display:grid;justify-items:center}
+  .capaSubtitulo{margin-inline:auto}
+  .capaTracado{display:none}
+  .capaAcesso{width:100%;max-width:440px;text-align:left}
+}
+/* Celular: a logomarca, uma frase curta, o login e o botão do teste grátis. */
+@media (max-width:640px){
+  .capaTopo{padding:16px 20px}
+  .capaMenu{display:none}
+  .capaMenuCelular{display:block;position:relative}
+  .capaMenuCelular summary{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;color:var(--capa-marinho);cursor:pointer;list-style:none}
+  .capaMenuCelular summary::-webkit-details-marker{display:none}
+  .capaMenuCelular[open] summary{background:#fff;box-shadow:0 1px 2px rgba(7,28,47,.08)}
+  .capaMenuCelular nav{position:absolute;right:0;top:calc(100% + 8px);z-index:10;display:grid;min-width:200px;padding:8px;border-radius:14px;background:#fff;
+    box-shadow:0 1px 2px rgba(7,28,47,.06),0 16px 36px -18px rgba(7,28,47,.3)}
+  .capaMenuCelular nav a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:9px;color:var(--capa-tinta);font-size:15px;text-decoration:none}
+  .capaMenuCelular nav a:hover{background:var(--capa-fundo)}
+  .capaPrincipal{display:flex;flex-direction:column;align-items:stretch;gap:20px;padding:8px 20px 28px;text-align:left}
+  .capaApresentacao{display:contents}
+  .capaApresentacao h1{order:1;font-size:29px;line-height:1.12}
+  .capaQuebra{display:none}
+  .capaSubtitulo,.capaTracado{display:none}
+  .capaAcesso{order:2;max-width:none}
+  .capaTeste{order:3;justify-content:center;margin-top:0}
+  .capaCartao{padding:24px 20px}
+  .capaCriar{display:none}
+  .capaRodape{display:flex;flex-direction:column;gap:10px}
+  .capaRodape{justify-content:center;text-align:center;padding:16px 20px 22px}
+  .capaRodape nav{justify-content:center}
+}

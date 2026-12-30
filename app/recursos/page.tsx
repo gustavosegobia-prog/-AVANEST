@@ -314,7 +314,7 @@ export default function RecursosPage() {
         </section>
       ))}
 
-      <section className="recFim">
+      <section className="recFim" id="sobre">
         <h2>Feito por quem passa o plantão dentro do centro cirúrgico.</h2>
         <p>
           O AVANEST nasceu no serviço de anestesiologia de Campo Mourão, para resolver o
