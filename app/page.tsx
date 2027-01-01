@@ -160,32 +160,45 @@ export default async function HomePage() {
         </div>
       </main>
 
+      {/* Por assunto, e não pela ordem em que as páginas nasceram. Os títulos
+          dos grupos aparecem no celular; no computador, as linhas bastam. */}
       <footer className="capaRodape">
         <div className="capaRodapeMiolo">
-          <p>G. Segobia Serviços Médicos Ltda. — CNPJ 55.965.276/0001-04</p>
-          <nav aria-label="Empresa">
-            <Link href="/seguranca" prefetch={false}>Segurança dos dados</Link>
-            <Link href="/privacidade" prefetch={false}>Privacidade</Link>
-            <Link href="/termos" prefetch={false}>Termos de uso</Link>
-            <Link href="/cookies#preferencias" prefetch={false}>Preferências de cookies</Link>
-          </nav>
-          {/* As páginas que respondem às buscas continuam ligadas pela capa, a
-              página mais forte do site para o Google. */}
-          <nav aria-label="Para anestesiologistas">
-            {PAGINAS_DE_CONTEUDO.map((p) => <Link key={p.href} href={p.href} prefetch={false}>{p.nome}</Link>)}
-          </nav>
-          <nav aria-label="Suporte">
-            <a href={SUPORTE} target="_blank" rel="noreferrer">Suporte no WhatsApp</a>
-            <a href="mailto:suporte@avanest.com.br">suporte@avanest.com.br</a>
-          </nav>
-          {/* O nome do que o AVANEST é, como se procura, e as páginas que só a
-              capa antiga ligava: sem link, o Google tinha deixado os escores de fora. */}
-          <p className="capaRodapeExtra">Software para anestesistas e grupos de anestesia</p>
-          <nav aria-label="Escores e avaliação digital" className="capaRodapeExtra">
+          <div className="capaRodapeLinha">
+            {/* As páginas que respondem às buscas continuam ligadas pela capa, a
+                página mais forte do site para o Google. */}
+            <nav aria-label="Para anestesiologistas">
+              <b aria-hidden="true">Conheça</b>
+              {PAGINAS_DE_CONTEUDO.map((p) => <Link key={p.href} href={p.href} prefetch={false}>{p.nome}</Link>)}
+            </nav>
+            <nav aria-label="Suporte" className="capaRodapeSuporte">
+              <b aria-hidden="true">Suporte</b>
+              <a href={SUPORTE} target="_blank" rel="noreferrer">Suporte no WhatsApp</a>
+              <a href="mailto:suporte@avanest.com.br"><span>suporte@<wbr />avanest.com.br</span></a>
+            </nav>
+          </div>
+          {/* As páginas que só a capa antiga ligava: sem link, o Google tinha
+              deixado os escores de fora. */}
+          <nav aria-label="Escores e avaliação digital" className="capaRodapeEscores capaRodapeExtra">
+            <b aria-hidden="true">Escores</b>
             {[...ESCORES_NO_RODAPE, { href: "/avaliacao-pre-anestesica-digital", nome: "Avaliação pré-anestésica digital" }].map((p) => (
               <Link key={p.href} href={p.href} prefetch={false}>{p.nome}</Link>
             ))}
           </nav>
+          <div className="capaRodapeLinha capaRodapeBase">
+            <p>
+              <span>G. Segobia Serviços Médicos Ltda.</span>{" "}
+              <span>CNPJ 55.965.276/0001-04</span>{" "}
+              <span className="capaRodapeExtra">Software para anestesistas e grupos de anestesia</span>
+            </p>
+            <nav aria-label="Empresa" className="capaRodapeLegal">
+              <b aria-hidden="true">Empresa</b>
+              <Link href="/seguranca" prefetch={false}>Segurança dos dados</Link>
+              <Link href="/privacidade" prefetch={false}>Privacidade</Link>
+              <Link href="/termos" prefetch={false}>Termos de uso</Link>
+              <Link href="/cookies#preferencias" prefetch={false}>Preferências de cookies</Link>
+            </nav>
+          </div>
         </div>
       </footer>
     </div>

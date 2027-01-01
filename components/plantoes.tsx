@@ -75,6 +75,8 @@ type Plantao = {
   // quem lançou enxerga — o RLS não devolve os dos outros nem para o chefe —,
   // e por isso o lugar vem escrito à mão, sem passar pelo cadastro de locais.
   privado: boolean; local_texto: string | null;
+  /** Quem lançou: diz ao médico com quem falar quando ele não pode mudar o plantão. */
+  created_by?: string | null;
   /** 202612100001: "anotacao" = férias, aniversário; fora do financeiro e das horas. */
   natureza?: "plantao" | "anotacao";
   // Quem trabalhou dizendo que trabalhou. Nulo = ainda é só plano, e o
@@ -1454,9 +1456,16 @@ export function Plantoes({
     setErro(""); setAviso("");
     const dono = ehAdmin && para ? para : perfilId;
     const supabase = createClient();
+    // O MODELO DO GRUPO SEM HOSPITAL (01/01/2027): o "TARDE" do FUNDHOSPAR não
+    // tinha hospital no cadastro, e dezessete plantões saíram "Sem local" na
+    // escala. Vale o hospital que está aberto na tela; sem ele, o único da casa.
+    // O modelo pessoal fica como está: sem hospital, ele é de outro lugar.
+    const doHospital = modelo.local_id ?? (modelo.owner_id ? null
+      : !["todos", "sem"].includes(hospitalAtivo) ? hospitalAtivo
+      : locaisAtivos.length === 1 ? locaisAtivos[0].id : null);
     const { data: criado, error } = await supabase.from("plantoes").insert({
       institution_id: institutionId, perfil_id: dono,
-      local_id: modelo.local_id, modelo_id: modelo.id,
+      local_id: doHospital, modelo_id: modelo.id,
       data: dia, hora_inicio: modelo.hora_inicio, hora_fim: modelo.hora_fim,
       // Mesma regra do lançamento manual: quanto o colega recebe é combinado
       // dele com quem paga, e ele ajusta na própria lista. O valor do modelo é
@@ -1466,7 +1475,7 @@ export function Plantoes({
       // hospital já pagou a ele.
       valor: await valorDoHospital(
         dono,
-        { local_id: modelo.local_id ?? null, local_texto: null },
+        { local_id: doHospital, local_texto: null },
         dono === perfilId ? Number(modelo.valor) : 0,
       ),
       created_by: perfilId,
@@ -1493,7 +1502,7 @@ export function Plantoes({
     // clique obrigaria a reabrir o dia toda vez. Para si mesmo fecha, que é o
     // gesto único de quem só lança o próprio plantão.
     if (dono === perfilId) setDiaAberto(null);
-    else setAviso(`Plantão de ${nomeCurto(nomePorId.get(dono) ?? "")} lançado em ${dia.slice(8, 10)}/${dia.slice(5, 7)}.`);
+    else setAviso(`Plantão de ${nomeCurto(nomePorId.get(dono) ?? "")} lançado em ${dia.slice(8, 10)}/${dia.slice(5, 7)}${doHospital || modelo.owner_id ? "." : ", sem hospital: o modelo não tem um. Use “Outro horário…” para escolher."}`);
     void carregar();
   }
 
@@ -4040,6 +4049,15 @@ function DiaDetalhe({
               {botaoHorario(p)}
               {(ehAdmin || p.privado) && (
                 <button className="outlineClinical red" onClick={() => onRemover(p.id)}>Remover</button>
+              )}
+              {/* Sem isto, o médico procurava o botão de mudar e não achava
+                  nem o botão nem o motivo (01/01/2027). */}
+              {!ehAdmin && !p.privado && p.situacao !== "cancelado" && (
+                <small className="plantaoQuemMuda">
+                  {p.created_by && p.created_by !== perfilId && nomePorId.has(p.created_by)
+                    ? `Lançado por ${nomePorId.get(p.created_by)}. ` : ""}
+                  Dia, horário e hospital só quem monta a escala muda. Lançado por engano? Peça a essa pessoa para remover.
+                </small>
               )}
             </span>
           ) : ehAdmin
