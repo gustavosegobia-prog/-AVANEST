@@ -56,3 +56,20 @@ test("o valor do colega não é buscado, nem mandado, por quem monta a escala", 
   assert.match(tela, /rpc\("copiar_plantoes", \{ p_itens: copia\.novos\.map\(\(n\) => \(\{ origem: n\.origem, data: n\.data \}\)\) \}\)/);
   assert.doesNotMatch(ler("components/importar-escala-do-grupo.tsx"), /valorDo/);
 });
+
+test("quem ordena a escala pede a coluna da ordem: o servidor recusa a função sem ela", () => {
+  // PostgREST: "column record.data does not exist" quando o order não está no select.
+  let conferidas = 0;
+  for (const f of arquivos.filter((a) => a !== "lib/escala-visivel.ts" && ler(a).includes("escalaVisivel("))) {
+    const fonte = ler(f);
+    const constantes = new Map([...fonte.matchAll(/const ([A-Z_]+) = "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+    for (const m of fonte.matchAll(/escalaVisivel\((?:[^()]|\([^()]*\))*\)([\s\S]{0,520}?)(?:;|\)\),|as never|\n\s*(?:supabase|sb|todas)\b)/g)) {
+      const sel = m[1].match(/\.select\((?:"([^"]+)"|([A-Z_]+))/);
+      assert.ok(sel, `${f}: leitura da escala sem select`);
+      const colunas = (sel[1] ?? constantes.get(sel[2])!).split(",").map((x) => x.trim());
+      for (const [, ordem] of m[1].matchAll(/\.order\("(\w+)"/g)) assert.ok(colunas.includes("*") || colunas.includes(ordem), `${f}: ordena por ${ordem} sem pedir`);
+      conferidas++;
+    }
+  }
+  assert.ok(conferidas >= 12, `o teste deixou de achar as leituras (${conferidas})`);
+});
