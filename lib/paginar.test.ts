@@ -59,7 +59,7 @@ test("o painel pagina as tabelas que crescem e termina a ordem no id", () => {
     assert.match(linha!, /\.order\("id"\)\.range/, `${tabela} com ordem estável`);
   }
   assert.match(pagina, /todas<ProducaoBruta>\(\(de, ate\) => supabase\.rpc\("producao_do_periodo"/);
-  assert.match(escala, /todas<Plantao>\(\(de, ate\) => supabase\.from\("plantoes"\)\.select\("\*"\)\.gte\("data", primeiro\)/);
+  assert.match(escala, /todas<Plantao>\(\(de, ate\) => escalaVisivel\(supabase, \{ de: primeiro, ate: ultimo \}\)\.select\("\*"\)\.order\("data"\)\.order\("id"\)\.range/);
 });
 
 test("o painel não baixa o conteúdo clínico das avaliações, só o ASA", () => {

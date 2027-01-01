@@ -14,6 +14,7 @@ import { pagamentosPorItem, type ParteCrua } from "@/lib/recebimentos-pessoais";
 import { COLUNAS_DA_META, type MetaPessoal, type PeriodoDaMeta, type TipoDeMeta } from "@/lib/metas-financeiras";
 import { COLUNAS_DA_REGRA, type RegraDePagamento, type VencimentoParaGravar } from "@/lib/regras-de-pagamento";
 import { todas } from "@/lib/paginar";
+import { escalaVisivel } from "@/lib/escala-visivel";
 
 // Os dados do Meu financeiro: só os da própria pessoa. O banco já devolve só
 // o dela (RLS); o `.eq("perfil_id")` deixa isso escrito aqui também.
@@ -53,8 +54,8 @@ export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id
     const sb = createClient();
     void Promise.all([
       // Anotação pessoal (férias, aniversário) fica na agenda (202612100001).
-      todas<PlantaoCru>((a, b) => sb.from("plantoes").select(COLUNAS_DO_PLANTAO).eq("perfil_id", perfilId).eq("natureza", "plantao")
-        .gte("data", de).lte("data", ate).neq("situacao", "cancelado").order("data").order("id").range(a, b) as never),
+      todas<PlantaoCru>((a, b) => escalaVisivel(sb, { de, ate, soMeus: true })
+        .select(COLUNAS_DO_PLANTAO).eq("perfil_id", perfilId).eq("natureza", "plantao").neq("situacao", "cancelado").order("data").order("id").range(a, b) as never),
       todas<ProducaoCru>((a, b) => sb.from("producao_do_dia").select(COLUNAS_DA_PRODUCAO).eq("perfil_id", perfilId)
         .gte("data", de).lte("data", ate).order("data").order("id").range(a, b) as never),
       todas<LancamentoCru>((a, b) => sb.from("lancamentos_pessoais").select(COLUNAS_DO_LANCAMENTO).eq("perfil_id", perfilId)
