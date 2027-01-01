@@ -7,6 +7,7 @@ import { JanelaDeImportar } from "@/components/centro/importar";
 import { TIPOS_ACEITOS } from "@/components/centro/ler-arquivo";
 import { anestesistasDaEquipe, anestesistasDePlantao, noHospital, type PlantaoDaEscala, type Sala } from "@/lib/centro-cirurgico";
 import { hoje, somarDias } from "@/lib/data-local";
+import { escalaVisivel } from "@/lib/escala-visivel";
 
 type Pronto = {
   dia: string;
@@ -40,8 +41,8 @@ export function ImportarMapaNaFicha({ institutionId, localId, aoImportar }: {
       noHospital(sb.from("centro_salas").select("id, nome, ordem, ativa").eq("institution_id", institutionId), localId).order("ordem"),
       sb.from("perfis").select("id, nome, role, status, atuacao_medica").eq("institution_id", institutionId),
       // Ontem também: a cirurgia das 5h é do plantão de 24h que começou ontem às 7h.
-      sb.from("plantoes").select("data, hora_inicio, hora_fim, perfil_id, situacao")
-        .eq("institution_id", institutionId).eq("privado", false).gte("data", somarDias(dia, -1)).lte("data", dia),
+      escalaVisivel(sb, { de: somarDias(dia, -1), ate: dia })
+        .select("data, hora_inicio, hora_fim, perfil_id, situacao").eq("privado", false),
     ]);
     setCarregando(false);
     if (salas.error || equipe.error) {

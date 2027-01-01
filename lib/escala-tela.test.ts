@@ -39,7 +39,9 @@ test("valor: vazio não grava; gravar marca informado; repetir não atropela zer
   // Sem número nenhum (vazio ou só letras) não é zero: não grava.
   assert.match(tela, /if \(!\/\\d\/\.test\(texto\)\) return;/);
   assert.match(tela, /atualizar\(p\.id, \{ valor: v, valor_informado: true \}\)/);
-  assert.match(tela, /\.eq\("valor", 0\)\.eq\("valor_informado", false\)/);
+  // A condição "só os zerados que ninguém informou" mora no banco desde
+  // 01/01/2027 (repetir_valor_nos_plantoes, testada em valor-do-colega-banco).
+  assert.match(tela, /rpc\("repetir_valor_nos_plantoes", \{ p_ids: ofertaDeValor\.ids, p_valor: ofertaDeValor\.valor \}\)/);
   assert.match(ler("lib/valor-do-hospital.ts"), /p\.valor_informado !== true/);
 });
 
