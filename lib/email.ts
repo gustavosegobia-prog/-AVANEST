@@ -45,6 +45,8 @@ export type Mensagem = {
    * assim que os dois provedores recebem anexo no JSON.
    */
   anexos?: Anexo[];
+  /** Cabeçalhos extras. Hoje, o "Cancelar inscrição" que o Gmail e o iPhone mostram (lib/email-edicao.ts). */
+  cabecalhos?: Record<string, string>;
 };
 
 export type Anexo = {
@@ -138,6 +140,7 @@ async function porResend(mensagem: Mensagem): Promise<Resultado> {
       ...(mensagem.anexos?.length
         ? { attachments: mensagem.anexos.map((a) => ({ filename: a.nome, content: a.base64 })) }
         : {}),
+      ...(mensagem.cabecalhos ? { headers: mensagem.cabecalhos } : {}),
     }),
   });
   if (!resposta.ok) return { ok: false, erro: await motivo(resposta) };
@@ -171,6 +174,7 @@ async function porSendGrid(mensagem: Mensagem): Promise<Resultado> {
             })),
           }
         : {}),
+      ...(mensagem.cabecalhos ? { headers: mensagem.cabecalhos } : {}),
     }),
   });
   // O SendGrid responde 202 com corpo VAZIO. Tentar ler JSON aqui daria erro

@@ -145,7 +145,7 @@ test("cada interruptor da tela tem rótulo, grupo e explicação", () => {
     assert.ok(r.titulo.length >= 3, `${r.chave} sem título`);
     assert.ok(r.detalhe.length > 20, `${r.chave} sem explicação`);
   }
-  assert.deepEqual([...new Set(ROTULOS.map((r) => r.grupo))], ["escala", "plantao", "geral"]);
+  assert.deepEqual([...new Set(ROTULOS.map((r) => r.grupo))], ["escala", "plantao", "email", "geral"]);
 });
 
 test("a tela salva no banco, e não no aparelho", () => {

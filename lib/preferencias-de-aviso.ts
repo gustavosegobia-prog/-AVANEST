@@ -45,6 +45,8 @@ export type PreferenciasDeAviso = {
   plantao_cancelado: boolean;
   /** Troca, repasse, oferta aberta e resposta a oferta. */
   plantao_trocado: boolean;
+  /** O e-mail com os estudos de cada edição das Atualizações científicas (lib/email-edicao.ts). */
+  email_atualizacao: boolean;
   /** O telefone pode fazer barulho, ou a notificação chega calada. */
   som: boolean;
   /** Vibra, onde o aparelho souber vibrar. O iPhone ignora; ver o sw.js. */
@@ -57,6 +59,7 @@ export const PADRAO: PreferenciasDeAviso = {
   plantao_alterado: true,
   plantao_cancelado: true,
   plantao_trocado: true,
+  email_atualizacao: true,
   som: true,
   vibracao: true,
 };
@@ -141,7 +144,7 @@ export const comoTocar = (preferencias: PreferenciasDeAviso) => ({
 /** Como cada interruptor aparece na tela, e o que ele significa. */
 export const ROTULOS: Array<{
   chave: keyof PreferenciasDeAviso;
-  grupo: "escala" | "plantao" | "geral";
+  grupo: "escala" | "plantao" | "email" | "geral";
   titulo: string;
   detalhe: string;
 }> = [
@@ -155,6 +158,8 @@ export const ROTULOS: Array<{
     detalhe: "Quando um plantão seu é cancelado." },
   { chave: "plantao_trocado", grupo: "plantao", titulo: "Plantão repassado ou trocado",
     detalhe: "Ofertas, convites e respostas — quando um plantão muda de mãos." },
+  { chave: "email_atualizacao", grupo: "email", titulo: "Atualizações científicas por e-mail",
+    detalhe: "A lista dos estudos, quando sai uma edição nova. Não depende das notificações deste aparelho." },
   { chave: "som", grupo: "geral", titulo: "Som",
     detalhe: "Desligado, a notificação aparece sem tocar." },
   { chave: "vibracao", grupo: "geral", titulo: "Vibração",

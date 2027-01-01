@@ -74,7 +74,7 @@ export function mesPorExtenso(mes: string): string {
 }
 
 /** "Dr. GUSTAVO SEGOBIA DA SILVA" -> "Dr. Gustavo". Cumprimento, não cadastro. */
-function tratamento(nome?: string | null) {
+export function tratamento(nome?: string | null) {
   const partes = String(nome ?? "").trim().split(/\s+/).filter(Boolean);
   if (!partes.length) return "";
   const titulo = /^(dr|dra)\.?$/i.test(partes[0]) ? partes[0].replace(/\.?$/, ".") : "";

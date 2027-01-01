@@ -24,9 +24,10 @@ import {
 // com outro tipo de botão. Ela é DESTE telefone, o navegador é quem manda nela,
 // e nenhuma preferência daqui adianta enquanto ela não for dada.
 
-const GRUPOS: Array<{ id: "escala" | "plantao" | "geral"; titulo: string }> = [
+const GRUPOS: Array<{ id: "escala" | "plantao" | "email" | "geral"; titulo: string }> = [
   { id: "escala", titulo: "Notificações de escala" },
   { id: "plantao", titulo: "Alterações de plantão" },
+  { id: "email", titulo: "E-mail" },
   { id: "geral", titulo: "Preferências gerais" },
 ];
 
