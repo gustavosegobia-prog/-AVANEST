@@ -185,8 +185,8 @@ export default function PrivacidadePage() {
         <li><b>Vercel</b> — hospedagem do site e do sistema.</li>
         <li><b>Stripe</b> — processamento de pagamentos. Não recebe dados de pacientes.</li>
         <li>
-          <b>Serviço de envio de e-mail</b> (Resend ou SendGrid) — convites, avisos de plantão e
-          cobrança. Não recebe dados de saúde.
+          <b>Serviço de envio de e-mail</b> (Resend ou SendGrid) — convites, avisos de plantão,
+          cobrança e novas edições das Atualizações científicas. Não recebe dados de saúde.
         </li>
         <li>
           <b>Cloudflare</b> — verificação anti-robô (Turnstile) no login, no cadastro e na recuperação

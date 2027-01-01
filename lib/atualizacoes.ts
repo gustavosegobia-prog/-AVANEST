@@ -176,7 +176,7 @@ export function lerItemDaMesa(l: Record<string, unknown>): ItemDaMesa {
  */
 export function efeitoDaAprovacao(i: Pick<ItemDaMesa, "agente" | "edicaoId" | "campanhaDeEmail" | "aoAprovar">): string {
   if (i.aoAprovar) return i.aoAprovar;
-  if (i.agente === "ciencia" && i.edicaoId) return "A edição aparece na hora em Atualizações científicas, para todos os clientes.";
+  if (i.agente === "ciencia" && i.edicaoId) return "A edição aparece na hora em Atualizações científicas, e os médicos recebem por e-mail a lista dos estudos (das 8h às 21h, em até 10 minutos).";
   if (i.agente === "ciencia" && i.campanhaDeEmail) return "O e-mail é agendado no Brevo para a lista Usuários AVANEST, às 9h da manhã seguinte.";
   if (i.agente === "redes") return "Os posts ficam liberados para você publicar nas redes.";
   if (i.agente === "anuncios") return "A campanha é ativada na Meta e começa a usar o orçamento.";

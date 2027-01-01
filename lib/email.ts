@@ -45,6 +45,12 @@ export type Mensagem = {
    * assim que os dois provedores recebem anexo no JSON.
    */
   anexos?: Anexo[];
+  /** Cabeçalhos extras. Hoje, o "Cancelar inscrição" que o Gmail e o iPhone mostram (lib/email-edicao.ts). */
+  cabecalhos?: Record<string, string>;
+  /** Desiste do envio depois deste tempo. Sem ele, espera o provedor responder. */
+  limiteMs?: number;
+  /** Repetir o envio com a mesma chave não manda outro e-mail (Resend, por 24 horas). */
+  chaveUnica?: string;
 };
 
 export type Anexo = {
@@ -128,7 +134,9 @@ async function porResend(mensagem: Mensagem): Promise<Resultado> {
     headers: {
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
+      ...(mensagem.chaveUnica ? { "Idempotency-Key": mensagem.chaveUnica } : {}),
     },
+    ...(mensagem.limiteMs ? { signal: AbortSignal.timeout(mensagem.limiteMs) } : {}),
     body: JSON.stringify({
       from: REMETENTE(),
       to: [mensagem.para],
@@ -138,6 +146,7 @@ async function porResend(mensagem: Mensagem): Promise<Resultado> {
       ...(mensagem.anexos?.length
         ? { attachments: mensagem.anexos.map((a) => ({ filename: a.nome, content: a.base64 })) }
         : {}),
+      ...(mensagem.cabecalhos ? { headers: mensagem.cabecalhos } : {}),
     }),
   });
   if (!resposta.ok) return { ok: false, erro: await motivo(resposta) };
@@ -153,6 +162,7 @@ async function porSendGrid(mensagem: Mensagem): Promise<Resultado> {
       Authorization: `Bearer ${process.env.SENDGRID_API_KEY}`,
       "Content-Type": "application/json",
     },
+    ...(mensagem.limiteMs ? { signal: AbortSignal.timeout(mensagem.limiteMs) } : {}),
     body: JSON.stringify({
       personalizations: [{ to: [{ email: mensagem.para }] }],
       from: de.nome ? { email: de.email, name: de.nome } : { email: de.email },
@@ -171,6 +181,7 @@ async function porSendGrid(mensagem: Mensagem): Promise<Resultado> {
             })),
           }
         : {}),
+      ...(mensagem.cabecalhos ? { headers: mensagem.cabecalhos } : {}),
     }),
   });
   // O SendGrid responde 202 com corpo VAZIO. Tentar ler JSON aqui daria erro

@@ -116,7 +116,8 @@ test("o banco filtra as mesmas chaves que o TypeScript", () => {
   // o navegador manda e o que o banco guarda, e fronteira que confia na outra
   // ponta não é fronteira. Este teste é o que impede as duas listas de
   // divergirem em silêncio.
-  const sql = ler("supabase/migrations/202609150001_preferencias_de_aviso.sql");
+  // Lê a versão que vale: a última migração que redefine a função.
+  const sql = ler("supabase/migrations/202701010001_preferencia_do_email_da_edicao.sql");
   for (const chave of CHAVES) {
     assert.match(sql, new RegExp(`'${chave}'`), `a função do banco não conhece ${chave}`);
   }
@@ -145,7 +146,7 @@ test("cada interruptor da tela tem rótulo, grupo e explicação", () => {
     assert.ok(r.titulo.length >= 3, `${r.chave} sem título`);
     assert.ok(r.detalhe.length > 20, `${r.chave} sem explicação`);
   }
-  assert.deepEqual([...new Set(ROTULOS.map((r) => r.grupo))], ["escala", "plantao", "geral"]);
+  assert.deepEqual([...new Set(ROTULOS.map((r) => r.grupo))], ["escala", "plantao", "email", "geral"]);
 });
 
 test("a tela salva no banco, e não no aparelho", () => {
