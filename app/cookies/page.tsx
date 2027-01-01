@@ -51,7 +51,7 @@ const NECESSARIOS: Linha[] = [
   },
   {
     oque: "Lançamentos da ficha ainda não enviados",
-    chaves: ["avanest:evolucao-fila:", "avanest:evolucao-cabecalho:", "avanest:evolucao-criar:", "avanest:ficha-juntada:",
+    chaves: ["avanest:evolucao-fila:", "avanest:evolucao-cabecalho:", "avanest:evolucao-cabecalho-base:", "avanest:evolucao-cabecalho-recusado:", "avanest:evolucao-criar:", "avanest:ficha-juntada:",
       "avanest:evolucao-encerrar:", "avanest:impressoes-sem-internet"],
     onde: "Armazenamento local do navegador",
     para: "Guardar os lançamentos, as mudanças no cabeçalho, as fichas abertas e encerradas sem internet e as impressões feitas sem internet até o servidor confirmar que recebeu — no centro cirúrgico a rede cai, e nada pode se perder. Contém dados da ficha.",

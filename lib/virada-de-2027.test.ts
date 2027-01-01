@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { lerDinheiro, saldoEmCentavos } from "./dinheiro.ts";
-import { lembretesDoDinheiro, producaoQueElaCobra } from "./avisos.ts";
+import { lembretesDoDinheiro, montarAvisos, papelFazPlantao, producaoQueElaCobra } from "./avisos.ts";
 import { dePlantao, deProducao, type Receita } from "./receitas.ts";
 import { entradasDoGrupo } from "./graficos-do-grupo.ts";
 import { anoMesAMes, itemDeLancamento, itemDePlantao, itemDeProducao, type ItemPessoal } from "./meu-financeiro-itens.ts";
@@ -111,4 +111,35 @@ test("as páginas públicas descrevem o sistema de hoje", () => {
   assert.doesNotMatch(tudo, /Admin › Assinatura/);
   assert.ok(ler("app/dashboard/dashboard-client.tsx").includes('["plano","Plano e cobrança"]'), "o caminho escrito nas páginas é o nome da seção");
   for (const f of ["app/recursos/page.tsx", "app/avaliacao-pre-anestesica-digital/page.tsx"]) assert.match(ler(f), /MEDICATION_GUIDE\.length/, f);
+});
+
+test("a oferta de plantão ao grupo só chega a quem faz plantão", () => {
+  const entrada = { perfilId: "eu", plantoes: new Map(), nomes: new Map(), chat: { novas: 0, ultima: null }, chamados: [], vistoEm: null,
+    trocas: [{ id: "t", plantao_id: "p", solicitante_id: "outro", destinatario_id: null, status: "pendente", created_at: "2027-01-01T10:00:00Z", respondido_em: null, respondido_por: null }] };
+  assert.equal(montarAvisos({ ...entrada, fazPlantao: true } as never).length, 1);
+  assert.equal(montarAvisos({ ...entrada, fazPlantao: false } as never).length, 0);
+  for (const role of ["recepcao", "financeiro", "centro"]) assert.equal(papelFazPlantao({ role, atuacao_medica: false }), false, role);
+  assert.equal(papelFazPlantao({ role: "medico", atuacao_medica: null }), true);
+  assert.match(ler("app/dashboard/page.tsx"), /fazPlantao: papelFazPlantao\(perfil\)/);
+});
+
+test("quem paga aparece pelo nome, e não pelo código", () => {
+  const de = (x: object) => itemDeProducao({ id: "1", data: "2026-12-01", valor: 100, situacao: "a_cobrar", convenio: "Unimed", local_id: "h", ...x }, () => "Hospital Fictício")!.pagador;
+  assert.equal(de({ pagador: "convenio" }), "Unimed");
+  assert.equal(de({ pagador: "hospital" }), "Hospital Fictício");
+  assert.equal(de({ pagador: "direto" }), "Particular");
+  assert.equal(de({ pagador: null }), "Unimed");
+});
+
+test("painel de organizações sem código cadastrado: cadastra, em vez de recarregar sem parar", () => {
+  const p = ler("app/duas-etapas/page.tsx");
+  assert.match(p, /exigeAqui = destino\.startsWith\("\/organizacoes"\)/);
+  assert.match(p, /!temCodigo && !exigeAqui\) redirect\(destino\)/);
+  for (const f of ["app/organizacoes/page.tsx", "app/organizacoes/planos/page.tsx"]) assert.match(ler(f), /factors\?\.some/, `${f} continua exigindo o código`);
+});
+
+test("calendário financeiro: a semana é inteira, mesmo na virada do ano", () => {
+  const c = ler("components/financeiro/pessoal/calendario.tsx");
+  assert.match(c, /somarDias\(domingo, k\)/);
+  assert.doesNotMatch(c, /disabled=\{semana/, "a seta não para no fim do mês");
 });

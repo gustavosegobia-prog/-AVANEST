@@ -36,7 +36,8 @@ test("confirmação, execução e pagamento em selos separados", () => {
 });
 
 test("valor: vazio não grava; gravar marca informado; repetir não atropela zero informado", () => {
-  assert.match(tela, /if \(!texto\) return;/);
+  // Sem número nenhum (vazio ou só letras) não é zero: não grava.
+  assert.match(tela, /if \(!\/\\d\/\.test\(texto\)\) return;/);
   assert.match(tela, /atualizar\(p\.id, \{ valor: v, valor_informado: true \}\)/);
   assert.match(tela, /\.eq\("valor", 0\)\.eq\("valor_informado", false\)/);
   assert.match(ler("lib/valor-do-hospital.ts"), /p\.valor_informado !== true/);

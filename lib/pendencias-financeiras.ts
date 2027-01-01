@@ -13,6 +13,7 @@ import {
   diasDesdeOServico, emAtraso, saldoDe, semVencimento,
   type DespesaSimples, type ItemPessoal,
 } from "./meu-financeiro-itens.ts";
+import { diasEmAberto } from "./financeiro-pessoal.ts";
 import { normalizarNome } from "./regras-de-pagamento.ts";
 
 export type TipoDePendencia =
@@ -47,6 +48,8 @@ export type Pendencia = {
 const PESO: Record<Prioridade, number> = { alta: 0, media: 1, baixa: 2 };
 const soma = (l: ItemPessoal[], f: (i: ItemPessoal) => number) => l.reduce((s, i) => s + f(i), 0);
 const maisAntigo = (l: ItemPessoal[], hoje: string) => (l.length ? Math.max(...l.map((i) => diasDesdeOServico(i, hoje))) : null);
+/** O atraso conta do vencimento, e não do dia do serviço: vencido há 4 dias aparecia como "há 61 dias". */
+const maisVencido = (l: ItemPessoal[], hoje: string) => (l.length ? Math.max(...l.map((i) => diasEmAberto(i.vencimento ?? i.data, hoje))) : null);
 const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios);
 
 /** Quanto do item foi glosado: as glosas dos pagamentos, ou o que faltou num ato glosado. */
@@ -129,7 +132,7 @@ export function centralDePendencias(itens: ReadonlyArray<ItemPessoal>, despesas:
 
   const atrasados = itens.filter((i) => emAtraso(i, hoje));
   add({ tipo: "atrasados", titulo: plural(atrasados.length, "valor em atraso", "valores em atraso"),
-    valor: soma(atrasados, saldoDe), prioridade: "alta", dias: maisAntigo(atrasados, hoje),
+    valor: soma(atrasados, saldoDe), prioridade: "alta", dias: maisVencido(atrasados, hoje),
     acao: "Acompanhar cobrança", destino: { tarefa: "recebimentos", vista: "atraso" }, itens: atrasados });
 
   const parciais = itens.filter((i) => i.situacao === "parcial" && saldoDe(i) > 0);

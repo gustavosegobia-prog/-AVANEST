@@ -177,6 +177,18 @@ export type ProducaoCru = {
   vencimento?: string | null; vencimento_origem?: string | null;
 };
 
+/**
+ * Quem paga a anestesia, pelo nome. A coluna guarda um código (convenio,
+ * hospital, direto), e ele aparecia na tela no lugar do nome: todos os
+ * convênios viravam um só, "convenio", no prazo de recebimento (01/01/2027).
+ */
+function pagadorPeloNome(codigo: string, convenio: string, hospital: string) {
+  if (codigo === "convenio") return convenio || "Convênio";
+  if (codigo === "hospital") return hospital || convenio || "Hospital não informado";
+  if (codigo === "direto") return "Particular";
+  return codigo || convenio || "Particular";
+}
+
 /** A anestesia anotada. Depois do repasse, o dinheiro chegou ao médico. */
 export function itemDeProducao(x: ProducaoCru, nomeDoLocal: (id: string | null) => string): ItemPessoal | null {
   if (x.situacao === "cancelado") return null;
@@ -194,7 +206,7 @@ export function itemDeProducao(x: ProducaoCru, nomeDoLocal: (id: string | null) 
     categoria: "procedimento", tipo: "anestesia",
     titulo: x.paciente?.trim() || "Anestesia", detalhe: [x.procedimento, x.convenio].filter(Boolean).join(" · "),
     hospital: nomeDoLocal(x.local_id ?? null) || "Sem hospital", localId: x.local_id ?? null,
-    pagador: x.pagador?.trim() || x.convenio?.trim() || "Particular", fonte: "procedimentos",
+    pagador: pagadorPeloNome(x.pagador?.trim() ?? "", x.convenio?.trim() ?? "", nomeDoLocal(x.local_id ?? null)), fonte: "procedimentos",
     valor, recebido, situacao,
     recebidoEm: situacao === "recebido" ? (x.repassado_em ?? x.recebido_em ?? null) : null,
     semValor: valor === 0 && situacao !== "glosado",

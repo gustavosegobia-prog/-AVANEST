@@ -1453,7 +1453,7 @@ export function DashboardClient({
           // "fulano não aparece para escalar" sem explicação é o tipo de coisa
           // que faz o coordenador achar que a tela quebrou.
           semCRM={perfis
-            .filter(p=>p.status==="ativo" && !EQUIPE_DE_APOIO.includes(p.role)
+            .filter(p=>p.status==="ativo" && p.na_escala!==false && !EQUIPE_DE_APOIO.includes(p.role)
               && !(p.crm ?? "").trim())
             .map(p=>p.nome)}
           // A escala do grupo abre no hospital onde a pessoa está hoje: ela já
@@ -3714,7 +3714,7 @@ function NovaDespesa({periodo,ocupado,onSalvar}:{
   periodo:string; ocupado:boolean;
   onSalvar:(d:{data:string;descricao:string;categoria:string;valor:number;recorrente:boolean})=>Promise<boolean>;
 }) {
-  const [data,setData]=useState(`${periodo}-05`);
+  const [data,setData]=useState(()=>hoje().startsWith(periodo)?hoje():`${periodo}-05`);
   const [descricao,setDescricao]=useState("");
   const [categoria,setCategoria]=useState("estrutura");
   const [valor,setValor]=useState("");

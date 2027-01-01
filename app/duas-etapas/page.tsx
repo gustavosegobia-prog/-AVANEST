@@ -20,7 +20,11 @@ export default async function DuasEtapasPage({ searchParams }: { searchParams: P
   const temCodigo = user.factors?.some((f) => f.status === "verified") ?? false;
   // Com a verificação desligada, só quem ainda tem um código cadastrado passa
   // por aqui (para digitá-lo); ninguém é levado a cadastrar um novo.
-  if (!DUAS_ETAPAS_LIGADA && !temCodigo) redirect(destino);
+  // A exceção é o painel de organizações, que exige o código mesmo com ela
+  // desligada: mandar de volta fazia as duas páginas se chamarem sem parar
+  // (01/01/2027). Ali a pessoa cadastra o código, e só então entra.
+  const exigeAqui = destino.startsWith("/organizacoes");
+  if (!DUAS_ETAPAS_LIGADA && !temCodigo && !exigeAqui) redirect(destino);
   // Com o código ativo e a sessão ainda sem ele, o banco recusa esta consulta
   // (é a tranca funcionando) e o perfil vem vazio — mas aí a tela só pede o
   // código, e não precisa saber se ele é obrigatório.
@@ -35,7 +39,7 @@ export default async function DuasEtapasPage({ searchParams }: { searchParams: P
           <p>A senha sozinha não abre mais a sua conta: falta o código que só o seu celular gera.</p>
         </div>
         <div className="avnLoginContent">
-          <DuasEtapas modo={temCodigo ? "verificar" : "cadastrar"} obrigatorio={exigeDuasEtapas(perfil)} depois={destino} />
+          <DuasEtapas modo={temCodigo ? "verificar" : "cadastrar"} obrigatorio={exigeAqui || exigeDuasEtapas(perfil)} depois={destino} />
         </div>
       </section>
     </main>

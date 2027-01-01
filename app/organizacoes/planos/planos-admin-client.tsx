@@ -177,7 +177,7 @@ export function PlanosAdminClient({
           >
             <span style={{ width: `${Math.min(100, (ocupadas / Math.max(1, limiteAtual)) * 100)}%` }} />
           </div>
-          <b>{ocupadas}/{limiteAtual}</b>
+          <b>{ocupadas}{limiteAtual >= 2147483647 ? " (sem limite)" : `/${limiteAtual}`}</b>
         </div>
 
         <div className="campanhaForm">

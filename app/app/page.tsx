@@ -166,9 +166,9 @@ function Passo({ passo, numero, primeiro }: {
         <p className="appSub">{passo.subtitulo}</p>
         {passo.nota && (
           <p className="appBalao">
-            <span className="appBalaoGlifo" aria-hidden="true">
+            {passo.glifo && <span className="appBalaoGlifo" aria-hidden="true">
               <GlifoDoPasso nome={passo.glifo} />
-            </span>
+            </span>}
             <span>{passo.nota}</span>
           </p>
         )}
@@ -200,7 +200,7 @@ export default function InstalarNoCelular() {
     <main className="avnLanding">
       <PularParaOConteudo />
       <header className="avnNav">
-        <Link href="/" aria-label="AVANEST"><AppLogo /></Link>
+        <Link href="/"><AppLogo /></Link>
         <nav aria-label="Principal">
           <a className="avnLogin" href="/login">Entrar</a>
         </nav>

@@ -411,8 +411,10 @@ export function MeuFinanceiro({
   // o total do topo. Fora só o cancelado, que não aconteceu nem vai acontecer.
   const plantoesDoMes = plantoes.filter((p) =>
     p.data.slice(0, 7) === mes && p.situacao !== "cancelado");
-  const horas = plantoesDoMes.reduce((s, p) => s + Number(p.horas || 0), 0);
-  const valorDosPlantoes = plantoesDoMes.reduce((s, p) => s + Number(p.valor || 0), 0);
+  // No gráfico do ano, as horas são do ano: as do mês ficavam embaixo de "O ano de 2026".
+  const plantoesDasHoras = parte === "grafico" ? plantoes.filter((p) => p.situacao !== "cancelado") : plantoesDoMes;
+  const horas = plantoesDasHoras.reduce((s, p) => s + Number(p.horas || 0), 0);
+  const valorDosPlantoes = plantoesDasHoras.reduce((s, p) => s + Number(p.valor || 0), 0);
   const porHora = horas > 0 ? valorDosPlantoes / horas : null;
 
   const locais = Object.values(
@@ -869,7 +871,8 @@ function NovaDespesaPessoal({ mes, ocupado, onLancar }: {
   mes: string; ocupado: boolean;
   onLancar: (d: { data: string; descricao: string; categoria: string; valor: number; recorrente: boolean }) => Promise<boolean>;
 }) {
-  const [data, setData] = useState(`${mes}-05`);
+  // No mês corrente, hoje; noutro mês, o dia 5. Dia 5 sempre punha no futuro a despesa lançada no dia 1º.
+  const [data, setData] = useState(() => (hojeLocal().startsWith(mes) ? hojeLocal() : `${mes}-05`));
   const [descricao, setDescricao] = useState("");
   const [categoria, setCategoria] = useState("formacao");
   const [valor, setValor] = useState("");

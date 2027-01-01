@@ -118,7 +118,7 @@ export function Inicio({
             <button type="button" className="inicioLink" onClick={onAbrirAvisos}>Ver todos</button>
           </header>
           <ul className="inicioLista">
-            {avisos.slice(0, 3).map((a) => (
+            {[...comAcao, ...avisos.filter((a) => !a.acao)].slice(0, 3).map((a) => (
               <li key={a.id} className={a.acao ? "pede" : undefined}>
                 <Icone nome={a.acao ? "alerta" : "sino"} tamanho={16} />
                 <span><strong>{a.titulo}</strong><small>{a.detalhe}</small></span>
@@ -131,7 +131,7 @@ export function Inicio({
       <div className="inicioGrade">
         {temAgenda && (
           <section className="clinicalPanel inicioCartao" aria-labelledby="inicio-agenda">
-            <header className="inicioCabeca"><h2 id="inicio-agenda">Hoje na agenda</h2></header>
+            <header className="inicioCabeca"><h2 id="inicio-agenda">{soOsMeus ? "Hoje na agenda da equipe" : "Hoje na agenda"}</h2></header>
             <dl className="inicioNumeros">
               <div><dt>A chegar</dt><dd>{aindaLendo ? "—" : resumo.agendados}</dd></div>
               <div><dt>Aguardando</dt><dd>{aindaLendo ? "—" : resumo.aguardando}</dd></div>

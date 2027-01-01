@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { exigirAcessoAEvolucao, localDaSessao } from "@/lib/evolucao/acesso";
 import { modoDaFicha } from "@/lib/local-ativo";
 import { FolhaAnestesica } from "@/components/evolucao/folha-anestesica";
+import { LeituraIncompleta } from "@/components/evolucao/leitura-incompleta";
+import { registrosDaFicha } from "@/lib/evolucao/ler-registros";
 import type { Registro } from "@/lib/evolucao/registros";
 import type { RegraDeDose } from "@/lib/evolucao/doses";
 import { medicosDaEquipe } from "@/lib/evolucao/ficha-sem-internet";
@@ -28,12 +30,12 @@ export default async function FolhaPage({ params }: { params: Promise<{ id: stri
 
   // O telefone do local da ficha vai nas orientações de alta da sedação ambulatorial.
   const localDaFichaId = String((folha.dados as Record<string, unknown> | null)?.local_atendimento_id ?? "");
-  const [{ data: paciente }, { data: registros }, { data: regras }, { data: equipe }, { data: instituicao }, local, { data: localDaFicha }] = await Promise.all([
+  const [{ data: paciente }, { data: registros, error: semRegistros }, { data: regras }, { data: equipe }, { data: instituicao }, local, { data: localDaFicha }] = await Promise.all([
     supabase.from("pacientes")
       .select("id, nome, data_nascimento, idade_anos, sexo, convenio, hospital, cirurgia, procedimento")
       .eq("id", folha.patient_id).maybeSingle(),
     // Todos, inclusive os substituídos: é deles que sai o histórico de cada ponto.
-    supabase.from("evolucao_registros").select("*").eq("evolucao_id", id).order("momento").limit(5000),
+    registrosDaFicha(supabase, id),
     supabase.from("regras_de_dose").select("*").eq("aprovada", true),
     supabase.from("perfis").select("id, nome, crm, role, permissoes, status")
       .eq("institution_id", folha.institution_id).eq("status", "ativo").order("nome"),
@@ -44,6 +46,8 @@ export default async function FolhaPage({ params }: { params: Promise<{ id: stri
       : Promise.resolve({ data: null as { telefone: string | null; tipo: string | null; hospital_retaguarda: string | null } | null }),
   ]);
   if (!paciente) notFound();
+  // Ficha com lançamentos não pode aparecer vazia por causa de uma leitura que falhou.
+  if (semRegistros) return <LeituraIncompleta id={id} />;
 
   const medicos = medicosDaEquipe(equipe ?? []);
 

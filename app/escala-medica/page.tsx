@@ -136,27 +136,27 @@ export default function EscalaMedicaPage() {
             A planilha resolve a montagem. O problema começa depois, quando a escala muda e cada
             um tem uma versão diferente dela.
           </p>
-          <div className="escTabela" tabIndex={0} role="region" aria-label="Tabela: Escala médica em planilha ou em sistema?">
+          <div className="escTabela escTabelaEmpilha" tabIndex={0} role="region" aria-label="Tabela: Escala médica em planilha ou em sistema?">
             <table>
               <thead>
                 <tr><th><span className="sr-only">Aspecto</span></th><th>Planilha e grupo de mensagens</th><th>AVANEST</th></tr>
               </thead>
               <tbody>
                 <tr><td><strong>Troca de plantão</strong></td>
-                  <td>Combinada no grupo; alguém precisa lembrar de corrigir a planilha.</td>
-                  <td>Oferta e aceite no sistema, com autor, data e resposta registrados.</td></tr>
+                  <td data-rotulo="Planilha e grupo de mensagens">Combinada no grupo; alguém precisa lembrar de corrigir a planilha.</td>
+                  <td data-rotulo="AVANEST">Oferta e aceite no sistema, com autor, data e resposta registrados.</td></tr>
                 <tr><td><strong>Versão atual</strong></td>
-                  <td>O arquivo mais recente de quem enviou por último.</td>
-                  <td>Uma só, a do sistema, no celular de cada médico.</td></tr>
+                  <td data-rotulo="Planilha e grupo de mensagens">O arquivo mais recente de quem enviou por último.</td>
+                  <td data-rotulo="AVANEST">Uma só, a do sistema, no celular de cada médico.</td></tr>
                 <tr><td><strong>Aviso</strong></td>
-                  <td>Cada um confere quando lembra.</td>
-                  <td>E-mail com os plantões de cada um e notificação quando um turno é oferecido.</td></tr>
+                  <td data-rotulo="Planilha e grupo de mensagens">Cada um confere quando lembra.</td>
+                  <td data-rotulo="AVANEST">E-mail com os plantões de cada um e notificação quando um turno é oferecido.</td></tr>
                 <tr><td><strong>Parede do hospital</strong></td>
-                  <td>Copiar, formatar e torcer para caber.</td>
-                  <td>Uma folha em paisagem, pronta para imprimir.</td></tr>
+                  <td data-rotulo="Planilha e grupo de mensagens">Copiar, formatar e torcer para caber.</td>
+                  <td data-rotulo="AVANEST">Uma folha em paisagem, pronta para imprimir.</td></tr>
                 <tr><td><strong>Fechamento do mês</strong></td>
-                  <td>Somar à mão, a partir da escala planejada.</td>
-                  <td>Horas e valor por profissional, do que de fato aconteceu.</td></tr>
+                  <td data-rotulo="Planilha e grupo de mensagens">Somar à mão, a partir da escala planejada.</td>
+                  <td data-rotulo="AVANEST">Horas e valor por profissional, do que de fato aconteceu.</td></tr>
               </tbody>
             </table>
           </div>

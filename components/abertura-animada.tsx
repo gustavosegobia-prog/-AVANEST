@@ -72,6 +72,8 @@ const PAGINAS_SEM_ABERTURA = [
   "planos", "15dias", "recursos", "privacidade", "termos", "escores", "app", "criar-conta",
   "avaliacao-pre-anestesica", "avaliacao-pre-anestesica-digital", "ficha-anestesica",
   "escala-medica", "seguranca", "sedacao-ambulatorial",
+  // Quem recebeu um link (o paciente do questionário, o convidado, quem esqueceu a senha) veio fazer uma coisa só.
+  "cookies", "recuperar-senha", "atualizar-senha", "convite", "q",
 ];
 const ROTEIRO_DA_ABERTURA = `try{
 if(location.pathname==='/'||/\\/imprimir$/.test(location.pathname)||/^\\/(${PAGINAS_SEM_ABERTURA.join("|")})(\\/|$)/.test(location.pathname)){document.documentElement.className+=' semAbertura'}

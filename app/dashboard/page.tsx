@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { DashboardClient, type DashboardView } from "./dashboard-client";
 import { COOKIE_LOCAL, decidirLocalDaSessao, nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
-import { edicaoCientificaNova, escalaPublicada, lembreteDeConfirmacao, lembretesDoDinheiro, montarAvisos, producaoQueElaCobra, semOsAdiados } from "@/lib/avisos";
+import { edicaoCientificaNova, escalaPublicada, lembreteDeConfirmacao, lembretesDoDinheiro, montarAvisos, papelFazPlantao, producaoQueElaCobra, semOsAdiados } from "@/lib/avisos";
 import { mostrarPrimeirosPassos, noPrimeiroMes, primeirosPassos, type Passo } from "@/lib/primeiros-passos";
 import { nomeCurto } from "@/lib/escala";
 import { hoje as hojeNoBrasil, mesAtual, somarMeses } from "@/lib/data-local";
@@ -550,6 +550,7 @@ export default async function DashboardPage({
     chat: { novas: chatNovas ?? 0, ultima: ultimaDoChat?.created_at ?? null },
     chamados: chamadosDoAviso ?? [],
     vistoEm: avisosVistos?.lido_em ?? null,
+    fazPlantao: papelFazPlantao(perfil),
   }).concat(lembretesDoDinheiro({
     hoje,
     producao: producaoQueElaCobra(producaoDoAviso ?? [], instituicao?.tipo !== "individual"),
