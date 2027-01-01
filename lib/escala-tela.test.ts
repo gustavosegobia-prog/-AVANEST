@@ -212,11 +212,11 @@ test("escala: compromisso e férias ficam na agenda, sem valor, execução, conf
   assert.doesNotMatch(tela, /É uma anotação pessoal/);
 });
 
-test("modelo do grupo sem hospital: vale o que está aberto na tela, ou o único da casa", () => {
+test("modelo do grupo sem hospital: vale o aberto na escala da equipe, ou o único da casa", () => {
   // 01/01/2027: o "TARDE" não tinha hospital, e o plantão do colega saiu "Sem local".
-  assert.match(tela, /modelo\.local_id \?\? \(modelo\.owner_id \? null\s*: !\["todos", "sem"\]\.includes\(hospitalAtivo\) \? hospitalAtivo\s*: locaisAtivos\.length === 1 \? locaisAtivos\[0\]\.id : null\)/);
+  assert.match(tela, /modelo\.local_id \?\? \(modelo\.owner_id \? null\s*: escopo === "grupo" && !\["todos", "sem"\]\.includes\(hospitalAtivo\) \? hospitalAtivo\s*: locaisAtivos\.length === 1 \? locaisAtivos\[0\]\.id : null\)/);
   assert.match(tela, /local_id: doHospital, modelo_id: modelo\.id/);
-  assert.match(tela, /sem hospital: o modelo não tem um/, "sem como saber, a tela avisa");
+  assert.match(tela, /O modelo não tem hospital: use “Outro horário…”/, "sem como saber, a tela avisa, no seu plantão e no do colega");
 });
 
 test("o médico que não pode mudar o plantão do grupo lê por quê, e com quem falar", () => {

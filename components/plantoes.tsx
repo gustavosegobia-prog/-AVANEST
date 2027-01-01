@@ -1458,10 +1458,12 @@ export function Plantoes({
     const supabase = createClient();
     // O MODELO DO GRUPO SEM HOSPITAL (01/01/2027): o "TARDE" do FUNDHOSPAR não
     // tinha hospital no cadastro, e o plantão lançado por ele saiu "Sem local" na
-    // escala do colega. Vale o hospital que está aberto na tela; sem ele, o único da casa.
+    // escala do colega. Vale o hospital aberto na escala da equipe, onde o filtro
+    // está à vista; em "Minha escala" ele fica escondido, e não conta. Sem ele, o
+    // único da casa.
     // O modelo pessoal fica como está: sem hospital, ele é de outro lugar.
     const doHospital = modelo.local_id ?? (modelo.owner_id ? null
-      : !["todos", "sem"].includes(hospitalAtivo) ? hospitalAtivo
+      : escopo === "grupo" && !["todos", "sem"].includes(hospitalAtivo) ? hospitalAtivo
       : locaisAtivos.length === 1 ? locaisAtivos[0].id : null);
     const { data: criado, error } = await supabase.from("plantoes").insert({
       institution_id: institutionId, perfil_id: dono,
@@ -1501,8 +1503,9 @@ export function Plantoes({
     // escala é escalar seis nomes seguidos no mesmo dia, e fechar a cada
     // clique obrigaria a reabrir o dia toda vez. Para si mesmo fecha, que é o
     // gesto único de quem só lança o próprio plantão.
-    if (dono === perfilId) setDiaAberto(null);
-    else setAviso(`Plantão de ${nomeCurto(nomePorId.get(dono) ?? "")} lançado em ${dia.slice(8, 10)}/${dia.slice(5, 7)}${doHospital || modelo.owner_id ? "." : ", sem hospital: o modelo não tem um. Use “Outro horário…” para escolher."}`);
+    const semHospital = doHospital || modelo.owner_id ? "" : " O modelo não tem hospital: use “Outro horário…” para escolher um.";
+    if (dono === perfilId) { setDiaAberto(null); if (semHospital) setAviso(`Plantão lançado sem hospital.${semHospital}`); }
+    else setAviso(`Plantão de ${nomeCurto(nomePorId.get(dono) ?? "")} lançado em ${dia.slice(8, 10)}/${dia.slice(5, 7)}.${semHospital}`);
     void carregar();
   }
 
