@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { AREA_PRIVADA } from "@/lib/metadados";
 
 // Área privada: fora da busca (lib/metadados.ts).
-export const metadata: Metadata = AREA_PRIVADA;
+export const metadata: Metadata = { ...AREA_PRIVADA, title: "Recuperar senha | AVANEST" };
 
 export default async function RecoveryPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const query = await searchParams;

@@ -75,7 +75,7 @@ test("pendências: a ordem de cada ficha é criar, lançamentos, cabeçalho e s�
   const folha = fs.readFileSync(new URL("../../components/evolucao/use-folha.ts", import.meta.url), "utf8");
   const enviar = folha.slice(folha.indexOf("const enviar = useCallback"), folha.indexOf("useEffect(() => { enviarDeNovo.current"));
   assert.ok(enviar.indexOf("while (filaRef.current.some") < enviar.indexOf('rpc("encerrar_evolucao"'));
-  assert.match(enviar, /if \(camposPendentes\.current\) return;/);
+  assert.match(enviar, /if \(camposPendentes\.current\) \{ setSincronia\("salvo"\); return; \}/);
 });
 
 // O RECUSADO, AO ABRIR A FICHA (11/12/2026): o aviso "abra a ficha para ver"

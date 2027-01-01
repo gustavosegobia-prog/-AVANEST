@@ -196,3 +196,10 @@ test("nenhuma linha do balão é longa demais para a caixa", () => {
   assert.ok(teto, "o balão ficou sem teto de largura");
   assert.ok(Number(teto![1]) >= 280, `${teto![1]}px é pouco para a linha mais longa`);
 });
+
+test("o gráfico do ano não aparece quando a leitura do ano falhou", () => {
+  const financeiro = ler("components/meu-financeiro.tsx");
+  // Doze colunas vazias diriam "não houve lançamento" sobre um ano que não foi lido.
+  assert.match(financeiro, /doAno\.itens === null \|\| doAno\.erro \? \(/);
+  assert.match(financeiro, /!doAno\.erro && <div className="mfLegenda">/);
+});

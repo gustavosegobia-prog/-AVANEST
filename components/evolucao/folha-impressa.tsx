@@ -1,3 +1,4 @@
+import { dataLocal } from "@/lib/data-local";
 import { RegistroQueEnche } from "./registro-que-enche";
 import { RodapeDaFolha } from "./rodape-da-folha";
 import { PreAnestesicaDaFolha } from "./pre-da-folha";
@@ -83,7 +84,7 @@ export function FolhaImpressa(p: DadosDaImpressao) {
   const eventos = marcasDeEvento(vigentes).filter((e) => e.simbolo !== "X" && e.simbolo !== "O");
   const intercorrencias = vigentes.filter((r) => r.tipo === "evento" && r.dados.codigo === "intercorrencia");
 
-  const idade = idadeParaImpressao(paciente.data_nascimento, new Date(`${t(d.data_procedimento) || agora.slice(0, 10)}T12:00:00-03:00`), paciente.idade_anos);
+  const idade = idadeParaImpressao(paciente.data_nascimento, new Date(`${t(d.data_procedimento) || dataLocal(new Date(agora))}T12:00:00-03:00`), paciente.idade_anos);
   const crm = (e: Profissional) => (e.crm ? `CRM-${e.uf || "—"} ${e.crm}` : "");
 
   const cabecalho = (n: number) => (

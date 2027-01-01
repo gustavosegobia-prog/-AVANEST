@@ -98,10 +98,9 @@ export function PaginaDeEscore({
           <>
             <h2>Estes escores já vêm calculados dentro do AVANEST.</h2>
             <p>
-              No sistema você não marca nada disso à mão: o que já foi respondido na
-              anamnese, no cadastro e no exame físico preenche os critérios sozinho — idade,
-              sexo, IMC, circunferência cervical, diabetes em uso de insulina. O que sobra
-              para você é conferir.
+              O que já foi respondido na anamnese, no cadastro e no exame físico preenche os
+              critérios sozinho: idade, sexo, IMC, circunferência cervical, diabetes em uso de
+              insulina. Você confere e marca o que depende do caso.
             </p>
           </>
         )}

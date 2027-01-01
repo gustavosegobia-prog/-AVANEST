@@ -269,7 +269,10 @@ export function sugerirDoses(nome: string, paciente: PacienteDaFicha, opcoes: {
     const doses: Sugestao[] = [];
     // A primeira apresentação do cartão dá o volume em mL; a ficha que já
     // escreve em mL (emulsão lipídica) não precisa dele.
-    const apresentacaoDoVolume = opcoes.unidade !== "mL" ? m.apresentacoes[0] : undefined;
+    // No cartão de mais de um fármaco ("Dipirona ou paracetamol") ela é a do
+    // primeiro: nos outros, a dose aparece sem volume. O paracetamol saía em mL
+    // da ampola da dipirona (01/01/2027).
+    const apresentacaoDoVolume = opcoes.unidade !== "mL" && mesmoFarmaco(farmacosDoCartao(m)[0], nome) ? m.apresentacoes[0] : undefined;
     for (const c of contas) {
       const v = naUnidade(c.doseTotal, c.unidadeDose, m);
       if (!v) continue;

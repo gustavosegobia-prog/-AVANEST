@@ -45,6 +45,7 @@ import { ImportarEscalaDoGrupo } from "@/components/importar-escala-do-grupo";
 import { IndicadoresDaEscala } from "@/components/indicadores-da-escala";
 import { copiarMes, type Copia, type ModoDaCopia, type PlantaoDaCopia } from "@/lib/escala-copiar";
 import { DIAS_DO_HISTORICO, historicoDasTrocas, linhaDoHistorico, type TrocaResolvida } from "@/lib/trocas-historico";
+import { lerDinheiro } from "@/lib/dinheiro";
 
 // Plantões: a escala, o valor e a troca.
 //
@@ -1650,9 +1651,10 @@ export function Plantoes({
    */
   function gravarValor(p: Plantao, digitado: string) {
     const texto = digitado.trim();
-    if (!texto) return;
-    const v = Number(texto.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", "."));
-    if (!Number.isFinite(v) || (v === Number(p.valor) && !valorAusente(p))) return;
+    // Sem número nenhum não é "zero": é texto digitado no campo errado.
+    if (!/\d/.test(texto)) return;
+    const v = lerDinheiro(texto);
+    if ((v === Number(p.valor) && !valorAusente(p))) return;
     void atualizar(p.id, { valor: v, valor_informado: true });
     const outros = v > 0 ? zeradosNoMesmoLocal(meus, { ...p, valor: v }) : [];
     setOfertaDeValor(outros.length
@@ -4176,7 +4178,7 @@ function ModelosPainel({
       owner_id: form.compartilhado && ehAdmin ? null : perfilId,
       nome: form.nome.trim(), local_id: form.local_id || null,
       hora_inicio: form.hora_inicio, hora_fim: form.hora_fim,
-      valor: Number(form.valor.replace(/\./g, "").replace(",", ".")) || 0,
+      valor: lerDinheiro(form.valor),
       cor: form.cor, created_by: perfilId,
     });
     setSalvando(false);
@@ -4395,7 +4397,7 @@ function LancarPlantao({
           setRecusa(""); setEnviando(true);
           void (async () => {
             const motivo = await onSalvar(plantao
-              ? { ...form, anotacao: false, ate: undefined, valor: Number(form.valor.replace(/\./g, "").replace(",", ".")) || 0 }
+              ? { ...form, anotacao: false, ate: undefined, valor: lerDinheiro(form.valor) }
               // O que não é plantão é agenda sua: só você vê, sem hospital da
               // escala e sem valor. Férias valem o dia inteiro, de um dia a outro.
               : { ...form, anotacao: true, privado: true, perfil_id: perfilId, local_id: "", valor: 0,

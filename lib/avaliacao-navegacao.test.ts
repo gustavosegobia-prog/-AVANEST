@@ -53,7 +53,8 @@ test("a identificação do paciente fica no bloco fixo, com CPF mascarado", () =
 
 test("bebê sem data de nascimento não aparece como \"0 meses\"", () => {
   const fixo = fonte.slice(fonte.indexOf('className="evalPaciente"'), fonte.indexOf("</div>", fonte.indexOf('className="evalPaciente"')));
-  assert.match(fixo, /idade\.meses==null\?"menos de 1 ano"/);
+  // A frase é a mesma do papel (lib/contas-da-avaliacao, testada lá).
+  assert.match(fixo, /idadePorExtenso\(idade\)\|\|null/);
   assert.doesNotMatch(fixo, /idade\.meses\?\?0/);
 });
 

@@ -37,5 +37,5 @@ test("tela: confirmar e passar plantão lado a lado antes do dia; confirmar todo
   assert.match(ler("app/api/push/avisar/route.ts"), /Confirme os seus, ou passe para um colega o que não puder fazer\./);
   // O aviso do sino precisa saber o que é só seu (ele não tem confirmação).
   assert.match(ler("app/dashboard/page.tsx"), /select\("data,situacao,valor,confirmado_em,privado,created_at,created_by(,hora_inicio,hora_fim,local_id,local_texto)?"\)/);
-  assert.match(ler("app/api/push/lembretes/route.ts"), /select\("perfil_id,data,situacao,valor,confirmado_em,privado"\)/);
+  assert.match(ler("app/api/push/lembretes/route.ts"), /select\("id,perfil_id,data,situacao,valor,confirmado_em,privado"\)/);
 });

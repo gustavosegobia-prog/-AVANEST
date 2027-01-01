@@ -14,6 +14,7 @@ import {
   ROTULO_CURTO_DA_FAIXA, ROTULO_DA_FAIXA, caixaPorMes, carteiraPorFaixa, descricaoSemPaciente, producaoAgrupada,
   producaoPorMes, repassesPorMedico, ultimosMeses, type FaixaDaCarteira, type LinhaDeRepasse, type Movimento,
 } from "@/lib/graficos-do-grupo";
+import { todas } from "@/lib/paginar";
 
 // O PAINEL DO FINANCEIRO DO GRUPO (10/12/2026): a linha de indicadores e os
 // quatro gráficos da Visão geral. Tudo lê os mesmos números do resto da tela
@@ -52,7 +53,7 @@ export function useRepassesDoMes(mes: string, consultas: LinhaDeRepasse[]) {
     const sb = createClient();
     const de = `${mes}-01`, ate = ultimoDiaDoMes(mes);
     void Promise.all([
-      sb.from("producao_do_dia").select("perfil_id,valor,repasse_valor,grupo_recebido_em,repassado_em").not("enviado_em", "is", null).gte("data", de).lte("data", ate).limit(5000),
+      todas((a, b) => sb.from("producao_do_dia").select("perfil_id,valor,repasse_valor,grupo_recebido_em,repassado_em").not("enviado_em", "is", null).gte("data", de).lte("data", ate).order("id").range(a, b)),
       sb.from("lancamentos_pessoais").select("perfil_id,valor,repasse_valor,grupo_recebido_em,repassado_em").not("enviado_em", "is", null).gte("data", de).lte("data", ate),
       sb.from("lancamentos_do_grupo").select("medico_id,repasse_valor,repasse_status,situacao").gte("data", de).lte("data", ate).neq("situacao", "cancelado"),
     ]).then(([p, l, g]) => {

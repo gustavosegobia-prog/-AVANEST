@@ -107,3 +107,32 @@ test("a fonte do site vem do próprio domínio, sem avisar o Google a cada pági
     assert.ok(fs.existsSync(new URL(`../public/fontes/${arquivo}`, import.meta.url)), arquivo);
   }
 });
+
+// Os testes acima conferem chave por chave, e por isso doze ficaram de fora
+// (verificação de 01/01/2027): ninguém lembrou de acrescentar a linha. Este
+// procura no código inteiro o que tem cara de chave guardada no navegador.
+test("nada é guardado no navegador sem estar na política", () => {
+  const arquivos = ["app", "components", "lib"].flatMap((pasta) =>
+    (fs.readdirSync(new URL(`../${pasta}`, import.meta.url), { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => `${pasta}/${f}`));
+  const achadas = new Set<string>();
+  for (const f of arquivos) {
+    if (f === "app/cookies/page.tsx") continue;
+    const codigo = ler(f);
+    if (!/(local|session)Storage|document\.cookie|COOKIE_/.test(codigo) && !/CHAVE|chave/.test(codigo)) continue;
+    for (const [, c] of codigo.matchAll(/["'`]((?:avanest[:_.-]|questionario-pre:|novidade-vista:)[a-z0-9_.:-]*)/gi)) achadas.add(c);
+  }
+  // O que tem o mesmo jeito de escrever e não é guardado no navegador.
+  const NAO_E_CHAVE = new Set([
+    "avanest:", "avanest-", "avanest_",
+    "avanest-financeiro-", "avanest-fechamento-",                 // nome do arquivo CSV
+    "avanest:valores-ocultos", "avanest:consentimento", "avanest:reabrir-tutorial", // evento entre componentes
+    "avanest_consulta_marcada", "avanest_lembrete_consulta",      // modelo de mensagem do WhatsApp
+  ]);
+  const declaradas = [...politica.matchAll(/"((?:avanest|questionario-pre|novidade-vista)[^"]*)"/g)].map((m) => m[1]);
+  const faltam = [...achadas].filter((c) => !NAO_E_CHAVE.has(c) && !declaradas.some((d) => c.startsWith(d) || d.startsWith(c)));
+  assert.deepEqual(faltam, []);
+  for (const o of ["retaguarda", "enfermagem"]) {
+    assert.ok(ler("components/evolucao/sedacao-da-folha.tsx").includes(`chaveDoLocal("${o}"`) && declaradas.includes(`avanest:${o}:`), o);
+  }
+});

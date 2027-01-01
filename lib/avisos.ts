@@ -1,4 +1,5 @@
-// ===========================================================================
+
+import { podeEnviar, statusDoEnvio } from "./financeiro-pessoal.ts";// ===========================================================================
 // Avisos: o que espera você, num lugar só
 // ===========================================================================
 // A escolha de fundo aqui é NÃO ter tabela de notificação.
@@ -87,7 +88,17 @@ export type EntradaDeAvisos = {
   chamados: ChamadoParaAviso[];
   /** Quando você abriu esta lista pela última vez. */
   vistoEm: string | null;
+  /**
+   * Esta pessoa faz plantão? Recepção, financeiro e centro cirúrgico não: a
+   * oferta ao grupo chegava a eles com o botão "Assumir", e a recepcionista
+   * virava a dona de um plantão de anestesia (01/01/2027).
+   */
+  fazPlantao?: boolean;
 };
+
+/** Quem entra na escala. A marca "fora da escala" não conta: há médico com ela que recebe plantão. */
+export const papelFazPlantao = (p: { role?: string | null; atuacao_medica?: boolean | null } | null | undefined) =>
+  ["owner", "admin", "medico"].includes(String(p?.role)) || p?.atuacao_medica === true;
 
 /** "2026-09-12" -> "12/09" */
 const diaCurto = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -112,7 +123,7 @@ function quandoEOnde(plantao: PlantaoParaAviso | undefined): string {
  * confere. Aqui ela cabe num teste de três linhas.
  */
 export function montarAvisos(entrada: EntradaDeAvisos): Aviso[] {
-  const { perfilId, trocas, plantoes, nomes, chat, chamados, vistoEm } = entrada;
+  const { perfilId, trocas, plantoes, nomes, chat, chamados, vistoEm, fazPlantao = true } = entrada;
   const avisos: Aviso[] = [];
   // Quem saiu do cadastro não deixa o aviso sem sujeito: vira "Um colega", e a
   // frase continua de pé. Um aviso que começa com "undefined" é pior do que
@@ -127,6 +138,7 @@ export function montarAvisos(entrada: EntradaDeAvisos): Aviso[] {
     //    que não é sua.
     if (t.status === "pendente"
         && t.solicitante_id !== perfilId
+        && fazPlantao
         && (t.destinatario_id === null || t.destinatario_id === perfilId)) {
       avisos.push({
         id: t.id, tipo: "troca_pedida", area: "plantoes", acao: true,
@@ -198,7 +210,20 @@ const dinheiro = (v: number) =>
 const contar = (n: number, um: string, muitos: string) =>
   `${n} ${n === 1 ? um : muitos}`;
 
-export type LinhaDeDinheiro = { data: string; situacao: string; valor: number };
+export type LinhaDeDinheiro = {
+  data: string; situacao: string; valor: number;
+  enviado_em?: string | null; envio_status?: string | null; grupo_recebido_em?: string | null; repassado_em?: string | null;
+};
+
+/**
+ * A produção que ainda é a pessoa quem cobra. No grupo, o que ela ENVIOU passa
+ * a ser cobrado pelo financeiro do grupo, e `situacao` continua "a cobrar" na
+ * linha dela: o sino cobrava do médico dez anestesias que o grupo já tinha
+ * recebido e repassado (01/01/2027). Devolvida volta a ser dela. Na conta
+ * individual não há grupo: vale tudo.
+ */
+export const producaoQueElaCobra = <T extends LinhaDeDinheiro>(linhas: ReadonlyArray<T>, grupo: boolean): T[] =>
+  linhas.filter((l) => !grupo || podeEnviar(statusDoEnvio({ ...l, enviado_em: l.enviado_em ?? null })));
 
 /**
  * O que ficou para trás no dinheiro, mês a mês.

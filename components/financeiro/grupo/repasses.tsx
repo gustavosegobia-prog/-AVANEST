@@ -10,6 +10,7 @@ import {
   type RegraAplicada, type RegraDeRepasse,
 } from "@/lib/repasses-do-grupo";
 import { DemonstrativoDeRepasse, nomeDaCompetencia } from "@/components/financeiro/grupo/demonstrativo";
+import { todas } from "@/lib/paginar";
 
 // OS REPASSES DO GRUPO (fase 4, seção 18, 12/12/2026; migração
 // 202612120010). Três partes:
@@ -58,13 +59,13 @@ export function RepassesDoGrupo({ institutionId, mes, hoje, medicos, nomeDoMedic
     void Promise.all([
       sb.from("regras_de_repasse").select("id,medico_id,percentual,taxa_administrativa,retencao,vigente_de,observacao").order("vigente_de", { ascending: false }),
       sb.from("fechamentos_de_repasse").select(COLUNAS_DO_FECHAMENTO).eq("competencia", mes).order("confirmado_em", { ascending: false }),
-      sb.from("fechamento_de_repasse_itens").select("origem,item_id").limit(10000),
-      sb.from("producao_do_dia").select(envCols).eq("envio_status", "aprovado").not("grupo_recebido_em", "is", null)
-        .is("repassado_em", null).lte("grupo_recebido_em", fim).limit(5000),
-      sb.from("lancamentos_pessoais").select(`${envCols},local_texto`).eq("envio_status", "aprovado").not("grupo_recebido_em", "is", null)
-        .is("repassado_em", null).lte("grupo_recebido_em", fim).limit(5000),
-      sb.from("lancamentos_do_grupo").select("id,medico_id,data,valor,convenio,local_id,local_texto,situacao,recebido_em,repasse_status,repasse_valor")
-        .eq("situacao", "recebido").eq("repasse_status", "pendente").limit(5000),
+      todas((a, b) => sb.from("fechamento_de_repasse_itens").select("origem,item_id").order("origem").order("item_id").range(a, b)),
+      todas((a, b) => sb.from("producao_do_dia").select(envCols).eq("envio_status", "aprovado").not("grupo_recebido_em", "is", null)
+        .is("repassado_em", null).lte("grupo_recebido_em", fim).order("id").range(a, b)),
+      todas((a, b) => sb.from("lancamentos_pessoais").select(`${envCols},local_texto`).eq("envio_status", "aprovado").not("grupo_recebido_em", "is", null)
+        .is("repassado_em", null).lte("grupo_recebido_em", fim).order("id").range(a, b)),
+      todas((a, b) => sb.from("lancamentos_do_grupo").select("id,medico_id,data,valor,convenio,local_id,local_texto,situacao,recebido_em,repasse_status,repasse_valor")
+        .eq("situacao", "recebido").eq("repasse_status", "pendente").order("id").range(a, b)),
     ]).then(([r, f, t, p, l, g]) => {
       if (!vivo) return;
       const falha = [r, f, t, p, l, g].find((x) => x.error)?.error;

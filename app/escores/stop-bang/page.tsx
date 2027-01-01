@@ -110,33 +110,33 @@ export default function StopBangPage() {
             São oito perguntas de sim ou não. Cada &quot;sim&quot; vale um ponto, e o
             total vai de 0 a 8. Quatro vêm da conversa e quatro do próprio cadastro:
           </p>
-          <div className="escTabela" tabIndex={0} role="region" aria-label="Tabela: Como calcular o STOP-Bang?">
+          <div className="escTabela escTabelaEmpilha" tabIndex={0} role="region" aria-label="Tabela: Como calcular o STOP-Bang?">
             <table>
               <thead>
                 <tr><th>Letra</th><th>Critério</th><th>Como conferir</th></tr>
               </thead>
               <tbody>
                 <tr><td><strong>S</strong>noring</td><td>Ronco alto</td>
-                  <td>Mais alto que uma conversa, ou audível com a porta fechada. Quem
+                  <td data-rotulo="Como conferir">Mais alto que uma conversa, ou audível com a porta fechada. Quem
                       responde melhor é quem dorme junto.</td></tr>
                 <tr><td><strong>T</strong>iredness</td><td>Cansaço diurno</td>
-                  <td>Sonolência ou fadiga na maior parte dos dias, mesmo dormindo o
+                  <td data-rotulo="Como conferir">Sonolência ou fadiga na maior parte dos dias, mesmo dormindo o
                       suficiente.</td></tr>
                 <tr><td><strong>O</strong>bserved</td><td>Apneia presenciada</td>
-                  <td>Alguém já viu o paciente parar de respirar, engasgar ou sufocar
+                  <td data-rotulo="Como conferir">Alguém já viu o paciente parar de respirar, engasgar ou sufocar
                       dormindo.</td></tr>
                 <tr><td><strong>P</strong>ressure</td><td>Hipertensão</td>
-                  <td>Diagnóstico de hipertensão, <em>em tratamento ou não</em>. Estar
+                  <td data-rotulo="Como conferir">Diagnóstico de hipertensão, <em>em tratamento ou não</em>. Estar
                       controlado com remédio não zera o ponto.</td></tr>
                 <tr><td><strong>B</strong>MI</td><td>IMC acima de 35 kg/m²</td>
-                  <td>Calculado do peso e da altura já registrados.</td></tr>
+                  <td data-rotulo="Como conferir">Calculado do peso e da altura já registrados.</td></tr>
                 <tr><td><strong>A</strong>ge</td><td>Idade acima de 50 anos</td>
-                  <td>Do cadastro.</td></tr>
+                  <td data-rotulo="Como conferir">Do cadastro.</td></tr>
                 <tr><td><strong>N</strong>eck</td><td>Circunferência cervical acima de 40 cm</td>
-                  <td>Medida na altura da cartilagem tireoide. É a única do bloco que
+                  <td data-rotulo="Como conferir">Medida na altura da cartilagem tireoide. É a única do bloco que
                       exige a fita — e a mais esquecida.</td></tr>
                 <tr><td><strong>G</strong>ender</td><td>Sexo masculino</td>
-                  <td>Do cadastro.</td></tr>
+                  <td data-rotulo="Como conferir">Do cadastro.</td></tr>
               </tbody>
             </table>
           </div>

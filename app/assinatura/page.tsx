@@ -1,10 +1,13 @@
+import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { AppLogo } from "@/components/app-logo";
 import { AssinarButton } from "./assinar-button";
+import { RegularizarButton } from "./regularizar-button";
 import { SairButton } from "./sair-button";
 import { faltaCartao } from "@/lib/teste-gratis";
+import { comecoDaCobranca } from "@/lib/pagamentos/comeco-da-cobranca";
 
 const WHATSAPP = "https://wa.me/5541997870810";
 
@@ -38,7 +41,7 @@ type Vagas = {
 const dinheiro = (valor: number) =>
   valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const data = (valor: string | null) =>
-  valor ? new Date(valor).toLocaleDateString("pt-BR") : null;
+  valor ? new Date(valor).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : null;
 
 export default async function AssinaturaPage({
   searchParams,
@@ -75,7 +78,14 @@ export default async function AssinaturaPage({
   const ate = data(assinatura.assinatura_ate ?? null);
   const situacao = String(assinatura.plano ?? "");
   const jaEFundador = assinatura.preco_fundador === true;
-  const emTeste = (liberada || semCartao) && situacao === "trial";
+  // Quando o cartão é cobrado: a mesma conta do checkout, e não outra daqui.
+  const comeco = comecoDaCobranca({ plano: situacao, assinatura_ate: assinatura.assinatura_ate });
+  const aindaGratis = comeco === "no-fim-do-teste";
+  const temCobranca = assinatura.tem_cobranca === true;
+  const jaAssina = situacao === "ativo" && temCobranca;
+  // A mensalidade não passou (ou ainda não foi confirmada), e a assinatura
+  // continua no Stripe: o que falta é pagar a fatura dela, e não assinar outra.
+  const aRegularizar = !liberada && temCobranca && ["ativo", "suspenso"].includes(situacao);
 
   // O plano em foco é o que veio da vitrine; sem isso, o que a organização já
   // contratou; sem isso, a sugestão do banco pelo tamanho da equipe.
@@ -101,35 +111,48 @@ export default async function AssinaturaPage({
   const cabe =
     !alvo || alvo.max_profissionais === null || profissionais <= alvo.max_profissionais;
 
+  // Os três textos da tela, por situação. Separados do desenho porque é neles
+  // que se promete quando o cartão é cobrado, e essa promessa precisa ser lida
+  // de uma vez só por quem for mudar.
+  const nome = <b>{assinatura.organizacao}</b>;
+  let titulo = MOTIVOS[situacao] ?? "Assinatura inativa.";
+  let aoLado = "Seus dados continuam guardados e intactos. Nada é apagado enquanto a assinatura estiver parada.";
+  let explicacao: ReactNode = <>Para continuar usando o AVANEST em {nome}, regularize a assinatura.</>;
+
+  if (semCartao && aindaGratis) {
+    titulo = "Cadastre o cartão para começar seu teste grátis.";
+    aoLado = "O cartão fica guardado com a Stripe, que processa o pagamento — ele nunca passa pelo AVANEST. Nada é cobrado antes do fim do seu teste grátis.";
+    explicacao = <>A primeira cobrança de {nome} só vence em <b>{ate}</b>. Cancele antes, em Admin › Plano e cobrança, e nada é cobrado.</>;
+  } else if (semCartao) {
+    titulo = comeco === "hoje-teste-acabando" ? "Seu teste grátis está no fim." : MOTIVOS.trial;
+    aoLado = "O cartão fica guardado com a Stripe, que processa o pagamento — ele nunca passa pelo AVANEST. Seus dados continuam guardados e intactos.";
+    explicacao = <>Para usar o AVANEST em {nome}, assine um plano. A primeira mensalidade é cobrada hoje, assim que você cadastrar o cartão.</>;
+  } else if (liberada) {
+    titulo = situacao === "trial" ? "Você está no teste grátis." : "Sua assinatura está ativa.";
+    aoLado = aindaGratis
+      ? "Sua organização está em dia. Você pode contratar a assinatura mensal a qualquer momento — os dias que ainda restam são somados, não perdidos."
+      : jaAssina
+        ? "Sua organização está em dia."
+        : "Sua organização está em dia. Assinando agora, a primeira mensalidade é cobrada hoje.";
+    explicacao = <>Acesso liberado em {nome}{ate ? <> até <b>{ate}</b></> : null}.</>;
+  } else if (aRegularizar) {
+    explicacao = situacao === "suspenso"
+      ? <>A última mensalidade de {nome} não foi paga. Pague a que está em aberto, com o mesmo cartão ou com outro, e o acesso volta em alguns minutos.</>
+      : <>A mensalidade de {nome} venceu em <b>{ate}</b> e ainda não foi confirmada. Se a cobrança é de hoje, a confirmação pode levar cerca de uma hora, e o acesso volta sozinho.</>;
+  }
+
   return (
     <main className="avnLoginPage">
       <section className="avnLoginCard avnOnboardingCard">
         <div className="avnLoginIllustration">
           <AppLogo />
-          <p>
-            {semCartao
-              ? "O cartão fica guardado com a Stripe, que processa o pagamento — ele nunca passa pelo AVANEST. Nada é cobrado antes do fim do seu teste grátis."
-              : liberada
-                ? "Sua organização está em dia. Você pode contratar a assinatura mensal a qualquer momento — os dias que ainda restam são somados, não perdidos."
-                : "Seus dados continuam guardados e intactos. Nada é apagado enquanto a assinatura estiver parada."}
-          </p>
+          <p>{aoLado}</p>
         </div>
         <div className="avnLoginContent">
-          <h1>
-            {semCartao
-              ? "Cadastre o cartão para começar seu teste grátis."
-              : liberada
-                ? situacao === "trial" ? "Você está no teste grátis." : "Sua assinatura está ativa."
-                : MOTIVOS[situacao] ?? "Assinatura inativa."}
-          </h1>
-          <p>
-            {semCartao
-              ? <>A primeira cobrança de <b>{assinatura.organizacao}</b> só vence em <b>{ate}</b>. Cancele antes,
-                  em Admin › Assinatura, e nada é cobrado.</>
-              : liberada
-                ? <>Acesso liberado em <b>{assinatura.organizacao}</b>{ate ? <> até <b>{ate}</b></> : null}.</>
-                : <>Para continuar usando o AVANEST em <b>{assinatura.organizacao}</b>, regularize a assinatura.</>}
-          </p>
+          <h1>{titulo}</h1>
+          <p>{explicacao}</p>
+
+          {aRegularizar && podeContratar && <RegularizarButton />}
 
           {alvo ? (
             <>
@@ -145,11 +168,20 @@ export default async function AssinaturaPage({
                     pessoa precisa saber aqui. Antes falava em "preço de
                     fundador" e em "promoção para os N primeiros" — e N era o
                     limite técnico da campanha, um número de dez dígitos. */}
-                {emTeste && ate ? (
+                {aindaGratis ? (
                   <p className="avnPlanoNota sucesso">
                     {semCartao
                       ? `Grátis até ${ate}: a primeira cobrança só vence nesse dia.`
                       : `Você está no teste grátis: assinando agora, a primeira cobrança só vence em ${ate}.`}
+                  </p>
+                ) : comeco === "hoje-teste-acabando" ? (
+                  <p className="avnPlanoNota">
+                    Seu teste grátis vai até {ate}, mas o Stripe só agenda a primeira cobrança com mais de dois
+                    dias de antecedência: assinando agora, ela é feita hoje.
+                  </p>
+                ) : comeco === "hoje-teste-vencido" ? (
+                  <p className="avnPlanoNota">
+                    Seu teste grátis terminou em {ate}: a primeira mensalidade é cobrada hoje.
                   </p>
                 ) : null}
               </div>
@@ -179,9 +211,10 @@ export default async function AssinaturaPage({
               {podeContratar && cabe
                 ? <AssinarButton
                     plano={alvo.codigo}
-                    rotulo={semCartao ? "Cadastrar o cartão e começar"
+                    rotulo={semCartao && aindaGratis ? "Cadastrar o cartão e começar"
                       : liberada ? `Contratar o plano ${alvo.nome}` : `Assinar o plano ${alvo.nome}`}
                     valorMensal={mensal}
+                    cobraHoje={!aindaGratis && !(jaAssina && liberada)}
                   />
                 : !podeContratar
                   ? <p className="avnOnboardingEmail">
@@ -191,7 +224,7 @@ export default async function AssinaturaPage({
                     </p>
                   : null}
             </>
-          ) : (
+          ) : aRegularizar ? null : (
             <p className="avnOnboardingEmail">
               Escolha um plano para continuar. A cobrança considera apenas anestesiologistas
               ativos com CRM: recepção, financeiro e administração não ocupam vaga.

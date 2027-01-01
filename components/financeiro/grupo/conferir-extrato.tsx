@@ -11,6 +11,7 @@ import { conferirCreditos, escolhasPara, formaDaDescricao, type CreditoConferido
 import { conciliacaoDoGrupo, metodoDoPagamento, valoresDaBaixa, type DadosDoGrupo, type ItemDoGrupo } from "@/lib/conciliacao-do-grupo";
 import { somarMeses } from "@/lib/data-local";
 import { todas } from "@/lib/paginar";
+import { lerDinheiro } from "@/lib/dinheiro";
 
 // CONFERIR O EXTRATO NO FINANCEIRO DO GRUPO (17/12/2026, seção 20). A conta
 // mora em lib/conciliacao-do-grupo.ts e a gravação em conciliar_extrato_do_grupo
@@ -22,11 +23,7 @@ const VISTAS: [Vista, string][] = [["sugestao", "Com sugestão"], ["sem_par", "S
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const centavos = (n: number) => Math.round(n * 100) / 100;
 const simples = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const lerValor = (t: string) => {
-  const s = t.trim().replace(/[^\d,.-]/g, "");
-  const v = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
-  return Number.isFinite(v) ? centavos(v) : NaN;
-};
+const lerValor = (t: string) => centavos(lerDinheiro(t));
 const valorNoCampo = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 type Credito = CreditoConferidoDe<ItemDoGrupo>;

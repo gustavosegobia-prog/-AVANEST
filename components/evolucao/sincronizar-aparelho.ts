@@ -13,8 +13,10 @@
 
 import { createClient } from "@/utils/supabase/client";
 import {
-  comCabecalhoPendente, gravarCabecalhoPendente, gravarFila, lerCabecalhoPendente, lerFila, semOsConfirmados,
+  gravarCabecalhoPendente, gravarFila, gravarRecusaDoCabecalho, lerBaseDoCabecalho, lerCabecalhoPendente, lerFila,
+  lerRecusaDoCabecalho, semOsConfirmados,
 } from "@/lib/evolucao/fila";
+import { CABECALHO_DA_ENCERRADA, juntarCabecalho, motivoDoCabecalho, respostaDoCabecalho } from "@/lib/evolucao/cabecalho";
 import { lerCriacao } from "@/lib/evolucao/criacao";
 import { apagarFicha, lerFicha } from "@/lib/evolucao/guardadas";
 import {
@@ -85,7 +87,8 @@ export async function fichasQueSumiram(ids: readonly string[]): Promise<Set<stri
   }
 }
 
-async function enviarDaFicha(supabase: Cliente, id: string, perfilId: string): Promise<"nada" | "mudou" | "sem_rede"> {
+/** O que uma ficha tem guardado aqui, na ordem. (Exportada para o teste.) */
+export async function enviarDaFicha(supabase: Cliente, id: string, perfilId: string): Promise<"nada" | "mudou" | "sem_rede"> {
   let mudou = false;
 
   // 1. Os lançamentos, na ordem. Lidos de novo a cada passo: a ficha pode
@@ -121,17 +124,35 @@ async function enviarDaFicha(supabase: Cliente, id: string, perfilId: string): P
       .select("status, dados, lock_version").eq("id", id).maybeSingle();
     if (error) return ehFalhaDeRede(error) ? "sem_rede" : mudou ? "mudou" : "nada";
     if (!folha) return mudou ? "mudou" : "nada";
+    const servidor = (folha.dados ?? {}) as Record<string, unknown>;
     if (folha.status !== "aberta") {
-      // Encerrada por outra pessoa: o que ficou para trás não entra (a mesma regra da tela).
-      gravarCabecalhoPendente(id, null);
-      return "mudou";
+      // Encerrada no meio do caminho: o que ficou para trás não entra sozinho
+      // (a mesma regra da tela), mas fica guardado, e o aviso leva à ficha.
+      const resto = semOsConfirmados(campos, servidor);
+      const jaAvisado = lerRecusaDoCabecalho(id) !== null;
+      gravarCabecalhoPendente(id, resto);
+      if (resto) gravarRecusaDoCabecalho(id, CABECALHO_DA_ENCERRADA);
+      if (lerEncerramento(id)) { gravarEncerramento(id, null); mudou = true; }
+      return mudou || !jaAvisado ? "mudou" : "nada";
     }
-    const enviados = comCabecalhoPendente((folha.dados ?? {}) as Record<string, unknown>, campos);
-    const { error: erroDoCabecalho } = await supabase.rpc("salvar_cabecalho_evolucao", {
-      p_id: id, p_lock_version: folha.lock_version, p_dados: enviados,
-    });
-    if (erroDoCabecalho) return ehFalhaDeRede(erroDoCabecalho) ? "sem_rede" : mudou ? "mudou" : "nada";
-    gravarCabecalhoPendente(id, semOsConfirmados(lerCabecalhoPendente(id), enviados));
+    // Junta com o que outra pessoa mudou enquanto este aparelho estava sem rede.
+    const antes = lerBaseDoCabecalho(id);
+    const { dados: enviados, campos: faltam } = juntarCabecalho({ ...servidor, ...antes }, campos, servidor,
+      new Set(Object.keys(campos).filter((k) => !(k in antes))));
+    if (faltam) {
+      const { error: erroDoCabecalho } = await supabase.rpc("salvar_cabecalho_evolucao", {
+        p_id: id, p_lock_version: folha.lock_version, p_dados: enviados,
+      });
+      if (erroDoCabecalho) {
+        if (ehFalhaDeRede(erroDoCabecalho)) return "sem_rede";
+        if (respostaDoCabecalho(erroDoCabecalho) === "recusado") gravarRecusaDoCabecalho(id, motivoDoCabecalho(erroDoCabecalho));
+        return mudou ? "mudou" : "nada";
+      }
+    }
+    // Sai só o que foi lido aqui: a ficha pode estar aberta em outra aba, com
+    // um campo mudado neste meio-tempo.
+    gravarCabecalhoPendente(id, semOsConfirmados(lerCabecalhoPendente(id), campos));
+    if (lerCabecalhoPendente(id)) gravarRecusaDoCabecalho(id, null);
     mudou = true;
   }
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { paginaPublica } from "@/lib/metadados";
 import { comoJson, migalhas, paginaDeConteudo } from "@/lib/schema";
 import { PaginaDeConteudo } from "@/components/pagina-de-conteudo";
+import { MEDICATION_GUIDE } from "@/lib/medication-guide";
 import { DIAS_DE_TESTE } from "@/lib/teste-gratis";
 
 // A AVALIAÇÃO PRÉ-ANESTÉSICA COMO PRODUTO — a página de destino dos anúncios.
@@ -42,7 +43,7 @@ const NA_CONSULTA: [string, React.ReactNode][] = [
   ["Nove etapas, salvas enquanto você digita",
     "Identificação, procedimento, anamnese, medicamentos, exame físico, via aérea, exames, "
     + "escores e conclusão. O texto é salvo sozinho: fechar a tela no meio não perde nada."],
-  ["Os escores sem marcar critério à mão",
+  ["Os escores já preenchidos com o que você respondeu",
     <>Idade, sexo, IMC, circunferência cervical e o que foi respondido na anamnese preenchem
       os critérios do <Link href="/escores/indice-de-lee">índice de Lee</Link>, do{" "}
       <Link href="/escores/stop-bang">STOP-Bang</Link> e do{" "}
@@ -59,7 +60,7 @@ const NA_CONSULTA: [string, React.ReactNode][] = [
     "Com peso, altura e sexo, a tela mostra o IMC, o peso ideal pela fórmula de Devine (o mesmo "
     + "peso predito da ventilação) e o peso ajustado. Os mesmos números seguem para a ficha "
     + "anestésica e para o cálculo das doses."],
-  ["Suspender ou manter: 59 medicamentos com referência",
+  [`Suspender ou manter: ${MEDICATION_GUIDE.length} medicamentos com referência`,
     "O guia diz, para cada medicamento de uso contínuo, se a conduta é manter, suspender ou "
     + "individualizar, quantos dias antes suspender e quando retomar. Cada conduta cita a fonte "
     + "(SAESP 2025, AHA/ACC 2024, ADA 2026, CHEST 2022 e ASRA 2025). Você confere e ajusta, e a "

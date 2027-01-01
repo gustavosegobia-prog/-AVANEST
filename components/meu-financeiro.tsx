@@ -13,7 +13,11 @@ import { mesEmMaiusculas, plantoesEscrito } from "@/lib/escala";
 import { folhaDaNota, nomeDaFolhaDaNota } from "@/lib/nota-do-contador";
 import { baixarXLSX } from "@/lib/xlsx";
 import { diasEmAberto } from "@/lib/financeiro-pessoal";
-import { realizadoHa } from "@/lib/meu-financeiro-itens";
+import { anoMesAMes, realizadoHa } from "@/lib/meu-financeiro-itens";
+import { hoje as hojeLocal } from "@/lib/data-local";
+import { lerDinheiro } from "@/lib/dinheiro";
+import { useItensPessoais } from "@/components/financeiro/pessoal/dados";
+import { todas } from "@/lib/paginar";
 
 // A conta de UMA pessoa, mesmo dentro de um grupo.
 //
@@ -86,6 +90,9 @@ const MES_CURTO = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 const MES_LONGO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
   "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
+/** O gráfico não mostra hospital; a função fixa evita buscar de novo a cada desenho. */
+const semNomeDeLocal = () => "";
+
 export function MeuFinanceiro({
   perfilId, institutionId, mes, nomeMes, ano, onEscolherMes, nomeDoLocalPeloId, soPlantoes = false, parte = "tudo",
 }: {
@@ -130,6 +137,10 @@ export function MeuFinanceiro({
   const [dados, setDados] = useState<{
     ano: number; plantoes: PlantaoMeu[]; producao: ProducaoMinha[]; despesas: Despesa[];
   } | null>(null);
+  // O gráfico lê os itens do Meu financeiro: o repasse, o vencimento e o
+  // lançamento à mão contam igual nos dois lugares.
+  const doAno = useItensPessoais(perfilId, mes, semNomeDeLocal,
+    soPlantoes || parte === "despesas" ? null : { de: `${ano}-01-01`, ate: `${ano}-12-31` });
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
   const [salvando, setSalvando] = useState("");
@@ -155,14 +166,14 @@ export function MeuFinanceiro({
       { data: prod, error: erroProd },
       { data: desp, error: erroDesp },
     ] = await Promise.all([
-      cliente.from("plantoes")
+      todas((a, b) => cliente.from("plantoes")
         .select("id,perfil_id,data,valor,horas,situacao,local_id,local_texto,faturado_em,hora_inicio,hora_fim")
-        .eq("perfil_id", perfilId).eq("natureza", "plantao").gte("data", de).lte("data", ate).order("data"),
+        .eq("perfil_id", perfilId).eq("natureza", "plantao").gte("data", de).lte("data", ate).order("data").order("id").range(a, b)),
       // Só a da pessoa: quem tem o financeiro do grupo também lê a produção
       // que os colegas ENVIARAM, e ela não pode entrar na conta pessoal.
-      cliente.from("producao_do_dia")
+      todas((a, b) => cliente.from("producao_do_dia")
         .select("id,perfil_id,data,paciente,convenio,procedimento,valor,situacao")
-        .eq("perfil_id", perfilId).gte("data", de).lte("data", ate).order("data"),
+        .eq("perfil_id", perfilId).gte("data", de).lte("data", ate).order("data").order("id").range(a, b)),
       // As despesas vêm de doze meses PARA TRÁS, e não do ano: o lembrete do
       // que se repete precisa enxergar dezembro passado quando se está em
       // janeiro, senão toda conta fixa pareceria nova no começo do ano.
@@ -226,7 +237,7 @@ export function MeuFinanceiro({
   // "Registrar recebimento". O painel é o mesmo; muda o botão principal.
   const [modoDaBaixa, setModoDaBaixa] = useState<"nota" | "receber">("receber");
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
-  const [dataDaBaixa, setDataDaBaixa] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dataDaBaixa, setDataDaBaixa] = useState(() => hojeLocal());
   const [salvandoBaixa, setSalvandoBaixa] = useState(false);
 
   function abrirBaixa(nome: string, pendentes: PlantaoMeu[], modo: "nota" | "receber") {
@@ -237,7 +248,7 @@ export function MeuFinanceiro({
     // hospital". Quem recebeu só uma parte desmarca o que não veio, que é o
     // caso raro — e é mais rápido tirar duas do que marcar onze.
     setMarcados(new Set(pendentes.map((p) => p.id)));
-    setDataDaBaixa(new Date().toISOString().slice(0, 10));
+    setDataDaBaixa(hojeLocal());
   }
 
   const alternarMarcado = (id: string) => setMarcados((antes) => {
@@ -367,7 +378,7 @@ export function MeuFinanceiro({
   // A régua do atraso é o dia de hoje, e não o mês aberto: olhar março em
   // setembro tem de mostrar o que está parado desde março, e não o que estava
   // no prazo naquela época.
-  const hojeISO = new Date().toISOString().slice(0, 10);
+  const hojeISO = hojeLocal();
   const total = somarComAtraso(doMesAtual, hojeISO);
 
   /**
@@ -388,14 +399,7 @@ export function MeuFinanceiro({
   // Doze colunas, sempre — inclusive as vazias. Mês sem barra é informação: é o
   // mês de férias, ou o mês em que faltou lançar. Esconder as vazias faria o
   // gráfico parecer cheio e mentir sobre o ano.
-  const porMes = MES_CURTO.map((_, i) => {
-    const competencia = `${ano}-${String(i + 1).padStart(2, "0")}`;
-    const feito = somarComAtraso(doMes(receitas, competencia), hojeISO);
-    const aFazer = plantoes
-      .filter((p) => p.data.slice(0, 7) === competencia && p.situacao === "escalado")
-      .reduce((s, p) => s + Number(p.valor || 0), 0);
-    return { competencia, indice: i, ...feito, previsto: aFazer };
-  });
+  const porMes = anoMesAMes(doAno.itens ?? [], ano, hojeISO);
   // O teto considera o previsto: sem isso, o mês que ainda está todo escalado
   // ficaria com a barra estourando fora da caixa.
   const teto = Math.max(...porMes.map((m) => m.valor + m.previsto), 1);
@@ -407,8 +411,10 @@ export function MeuFinanceiro({
   // o total do topo. Fora só o cancelado, que não aconteceu nem vai acontecer.
   const plantoesDoMes = plantoes.filter((p) =>
     p.data.slice(0, 7) === mes && p.situacao !== "cancelado");
-  const horas = plantoesDoMes.reduce((s, p) => s + Number(p.horas || 0), 0);
-  const valorDosPlantoes = plantoesDoMes.reduce((s, p) => s + Number(p.valor || 0), 0);
+  // No gráfico do ano, as horas são do ano: as do mês ficavam embaixo de "O ano de 2026".
+  const plantoesDasHoras = parte === "grafico" ? plantoes.filter((p) => p.situacao !== "cancelado") : plantoesDoMes;
+  const horas = plantoesDasHoras.reduce((s, p) => s + Number(p.horas || 0), 0);
+  const valorDosPlantoes = plantoesDasHoras.reduce((s, p) => s + Number(p.valor || 0), 0);
   const porHora = horas > 0 ? valorDosPlantoes / horas : null;
 
   const locais = Object.values(
@@ -530,7 +536,13 @@ export function MeuFinanceiro({
             por cima fazem coisa quando tocadas. Como botão, cada mês anuncia o
             próprio nome e valor, entra na navegação por teclado e diz qual está
             escolhido pelo `aria-pressed`. */}
-        <div className="mfGrafico">
+        {/* Sem a leitura do ano não há gráfico: doze meses "sem lançamento"
+            seriam uma afirmação sobre o ano, e a verdade é que ele não foi lido. */}
+        {doAno.itens === null || doAno.erro ? (
+          <p className={doAno.erro ? "clinicalError" : "emptyClinical"} role="status">
+            {doAno.erro ? `Não foi possível carregar o gráfico de ${ano}. Recarregue a página para tentar de novo.` : `Carregando o ano de ${ano}…`}
+          </p>
+        ) : <div className="mfGrafico">
           {porMes.map((m) => (
             <button
               type="button"
@@ -597,7 +609,7 @@ export function MeuFinanceiro({
               </span>
             </button>
           ))}
-        </div>
+        </div>}
         {/* A legenda sai da MESMA lista que desenha as barras, só que de baixo
             para cima — é a ordem em que a coluna se lê. Escrita à mão, ela
             ficaria para trás no dia em que uma faixa mudasse de nome ou de cor,
@@ -606,7 +618,7 @@ export function MeuFinanceiro({
             Cada faixa só entra quando existe no gráfico: explicar uma cor que
             não está desenhada em lugar nenhum é ensinar a procurar o que não
             há. */}
-        <div className="mfLegenda">
+        {!doAno.erro && <div className="mfLegenda">
           {[...FAIXAS].reverse()
             .filter((f) => porMes.some((m) => f.valor(m) > 0))
             .map((f) => (
@@ -614,7 +626,7 @@ export function MeuFinanceiro({
                 <i className={f.classe} aria-hidden="true" /> {f.rotulo}
               </span>
             ))}
-        </div>
+        </div>}
       </section>
       </>}
 
@@ -865,7 +877,8 @@ function NovaDespesaPessoal({ mes, ocupado, onLancar }: {
   mes: string; ocupado: boolean;
   onLancar: (d: { data: string; descricao: string; categoria: string; valor: number; recorrente: boolean }) => Promise<boolean>;
 }) {
-  const [data, setData] = useState(`${mes}-05`);
+  // No mês corrente, hoje; noutro mês, o dia 5. Dia 5 sempre punha no futuro a despesa lançada no dia 1º.
+  const [data, setData] = useState(() => (hojeLocal().startsWith(mes) ? hojeLocal() : `${mes}-05`));
   const [descricao, setDescricao] = useState("");
   const [categoria, setCategoria] = useState("formacao");
   const [valor, setValor] = useState("");
@@ -876,8 +889,8 @@ function NovaDespesaPessoal({ mes, ocupado, onLancar }: {
     evento.preventDefault();
     const texto = descricao.trim();
     if (!texto) { setErro("Escreva do que é a despesa."); return; }
-    const numero = Number(valor.replace(/\s|R\$/gi, "").replace(/\./g, "").replace(",", "."));
-    if (!Number.isFinite(numero) || numero <= 0) { setErro("Informe um valor maior que zero."); return; }
+    const numero = lerDinheiro(valor);
+    if (numero <= 0) { setErro("Informe um valor maior que zero."); return; }
     setErro("");
     if (await onLancar({ data, descricao: texto, categoria, valor: numero, recorrente })) {
       setDescricao(""); setValor(""); setRecorrente(false);

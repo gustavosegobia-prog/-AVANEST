@@ -11,7 +11,7 @@ import { avaliarDose, type RegraDeDose } from "@/lib/evolucao/doses";
 import { conferirAlergia, situacaoDaAlergia } from "@/lib/evolucao/alergias";
 import type { GrupoDaLista, ItemDaLista } from "@/lib/evolucao/lista-da-folha";
 import { minutosEntre } from "@/lib/evolucao/registros";
-import { momentoDeHora } from "./use-folha";
+import { momentoNaFicha, type TempoDaFicha } from "@/lib/evolucao/horario-na-ficha";
 import { CampoHora, CampoNumero, Escolha, numero } from "./campos";
 import { SugestoesDeDose } from "./sugestoes-de-dose";
 import { sugerirDoses, unidadeDaLinha, type PacienteDaFicha } from "@/lib/evolucao/sugestoes";
@@ -60,8 +60,13 @@ const NIVEL: Record<string, string> = {
 };
 
 export function JanelaMedicamento({
-  pesoKg, idadeDias, paciente, regras, dadas, favoritos, inicial: planejado, escolhido, alergias, fimDaAnestesia = null, onConfirmar, onFechar,
+  pesoKg, idadeDias, paciente, regras, dadas, favoritos, inicial: planejado, escolhido, alergias, fimDaAnestesia = null, tempo, parada = false,
+  onConfirmar, onFechar,
 }: {
+  /** Do começo ao fim da ficha: é o que diz em que dia cai a hora escrita. */
+  tempo: TempoDaFicha;
+  /** A ficha está sendo passada a limpo: a hora é sempre pedida. */
+  parada?: boolean;
   /** A anestesia já terminou (ou o paciente saiu da sala): o horário não vem como "agora", é escolhido. */
   fimDaAnestesia?: string | null;
   pesoKg: number | null;
@@ -91,7 +96,7 @@ export function JanelaMedicamento({
     inicial ? { nome: String(inicial.nome), unidade: (inicial.unidade as UnidadeDeDose) ?? "mg" } : null);
   // Depois do fim, "agora" é quase sempre o horário errado — é a dose dada na
   // sala e lançada mais tarde. O campo vem vazio e pede o horário.
-  const [hora, setHora] = useState(fimDaAnestesia ? "" : horaLocal());
+  const [hora, setHora] = useState(fimDaAnestesia || parada ? "" : horaLocal());
   const [apresentacao, setApresentacao] = useState(String(inicial?.apresentacao ?? ""));
   const [conc, setConc] = useState(inicial?.concentracao ? String((inicial.concentracao as { valor: number }).valor) : "");
   const [uConc, setUConc] = useState<UnidadeDeConcentracao>(
@@ -108,7 +113,8 @@ export function JanelaMedicamento({
   const [justificativa, setJustificativa] = useState("");
   const [justificaAlergia, setJustificaAlergia] = useState("");
 
-  const momento = momentoDeHora(hora);
+  const lido = momentoNaFicha(hora, tempo);
+  const momento = lido.ok ? lido.momento : null;
   const concN = numero(conc);
   const concentracao = concN && concN > 0 ? { valor: concN, unidade: uConc } : null;
   // Dose e volume andam juntos: o que foi digitado por último manda.
@@ -248,7 +254,7 @@ export function JanelaMedicamento({
           </p>
         )}
         <div className="evoLinhaCampos">
-          <CampoHora valor={hora} onMudar={setHora} />
+          <CampoHora valor={hora} onMudar={setHora} lido={lido} tempo={tempo} parada={parada} />
           <label className="evoCampo"><span>Apresentação (opcional)</span>
             <input value={apresentacao} onChange={(e) => setApresentacao(e.target.value)} placeholder="Ex.: ampola 10 mL" />
           </label>

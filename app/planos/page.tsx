@@ -55,7 +55,7 @@ const querPlano = (nome: string) =>
 const perguntas = () => [
   {
     p: "Preciso pagar taxa de instalação ou assinar contrato de fidelidade?",
-    r: "Não. O AVANEST não cobra taxa de instalação e não exige fidelidade. O cancelamento é feito pela sua própria conta, em Admin › Assinatura, a qualquer momento e sem passar por atendimento: não há nova cobrança, e o acesso continua até o fim do período que você já pagou.",
+    r: "Não. O AVANEST não cobra taxa de instalação e não exige fidelidade. O cancelamento é feito pela sua própria conta, em Admin › Plano e cobrança, a qualquer momento e sem passar por atendimento: não há nova cobrança, e o acesso continua até o fim do período que você já pagou.",
   },
   {
     p: "Se eu cancelar, recebo o dinheiro de volta?",
@@ -69,7 +69,7 @@ const perguntas = () => [
     r:
       `Você cria a conta, escolhe o plano e cadastra o cartão. Os ${DIAS_DE_TESTE} primeiros dias são grátis, com o sistema completo, ` +
       `e a primeira cobrança só vence quando eles acabam — a data aparece antes de você confirmar e no e-mail de boas-vindas. ` +
-      `Para não ser cobrado, cancele antes em Admin › Assinatura, sem falar com ninguém. ` +
+      `Para não ser cobrado, cancele antes em Admin › Plano e cobrança, sem falar com ninguém. ` +
       `Não é desconto: depois dos ${DIAS_DE_TESTE} dias, o preço mensal é o do seu plano. Se cancelar, nada é apagado: os dados ficam guardados.`,
   },
   {
@@ -78,7 +78,7 @@ const perguntas = () => [
   },
   {
     p: "E se a minha equipe crescer depois de eu assinar?",
-    r: "Você troca de plano quando passar da faixa contratada, e a troca é feita pelo painel da conta, sem precisar falar com atendimento. Acima da maior faixa da tabela, o plano é montado sob medida: fale com a gente e preparamos uma proposta.",
+    r: "Você troca de plano quando passar da faixa contratada: fale com a gente pelo WhatsApp ou pelo suporte e fazemos a troca. Acima da maior faixa da tabela, o plano é montado sob medida.",
   },
   {
     p: "Como o AVANEST protege os dados dos pacientes?",

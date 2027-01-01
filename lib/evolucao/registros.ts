@@ -23,6 +23,12 @@ export type Registro = {
   motivo: string | null;
   created_by: string | null;
   created_at: string | null;
+  /**
+   * Os ids que este registro substituiu, do mais novo ao mais antigo. Só nos
+   * vigentes, calculado na leitura (não existe no banco): é por ele que o
+   * ajuste de uma infusão acha o início corrigido depois.
+   */
+  antes?: readonly string[];
 };
 
 /** Os que valem agora: nem substituídos, nem exclusões. Em ordem de horário. */
@@ -30,9 +36,18 @@ export function vigentes(registros: readonly Registro[]): Registro[] {
   const substituidos = new Set(
     registros.filter((r) => r.substitui_id).map((r) => r.substitui_id as string),
   );
+  const porId = new Map(registros.map((r) => [r.id, r]));
   return registros
     .filter((r) => !r.anulado && !substituidos.has(r.id))
+    .map((r) => (r.substitui_id ? { ...r, antes: cadeiaDe(r, porId) } : r))
     .sort(porMomento);
+}
+
+/** Os ids que um registro substituiu, um depois do outro, até o primeiro lançamento. */
+function cadeiaDe(r: Registro, porId: ReadonlyMap<string, Registro>): string[] {
+  const ids: string[] = [];
+  for (let id = r.substitui_id; id && !ids.includes(id); id = porId.get(id)?.substitui_id ?? null) ids.push(id);
+  return ids;
 }
 
 export function porMomento(a: Registro, b: Registro) {

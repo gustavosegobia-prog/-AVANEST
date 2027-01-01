@@ -6,21 +6,23 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
 import { calculateLastDoseDate, ehAntitrombotico, ehGlp1, exigeOrientacao, findMedicationGuideEntry } from "@/lib/medication-guide";
-import { orientacaoSugerida } from "@/lib/medication-summary";
+import { orientacaoSugerida, suspensionSummary } from "@/lib/medication-summary";
 import { diaParaMomento, lerMedicamentosEscritos, lerUmMedicamento, mesmoMedicamento } from "@/lib/medicamentos-escritos";
 import { idadeDoPaciente, idadePorNascimento, lerIdadeInformada } from "@/lib/idade";
+import { antropometriaDaAvaliacao, escoresDaAvaliacao, idadePorExtenso, sexoDaAvaliacao } from "@/lib/contas-da-avaliacao";
+import { sugerirEscores } from "@/lib/sugestoes-de-escore";
 import { apenasOsVazios, AVISO_LEITURA_DE_EXAMES, lerDataDaColeta, lerExames } from "@/lib/exames-leitura";
 import { textoDoArquivo } from "@/lib/texto-do-laudo";
 import { PREDITORES_VIA_AEREA, frasePreditoresMarcados, resumoViaAerea } from "@/lib/via-aerea";
-import {
-  APFEL_CRITERIOS, ASA_CLASSES, RCRI_CRITERIOS, STOP_BANG_CRITERIOS,
-  lerApfel, lerLee, lerStopBang,
-} from "@/lib/escores";
+import { APFEL_CRITERIOS, ASA_CLASSES, RCRI_CRITERIOS, STOP_BANG_CRITERIOS } from "@/lib/escores";
 import { BrandMark, NomeDaMarca } from "@/components/brand-mark";
 import { QuestionarioNaAvaliacao, type QuestionarioRespondido } from "@/components/questionario/na-avaliacao";
 import { Icone } from "@/components/icone";
+import { avisoDaDataDaCirurgia, camposDaDataDaCirurgia, dataDaCirurgia, textoDaUltimaDose } from "@/lib/data-da-cirurgia";
+import { copiaMaisNova, lembrarCopia, motivoDaRecusa, umaGravacaoPorVez } from "@/lib/rascunho-da-avaliacao";
+import { hoje } from "@/lib/data-local";
 import { cpfMascarado } from "@/lib/area-medica";
-import { antropometriaPlausivel, avisoDeFaixa, avisoDePressao, decimalNaTela, lerDecimal, normalizarDecimal } from "@/lib/numero-clinico";
+import { avisoDeFaixa, avisoDePressao, decimalNaTela, lerDecimal, normalizarDecimal } from "@/lib/numero-clinico";
 import {
   AVISO_CLINICO,
   ehPediatrico,
@@ -93,15 +95,23 @@ function isFilled(value: unknown) {
 
 export function AssessmentForm({ avaliacao, paciente, perfil, questionario = null }: { avaliacao: Assessment; paciente: Patient; perfil:Profile; questionario?: QuestionarioRespondido | null }) {
   const router = useRouter();
+  // A cópia mais nova desta aba, quando a página voltou do histórico do
+  // navegador com os dados da primeira abertura (lib/rascunho-da-avaliacao).
+  const [inicio] = useState(() => copiaMaisNova(avaliacao.id, {
+    status: avaliacao.status, dados: avaliacao.dados, lock_version: Number(avaliacao.lock_version ?? 0), updated_at: avaliacao.updated_at,
+  }));
   const [draft, setDraft] = useState<Draft>(() => {
-    const saved = avaliacao.dados ?? {};
+    const saved = inicio.dados ?? {};
     return {
       sexo: paciente.sexo ?? "", convenio: paciente.convenio ?? "", hospital: paciente.hospital ?? "",
-      cirurgia: paciente.cirurgia ?? paciente.procedimento ?? "", data_cirurgia: paciente.data_consulta ?? "",
+      cirurgia: paciente.cirurgia ?? paciente.procedimento ?? "",
       // A especialidade estava no cadastro e não chegava aqui: era o único
       // campo que a recepção preenchia e o médico tinha de digitar de novo.
       especialidade: paciente.especialidade ?? "",
       ...saved,
+      // Só a data que o médico digitou. O rascunho antigo traz a data da
+      // CONSULTA neste campo, sem a marca: abre vazio (lib/data-da-cirurgia).
+      data_cirurgia: dataDaCirurgia(saved),
       anestesiologista: String(saved.anestesiologista || perfil.nome),
       crm: String(saved.crm || perfil.crm || ""),
       rqe: String(saved.rqe || perfil.rqe || ""),
@@ -122,39 +132,30 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [savedAt, setSavedAt] = useState(() => new Date(avaliacao.updated_at));
+  const [savedAt, setSavedAt] = useState(() => new Date(inicio.updated_at));
   // Etapa que o anestesiologista está lendo agora, para o stepper marcar
   // "atual" em vez de só "concluída/pendente".
   const [etapaAtual, setEtapaAtual] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const draftRef=useRef(draft);
-  const lockVersionRef=useRef(Number(avaliacao.lock_version ?? 0));
-  const saveInFlightRef=useRef<Promise<boolean>|null>(null);
+  const lockVersionRef=useRef(inicio.lock_version);
+  /** O que foi mandado e ficou sem resposta: pode ter chegado ao banco. */
+  const semRespostaRef=useRef<Draft[]>([]);
+  // A TELA NUNCA ACEITA DIGITAÇÃO QUE NÃO VAI SER GRAVADA. Travada enquanto
+  // conclui; e de vez, quando a avaliação foi concluída ou alterada em outra tela.
+  const [trava,setTrava]=useState<"concluindo"|"concluida"|"outra_tela"|null>(()=>inicio.status==="rascunho"?null:"concluida");
+  const travaRef=useRef(trava);
+  useEffect(()=>{
+    if(inicio.status!=="rascunho")router.replace(`/avaliacoes/${avaliacao.id}/documentos`);
+  },[inicio.status,avaliacao.id,router]);
 
-  async function saveDraftDirectly(next: Draft) {
-    const expectedLockVersion=lockVersionRef.current;
-    const {data,error}=await createClient()
-      .from("avaliacoes")
-      .update({
-        dados:next,
-        updated_at:new Date().toISOString(),
-        lock_version:expectedLockVersion+1,
-      })
-      .eq("id",avaliacao.id)
-      .eq("status","rascunho")
-      .eq("lock_version",expectedLockVersion)
-      .select("updated_at,lock_version")
-      .maybeSingle();
-    if(error||!data){
-      // Sem erro e sem linha = a versão mudou: alguém salvou em outra tela.
-      // Com erro, o motivo é outro (sessão, conexão) e é dito como tal.
-      setSaveError(error ? motivoDaFalha(error.message) : "O rascunho foi alterado em outra tela. Recarregue a página antes de continuar.");
-      return false;
-    }
-    lockVersionRef.current=Number(data.lock_version);
-    setSavedAt(new Date(data.updated_at));
-    setSaveState("saved");
-    return true;
+  /** A tela para de aceitar digitação: dali em diante nada seria gravado. */
+  function travar(motivo:"concluida"|"outra_tela"){
+    if(timer.current)clearTimeout(timer.current);
+    travaRef.current=motivo;setTrava(motivo);setSaveState("error");
+    setSaveError(motivo==="concluida"
+      ?"Esta avaliação já foi concluída. O que foi digitado depois não foi gravado."
+      :"O rascunho foi alterado em outra tela. Recarregue a página antes de continuar.");
   }
 
   /**
@@ -170,35 +171,51 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
     return mensagem || "Não foi possível sincronizar o rascunho.";
   }
 
-  async function save(next = draftRef.current) {
-    if(saveInFlightRef.current)await saveInFlightRef.current;
+  async function gravarAgora():Promise<boolean> {
+    const conteudo=draftRef.current, expectedLockVersion=lockVersionRef.current;
+    const supabase=createClient();
     setSaveState("saving");
-    const operation=(async()=>{
-      const {data,error}=await createClient().rpc("salvar_rascunho_avaliacao",{
-        p_avaliacao_id:avaliacao.id,p_expected_lock_version:lockVersionRef.current,p_dados:next,
-      });
-      if(error||!data?.[0]){
-        const savedDirectly=await saveDraftDirectly(next);
-        if(!savedDirectly){
-          // Não sobrescreve um rascunho que foi alterado em outra aba/dispositivo.
-          // A pessoa pode tentar novamente; se houver conflito real, a tela informa.
-          setSaveState("error");
-          // O motivo que o salvamento direto já deu (conflito de versão,
-          // sessão, rede) fica; só se não houver nenhum entra o da função.
-          setSaveError((atual) => atual || motivoDaFalha(error?.message));
-        }
-        return savedDirectly;
+    const pelaFuncao=await supabase.rpc("salvar_rascunho_avaliacao",{
+      p_avaliacao_id:avaliacao.id,p_expected_lock_version:expectedLockVersion,p_dados:conteudo,
+    });
+    let gravada:{lock_version:number;updated_at:string}|null=pelaFuncao.data?.[0]??null;
+    let erro:{message:string}|null=pelaFuncao.error;
+    if(!gravada){
+      const direto=await supabase.from("avaliacoes")
+        .update({dados:conteudo,updated_at:new Date().toISOString(),lock_version:expectedLockVersion+1})
+        .eq("id",avaliacao.id).eq("status","rascunho").eq("lock_version",expectedLockVersion)
+        .select("updated_at,lock_version").maybeSingle();
+      gravada=direto.data;erro=direto.error;
+    }
+    // Sem erro e sem linha = a versão não é a que esta tela tem. Antes de
+    // dizer "outra tela", olha o que está lá: pode ser a própria gravação,
+    // cuja resposta se perdeu na rede (lib/rascunho-da-avaliacao).
+    if(!gravada&&!erro){
+      const {data:linha,error:erroDaLeitura}=await supabase.from("avaliacoes")
+        .select("status,dados,lock_version,updated_at").eq("id",avaliacao.id).maybeSingle();
+      if(erroDaLeitura)erro=erroDaLeitura;
+      else{
+        const motivo=motivoDaRecusa(linha,conteudo,semRespostaRef.current);
+        if(motivo==="gravada")gravada=linha;
+        else if(motivo==="minha_anterior"){
+          lockVersionRef.current=Number(linha!.lock_version);semRespostaRef.current=[];
+          return gravarAgora();
+        }else{travar(motivo);return false;}
       }
-      lockVersionRef.current=Number(data[0].lock_version);
-      const now=new Date(data[0].updated_at);
-      setSaveState("saved");setSavedAt(now);
-      return true;
-    })();
-    saveInFlightRef.current=operation;
-    const result=await operation;
-    if(saveInFlightRef.current===operation)saveInFlightRef.current=null;
-    return result;
+    }
+    if(!gravada){
+      semRespostaRef.current=[...semRespostaRef.current.slice(-4),conteudo];
+      setSaveState("error");setSaveError(motivoDaFalha(erro?.message));
+      return false;
+    }
+    lockVersionRef.current=Number(gravada.lock_version);semRespostaRef.current=[];
+    lembrarCopia(avaliacao.id,{status:"rascunho",dados:conteudo,lock_version:lockVersionRef.current,updated_at:gravada.updated_at});
+    setSavedAt(new Date(gravada.updated_at));setSaveError("");
+    // Digitou enquanto gravava: ainda não está salvo, e a próxima já vem.
+    setSaveState(draftRef.current===conteudo?"saved":"pending");
+    return true;
   }
+  const [salvar]=useState(()=>umaGravacaoPorVez(gravarAgora));
   // Sair sem perder o que foi digitado. O rascunho só é gravado 900 ms depois
   // da última tecla, então clicar em voltar durante essa janela levaria o
   // último campo embora. Aqui o timer é cancelado, a gravação acontece na
@@ -208,8 +225,9 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
     if (saindo) return;
     setSaindo(true);
     if (timer.current) clearTimeout(timer.current);
-    if (saveState === "pending" || saveState === "error") {
-      const gravou = await save();
+    // Travada de vez, não há o que gravar: só sair. "Salvando" também espera.
+    if (saveState !== "saved" && trava === null) {
+      const gravou = await salvar();
       if (!gravou) { setSaindo(false); return; }
     }
     router.push("/dashboard");
@@ -219,9 +237,10 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
   }
   // Vários campos de uma vez, num salvamento só (as respostas do questionário).
   function setVarios(campos: Record<string, string | boolean>) {
+    if (travaRef.current) return;
     const next = { ...draftRef.current, ...campos }; draftRef.current=next;setDraft(next); setSaveState("pending"); setSaveError("");
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => save(next), 900);
+    timer.current = setTimeout(() => void salvar(), 900);
   }
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -231,13 +250,13 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
   const estadoRef = useRef(saveState);
   useEffect(() => { estadoRef.current = saveState; }, [saveState]);
   useEffect(() => {
-    const aoSair = (e: BeforeUnloadEvent) => { if (estadoRef.current !== "saved") { e.preventDefault(); e.returnValue = ""; } };
-    const aoVoltarARede = () => { if (estadoRef.current === "error" || estadoRef.current === "pending") void save(); };
+    const travadaDeVez = () => travaRef.current === "concluida" || travaRef.current === "outra_tela";
+    const aoSair = (e: BeforeUnloadEvent) => { if (estadoRef.current !== "saved" && !travadaDeVez()) { e.preventDefault(); e.returnValue = ""; } };
+    const aoVoltarARede = () => { if (!travaRef.current && (estadoRef.current === "error" || estadoRef.current === "pending")) void salvar(); };
     window.addEventListener("beforeunload", aoSair);
     window.addEventListener("online", aoVoltarARede);
     return () => { window.removeEventListener("beforeunload", aoSair); window.removeEventListener("online", aoVoltarARede); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `save` lê refs; registrar uma vez basta
-  }, []);
+  }, [salvar]);
 
   // ATALHO DE TECLADO (21/12/2026): Alt+↓ e Alt+↑ andam uma etapa. Só fora
   // dos campos — num <select>, Alt+↓ abre a lista de opções (Windows), e
@@ -283,7 +302,12 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
   }
 
   async function conclude() {
+    if(travaRef.current)return;
     if(timer.current)clearTimeout(timer.current);
+    // Enquanto conclui, a tela não aceita digitação: o que fosse escrito agora
+    // ficaria fora do documento, sem ninguém saber.
+    travaRef.current="concluindo";setTrava("concluindo");
+    const destravar=()=>{if(travaRef.current==="concluindo"){travaRef.current=null;setTrava(null);}};
     const concludedAt = new Date().toISOString();
     const auditedDraft = {
       ...draftRef.current,
@@ -293,20 +317,22 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
       concluido_por_rqe: perfil.rqe ?? "",
       concluido_em: concludedAt,
     };
-    draftRef.current=auditedDraft;setDraft(auditedDraft);setSaveState("saving");
-    const saved=await save(auditedDraft);
-    if(!saved)return;
+    draftRef.current=auditedDraft;setDraft(auditedDraft);
+    if(!await salvar()){destravar();return;}
     setSaveState("saving");
-    const { error } = await createClient().rpc("concluir_avaliacao",{
-      p_avaliacao_id:avaliacao.id,p_expected_lock_version:lockVersionRef.current,p_dados:auditedDraft,
-    });
-    if (!error) {
+    const supabase=createClient(), expectedLockVersion=lockVersionRef.current;
+    // `replace`: o "Voltar" dos documentos não reabre o formulário fechado.
+    const abrirDocumentos=async()=>{
+      lembrarCopia(avaliacao.id,{status:"concluida",dados:auditedDraft,lock_version:expectedLockVersion+1,updated_at:concludedAt});
+      setSaveState("saved");
       await createFinancialEntry();
-      router.push(`/avaliacoes/${avaliacao.id}/documentos`);
-      return;
-    }
-    const expectedLockVersion=lockVersionRef.current;
-    const {data:concluded,error:directError}=await createClient()
+      router.replace(`/avaliacoes/${avaliacao.id}/documentos`);
+    };
+    const { error } = await supabase.rpc("concluir_avaliacao",{
+      p_avaliacao_id:avaliacao.id,p_expected_lock_version:expectedLockVersion,p_dados:auditedDraft,
+    });
+    if (!error) { await abrirDocumentos(); return; }
+    const {data:concluded,error:directError}=await supabase
       .from("avaliacoes")
       .update({
         dados:auditedDraft,
@@ -321,10 +347,15 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
       .eq("lock_version",expectedLockVersion)
       .select("id")
       .maybeSingle();
-    if(!directError&&concluded) {
-      await createFinancialEntry();
-      router.push(`/avaliacoes/${avaliacao.id}/documentos`);
-    } else setSaveState("error");
+    if(!directError&&concluded){ await abrirDocumentos(); return; }
+    // A conclusão pode ter dado certo e só a resposta ter se perdido.
+    const {data:linha}=await supabase.from("avaliacoes").select("status,dados").eq("id",avaliacao.id).maybeSingle();
+    if(linha&&linha.status!=="rascunho"){
+      if((linha.dados as Draft|null)?.concluido_em===concludedAt){ await abrirDocumentos(); return; }
+      travar("concluida");return;
+    }
+    setSaveState("error");setSaveError(motivoDaFalha(directError?.message??error.message));
+    destravar();
   }
 
   async function deleteAssessment() {
@@ -373,22 +404,10 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
       .update({data_nascimento:nascimento,idade_anos:anos}).eq("id",paciente.id);
     setErroIdade(error?"Não consegui salvar no cadastro do paciente. Tente de novo.":"");
   }
-  // IMC e peso ideal só com peso e altura plausíveis: "1.72" no campo de
-  // centímetros dava IMC 378583 e marcava "IMC > 35" no STOP-Bang. A fórmula
-  // de Devine só vale para adulto a partir de 152 cm (60 polegadas); abaixo
-  // disso o "Math.max(30, …)" inventava um peso ideal.
-  const pesoLido = lerDecimal(draft.peso), alturaLida = lerDecimal(draft.altura);
-  const plausivel = antropometriaPlausivel(pesoLido, alturaLida);
-  const weight = plausivel ? pesoLido! : 0, height = plausivel ? alturaLida! : 0;
-  const imc = plausivel ? weight / ((height/100) ** 2) : 0;
-  const heightInches = height / 2.54;
-  const devineVale = plausivel && height >= 152 && (idade.anos === null || idade.anos >= 18);
-  const idealWeight = devineVale
-    ? (String(draft.sexo || paciente.sexo).toLowerCase() === "masculino" ? 50 : 45.5) + 2.3 * (heightInches - 60)
-    : 0;
-  const adjustedWeight = idealWeight && weight > idealWeight
-    ? idealWeight + 0.4 * (weight - idealWeight)
-    : weight || idealWeight;
+  // As contas são as mesmas da ficha impressa (lib/contas-da-avaliacao).
+  const sexoNaFicha = sexoDaAvaliacao(draft, paciente);
+  const { pesoLido, alturaLida, plausivel, imc, devineVale, pesoIdeal, pesoAjustado } =
+    antropometriaDaAvaliacao(draft, sexoNaFicha, idade.anos);
   const allergy = String(draft.alergias_detalhes || "");
   // Tipo sanguíneo e Rh da gestante em alerta vermelho, junto da alergia
   // (27/11/2026): o Rh negativo pede imunoglobulina anti-D e muda a reserva.
@@ -475,7 +494,9 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
             recarregar resolve. Erro que não diz o que fazer é erro que faz a
             pessoa repetir o que não funciona. */}
         {saveState==="error"&&saveError&&<small className="evalSaveMotivo">{saveError}</small>}
-        {saveState==="error"&&<button type="button" className="evalSaveRetry" onClick={()=>void save()}>Tentar de novo</button>}
+        {saveState==="error"&&trava===null&&<button type="button" className="evalSaveRetry" onClick={()=>void salvar()}>Tentar de novo</button>}
+        {trava==="outra_tela"&&<button type="button" className="evalSaveRetry" onClick={()=>window.location.reload()}>Recarregar</button>}
+        {trava==="concluida"&&<button type="button" className="evalSaveRetry" onClick={()=>router.replace(`/avaliacoes/${avaliacao.id}/documentos`)}>Ver documentos</button>}
       </span>
       <nav className="evalRoleNav">
         <button type="button" className="evalVoltar" onClick={()=>void voltarAoPainel()} disabled={saindo}>
@@ -490,9 +511,7 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
     <div className="evalPaciente" aria-label="Paciente desta avaliação">
       <strong>{paciente.nome}</strong>
       <span>{[
-        // Abaixo de 1 ano, os meses saem da data de nascimento. Sem ela (só
-        // "0 anos" informado), não há como dizer quantos meses.
-        age===null?null:age>=1?`${age} ${age===1?"ano":"anos"}`:idade.meses==null?"menos de 1 ano":`${idade.meses} ${idade.meses===1?"mês":"meses"}`,
+        idadePorExtenso(idade)||null,
         isFilled(draft.peso)?`${decimalNaTela(draft.peso)} kg`:null,
         String(draft.cirurgia||paciente.cirurgia||paciente.procedimento||"").trim()||null,
         String(paciente.hospital||"").trim()||null,
@@ -509,7 +528,7 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
     </div>}
     <div className="evalProgress" aria-label={`${progress}% da avaliação preenchida`}><i style={{width:`${progress}%`}}/></div>
     </div>
-    <div className="evalMain">
+    <div className="evalMain" inert={trava!==null}>
       <nav className="evalSteps" aria-label="Etapas da avaliação">
         <p className="evalStepsResumo">Etapa {etapaAtual+1} de {STEPS.length} · {concluidas} concluída{concluidas===1?"":"s"}</p>
         {proximaPendente>=0&&<button type="button" className="evalProximaPendente" onClick={()=>irParaEtapa(proximaPendente+1)}
@@ -597,11 +616,15 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
               documentos — o que sai é o campo, não o dado. */}
           {input("prontuario","Nº do prontuário")}{input("responsavel","Responsável (se necessário)","text","span2")}
         </div>
-        <div className="clinicalCalculations"><div><small>IDADE</small><strong>{age!==null?`${age} anos`:"—"}</strong><span>{paciente.data_nascimento&&age===null?"data de nascimento inválida":"calculada automaticamente"}</span></div><div className="amber"><small>IMC</small><strong>{imc?imc.toFixed(1).replace(".",","):"—"}</strong><span>{imc>=30?"Obesidade":imc?"Faixa calculada":(pesoLido!==null&&alturaLida!==null?"confira peso e altura":"informe peso e altura")}</span></div><div><small>PESO IDEAL / AJUSTADO</small><strong>{devineVale?`${idealWeight.toFixed(0)} kg / ${adjustedWeight.toFixed(0)} kg`:"—"}</strong><span>{devineVale?"Devine / peso ajustado — confirmar clinicamente":plausivel?"Devine vale para adulto a partir de 152 cm":"informe peso e altura"}</span></div></div>
+        <div className="clinicalCalculations"><div><small>IDADE</small><strong>{idadePorExtenso(idade)||"—"}</strong><span>{paciente.data_nascimento&&age===null?"data de nascimento inválida":"calculada automaticamente"}</span></div><div className="amber"><small>IMC</small><strong>{imc?imc.toFixed(1).replace(".",","):"—"}</strong><span>{imc>=30?"Obesidade":imc?"Faixa calculada":(pesoLido!==null&&alturaLida!==null?"confira peso e altura":"informe peso e altura")}</span></div><div><small>PESO IDEAL / AJUSTADO</small><strong>{devineVale?`${pesoIdeal.toFixed(0)} kg / ${pesoAjustado.toFixed(0)} kg`:"—"}</strong><span>{devineVale?"Devine / peso ajustado — confirmar clinicamente":plausivel?"Devine vale para adulto a partir de 152 cm":"informe peso e altura"}</span></div></div>
       </section>
 
       <section id="etapa-2" className="evalSection"><h1>2 · Procedimento cirúrgico</h1><div className="evalFormGrid">
         {input("cirurgia","Cirurgia proposta","text","span3")}{input("diagnostico","Diagnóstico","text","span3")}{input("cirurgiao","Cirurgião","text","span2")}
+        {/* A data da CIRURGIA, e não a da consulta: é dela que sai o dia da
+            última dose. Em branco quando ainda não se sabe. */}
+        <label className="evalField"><span>Data da cirurgia</span><input type="date" value={String(draft.data_cirurgia??"")} onChange={e=>setVarios(camposDaDataDaCirurgia(e.target.value))}/>
+          {avisoDaDataDaCirurgia(draft.data_cirurgia,hoje())&&<small className="evalAvisoFaixa" role="status">{avisoDaDataDaCirurgia(draft.data_cirurgia,hoje())}</small>}</label>
         {input("especialidade","Especialidade")}{select("lateralidade","Lateralidade",["Direita","Esquerda","Bilateral","Não se aplica"])}
         {select("carater","Caráter",["Eletiva","Urgência","Emergência"])}{select("porte","Porte cirúrgico",["Pequeno","Médio","Grande"])}{input("duracao","Duração estimada")}
         {select("regime","Regime",["Ambulatorial","Hospital-dia","Internação (1 diária)","Internação prolongada"],"span2")}
@@ -612,8 +635,8 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
       <div id="etapa-5"><PhysicalExam draft={draft} set={set}/></div>
       <div id="etapa-6"><Airway draft={draft} set={set} rascunho={avaliacao.status!=="concluida"}/></div>
       <div id="etapa-7"><ComplementaryExams draft={draft} set={set}/></div>
-      <div id="etapa-8"><Scores draft={draft} set={set} age={age} sex={paciente.sexo} imc={imc}/></div>
-      <div id="etapa-9"><Conclusion draft={draft} set={set} paciente={paciente} age={age} idadeMeses={idade.meses} conclude={conclude} retrySave={()=>void save()} saveState={saveState} saveError={saveError} irParaEtapa={irParaEtapa}/></div>
+      <div id="etapa-8"><Scores draft={draft} set={set} age={age} sexo={sexoNaFicha} imc={imc}/></div>
+      <div id="etapa-9"><Conclusion draft={draft} set={set} paciente={paciente} age={age} idadeMeses={idade.meses} conclude={conclude} retrySave={trava===null?()=>void salvar():null} saveState={saveState} saveError={saveError} irParaEtapa={irParaEtapa}/></div>
     </div>
   </main>;
 }
@@ -784,7 +807,7 @@ function formatarQuando(valor:string) {
 type Medication = {
   id:string; nome:string; dose:string; frequencia:string; ultimaDose:string; indicacao:string;
   conduta:string; orientacao:string; principioAtivo?:string; classe?:string; prazo?:string;
-  reinicio?:string; excecoes?:string; fonte?:string; ultimaDoseSugerida?:string; confirmada?:boolean;
+  reinicio?:string; excecoes?:string; fonte?:string; confirmada?:boolean;
   // Marca que o anestesiologista reescreveu a orientação. Quando verdadeiro, a
   // impressão reproduz o texto salvo sem reaplicar o texto automático do guia.
   orientacaoEditada?:boolean;
@@ -792,7 +815,7 @@ type Medication = {
 function readMedications(value: string | boolean | undefined): Medication[] {
   try { const parsed=JSON.parse(String(value||"[]")); return Array.isArray(parsed)?parsed:[]; } catch { return []; }
 }
-function medicationFromName(nome:string, surgeryDate:string, dose="", frequencia="", ultimaDose=""):Medication {
+function medicationFromName(nome:string, dose="", frequencia="", ultimaDose=""):Medication {
   const guide=findMedicationGuideEntry(nome);
   return {
     id:crypto.randomUUID(),nome,dose,frequencia,ultimaDose,indicacao:"",
@@ -804,7 +827,7 @@ function medicationFromName(nome:string, surgeryDate:string, dose="", frequencia
     orientacao:orientacaoSugerida(nome,guide?.defaultAction??"Avaliar",guide?.timing??""),
     principioAtivo:guide?.activeIngredient??"",classe:guide?.medicationClass??"",
     prazo:guide?.timing??"",reinicio:guide?.restart??"",excecoes:guide?.adjustments??"",
-    fonte:guide?.source??"",ultimaDoseSugerida:calculateLastDoseDate(surgeryDate,guide?.suspendDays),
+    fonte:guide?.source??"",
     confirmada:false,orientacaoEditada:false,
   };
 }
@@ -902,8 +925,7 @@ function Medications({draft,set}:{draft:Draft;set:(name:string,value:string|bool
         const existente=atuais.find(item=>mesmoMedicamento(item.nome,escrito.nome));
         if(!existente){
           atuais.push(medicationFromName(
-            escrito.nome,String(draft.data_cirurgia||""),
-            escrito.dose,escrito.frequencia,escrito.ultimaDose,
+            escrito.nome,escrito.dose,escrito.frequencia,escrito.ultimaDose,
           ));
           mudou=true;
           continue;
@@ -932,7 +954,7 @@ function Medications({draft,set}:{draft:Draft;set:(name:string,value:string|bool
     if(!escrito)return;
     if(medications.some(item=>mesmoMedicamento(item.nome,escrito.nome))){setName("");return;}
     const novo=medicationFromName(
-      escrito.nome,String(draft.data_cirurgia||""),escrito.dose,escrito.frequencia,
+      escrito.nome,escrito.dose,escrito.frequencia,
     );
     save([...medications,novo]);
     // Nasce com a orientação do guia RECOLHIDA, como os outros: dose,
@@ -1006,7 +1028,7 @@ function Medications({draft,set}:{draft:Draft;set:(name:string,value:string|bool
     <div className="quickMedication"><span>Adição rápida:</span>{["Losartana","Enalapril","Anlodipino","Hidroclorotiazida","Metoprolol","AAS 100 mg","Clopidogrel","Xarelto 20 mg","Eliquis","Varfarina","Dabigatrana","Enoxaparina","Metformina","Ozempic","Dapagliflozina","Insulina NPH","Levotiroxina","Reposição hormonal","Sinvastatina","Omeprazol","Sertralina"].map(item=><button key={item} onClick={()=>add(item)}>{item}</button>)}</div></>}
   </section>
   {!showMedicationForm&&medicationAnswer&&<section className="emptyClinical">Resposta registrada: <b>{medicationAnswer}</b>.</section>}
-  {showMedicationForm&&(medications.length===0?<section className="emptyClinical">Nenhum medicamento adicionado nesta avaliação.</section>:medications.map(item=>{const currentSuggested=calculateLastDoseDate(String(draft.data_cirurgia||""),findMedicationGuideEntry(item.nome)?.suspendDays);const aberto=abertos.has(item.id);return <section className={`medicationCard${aberto?" aberto":""}`} key={item.id}>
+  {showMedicationForm&&(medications.length===0?<section className="emptyClinical">Nenhum medicamento adicionado nesta avaliação.</section>:medications.map(item=>{const currentSuggested=calculateLastDoseDate(dataDaCirurgia(draft),findMedicationGuideEntry(item.nome)?.suspendDays);const aberto=abertos.has(item.id);return <section className={`medicationCard${aberto?" aberto":""}`} key={item.id}>
     <div className="medicationTitle"><div><strong>{item.nome}</strong><small>{item.principioAtivo||"Medicamento não localizado na base — preencher manualmente"}</small></div><select value={item.conduta} onChange={e=>update(item.id,"conduta",e.target.value)}><option>Avaliar</option><option>Individualizar</option><option>Manter</option><option>Suspender</option></select>{/* Decidir a conduta e assinar que conferiu são o mesmo gesto, e por isso ficam a um dedo de distância. O visto morava no fim do card, depois de seis blocos de orientação: com cinco medicamentos a pessoa rolava a tela dez vezes para fazer duas coisas que pensa juntas — e o que fica longe do gesto é o que deixa de ser feito. */}<label className={`medicationConfirm${item.confirmada===true?" feito":""}`}><input type="checkbox" checked={item.confirmada===true} onChange={e=>update(item.id,"confirmada",e.target.checked)}/><span>Revisado</span></label><button className="removeMedication" onClick={()=>save(medications.filter(m=>m.id!==item.id))}>×</button></div>
     <div className="medicationGrid">
       <label><span>Dose</span><input value={item.dose} onChange={e=>update(item.id,"dose",e.target.value)} placeholder="Ex.: 50 mg"/></label>
@@ -1024,7 +1046,7 @@ function Medications({draft,set}:{draft:Draft;set:(name:string,value:string|bool
     {aberto&&<div className="medicationGuidance">
       <div><b>Classe / princípio ativo</b><span>{item.classe||"—"} · {item.principioAtivo||"—"}</span></div>
       <div><b>Quando suspender ou ajustar</b><span>{item.prazo||"Avaliar individualmente."}</span></div>
-      <div><b>Última dose sugerida pela data da cirurgia</b><span>{currentSuggested?new Date(`${currentSuggested}T12:00:00`).toLocaleDateString("pt-BR"):"Não calculável — confirmar risco, função renal e técnica anestésica."}</span></div>
+      <div><b>Última dose sugerida pela data da cirurgia</b><span>{textoDaUltimaDose({dataCalculada:currentSuggested,prazo:suspensionSummary(item.nome)})}</span></div>
       <div><b>Quando reiniciar</b><span>{item.reinicio||"Definir conforme evolução clínica e hemostasia."}</span></div>
       <div className="wide"><b>Ajustes, exceções e cautelas</b><span>{item.excecoes||"Sem regra automática cadastrada."}</span></div>
       <div className="wide medicationSource"><b>Fonte e versão</b><span>{item.fonte||"Não cadastrado no guia 07/2026."}</span></div>
@@ -1084,7 +1106,7 @@ function PhysicalExam({draft,set}:{draft:Draft;set:(name:string,value:string|boo
  *
  * Decisão do Gustavo: os cinco campos já abrem no achado normal, em vez de
  * "Selecione". Cinco toques por paciente, na esmagadora maioria das vezes para
- * confirmar o esperado, é o tipo de custo que faz a etapa ser pulada.
+ * confirmar o expectedLockVersion, é o tipo de custo que faz a etapa ser pulada.
  *
  * O QUE ISSO CUSTA, e está registrado aqui porque a ficha é documento
  * assinado: quem pular a etapa 6 assina um exame de via aérea que ninguém fez.
@@ -1298,71 +1320,6 @@ function ScoreToggle({name,label,draft,set,motivo,onAlternar,derivado,ligadoDeri
     <span>{label}{motivo&&<small className="scoreMotivo">{motivo}</small>}</span>
   </button>;
 }
-// Sugestões de escore a partir do que já foi respondido.
-//
-// Cada uma carrega o motivo, e o motivo é sempre um trecho do que a pessoa
-// escreveu. Escore marcado sozinho, sem dizer por quê, é pior do que escore
-// vazio: o médico assina um risco que ele não conferiu e não tem como
-// rastrear de onde saiu.
-//
-// O que depende de perguntar ao paciente — ronco, sonolência, apneia
-// observada, opioide previsto — fica de fora. Não há como deduzir isso da
-// ficha, e chutar seria inventar dado clínico.
-
-const texto = (valor: unknown) => String(valor ?? "").toLowerCase();
-const contem = (valor: unknown, termos: string[]) =>
-  termos.some((termo) => texto(valor).includes(termo));
-
-// Cirurgias de alto risco cardíaco do próprio RCRI: intraperitoneal,
-// intratorácica e vascular suprainguinal.
-const CIRURGIA_ALTO_RISCO = [
-  "laparotomia", "gastrectomia", "colectomia", "colecistectomia", "hepatectomia",
-  "pancreat", "esofag", "intraperitone", "abdominal",
-  "toracotomia", "lobectomia", "pneumonectomia", "torác", "torac",
-  "aneurisma", "aorta", "aórtic", "aortic", "revascularização de membro",
-  "femoro", "fêmoro", "endarterectomia", "vascular",
-];
-
-type Sugestao = { valor: true; motivo: string };
-
-function sugerirEscores(draft: Draft, medicamentos: Medication[]): Record<string, Sugestao> {
-  const s: Record<string, Sugestao> = {};
-  const marcar = (chave: string, motivo: string) => { if (!s[chave]) s[chave] = { valor: true, motivo }; };
-
-  const cardio = draft.cardiovascular === "Sim" ? draft.cardiovascular_detalhes : "";
-  const neuro = draft.neurologica === "Sim" ? draft.neurologica_detalhes : "";
-  const outras = draft.outras_doencas === "Sim" ? draft.outras_doencas_detalhes : "";
-
-  // ── Índice de Lee ────────────────────────────────────────────────────────
-  if (contem(cardio, ["coronar", "infarto", "iam", "angina", "stent", "revasculariz", "ponte de safena"]))
-    marcar("rcri_coronaria", `Cardiovascular: ${draft.cardiovascular_detalhes}`);
-
-  if (contem(cardio, ["insuficiência cardíaca", "insuficiencia cardiaca", "icc", " ic ", "fração de ejeção", "fracao de ejecao"]))
-    marcar("rcri_ic", `Cardiovascular: ${draft.cardiovascular_detalhes}`);
-
-  if (contem(neuro, ["avc", "ait", "derrame", "isquemia cerebral", "acidente vascular"]))
-    marcar("rcri_cerebrovascular", `Neurológica: ${draft.neurologica_detalhes}`);
-
-  const usaInsulina = medicamentos.some((m) => contem(m.nome, ["insulina", "lantus", "novorapid", "humalog", "tresiba", "glargina", "nph"]));
-  if (draft.diabetes === "Sim" && (usaInsulina || contem(draft.diabetes_detalhes, ["insulina"])))
-    marcar("rcri_insulina", usaInsulina ? "Insulina na lista de medicamentos" : `Diabetes: ${draft.diabetes_detalhes}`);
-
-  if (contem(draft.cirurgia, CIRURGIA_ALTO_RISCO))
-    marcar("rcri_alto_risco", `Cirurgia: ${draft.cirurgia}`);
-
-  // ── STOP-Bang ────────────────────────────────────────────────────────────
-  if (contem(cardio, ["hipertens", "has ", "pressão alta", "pressao alta"]) || contem(outras, ["hipertens"]))
-    marcar("stop_has", `Cardiovascular: ${draft.cardiovascular_detalhes || draft.outras_doencas_detalhes}`);
-
-  // ── Apfel ────────────────────────────────────────────────────────────────
-  const reacao = draft.reacao_anestesica === "Sim" ? draft.reacao_anestesica_detalhes : "";
-  if (contem(reacao, ["náusea", "nausea", "vômito", "vomito", "nvpo", "enjoo"]) ||
-      contem(outras, ["cinetose", "enjoo de viagem"]))
-    marcar("apfel_historia", `Reação anestésica: ${draft.reacao_anestesica_detalhes || draft.outras_doencas_detalhes}`);
-
-  return s;
-}
-
 // Rótulo curto na tela, valor por extenso no que é gravado e impresso. Os
 // quatro cabem numa linha só com o texto curto; a ficha continua dizendo
 // "Liberado sem restrições", que é o que o leitor do papel precisa ler.
@@ -1373,7 +1330,7 @@ const PARECER_CARDIO: Array<[string, string]> = [
   ["Não liberado", "Não liberado"],
 ];
 
-function Scores({draft,set,age,sex,imc}:{draft:Draft;set:(name:string,value:string|boolean)=>void;age:number|null;sex:string|null;imc:number}) {
+function Scores({draft,set,age,sexo,imc}:{draft:Draft;set:(name:string,value:string|boolean)=>void;age:number|null;sexo:string;imc:number}) {
   // Os critérios vêm de lib/escores, que é o mesmo módulo que alimenta as
   // páginas públicas de escore. Duas listas escritas à mão divergiriam calado.
   const rcri=RCRI_CRITERIOS, stop=STOP_BANG_CRITERIOS, apfel=APFEL_CRITERIOS;
@@ -1400,49 +1357,10 @@ function Scores({draft,set,age,sex,imc}:{draft:Draft;set:(name:string,value:stri
     if(ligado) lista.delete(nome); else lista.add(nome);
     set("escores_recusados",Array.from(lista).join(","));
   }
-  // Os critérios que NÃO se pergunta ao paciente: o sistema já tem a resposta,
-  // no cadastro ou no exame físico. Uma tabela só, usada tanto pela conta do
-  // escore quanto pelo desenho de cada critério — antes eram duas leituras
-  // separadas, e o total contava um critério que a tela mostrava desmarcado.
-  // Uma fonte só para o sexo: o que está na ficha manda, e o cadastro completa.
-  // A anamnese já lia assim; os escores liam ao contrário, e corrigir o sexo
-  // na ficha não mudava o STOP-Bang nem o Apfel.
-  const sexoDito=String(draft.sexo||sex||"").trim();
-  const cervical=lerDecimal(draft.circ_cervical)??0;
-  const creatinina=lerDecimal(draft.creatinina);
-  // Tabagismo: "Não sabe" ou sem resposta não é "não tabagista". Antes o
-  // critério ficava ligado para quem ainda não tinha respondido — e para quem
-  // escreveu "fuma 1 maço" em vez de marcar "Tabagismo".
-  const habitos=String(draft.habitos||"");
-  const fuma=/tabag|fum|cigarr|maço|maco|narguil|vape/i.test(String(draft.habitos_detalhes||""));
-  const derivados:Record<string,{ligado:boolean;origem:string}>={
-    stop_imc:{ligado:imc>35,
-      origem:imc?`IMC ${imc.toFixed(1).replace(".",",")}`:"peso e altura no exame físico"},
-    stop_idade:{ligado:age!==null&&age>50,
-      origem:age!==null?`${age} anos`:"data de nascimento no cadastro"},
-    stop_masculino:{ligado:sexoDito.toLowerCase()==="masculino",
-      origem:sexoDito||"sexo no cadastro"},
-    stop_pescoco:{ligado:cervical>40,
-      origem:cervical?`${cervical} cm`:"circunferência cervical no exame físico"},
-    apfel_feminino:{ligado:sexoDito.toLowerCase()==="feminino",
-      origem:sexoDito||"sexo no cadastro"},
-    apfel_nao_tabagista:{
-      ligado:habitos==="Não"||(habitos==="Sim"&&!fuma),
-      origem:habitos==="Não"?"hábitos: não"
-        :habitos==="Sim"?(fuma?"hábitos: tabagismo":"hábitos, sem tabagismo")
-        :"a confirmar: hábitos, na anamnese"},
-    // A creatinina conta pelo exame, e aparece marcada quando conta. Antes o
-    // total somava a creatinina de 2,4 calado, com o critério desmarcado.
-    rcri_creatinina:{ligado:creatinina!==null&&creatinina>2,
-      origem:creatinina!==null?`Creatinina ${String(creatinina).replace(".",",")} mg/dL (exames)`:"creatinina nos exames"},
-  };
-  const vale=(key:string)=>derivados[key]?derivados[key].ligado:draft[key]===true;
-  const rcriScore=rcri.filter(([key])=>vale(key)).length;
-  const stopScore=stop.filter(([key])=>vale(key)).length;
-  const apfelScore=apfel.filter(([key])=>vale(key)).length;
-  const stopRisk=lerStopBang(stopScore);
-  const apfelRisk=lerApfel(apfelScore);
-  const lee=lerLee(rcriScore);
+  // Os critérios que o sistema já sabe (sexo, idade, IMC, pescoço, creatinina,
+  // tabagismo) e a soma dos três escores: a mesma conta da ficha impressa.
+  const {derivados,lee,stop:stopBang,apfel:nvpo}=escoresDaAvaliacao(draft,{sexo,idadeAnos:age,imc});
+  const rcriScore=lee.pontos, stopScore=stopBang.pontos, apfelScore=nvpo.pontos;
   const asa=ASA_CLASSES.map(c=>c.classe);
   return <><div className="scoreGrid">
     <section className="evalSection"><h1>8 · Classificação ASA</h1><p className="evalHint">Selecione a classificação médica.</p><div className="asaButtons">{asa.map(item=><button className={draft.asa===item?"selected":""} onClick={()=>set("asa",item)} key={item}>{item}</button>)}<button className={draft.asa_emergencia===true?"selected":""} onClick={()=>set("asa_emergencia",draft.asa_emergencia!==true)}>+ E (emergência)</button></div></section>
@@ -1475,12 +1393,12 @@ function Scores({draft,set,age,sex,imc}:{draft:Draft;set:(name:string,value:stri
           <p className="cardioAlerta grave"><Icone nome="alerta" tamanho={15}/> Cardiologista não liberou o procedimento.</p>}
       </div>
     </section>
-    <section className="evalSection"><h1>STOP-Bang (apneia do sono)</h1><div className="scoreChipList">{stop.map(([key,label])=><ScoreToggle key={key} name={key} label={label} draft={draft} set={set} motivo={sugestoes[key]?.motivo} onAlternar={registrarAlternancia} derivado={!!derivados[key]} ligadoDerivado={derivados[key]?.ligado} origem={derivados[key]?.origem}/>)}</div><div className={`scoreResult ${stopScore>=5?"warning":stopScore>=3?"atencao":"success"}`}>STOP-Bang {stopScore}/8 — {stopRisk}</div></section>
-    <section className="evalSection"><h1>Apfel (risco de NVPO)</h1><div className="scoreChipList">{apfel.map(([key,label])=><ScoreToggle key={key} name={key} label={label} draft={draft} set={set} motivo={sugestoes[key]?.motivo} onAlternar={registrarAlternancia} derivado={!!derivados[key]} ligadoDerivado={derivados[key]?.ligado} origem={derivados[key]?.origem}/>)}</div><div className={`scoreResult ${apfelScore>=3?"warning":apfelScore===2?"atencao":""}`}>Apfel {apfelScore}/4 — risco de NVPO {apfelRisk}</div></section>
+    <section className="evalSection"><h1>STOP-Bang (apneia do sono)</h1><div className="scoreChipList">{stop.map(([key,label])=><ScoreToggle key={key} name={key} label={label} draft={draft} set={set} motivo={sugestoes[key]?.motivo} onAlternar={registrarAlternancia} derivado={!!derivados[key]} ligadoDerivado={derivados[key]?.ligado} origem={derivados[key]?.origem}/>)}</div><div className={`scoreResult ${stopScore>=5?"warning":stopScore>=3?"atencao":"success"}`}>STOP-Bang {stopScore}/8 — {stopBang.risco}</div></section>
+    <section className="evalSection"><h1>Apfel (risco de NVPO)</h1><div className="scoreChipList">{apfel.map(([key,label])=><ScoreToggle key={key} name={key} label={label} draft={draft} set={set} motivo={sugestoes[key]?.motivo} onAlternar={registrarAlternancia} derivado={!!derivados[key]} ligadoDerivado={derivados[key]?.ligado} origem={derivados[key]?.origem}/>)}</div><div className={`scoreResult ${apfelScore>=3?"warning":apfelScore===2?"atencao":""}`}>Apfel {apfelScore}/4 — risco de NVPO {nvpo.risco}</div></section>
   </div><section className="evalSection functionalCapacity"><strong>CAPACIDADE FUNCIONAL</strong><div className="asaButtons">{["< 4 METs","4–10 METs","> 10 METs","Não avaliável"].map(item=><button className={draft.capacidade_funcional===item?"selected":""} onClick={()=>set("capacidade_funcional",item)} key={item}>{item}</button>)}</div></section></>;
 }
 
-function Conclusion({draft,set,paciente,age,idadeMeses,conclude,retrySave,saveState,saveError,irParaEtapa}:{draft:Draft;set:(name:string,value:string|boolean)=>void;paciente:Patient;age:number|null;idadeMeses:number|undefined;conclude:()=>Promise<void>;retrySave:()=>void;saveState:"saved"|"pending"|"saving"|"error";saveError:string;irParaEtapa:(n:number)=>void}) {
+function Conclusion({draft,set,paciente,age,idadeMeses,conclude,retrySave,saveState,saveError,irParaEtapa}:{draft:Draft;set:(name:string,value:string|boolean)=>void;paciente:Patient;age:number|null;idadeMeses:number|undefined;conclude:()=>Promise<void>;retrySave:(()=>void)|null;saveState:"saved"|"pending"|"saving"|"error";saveError:string;irParaEtapa:(n:number)=>void}) {
   const medications=readMedications(draft.medicamentos_json);
   const lastAutomaticPlan=useRef("");
   /* Tubo pediátrico no planejamento: peso e data de nascimento já estão na
@@ -1585,5 +1503,5 @@ function Conclusion({draft,set,paciente,age,idadeMeses,conclude,retrySave,saveSt
       ?<span className="ok" key={String(label)}><Icone nome="confirmado" tamanho={14}/> {label} completo</span>
       // O incompleto leva à etapa onde se corrige (21/12/2026).
       :<button type="button" className="missing" key={String(label)} onClick={()=>irParaEtapa(ETAPA_DO_GRUPO[String(label)]??9)}
-        title={`Ir para a etapa ${ETAPA_DO_GRUPO[String(label)]??9}`}><Icone nome="alerta" tamanho={14}/> {label} incompleto <Icone nome="avancar" tamanho={13}/></button>)}</div><h2>Conclusão</h2><div className="conclusionOptions">{conclusions.map(item=><button type="button" className={draft.conclusao===item?"selected":""} onClick={()=>set("conclusao",item)} key={item}>{item}</button>)}</div><div className="signatureGrid"><label className="evalField"><span>Anestesiologista</span><input value={String(draft.anestesiologista??"")} onChange={e=>set("anestesiologista",e.target.value)}/></label><label className="evalField"><span>CRM / UF</span><input value={String(draft.crm??"")} onChange={e=>set("crm",e.target.value)}/></label><label className="evalField"><span>RQE</span><input value={String(draft.rqe??"")} onChange={e=>set("rqe",e.target.value)}/></label><button type="button" className="finishAssessment" title={saveState==="error"?saveError:undefined} disabled={!allComplete||saveState==="saving"||saveState==="error"} onClick={conclude}>✓ {saveState==="saving"?"Salvando…":"Concluir avaliação"}</button></div>{!allComplete&&<p className="completionWarning">Ainda falta preencher: <strong>{missingFields.join(", ")}.</strong> Revise somente esses campos antes de concluir.</p>}{saveState==="error"&&<p className="completionWarning">{saveError||"Não foi possível sincronizar o rascunho agora."} <button type="button" className="outlineClinical" onClick={retrySave}>Tentar salvar novamente</button></p>}</section></>;
+        title={`Ir para a etapa ${ETAPA_DO_GRUPO[String(label)]??9}`}><Icone nome="alerta" tamanho={14}/> {label} incompleto <Icone nome="avancar" tamanho={13}/></button>)}</div><h2>Conclusão</h2><div className="conclusionOptions">{conclusions.map(item=><button type="button" className={draft.conclusao===item?"selected":""} onClick={()=>set("conclusao",item)} key={item}>{item}</button>)}</div><div className="signatureGrid"><label className="evalField"><span>Anestesiologista</span><input value={String(draft.anestesiologista??"")} onChange={e=>set("anestesiologista",e.target.value)}/></label><label className="evalField"><span>CRM / UF</span><input value={String(draft.crm??"")} onChange={e=>set("crm",e.target.value)}/></label><label className="evalField"><span>RQE</span><input value={String(draft.rqe??"")} onChange={e=>set("rqe",e.target.value)}/></label><button type="button" className="finishAssessment" title={saveState==="error"?saveError:undefined} disabled={!allComplete||saveState==="saving"||saveState==="error"} onClick={conclude}>✓ {saveState==="saving"?"Salvando…":"Concluir avaliação"}</button></div>{!allComplete&&<p className="completionWarning">Ainda falta preencher: <strong>{missingFields.join(", ")}.</strong> Revise somente esses campos antes de concluir.</p>}{saveState==="error"&&<p className="completionWarning">{saveError||"Não foi possível sincronizar o rascunho agora."} {retrySave&&<button type="button" className="outlineClinical" onClick={retrySave}>Tentar salvar novamente</button>}</p>}</section></>;
 }

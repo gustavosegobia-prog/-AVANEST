@@ -3353,6 +3353,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
    sempre à vista, e o recuo é um só para todo o conteúdo. */
 .janela{width:min(560px,100%);max-height:min(90vh,calc(100dvh - 32px));display:flex;flex-direction:column;overflow:hidden;
   background:var(--cor-superficie);color:var(--cor-tinta);border:var(--borda-modal);border-radius:var(--raio-modal);box-shadow:var(--sombra-modal)}
+.janela.estreita{width:min(440px,100%)}
 .janela.larga{width:min(880px,100%)}
 /* Campos e botões por categoria, com os tokens de altura, borda e raio. */
 .janela .primaryClinical{min-height:var(--alt-botao-compacto);border-radius:var(--raio-1)}
@@ -5295,4 +5296,59 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
 @media (forced-colors:active){
   .capa :is(.avnLoginSubmit,.capaTeste){border:1px solid ButtonBorder}
   .capaAbas button[aria-selected=true]::after{background:Highlight;forced-color-adjust:none}
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   VERIFICAÇÃO GERAL (01/01/2027): acessibilidade das páginas públicas.
+   Cada regra nasceu de uma medida; o limite está ao lado (WCAG 2.2, AA).
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* O foco no fundo claro: azul (5,7:1), e não o amarelo nem a sombra clara, que
+   ficavam em 1,7:1 (mínimo 3:1). No topo e no rodapé escuros segue o amarelo. */
+:is(.avnLoginContent,.avnLanding>section,.legalCorpo){--foco:0 0 0 3px #1668b3}
+:is(.avnLoginContent,.avnLanding>section,.legalCorpo) :is(a,summary,button,input,select,textarea,[tabindex]):focus-visible{outline:3px solid #1668b3;outline-offset:3px}
+.avnLoginContent .loginForm input:focus{outline:3px solid #1668b3;outline-offset:1px;border-color:#1668b3}
+.pularConteudo:focus-visible{outline:3px solid #1668b3;outline-offset:2px}
+.escCriterio:focus-visible{outline:3px solid #1668b3;outline-offset:2px}
+
+/* "Entrar", "Começar meus 15 dias grátis": branco no degradê claro dava 2,4:1
+   (mínimo 4,5:1). E a sombra do botão apagava a do foco. */
+.avnLoginSubmit{background:linear-gradient(135deg,#066a99,#0b7468)}
+.avnLoginSubmit:focus-visible{outline:3px solid #1668b3;outline-offset:3px}
+
+/* Os campos do login: borda de 1,3:1 e exemplo de 3,1:1 quase não se viam. */
+.avnLoginContent .loginForm input{border-color:#74889a}
+.avnLoginContent .loginForm input::placeholder{color:#5a7086;opacity:1}
+
+/* O critério marcado do STOP-Bang se distingue pela cor com 3:1 ou mais. */
+.escCriterio{border-color:#74889a}
+.escCriterio:is(.marcado,:hover){border-color:#0f7f74}
+
+/* No celular, a coluna que interessa ficava fora da tela, sem sinal de que a
+   tabela rolava. As de duas colunas cabem; as de três ou mais empilham. */
+@media(max-width:640px){
+  .escTabela table{min-width:0}
+  .escTabela :is(th,td){padding:11px 12px}
+  .escTabelaEmpilha td{padding:0}
+}
+
+/* Textos que encostavam no bloco de cima: a margem era anulada por outra regra. */
+.recBloco .escNota{margin-top:14px}
+.recBloco .appNotaSolta{margin-top:18px}
+.avnLoginContent>.avnLoginAlt{margin-top:12px}
+.conteudoDuasColunas ol{list-style:decimal}
+.legalCorpo .legalSumario a{padding:8px 0}
+
+/* A verificação do Cloudflare aparece por cima, e não empurrando a capa: o
+   pulo era de 0,52 (limite 0,1) quando ela pedia o clique. */
+@media(min-width:641px){
+  .capaAcesso{position:relative}
+  .capaAcesso .avnCaptcha:not(:empty){position:absolute;top:100%;right:0;z-index:30;margin-top:8px}
+  .capaAcesso .avnCaptcha:has(iframe:not([style*="display: none"])){padding:10px;border-radius:10px;background:#fff;box-shadow:0 12px 32px rgba(7,28,47,.28)}
+}
+
+/* ── Telas internas, da mesma verificação ──────────────────────────────────── */
+@media(max-width:760px){
+  /* O menu da Área médica passava 4 px da tela: a coluna crescia com o texto. */
+  /* "44 itens · R$ 57.119," perdia os centavos. */
 }

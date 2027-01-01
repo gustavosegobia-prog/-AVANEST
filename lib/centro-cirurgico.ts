@@ -342,12 +342,20 @@ export function conferirHorario(c: Caso, acao: Passo["acao"], quandoMs: number, 
  * O instante de um horário digitado num passo. O paciente que entrou às 23h e
  * saiu à 1h: a saída digitada como "01:00" é do dia seguinte. Se a hora cair
  * antes da etapa anterior e somar um dia resolver, soma.
+ *
+ * A ENTRADA DEPOIS DA MEIA-NOITE (01/01/2027). O caso das 22h que entra à
+ * 0h40 continua no mapa da véspera, e a entrada ia para o começo do dia
+ * anterior: quase um dia inteiro de sala. A hora da madrugada é do dia
+ * seguinte ao do mapa, desde que esse dia já tenha chegado e o caso não tenha
+ * sido marcado para a própria madrugada.
  */
 export function instanteDoPasso(c: Caso, acao: Passo["acao"], hora: string, agoraMs: number): number {
   const antes = acao === "sair" ? c.entrada_sala_em : acao === "alta" ? c.saida_sala_em : null;
   const base = antes ? dataDoInstante(antes) : c.data;
   let ms = instanteDe(base, hora);
-  if (antes && ms < Date.parse(antes) && ms + 86400000 <= agoraMs + 5 * 60000) ms += 86400000;
+  const madrugada = (h: string | null) => Boolean(h) && h! < "06:00";
+  const viraODia = antes ? ms < Date.parse(antes) : acao === "entrar" && madrugada(hora) && !madrugada(c.horario);
+  if (viraODia && ms + 86400000 <= agoraMs + 5 * 60000) ms += 86400000;
   return ms;
 }
 

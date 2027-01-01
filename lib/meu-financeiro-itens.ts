@@ -177,6 +177,18 @@ export type ProducaoCru = {
   vencimento?: string | null; vencimento_origem?: string | null;
 };
 
+/**
+ * Quem paga a anestesia, pelo nome. A coluna guarda um código (convenio,
+ * hospital, direto), e ele aparecia na tela no lugar do nome: todos os
+ * convênios viravam um só, "convenio", no prazo de recebimento (01/01/2027).
+ */
+function pagadorPeloNome(codigo: string, convenio: string, hospital: string) {
+  if (codigo === "convenio") return convenio || "Convênio";
+  if (codigo === "hospital") return hospital || convenio || "Hospital não informado";
+  if (codigo === "direto") return "Particular";
+  return codigo || convenio || "Particular";
+}
+
 /** A anestesia anotada. Depois do repasse, o dinheiro chegou ao médico. */
 export function itemDeProducao(x: ProducaoCru, nomeDoLocal: (id: string | null) => string): ItemPessoal | null {
   if (x.situacao === "cancelado") return null;
@@ -194,7 +206,7 @@ export function itemDeProducao(x: ProducaoCru, nomeDoLocal: (id: string | null) 
     categoria: "procedimento", tipo: "anestesia",
     titulo: x.paciente?.trim() || "Anestesia", detalhe: [x.procedimento, x.convenio].filter(Boolean).join(" · "),
     hospital: nomeDoLocal(x.local_id ?? null) || "Sem hospital", localId: x.local_id ?? null,
-    pagador: x.pagador?.trim() || x.convenio?.trim() || "Particular", fonte: "procedimentos",
+    pagador: pagadorPeloNome(x.pagador?.trim() ?? "", x.convenio?.trim() ?? "", nomeDoLocal(x.local_id ?? null)), fonte: "procedimentos",
     valor, recebido, situacao,
     recebidoEm: situacao === "recebido" ? (x.repassado_em ?? x.recebido_em ?? null) : null,
     semValor: valor === 0 && situacao !== "glosado",
@@ -330,6 +342,30 @@ const emAberto = (i: ItemPessoal) => (i.situacao === "a_receber" || i.situacao =
  */
 export function emAtraso(i: ItemPessoal, hoje: string) {
   return emAberto(i) && Boolean(i.vencimento) && i.vencimento! < hoje;
+}
+
+export type MesDoAno = { competencia: string; indice: number; valor: number; recebido: number; noPrazo: number; atrasado: number; previsto: number };
+
+/**
+ * O gráfico do ano, com os MESMOS itens da Visão geral. Ele fazia a conta por
+ * outro caminho, que não conhecia o repasse, o vencimento nem o lançamento à
+ * mão: a Visão geral dizia "recebido R$ 5.000" e o gráfico, "a receber
+ * R$ 5.000" (01/01/2027).
+ */
+export function anoMesAMes(itens: ReadonlyArray<ItemPessoal>, ano: number, hoje: string): MesDoAno[] {
+  return Array.from({ length: 12 }, (_, indice) => {
+    const competencia = `${ano}-${String(indice + 1).padStart(2, "0")}`;
+    const m: MesDoAno = { competencia, indice, valor: 0, recebido: 0, noPrazo: 0, atrasado: 0, previsto: 0 };
+    for (const i of itens) {
+      if (!i.data.startsWith(competencia)) continue;
+      if (i.situacao === "previsto") { m.previsto += i.valor; continue; }
+      m.recebido += i.recebido;
+      if (emAtraso(i, hoje)) m.atrasado += saldoDe(i);
+      else if (emAberto(i)) m.noPrazo += saldoDe(i);
+    }
+    m.valor = m.recebido + m.noPrazo + m.atrasado;
+    return m;
+  });
 }
 
 /** A receber sem vencimento informado: o tempo corre, mas não é atraso. */

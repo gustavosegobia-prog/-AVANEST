@@ -37,7 +37,7 @@ export function VisaoGeralDaAdministracao({
   const cartoes: { rotulo: string; valor: number | string; definicao: string; destino: DestinoDoIndicador; estado?: string }[] = [
     {
       rotulo: "Profissionais cadastrados", valor: ind.profissionais,
-      definicao: `Pessoas com vínculo ativo, com ou sem login. ${ind.medicos} médicos${ind.medicosQueAdministram ? ` (${ind.medicosQueAdministram} também administram)` : ""}; ${ind.semConta} sem conta.`,
+      definicao: `Pessoas com vínculo ativo, com ou sem login. ${ind.medicos} médicos${ind.medicosQueAdministram ? ` (${ind.medicosQueAdministram} também ${ind.medicosQueAdministram === 1 ? "administra" : "administram"})` : ""}; ${ind.semConta} sem conta.`,
       destino: { tipo: "equipe", acesso: "todos" },
     },
     {

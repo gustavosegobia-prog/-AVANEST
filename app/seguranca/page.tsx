@@ -42,7 +42,7 @@ export default function SegurancaPage() {
       <main className="avnLanding">
         <PularParaOConteudo />
         <header className="avnNav">
-          <Link href="/" aria-label="AVANEST"><AppLogo /></Link>
+          <Link href="/"><AppLogo /></Link>
           <nav aria-label="Principal">
             <a className="avnLogin" href="/recursos">
               <span className="avnSoLargo">O que o sistema faz</span>

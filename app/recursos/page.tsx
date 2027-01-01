@@ -4,6 +4,7 @@ import { comoJson, migalhas } from "@/lib/schema";
 import Link from "next/link";
 import { AppLogo } from "@/components/app-logo";
 import { RodapePublico } from "@/components/rodape-publico";
+import { MEDICATION_GUIDE } from "@/lib/medication-guide";
 import { MEDIDAS_DE_SEGURANCA } from "@/lib/seguranca";
 import { QUANTOS_DE_APOIO, QUANTOS_DE_CRISE } from "@/lib/intercorrencias/catalogo";
 import { PularParaOConteudo } from "@/components/pular-para-o-conteudo";
@@ -73,8 +74,8 @@ const BLOCOS: Bloco[] = [
     leia: ["/avaliacao-pre-anestesica", "O que a avaliação pré-anestésica deve conter"],
     itens: [
       ["Nove etapas, salvas enquanto você digita",
-        "Identificação, anamnese, exame físico, via aérea, exames, medicamentos, escores, "
-        + "planejamento e conclusão. O texto é salvo sozinho: fechar a tela no meio não perde nada."],
+        "Identificação, procedimento, anamnese, medicamentos, exame físico, via aérea, exames, "
+        + "escores e conclusão. O texto é salvo sozinho: fechar a tela no meio não perde nada."],
       ["Via aérea com os preditores que mudam a conduta",
         "Mallampati, distância tireomentoniana, abertura bucal, mobilidade cervical e o histórico "
         + "de intubação difícil. O resumo sai escrito, do jeito que vai para a ficha."],
@@ -84,7 +85,7 @@ const BLOCOS: Bloco[] = [
       ["Peso ideal, predito e ajustado calculados",
         "IMC, peso ideal pela fórmula de Devine (o mesmo peso predito da ventilação) e peso "
         + "ajustado saem do peso e da altura, e seguem para a ficha anestésica e para as doses."],
-      ["59 medicamentos de uso contínuo com conduta e referência",
+      [`${MEDICATION_GUIDE.length} medicamentos de uso contínuo com conduta e referência`,
         "Manter, suspender ou individualizar, com quantos dias antes suspender e quando retomar. "
         + "Cada conduta cita a fonte (SAESP 2025, AHA/ACC 2024, ADA 2026, CHEST 2022 e ASRA 2025). "
         + "Você confere e ajusta; a orientação sai na ficha que o paciente leva para casa."],
@@ -212,16 +213,16 @@ const BLOCOS: Bloco[] = [
         + "reconhecimento do texto acontece dentro do seu aparelho, e a imagem é descartada ao final "
         + "— a ficha traz dados de saúde, e dado de saúde não precisa viajar."],
       ["A lista é sua até você mandar",
-        "Ninguém do faturamento vê a sua produção enquanto você não clicar em Enviar. O envio é por mês, "
+        "Ninguém do faturamento vê a sua produção enquanto você não tocar em Compartilhar com a clínica. O envio é por mês, "
         + "só o que você enviou, e dá para desfazer."],
-      ["Confirmar o plantão no dia em que ele acontece",
-        "Um toque, de quem trabalhou. A escala é um plano: o turno trocado na véspera e o cancelado "
-        + "por sala fechada continuam nela iguais ao que estava previsto. Só quem fez o plantão pode "
-        + "confirmá-lo, e não se confirma plantão que ainda não aconteceu."],
+      ["Confirmar o plantão quando a escala sai",
+        "Um toque de quem vai trabalhar, a qualquer hora antes do turno. Se o plantão muda de "
+        + "pessoa, dia, horário ou local, a confirmação é pedida de novo. O plantão que termina sem ser "
+        + "cancelado conta como feito; o que não aconteceu, quem monta a escala marca como cancelado."],
       ["O fechamento do mês, pronto para o financeiro",
-        "Dia, horário, horas e valor de cada profissional, com o total de cada um. Só o que foi confirmado "
-        + "entra na conta a pagar; o que ficou sem confirmar aparece marcado, e não sumido — turno "
-        + "esquecido não pode desaparecer da conta de alguém sem ninguém ver."],
+        "Dia, horário, horas e valor de cada profissional, com o total de cada um. Entra na conta "
+        + "o plantão que já aconteceu e não foi cancelado; o que passou sem confirmação aparece marcado, "
+        + "para quem paga conferir."],
       ["Quanto entrou, quanto falta receber",
         "O valor de cada turno, o que já foi pago e o total do mês — com um botão em forma de olho "
         + "que esconde os números quando alguém está olhando por cima do seu ombro."],

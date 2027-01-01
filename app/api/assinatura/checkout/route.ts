@@ -4,6 +4,9 @@ import { enforceRateLimit, validateMutationRequest } from "@/lib/request-securit
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { provedorAtivo } from "@/lib/pagamentos";
 import { normalizarCupom } from "@/lib/pagamentos/cupom";
+import {
+  AVISO_EM_DIA, AVISO_PENDENTE, AVISO_SEM_RESPOSTA, comoRegularizar,
+} from "@/lib/pagamentos/regularizar";
 import { VERSAO_DOS_TERMOS, ipDaRequisicao, navegadorDaRequisicao } from "@/lib/termos";
 
 // Abre o checkout da assinatura mensal.
@@ -56,14 +59,22 @@ export async function POST(request: NextRequest) {
 
   // Quem já tem assinatura ativa não abre outra. Duas assinaturas na mesma
   // organização cobrariam duas vezes, e a segunda passaria a mandar no
-  // vínculo — a renovação da primeira chegaria sem dono. Trocar de plano ou
-  // encerrar é pelo painel da conta.
-  const { data: atual } = await supabase
-    .from("instituicoes").select("plano,pagamento_assinatura_id,assinatura_ate")
+  // vínculo — a renovação da primeira chegaria sem dono. Encerrar é pelo painel
+  // da conta (Admin › Plano e cobrança); trocar de plano, hoje, é com o suporte.
+  const { data: atual, error: erroAtual } = await supabase
+    .from("instituicoes").select("plano,pagamento_assinatura_id,pagamento_cliente_id,assinatura_ate")
     .eq("id", perfil.institution_id).maybeSingle();
-  if (atual?.plano === "ativo" && atual.pagamento_assinatura_id) {
+  // Sem ler o que já existe não dá para saber se esta seria a segunda.
+  if (erroAtual || !atual) {
+    console.error("[assinatura/checkout] ler a organização", erroAtual);
+    return NextResponse.json({ error: "Não consegui ler a sua assinatura. Tente de novo." }, { status: 500 });
+  }
+  // A que já venceu não para aqui: se ela ainda existe no Stripe, a conferência
+  // logo abaixo leva à fatura; se acabou, a pessoa pode assinar de novo.
+  const venceu = Boolean(atual.assinatura_ate) && new Date(String(atual.assinatura_ate)) <= new Date();
+  if (atual.plano === "ativo" && atual.pagamento_assinatura_id && !venceu) {
     return NextResponse.json({
-      error: "Esta organização já tem uma assinatura ativa. Para trocar de plano ou encerrar, use o painel da conta.",
+      error: "Esta organização já tem uma assinatura ativa. Para trocar de plano, fale com o suporte. Para encerrar, abra Admin › Plano e cobrança.",
     }, { status: 409 });
   }
 
@@ -86,7 +97,30 @@ export async function POST(request: NextRequest) {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // Reserva antes de falar com o gateway: a vaga de fundador e o preço
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://avanest.com.br";
+
+  // A ASSINATURA ANTERIOR AINDA EXISTE? O cartão recusado deixa a organização
+  // suspensa aqui, mas a assinatura segue viva no Stripe, tentando cobrar de
+  // novo. Abrir outra por cima cobrava duas vezes (01/01/2027). Vem ANTES da
+  // reserva, que já troca o plano e o preço contratados.
+  try {
+    const jaExiste = await comoRegularizar(provedor, {
+      institutionId: perfil.institution_id,
+      vinculo: atual.pagamento_assinatura_id ?? null,
+      clienteId: atual.pagamento_cliente_id ?? null,
+    }, `${site}/assinatura`);
+    if (jaExiste.situacao === "pendente") {
+      return NextResponse.json({ error: AVISO_PENDENTE, regularizar: jaExiste.url }, { status: 409 });
+    }
+    if (jaExiste.situacao === "em-dia") {
+      return NextResponse.json({ error: AVISO_EM_DIA }, { status: 409 });
+    }
+  } catch (erro) {
+    console.error("[assinatura/checkout] conferir a assinatura que existe", erro);
+    return NextResponse.json({ error: AVISO_SEM_RESPOSTA }, { status: 502 });
+  }
+
+  // Reserva antes de abrir o pagamento: a vaga de fundador e o preço
   // saem daqui, e a função recusa plano inexistente, plano sob consulta e
   // equipe maior do que o plano comporta.
   const { data: reservaData, error: erroReserva } = await admin.rpc("reservar_plano", {
@@ -160,7 +194,6 @@ export async function POST(request: NextRequest) {
 
   const { data: assinaturaData } = await supabase.rpc("minha_assinatura");
   const assinatura = Array.isArray(assinaturaData) ? assinaturaData[0] : assinaturaData;
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://avanest.com.br";
 
   let criada;
   try {

@@ -51,7 +51,7 @@ const NECESSARIOS: Linha[] = [
   },
   {
     oque: "Lançamentos da ficha ainda não enviados",
-    chaves: ["avanest:evolucao-fila:", "avanest:evolucao-cabecalho:", "avanest:evolucao-criar:", "avanest:ficha-juntada:",
+    chaves: ["avanest:evolucao-fila:", "avanest:evolucao-cabecalho:", "avanest:evolucao-cabecalho-base:", "avanest:evolucao-cabecalho-recusado:", "avanest:evolucao-criar:", "avanest:ficha-juntada:",
       "avanest:evolucao-encerrar:", "avanest:impressoes-sem-internet"],
     onde: "Armazenamento local do navegador",
     para: "Guardar os lançamentos, as mudanças no cabeçalho, as fichas abertas e encerradas sem internet e as impressões feitas sem internet até o servidor confirmar que recebeu — no centro cirúrgico a rede cai, e nada pode se perder. Contém dados da ficha.",
@@ -63,6 +63,20 @@ const NECESSARIOS: Linha[] = [
     onde: "Banco local do navegador",
     para: "Guardar uma cópia das fichas anestésicas abertas, dos pacientes do dia (com a avaliação pré-anestésica), da sua escala e da agenda de consultas, para continuar trabalhando se a internet cair. Contém dados de pacientes.",
     duracao: "24 horas; a ficha encerrada sai na hora, e tudo sai quando você sai da conta",
+  },
+  {
+    oque: "Questionário do paciente ainda não enviado",
+    chaves: ["questionario-pre:"],
+    onde: "Armazenamento local do navegador do paciente",
+    para: "Guardar as respostas do questionário pré-anestésico no celular de quem responde, para parar e continuar depois. Contém dados de saúde da própria pessoa.",
+    duracao: "Apagado assim que as respostas são enviadas, ou ao limpar o navegador",
+  },
+  {
+    oque: "Abrir no Início",
+    cookie: "avanest_inicio",
+    onde: "Cookie do AVANEST",
+    para: "Abrir o sistema na página Início, só para quem marcou essa opção.",
+    duracao: "1 ano, ou até você desmarcar",
   },
   {
     oque: "Sua escolha sobre anúncios",
@@ -84,7 +98,10 @@ const PREFERENCIAS: Linha[] = [
   { oque: "Aparência (azul, clara ou escura)", chaves: ["avanest:aparencia", "avanest:tema"], onde: "Armazenamento local", para: "Abrir o sistema com a aparência que você escolheu.", duracao: "Até você mudar" },
   { oque: "Tutorial de boas-vindas", chaves: ["avanest_tutorial_v3"], onde: "Armazenamento local", para: "Não mostrar de novo o tutorial que você já viu.", duracao: "Até limpar o navegador" },
   { oque: "Valores do financeiro", chaves: ["avanest_esconder_valores"], onde: "Armazenamento local", para: "Esconder ou mostrar os valores na tela.", duracao: "Até você mudar" },
-  { oque: "Arrumação da tela", chaves: ["avanest:painel:", "avanest:evo-pre", "avanest:escala-impressa"], onde: "Armazenamento local", para: "Painéis abertos ou recolhidos e o modelo de impressão da escala.", duracao: "Até você mudar" },
+  { oque: "Arrumação da tela", chaves: ["avanest:painel:", "avanest:evo-pre", "avanest:escala-impressa", "avanest_escala_grupos", "avanest:inicio:atalhos-ocultos", "avanest:financeiro-modo", "avanest:calendario-financeiro"], onde: "Armazenamento local", para: "Painéis abertos ou recolhidos, atalhos do Início, a vista do financeiro e do calendário e o modelo de impressão da escala.", duracao: "Até você mudar" },
+  { oque: "Avisos já vistos", chaves: ["avanest:edicao-lida:", "novidade-vista:", "avanest:primeiros-passos-fechado", "avanest:termos-adiados", "avanest:cirurgia-segura-vista:", "avanest:cirurgia-segura-na-chegada"], onde: "Armazenamento local e da sessão", para: "Não repetir a novidade, a edição científica, os primeiros passos e a tela de cirurgia segura que você já viu ou fechou.", duracao: "Até limpar o navegador" },
+  { oque: "Últimos nomes usados na ficha", chaves: ["avanest:ultimo-preceptor", "avanest:retaguarda:", "avanest:enfermagem:"], onde: "Armazenamento local", para: "Repetir na próxima ficha o último preceptor (nome, CRM e RQE), o hospital de retaguarda e o profissional de enfermagem daquele local.", duracao: "Até você mudar ou limpar o navegador" },
+  { oque: "Manejo de crises", chaves: ["avanest:intercorrencias:favoritos", "avanest:intercorrencias:recentes", "avanest:intercorrencias:emergencia"], onde: "Armazenamento local", para: "Os protocolos favoritos, os abertos por último e o modo de emergência.", duracao: "Até você mudar" },
   { oque: "Medicamentos favoritos", chaves: ["avanest:evo-favoritos:", "avanest.doses.favoritos"], onde: "Armazenamento local", para: "Os favoritos da ficha e da calculadora de doses.", duracao: "Até você mudar" },
   { oque: "Aplicativo e notificações", chaves: ["avanest-instalar-convite", "avanest-push-convite"], onde: "Armazenamento local", para: "Quando voltar a sugerir instalar o aplicativo ou ligar as notificações.", duracao: "7 e 14 dias" },
   { oque: "TV do centro cirúrgico", chaves: ["avanest:tv-tema", "avanest:tv-recarregou-para", "avanest:tv-voltar-tela-cheia"], onde: "Armazenamento local e da sessão", para: "Fundo claro ou escuro, e voltar à tela cheia depois que a TV se atualiza sozinha.", duracao: "O fundo, até você mudar; o resto, até fechar a aba" },
@@ -135,7 +152,7 @@ export default function CookiesPage() {
     <PaginaLegal
       titulo="Política de Cookies"
       resumo="Quais cookies e dados guardados no navegador o AVANEST usa, para quê, por quanto tempo — e como mudar a sua escolha."
-      vigencia="27 de outubro de 2026"
+      vigencia="1º de janeiro de 2027"
     >
       <div className="legalEmResumo">
         <p><b>Em resumo</b></p>
@@ -174,8 +191,8 @@ export default function CookiesPage() {
 
       <h2>4. Preferências — só no seu aparelho</h2>
       <p>
-        Lembram como você gosta de usar o sistema. Não saem do navegador, não vão para nenhum
-        servidor e não identificam você para ninguém.
+        Lembram como você gosta de usar o sistema. Ficam no seu navegador e não vão para nenhum
+        servidor.
       </p>
       <Tabela titulo="Preferências guardadas no aparelho" linhas={PREFERENCIAS} />
 

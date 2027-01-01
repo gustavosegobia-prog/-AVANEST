@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icone } from "@/components/icone";
 import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
+import { somarDias } from "@/lib/data-local";
 import { useFocoPreso, useTravaDeRolagem } from "@/components/admin-ui";
 import { dataCurta } from "@/components/financeiro/pessoal/lista";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
@@ -26,6 +27,7 @@ const DIAS_LONGOS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta"
 const CHAVE_DA_VISTA = "avanest:calendario-financeiro";
 
 const diaDaSemana = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
+const domingoDe = (d: string) => somarDias(d, -diaDaSemana(d));
 const diaLongo = (d: string) => `${DIAS_LONGOS[diaDaSemana(d)]}, ${dataCurta(d)}`;
 
 /** "1,5 mil", "820": cabe na célula do calendário. */
@@ -55,14 +57,21 @@ export function CalendarioFinanceiro({ itens, despesas, mes, hoje, onIr }: {
   const [provaveis, setProvaveis] = useState(false);
   const [dia, setDia] = useState<string | null>(null);
   const semanas = useMemo(() => semanasDoMes(mes), [mes]);
-  const [semana, setSemana] = useState(() => Math.max(0, semanas.findIndex((s) => s.includes(hoje))));
+  // A SEMANA É INTEIRA, de domingo a sábado, e anda sem parar no fim do mês: em
+  // 1º de janeiro ela mostrava só "01/01 a 02/01", e a seta para trás ficava
+  // desligada (01/01/2027).
+  const [domingo, setDomingo] = useState(() => domingoDe(hoje.startsWith(mes) ? hoje : `${mes}-01`));
+  const diasDaSemana = useMemo(() => Array.from({ length: 7 }, (_, k) => somarDias(domingo, k)), [domingo]);
+  const eventosDaSemana = useMemo(() => [...new Set(diasDaSemana.map((d) => d.slice(0, 7)))]
+    .flatMap((m) => eventosDoMes(itens, despesas, m, hoje, { provaveis })).filter((e) => diasDaSemana.includes(e.dia)),
+  [diasDaSemana, itens, despesas, hoje, provaveis]);
+  const porDiaDaSemana = useMemo(() => porDia(eventosDaSemana), [eventosDaSemana]);
   const eventos = useMemo(() => eventosDoMes(itens, despesas, mes, hoje, { provaveis }), [itens, despesas, mes, hoje, provaveis]);
   const doDia = useMemo(() => porDia(eventos), [eventos]);
   const total = totaisDe(eventos);
   const antes = useMemo(() => atrasosAnteriores(itens, mes, hoje), [itens, mes, hoje]);
   const f = (v: number) => mascara(dinheiro(v));
   const setVista = (v: Vista) => { setVistaEstado(v); try { localStorage.setItem(CHAVE_DA_VISTA, v); } catch { /* sem armazenamento */ } };
-  const semanaAtual = semanas[Math.min(semana, semanas.length - 1)] ?? [];
   const mesCurto = nomeDoMes(mes).split(" de ")[0];
 
   return (
@@ -127,12 +136,12 @@ export function CalendarioFinanceiro({ itens, despesas, mes, hoje, onIr }: {
       {vista === "semana" && (
         <div className="finCalSemanas">
           <div className="finCalNavSemana">
-            <button type="button" className="outlineClinical compact" disabled={semana <= 0} onClick={() => setSemana((x) => x - 1)} aria-label="Semana anterior">‹</button>
-            <strong>{semanaAtual.filter(Boolean).length ? `${dataCurta(semanaAtual.find(Boolean)!)} a ${dataCurta([...semanaAtual].reverse().find(Boolean)!)}` : ""}</strong>
-            <button type="button" className="outlineClinical compact" disabled={semana >= semanas.length - 1} onClick={() => setSemana((x) => x + 1)} aria-label="Próxima semana">›</button>
+            <button type="button" className="outlineClinical compact" onClick={() => setDomingo((d) => somarDias(d, -7))} aria-label="Semana anterior">‹</button>
+            <strong>{dataCurta(diasDaSemana[0])} a {dataCurta(diasDaSemana[6])}</strong>
+            <button type="button" className="outlineClinical compact" onClick={() => setDomingo((d) => somarDias(d, 7))} aria-label="Próxima semana">›</button>
           </div>
-          <ResumoDaSemana eventos={semanaAtual.flatMap((d) => (d ? doDia.get(d) ?? [] : []))} />
-          <ListaPorDia dias={semanaAtual.filter((d): d is string => Boolean(d))} doDia={doDia} hoje={hoje} mostrarVazios />
+          <ResumoDaSemana eventos={eventosDaSemana} />
+          <ListaPorDia dias={diasDaSemana} doDia={porDiaDaSemana} hoje={hoje} mostrarVazios />
         </div>
       )}
 

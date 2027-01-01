@@ -169,16 +169,16 @@ export default function AvaliacaoPreAnestesicaPage() {
             A resolução usa os dois nomes, para dois momentos diferentes. A diferença está em
             quando e onde o paciente é visto.
           </p>
-          <div className="escTabela" tabIndex={0} role="region" aria-label="Tabela: Consulta pré-anestésica ou avaliação pré-anestésica?">
+          <div className="escTabela escTabelaEmpilha" tabIndex={0} role="region" aria-label="Tabela: Consulta pré-anestésica ou avaliação pré-anestésica?">
             <table>
               <thead>
                 <tr><th><span className="sr-only">Aspecto</span></th><th>Consulta pré-anestésica</th><th>Avaliação pré-anestésica</th></tr>
               </thead>
               <tbody>
                 <tr><td><strong>Quando</strong></td>
-                  <td>Antes da internação, em consultório. É a recomendada para os procedimentos
+                  <td data-rotulo="Consulta pré-anestésica">Antes da internação, em consultório. É a recomendada para os procedimentos
                       eletivos.</td>
-                  <td>Antes da entrada no centro cirúrgico, quando a consulta não foi possível.</td></tr>
+                  <td data-rotulo="Avaliação pré-anestésica">Antes da entrada no centro cirúrgico, quando a consulta não foi possível.</td></tr>
                 <tr><td><strong>Exames</strong></td>
                   <td colSpan={2}>Nos dois casos o anestesista pode pedir exames complementares e
                       avaliação de outros especialistas, com base na condição clínica e no

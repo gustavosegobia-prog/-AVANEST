@@ -10,6 +10,8 @@
 // Campo vazio na avaliação continua vazio aqui. Nada é completado por
 // suposição.
 
+import { dataDaCirurgia } from "../data-da-cirurgia.ts";
+import { dataLocal } from "../data-local.ts";
 import { tipoSanguineoDaGestante } from "../sangue-da-gestante.ts";
 import { lerDecimal } from "../numero-clinico.ts";
 import { CAMPOS_DO_PAPEL, asaRomana, camposDoPapel, chaveDoCampo } from "./pre-papel.ts";
@@ -132,7 +134,11 @@ export function cabecalhoInicial(
     sim(d.reacao_anestesica) && `Reação: ${texto(d.reacao_anestesica_detalhes) || "sim"}`,
   ]);
   const cabecalho: CabecalhoDaFolha = {
-    data_procedimento: texto(d.data_cirurgia) || agora.toISOString().slice(0, 10),
+    // A data que o médico informou na avaliação; sem ela, hoje, no fuso daqui.
+    // A `data_cirurgia` sem a marca é a data da CONSULTA (toda avaliação salva
+    // até 01/01/2027), e o dia de Greenwich vira às 21h: as duas já puseram a
+    // data errada no papel. A do mapa e a de "outro dia" entram por cima.
+    data_procedimento: dataDaCirurgia(d) || dataLocal(agora),
     hospital: texto(paciente.hospital),
     sala: "",
     convenio: texto(paciente.convenio),

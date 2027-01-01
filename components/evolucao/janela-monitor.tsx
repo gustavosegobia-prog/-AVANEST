@@ -5,7 +5,7 @@ import { Janela } from "@/components/janela";
 import { COLUNAS_DO_MONITOR, horaDigitada, lerTendencias, type LinhaDoMonitor } from "@/lib/evolucao/monitor";
 import { PARAMETROS, pamEstimada, valorPlausivel, type Parametro } from "@/lib/evolucao/sinais";
 import { minutosEntre, type Registro } from "@/lib/evolucao/registros";
-import { momentoDeHora } from "./use-folha";
+import { diaDoLancamento, momentoNaFicha, type TempoDaFicha } from "@/lib/evolucao/horario-na-ficha";
 import { numero } from "./campos";
 
 // A foto do monitor: lê a tela de tendências (foto: lib/evolucao/foto-do-monitor.ts;
@@ -44,8 +44,10 @@ const paraLinha = (l: LinhaDoMonitor, jaTem: boolean): Linha => ({
 
 export type MedidaDoMonitor = { momento: string; itens: Array<{ parametro: Parametro; valor: number }> };
 
-export function JanelaMonitor({ atuais, onLancar, onFechar }: {
+export function JanelaMonitor({ atuais, tempo, onLancar, onFechar }: {
   atuais: Registro[];
+  /** Do começo ao fim da ficha: é o que diz em que dia cai cada hora lida. */
+  tempo: TempoDaFicha;
   onLancar: (medidas: MedidaDoMonitor[]) => void;
   onFechar: () => void;
 }) {
@@ -57,8 +59,8 @@ export function JanelaMonitor({ atuais, onLancar, onFechar }: {
 
   // Já há sinal registrado naquele minuto: a linha vem desmarcada, para não duplicar.
   const jaRegistrado = (hora: string) => {
-    const m = momentoDeHora(hora);
-    return Boolean(m && atuais.some((r) => r.tipo === "sinal" && Math.abs(minutosEntre(r.momento, m)) < 1));
+    const m = momentoNaFicha(hora, tempo);
+    return m.ok && atuais.some((r) => r.tipo === "sinal" && Math.abs(minutosEntre(r.momento, m.momento)) < 1);
   };
 
   async function ler(arquivo?: File) {
@@ -85,7 +87,8 @@ export function JanelaMonitor({ atuais, onLancar, onFechar }: {
   const mudar = (chave: number, f: (l: Linha) => Linha) => setLinhas((ls) => ls.map((l) => (l.chave === chave ? f(l) : l)));
   const problema = (l: Linha): string | null => {
     if (!l.hora.trim()) return "Falta a hora";
-    if (!momentoDeHora(l.hora)) return "Hora inválida";
+    const m = momentoNaFicha(l.hora, tempo);
+    if (!m.ok) return m.erro;
     for (const p of COLUNAS_DO_MONITOR) {
       const t = l.valores[p];
       if (t && !valorPlausivel(p, numero(t))) return `${PARAMETROS[p].curto} fora da faixa`;
@@ -96,8 +99,11 @@ export function JanelaMonitor({ atuais, onLancar, onFechar }: {
   const prontas = linhas.filter((l) => l.incluir && !problema(l));
 
   function lancar() {
-    onLancar(prontas.map((l) => ({
-      momento: momentoDeHora(l.hora)!,
+    onLancar(prontas.flatMap((l) => {
+      const m = momentoNaFicha(l.hora, tempo);
+      return m.ok ? [{ l, momento: m.momento }] : [];
+    }).map(({ l, momento }) => ({
+      momento,
       // A PAM recalculada não vai como lida do monitor: a folha a grava como estimada.
       itens: COLUNAS_DO_MONITOR.filter((p) => l.valores[p] && !(p === "pam" && l.pamCalculada))
         .map((p) => ({ parametro: p, valor: numero(l.valores[p]!)! })),
@@ -136,6 +142,7 @@ export function JanelaMonitor({ atuais, onLancar, onFechar }: {
               <tbody>
                 {linhas.map((l) => {
                   const p = problema(l);
+                  const dia = p ? null : diaDoLancamento(momentoNaFicha(l.hora, tempo), tempo);
                   return (
                     <tr key={l.chave} className={!l.incluir ? "fora" : p ? "problema" : ""}>
                       <td>
@@ -146,6 +153,7 @@ export function JanelaMonitor({ atuais, onLancar, onFechar }: {
                         {/* O teclado de números do celular não tem ":": os dois pontos entram sozinhos (horaDigitada). */}
                         <input className="hora" value={l.hora} inputMode="numeric" aria-label="Hora" maxLength={5} placeholder="hh:mm"
                           onChange={(e) => mudar(l.chave, (x) => ({ ...x, hora: horaDigitada(e.target.value) }))} />
+                        {dia && <small>{dia}</small>}
                         {l.jaTem && <small>já lançado</small>}
                         {p && l.incluir && <small className="erro">{p}</small>}
                       </td>

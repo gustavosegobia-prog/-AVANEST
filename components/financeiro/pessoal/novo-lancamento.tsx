@@ -8,6 +8,7 @@ import { Dialogo } from "@/components/financeiro/dialogo";
 import { ProducaoDoDia } from "@/components/producao-do-dia";
 import { hoje as hojeLocal } from "@/lib/data-local";
 import { TIPOS_PESSOAIS } from "@/lib/financeiro-pessoal";
+import { lerDinheiro } from "@/lib/dinheiro";
 
 type Escolha = null | "anestesia" | "lancamento";
 
@@ -100,8 +101,8 @@ export function FormularioDeLancamento({ perfilId, institutionId, mes, locais, o
   async function salvar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const valor = Number(String(f.get("valor") ?? "").replace(/\s|R\$/gi, "").replace(/\./g, "").replace(",", "."));
-    if (!Number.isFinite(valor) || valor <= 0) { setErro("Informe um valor maior que zero."); return; }
+    const valor = lerDinheiro(String(f.get("valor") ?? ""));
+    if (valor <= 0) { setErro("Informe um valor maior que zero."); return; }
     setOcupado(true); setErro("");
     const situacao = String(f.get("situacao"));
     const { error } = await createClient().from("lancamentos_pessoais").insert({

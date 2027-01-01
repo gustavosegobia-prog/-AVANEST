@@ -7,6 +7,7 @@ import { createClient } from "@/utils/supabase/client";
 import { BrandMark } from "@/components/brand-mark";
 import { Icone } from "@/components/icone";
 import { OFERTA_DO_TESTE } from "@/lib/teste-gratis";
+import { lerDinheiro } from "@/lib/dinheiro";
 
 // Tabela de preços e campanha de lançamento.
 //
@@ -75,8 +76,8 @@ export function PlanosAdminClient({
   }
 
   const salvarPreco = (codigo: string) => {
-    const valor = Number(precos[codigo]?.replace(",", "."));
-    if (!Number.isFinite(valor) || valor < 0) { setErro("Informe um valor válido."); return; }
+    const valor = lerDinheiro(precos[codigo]);
+    if (!/\d/.test(precos[codigo] ?? "")) { setErro("Informe um valor válido."); return; }
     void executar(codigo, () =>
       createClient().rpc("definir_preco_plano", { p_codigo: codigo, p_preco: valor }));
   };
@@ -87,9 +88,9 @@ export function PlanosAdminClient({
 
   const salvarCampanha = () => {
     const l = Number(limite);
-    const v = Number(precoCampanha.replace(",", "."));
+    const v = lerDinheiro(precoCampanha);
     if (!Number.isInteger(l) || l < 0) { setErro("O limite precisa ser um número inteiro."); return; }
-    if (!Number.isFinite(v) || v < 0) { setErro("Informe um valor válido para a campanha."); return; }
+    if (!/\d/.test(precoCampanha)) { setErro("Informe um valor válido para a campanha."); return; }
     void executar("campanha", () =>
       createClient().rpc("configurar_campanha", { p_limite: l, p_preco: v }));
   };
@@ -176,7 +177,7 @@ export function PlanosAdminClient({
           >
             <span style={{ width: `${Math.min(100, (ocupadas / Math.max(1, limiteAtual)) * 100)}%` }} />
           </div>
-          <b>{ocupadas}/{limiteAtual}</b>
+          <b>{ocupadas}{limiteAtual >= 2147483647 ? " (sem limite)" : `/${limiteAtual}`}</b>
         </div>
 
         <div className="campanhaForm">

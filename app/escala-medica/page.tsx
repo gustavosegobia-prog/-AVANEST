@@ -73,13 +73,14 @@ const DEPOIS: [string, string][] = [
   ["Na parede do hospital e na agenda",
     "A escala sai impressa em paisagem, sempre em uma folha. E vai para o Calendário do iPhone "
     + "e para o Google Agenda num arquivo único, e não um evento de cada vez."],
-  ["Confirmar o plantão no dia",
-    "Um toque de quem trabalhou. A escala é o plano; a confirmação é o que aconteceu. Turno "
-    + "trocado na véspera ou cancelado por sala fechada não vai para a conta como se tivesse "
-    + "sido feito."],
+  ["Confirmar o plantão quando a escala sai",
+    "Um toque de quem vai trabalhar, a qualquer hora antes do turno. Se o plantão muda de "
+    + "pessoa, dia, horário ou local, a confirmação é pedida de novo. O plantão que termina sem ser "
+    + "cancelado conta como feito; o que não aconteceu, quem monta a escala marca como cancelado."],
   ["O fechamento do mês pronto para pagar",
-    "Dia, horário, horas e valor de cada profissional, com o total de cada um. Só o confirmado "
-    + "entra na conta; o que ficou sem confirmar aparece marcado, e não some."],
+    "Dia, horário, horas e valor de cada profissional, com o total de cada um. Entra na "
+    + "conta o plantão que já aconteceu e não foi cancelado; o que passou sem confirmação aparece "
+    + "marcado, para quem paga conferir."],
 ];
 
 export default function EscalaMedicaPage() {
@@ -135,27 +136,27 @@ export default function EscalaMedicaPage() {
             A planilha resolve a montagem. O problema começa depois, quando a escala muda e cada
             um tem uma versão diferente dela.
           </p>
-          <div className="escTabela" tabIndex={0} role="region" aria-label="Tabela: Escala médica em planilha ou em sistema?">
+          <div className="escTabela escTabelaEmpilha" tabIndex={0} role="region" aria-label="Tabela: Escala médica em planilha ou em sistema?">
             <table>
               <thead>
                 <tr><th><span className="sr-only">Aspecto</span></th><th>Planilha e grupo de mensagens</th><th>AVANEST</th></tr>
               </thead>
               <tbody>
                 <tr><td><strong>Troca de plantão</strong></td>
-                  <td>Combinada no grupo; alguém precisa lembrar de corrigir a planilha.</td>
-                  <td>Oferta e aceite no sistema, com autor, data e resposta registrados.</td></tr>
+                  <td data-rotulo="Planilha e grupo de mensagens">Combinada no grupo; alguém precisa lembrar de corrigir a planilha.</td>
+                  <td data-rotulo="AVANEST">Oferta e aceite no sistema, com autor, data e resposta registrados.</td></tr>
                 <tr><td><strong>Versão atual</strong></td>
-                  <td>O arquivo mais recente de quem enviou por último.</td>
-                  <td>Uma só, a do sistema, no celular de cada médico.</td></tr>
+                  <td data-rotulo="Planilha e grupo de mensagens">O arquivo mais recente de quem enviou por último.</td>
+                  <td data-rotulo="AVANEST">Uma só, a do sistema, no celular de cada médico.</td></tr>
                 <tr><td><strong>Aviso</strong></td>
-                  <td>Cada um confere quando lembra.</td>
-                  <td>E-mail com os plantões de cada um e notificação quando um turno é oferecido.</td></tr>
+                  <td data-rotulo="Planilha e grupo de mensagens">Cada um confere quando lembra.</td>
+                  <td data-rotulo="AVANEST">E-mail com os plantões de cada um e notificação quando um turno é oferecido.</td></tr>
                 <tr><td><strong>Parede do hospital</strong></td>
-                  <td>Copiar, formatar e torcer para caber.</td>
-                  <td>Uma folha em paisagem, pronta para imprimir.</td></tr>
+                  <td data-rotulo="Planilha e grupo de mensagens">Copiar, formatar e torcer para caber.</td>
+                  <td data-rotulo="AVANEST">Uma folha em paisagem, pronta para imprimir.</td></tr>
                 <tr><td><strong>Fechamento do mês</strong></td>
-                  <td>Somar à mão, a partir da escala planejada.</td>
-                  <td>Horas e valor por profissional, só do que foi confirmado.</td></tr>
+                  <td data-rotulo="Planilha e grupo de mensagens">Somar à mão, a partir da escala planejada.</td>
+                  <td data-rotulo="AVANEST">Horas e valor por profissional, do que de fato aconteceu.</td></tr>
               </tbody>
             </table>
           </div>

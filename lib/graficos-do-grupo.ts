@@ -1,5 +1,6 @@
 import type { Receita } from "./receitas.ts";
 import { mesesEntre } from "./meu-financeiro-itens.ts";
+import { dataLocal } from "./data-local.ts";
 
 // OS NÚMEROS DOS GRÁFICOS DO FINANCEIRO DO GRUPO (10/12/2026).
 //
@@ -70,7 +71,7 @@ export function entradasDoGrupo(
   for (const p of pagamentos) {
     const r = porConsulta.get(p.atendimento_id);
     if (!r) continue;
-    entradas.push({ id: r.id, data: p.paid_at.slice(0, 10), valor: Number(p.valor) || 0, rotulo: "Avaliação pré-anestésica", detalhe: r.pagador });
+    entradas.push({ id: r.id, data: dataLocal(new Date(p.paid_at)), valor: Number(p.valor) || 0, rotulo: "Avaliação pré-anestésica", detalhe: r.pagador });
   }
   for (const r of receitas) {
     if (r.recebido <= 0) continue;

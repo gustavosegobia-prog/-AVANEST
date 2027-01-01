@@ -5,7 +5,7 @@ import { Janela } from "@/components/janela";
 import { horaLocal } from "@/lib/data-local";
 import { PARAMETROS, pamEstimada, valorPlausivel, type Parametro } from "@/lib/evolucao/sinais";
 import { historicoDe, type Registro } from "@/lib/evolucao/registros";
-import { momentoDeHora } from "./use-folha";
+import { mesmoMinuto, momentoNaFicha, pertoDoRegistro, type TempoDaFicha } from "@/lib/evolucao/horario-na-ficha";
 import { CampoHora, CampoNumero, numero } from "./campos";
 
 export type NovoSinal = { parametro: Parametro; valor: number; origem: "manual" | "estimado" };
@@ -34,7 +34,10 @@ const VAZIO: Record<Parametro, string> = { pas: "", pad: "", pam: "", fc: "", sp
  * O toque numa linha (SpO₂, EtCO₂, temperatura) abre SÓ aquele campo, com o
  * último valor num botão para repetir — "Mostrar todos os sinais" abre o resto.
  */
-export function JanelaSinais({ ms, foco = "pas", so, ultimo, temPamMedida, onConfirmar, onFechar }: {
+export function JanelaSinais({ ms, foco = "pas", so, ultimo, temPamMedida, tempo, parada = false, onConfirmar, onFechar }: {
+  tempo: TempoDaFicha;
+  /** A ficha está sendo passada a limpo: a hora é pedida, e não sugerida. */
+  parada?: boolean;
   /** O horário do toque; sem ele, agora. */
   ms?: number;
   /** O campo que recebe o cursor — a linha tocada no gráfico. */
@@ -48,12 +51,12 @@ export function JanelaSinais({ ms, foco = "pas", so, ultimo, temPamMedida, onCon
   onConfirmar: (itens: NovoSinal[], momento: string, calcularPam: boolean) => void;
   onFechar: () => void;
 }) {
-  const base = ms !== undefined ? new Date(ms) : undefined;
-  const [hora, setHora] = useState(horaLocal(base));
+  const [hora, setHora] = useState(ms !== undefined ? horaLocal(new Date(ms)) : parada ? "" : horaLocal());
   const [v, setV] = useState<Record<Parametro, string>>(VAZIO);
   const [comPam, setComPam] = useState(true);
   const [todos, setTodos] = useState(!so);
-  const momento = momentoDeHora(hora, base);
+  const lido = momentoNaFicha(hora, tempo, { perto: ms });
+  const momento = lido.ok ? lido.momento : null;
   const preenchidos = (Object.keys(v) as Parametro[]).filter((p) => v[p].trim());
   const pas = numero(v.pas), pad = numero(v.pad);
   const comPa = Boolean(v.pas.trim() || v.pad.trim());
@@ -88,7 +91,7 @@ export function JanelaSinais({ ms, foco = "pas", so, ultimo, temPamMedida, onCon
           <button type="submit" form="evoFormSinais" className="evoBotao" disabled={!ok}>Registrar</button>
         </>}>
         <form id="evoFormSinais" className="evoForm" onSubmit={confirmar}>
-          <CampoHora valor={hora} onMudar={setHora} />
+          <CampoHora valor={hora} onMudar={setHora} lido={lido} tempo={tempo} parada={parada} />
           {campo(so, PARAMETROS[so].curto)}
           {ultimo !== undefined && valorPlausivel(so, ultimo) && (
             <div className="evoRTubo evoUltimoValor">
@@ -113,7 +116,7 @@ export function JanelaSinais({ ms, foco = "pas", so, ultimo, temPamMedida, onCon
         </button>
       </>}>
       <form id="evoFormSinais" className="evoForm" onSubmit={confirmar}>
-        <CampoHora valor={hora} onMudar={setHora} />
+        <CampoHora valor={hora} onMudar={setHora} lido={lido} tempo={tempo} parada={parada} />
         <div className="evoGradeCampos evoSinaisPa">
           {PRESSAO.map((p) => campo(p, p === "pas" ? "PA sistólica" : p === "pad" ? "PA diastólica" : "PAM (monitor)",
             p === "pad" && paInvertida ? "A diastólica tem de ser menor que a sistólica."
@@ -142,7 +145,8 @@ export function JanelaSinais({ ms, foco = "pas", so, ultimo, temPamMedida, onCon
 const MOTIVOS = ["Registro feito por engano", "Valor errado", "Horário errado", "Outro paciente"];
 
 /** Um ponto já registrado: o histórico dele, a correção e a exclusão. */
-export function JanelaPonto({ registro, todos, nomes, onCorrigir, onExcluir, onFechar, somenteLeitura }: {
+export function JanelaPonto({ registro, todos, nomes, tempo, onCorrigir, onExcluir, onFechar, somenteLeitura }: {
+  tempo: TempoDaFicha;
   registro: Registro; todos: Registro[]; nomes: Map<string, string>;
   onCorrigir: (momento: string, valor: number) => void;
   onExcluir: (motivo: string) => void;
@@ -154,9 +158,10 @@ export function JanelaPonto({ registro, todos, nomes, onCorrigir, onExcluir, onF
   const [valor, setValor] = useState(String(registro.dados.valor ?? ""));
   const [excluindo, setExcluindo] = useState(false);
   const [motivo, setMotivo] = useState("");
-  const momento = momentoDeHora(hora, new Date(registro.momento));
+  const lido = momentoNaFicha(hora, tempo, { perto: pertoDoRegistro(registro.momento, tempo) });
+  const momento = lido.ok ? lido.momento : null;
   const n = numero(valor);
-  const mudou = momento !== null && (momento !== registro.momento || n !== registro.dados.valor);
+  const mudou = momento !== null && (!mesmoMinuto(momento, registro.momento) || n !== registro.dados.valor);
   const historico = historicoDe(registro.id, todos);
 
   return (
@@ -172,7 +177,7 @@ export function JanelaPonto({ registro, todos, nomes, onCorrigir, onExcluir, onF
         </> : <>
           <button type="button" className="evoBotao secundario" onClick={() => setExcluindo(true)}>Excluir…</button>
           <button type="button" className="evoBotao" disabled={!mudou || !valorPlausivel(p, n)}
-            onClick={() => momento && n !== null && onCorrigir(momento, n)}>Salvar correção</button>
+            onClick={() => momento && n !== null && onCorrigir(mesmoMinuto(momento, registro.momento) ? registro.momento : momento, n)}>Salvar correção</button>
         </>}>
       {excluindo ? (
         <div className="evoForm">
@@ -190,7 +195,7 @@ export function JanelaPonto({ registro, todos, nomes, onCorrigir, onExcluir, onF
         <div className="evoForm">
           {!somenteLeitura && (
             <div className="evoLinhaCampos">
-              <CampoHora valor={hora} onMudar={setHora} />
+              <CampoHora valor={hora} onMudar={setHora} lido={lido} tempo={tempo} />
               <CampoNumero rotulo="Valor" valor={valor} onMudar={setValor} unidade={PARAMETROS[p].unidade}
                 aviso={aviso(p, valor)} />
             </div>

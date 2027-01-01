@@ -5,15 +5,24 @@ import { conferirAlergia, situacaoDaAlergia } from "@/lib/evolucao/alergias";
 import { Janela } from "@/components/janela";
 import { horaLocal } from "@/lib/data-local";
 import { buscarNoCatalogo, type UnidadeDeConcentracao } from "@/lib/evolucao/medicamentos";
-import type { Infusao, UnidadeDeVelocidade } from "@/lib/evolucao/infusoes";
+import { UNIDADES_DA_BOMBA, type Infusao, type UnidadeDeVelocidade } from "@/lib/evolucao/infusoes";
 import type { AjusteDeGas } from "@/lib/evolucao/sevoflurano";
 import { LIQUIDOS_ENTRADA, LIQUIDOS_SAIDA, VOLUMES_RAPIDOS, type CategoriaDeLiquido } from "@/lib/evolucao/liquidos";
 import type { Pendencia } from "@/lib/evolucao/folha";
-import { momentoDeHora } from "./use-folha";
+import { momentoNaFicha, type TempoDaFicha } from "@/lib/evolucao/horario-na-ficha";
+import { rotuloDoEvento } from "@/lib/evolucao/folha";
 import { sugerirVelocidades, type PacienteDaFicha, type VelocidadeSugerida } from "@/lib/evolucao/sugestoes";
 import { CampoHora, CampoNumero, Escolha, numero } from "./campos";
 
-const VELOCIDADES: UnidadeDeVelocidade[] = ["mL/h", "mcg/kg/min", "mcg/kg/h", "mg/kg/h", "mcg/min", "mcg/h", "mg/min", "mg/h", "UI/h", "UI/min"];
+/** O que toda janela de lançamento recebe para pôr a hora no dia certo. */
+type HoraDaFicha = {
+  tempo: TempoDaFicha;
+  /** A ficha está sendo passada a limpo: a hora é pedida, e não sugerida. */
+  parada?: boolean;
+};
+/** A hora com que a janela abre: a do toque no gráfico; sem ele, a de agora — ou nenhuma, na ficha que já acabou. */
+const horaInicial = (ms: number | undefined, parada: boolean) => (ms ? horaLocal(new Date(ms)) : parada ? "" : horaLocal());
+
 const CONCENTRACOES: UnidadeDeConcentracao[] = ["mcg/mL", "mg/mL", "UI/mL", "%"];
 
 function Rodape({ onFechar, form, rotulo, ok, perigo = false }: {
@@ -28,7 +37,7 @@ function Rodape({ onFechar, form, rotulo, ok, perigo = false }: {
 // ---------------------------------------------------------------------------
 // Infusão contínua
 // ---------------------------------------------------------------------------
-export function JanelaInfusao({ infusao, acao, alergias, ms, nomeInicial, paciente, onConfirmar, onFechar }: {
+export function JanelaInfusao({ infusao, acao, alergias, ms, nomeInicial, paciente, tempo, parada = false, onConfirmar, onFechar }: HoraDaFicha & {
   infusao: Infusao | null;
   /** Idade e peso, para a velocidade sugerida da bomba. */
   paciente?: PacienteDaFicha;
@@ -43,14 +52,15 @@ export function JanelaInfusao({ infusao, acao, alergias, ms, nomeInicial, pacien
   onFechar: () => void;
 }) {
   const ultimo = infusao?.passos[infusao.passos.length - 1];
-  const [hora, setHora] = useState(horaLocal(ms ? new Date(ms) : undefined));
+  const [hora, setHora] = useState(horaInicial(ms, parada));
   const [nome, setNome] = useState(infusao?.nome ?? nomeInicial ?? "");
   const [diluicao, setDiluicao] = useState("");
   const [conc, setConc] = useState("");
   const [uConc, setUConc] = useState<UnidadeDeConcentracao>("mcg/mL");
   const [vel, setVel] = useState(ultimo ? String(ultimo.valor).replace(".", ",") : "");
   const [uVel, setUVel] = useState<UnidadeDeVelocidade>(ultimo?.unidade ?? "mL/h");
-  const momento = momentoDeHora(hora);
+  const lido = momentoNaFicha(hora, tempo, { perto: ms });
+  const momento = lido.ok ? lido.momento : null;
   const velN = numero(vel);
   const sugestoes = acao === "iniciar" && nome.trim().length >= 2 && !buscarNoCatalogo(nome).some((i) => i.nome === nome)
     ? buscarNoCatalogo(nome).slice(0, 5) : [];
@@ -66,9 +76,13 @@ export function JanelaInfusao({ infusao, acao, alergias, ms, nomeInicial, pacien
   const nomeDaBomba = (acao === "iniciar" ? nome : infusao?.nome ?? "").trim();
   const bomba = paciente && acao !== "encerrar" && nomeDaBomba
     ? sugerirVelocidades(nomeDaBomba, paciente, concentracaoDaSeringa) : null;
-  const emMlH = (o: VelocidadeSugerida) => uVel === "mL/h" && o.mlPorHora !== null;
+  // A faixa em mg/min (amiodarona) ou mcg/h o banco ainda não grava: fica à
+  // vista, e o toque só preenche em mL/h, quando há concentração.
+  const gravavel = (o: VelocidadeSugerida) => UNIDADES_DA_BOMBA.includes(o.unidade);
+  const emMlH = (o: VelocidadeSugerida) => o.mlPorHora !== null && (uVel === "mL/h" || !gravavel(o));
+  const soPelaConcentracao = (bomba?.cartoes ?? []).flatMap((c) => c.opcoes).find((o) => !gravavel(o) && o.mlPorHora === null);
   function escolherVelocidade(o: VelocidadeSugerida) {
-    if (emMlH(o)) setVel(String(o.mlPorHora).replace(".", ","));
+    if (emMlH(o)) { setVel(String(o.mlPorHora).replace(".", ",")); setUVel("mL/h"); }
     else { setVel(String(o.valor).replace(".", ",")); setUVel(o.unidade); }
   }
   const fmtV = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
@@ -151,12 +165,12 @@ export function JanelaInfusao({ infusao, acao, alergias, ms, nomeInicial, pacien
           </div>
         </>}
         <div className="evoLinhaCampos">
-          <CampoHora valor={hora} onMudar={setHora} />
+          <CampoHora valor={hora} onMudar={setHora} lido={lido} tempo={tempo} parada={parada} />
           {acao !== "encerrar" && <>
             <CampoNumero rotulo="Velocidade" valor={vel} onMudar={setVel} autoFocus={acao === "ajustar"} />
             <label className="evoCampo evoUnidade"><span>Unidade</span>
               <select value={uVel} onChange={(e) => setUVel(e.target.value as UnidadeDeVelocidade)}>
-                {VELOCIDADES.map((u) => <option key={u}>{u}</option>)}
+                {(UNIDADES_DA_BOMBA.includes(uVel) ? UNIDADES_DA_BOMBA : [...UNIDADES_DA_BOMBA, uVel]).map((u) => <option key={u}>{u}</option>)}
               </select>
             </label>
           </>}
@@ -171,8 +185,8 @@ export function JanelaInfusao({ infusao, acao, alergias, ms, nomeInicial, pacien
                 <p className="evoSugTitulo"><b>{c.titulo}</b><small>{c.base}</small></p>
                 <div className="evoSugDoses">
                   {c.opcoes.map((o) => (
-                    <button key={o.chave} type="button" onClick={() => escolherVelocidade(o)}
-                      aria-pressed={velN !== null && (emMlH(o) ? velN === o.mlPorHora : velN === o.valor && uVel === o.unidade)}>
+                    <button key={o.chave} type="button" onClick={() => escolherVelocidade(o)} disabled={!gravavel(o) && o.mlPorHora === null}
+                      aria-pressed={velN !== null && (emMlH(o) ? velN === o.mlPorHora && uVel === "mL/h" : velN === o.valor && uVel === o.unidade)}>
                       <b>{emMlH(o) ? `${fmtV(o.mlPorHora!)} mL/h` : `${fmtV(o.valor)} ${o.unidade}`}</b>
                       <small>{o.nivel}{o.mlPorHora !== null ? (emMlH(o) ? ` · ${fmtV(o.valor)} ${o.unidade}` : ` · ${fmtV(o.mlPorHora)} mL/h`) : ""}</small>
                     </button>
@@ -181,6 +195,9 @@ export function JanelaInfusao({ infusao, acao, alergias, ms, nomeInicial, pacien
                 {c.observacao && <p className="evoSugObs">{c.observacao}</p>}
               </div>
             ))}
+            {soPelaConcentracao && (
+              <p className="evoSugAviso">A ficha não registra velocidade em {soPelaConcentracao.unidade}. Escreva a concentração da seringa para preencher em mL/h.</p>
+            )}
             {bomba.aviso && <p className="evoSugAviso">{bomba.aviso}</p>}
             <p className="evoSugFonte">{[...new Set(bomba.cartoes.map((c) => c.fonte))].join(" · ")}. Confira contra a seringa e o protocolo do serviço.</p>
           </div>
@@ -196,19 +213,20 @@ export function JanelaInfusao({ infusao, acao, alergias, ms, nomeInicial, pacien
 // ---------------------------------------------------------------------------
 // Gases
 // ---------------------------------------------------------------------------
-export function JanelaGas({ atual, ms, onConfirmar, onFechar }: {
+export function JanelaGas({ atual, ms, tempo, parada = false, onConfirmar, onFechar }: HoraDaFicha & {
   atual: AjusteDeGas | null;
   ms?: number;
   onConfirmar: (momento: string, dados: Record<string, unknown>) => void;
   onFechar: () => void;
 }) {
   const ini = (v: number | undefined) => (v ? String(v).replace(".", ",") : "");
-  const [hora, setHora] = useState(horaLocal(ms ? new Date(ms) : undefined));
+  const [hora, setHora] = useState(horaInicial(ms, parada));
   const [o2, setO2] = useState(ini(atual?.o2));
   const [ar, setAr] = useState(ini(atual?.ar));
   const [n2o, setN2o] = useState(ini(atual?.n2o));
   const [sevo, setSevo] = useState(ini(atual?.sevoPct));
-  const momento = momentoDeHora(hora);
+  const lido = momentoNaFicha(hora, tempo, { perto: ms });
+  const momento = lido.ok ? lido.momento : null;
   const campos = { o2: numero(o2), ar: numero(ar), n2o: numero(n2o) };
   const foraDeFaixa = Object.values(campos).some((v) => v !== null && (v < 0 || v > 15));
   const sevoN = numero(sevo);
@@ -227,7 +245,7 @@ export function JanelaGas({ atual, ms, onConfirmar, onFechar }: {
     <Janela titulo="Gases" subtitulo="Cada ajuste abre um novo intervalo no cálculo do sevoflurano." largura="media" onFechar={onFechar}
       rodape={<Rodape onFechar={onFechar} form="evoFormGas" ok={ok} rotulo="Registrar ajuste" />}>
       <form id="evoFormGas" className="evoForm" onSubmit={confirmar}>
-        <CampoHora valor={hora} onMudar={setHora} />
+        <CampoHora valor={hora} onMudar={setHora} lido={lido} tempo={tempo} parada={parada} />
         <div className="evoLinhaCampos">
           <CampoNumero rotulo="O₂" valor={o2} onMudar={setO2} unidade="L/min" autoFocus
             aviso={campos.o2 !== null && (campos.o2 < 0 || campos.o2 > 15) ? "0 a 15 L/min." : null} />
@@ -250,21 +268,24 @@ export function JanelaGas({ atual, ms, onConfirmar, onFechar }: {
 // ---------------------------------------------------------------------------
 // Líquidos
 // ---------------------------------------------------------------------------
-export function JanelaLiquido({ sentido, ms, inicial, onConfirmar, onFechar }: {
+export function JanelaLiquido({ sentido, ms, inicial, volumeInicial, tempo, parada = false, onConfirmar, onFechar }: HoraDaFicha & {
   sentido: "entrada" | "saida";
   ms?: number;
   /** Tocou na linha de uma solução: a janela já vem com ela. */
   inicial?: { nome: string; categoria: string };
+  /** Veio do toque rápido da bolsa: o volume já vem escrito. */
+  volumeInicial?: number;
   onConfirmar: (momento: string, dados: Record<string, unknown>) => void;
   onFechar: () => void;
 }) {
   const opcoes = sentido === "entrada" ? LIQUIDOS_ENTRADA : LIQUIDOS_SAIDA;
-  const [hora, setHora] = useState(horaLocal(ms ? new Date(ms) : undefined));
+  const [hora, setHora] = useState(horaInicial(ms, parada));
   const [categoria, setCategoria] = useState<CategoriaDeLiquido>(
     (opcoes.find((o) => o.categoria === inicial?.categoria)?.categoria ?? opcoes[0].categoria));
   const [nome, setNome] = useState(inicial?.nome ?? (sentido === "saida" ? opcoes[0].rotulo : ""));
-  const [volume, setVolume] = useState("");
-  const momento = momentoDeHora(hora);
+  const [volume, setVolume] = useState(volumeInicial ? String(volumeInicial) : "");
+  const lido = momentoNaFicha(hora, tempo, { perto: ms });
+  const momento = lido.ok ? lido.momento : null;
   const v = numero(volume);
   const ok = Boolean(momento) && v !== null && v > 0 && v <= 20000 && nome.trim().length > 0;
   const exemplos = sentido === "entrada" ? LIQUIDOS_ENTRADA.find((o) => o.categoria === categoria)?.exemplos ?? [] : [];
@@ -294,7 +315,7 @@ export function JanelaLiquido({ sentido, ms, inicial, onConfirmar, onFechar }: {
           )}
         </>}
         <div className="evoLinhaCampos">
-          <CampoHora valor={hora} onMudar={setHora} />
+          <CampoHora valor={hora} onMudar={setHora} lido={lido} tempo={tempo} parada={parada} />
           <CampoNumero rotulo="Volume" valor={volume} onMudar={setVolume} unidade="mL" autoFocus={sentido === "saida" || Boolean(inicial)} />
         </div>
         {sentido === "entrada" && (categoria === "cristaloide" || categoria === "coloide") && (
@@ -312,26 +333,31 @@ export function JanelaLiquido({ sentido, ms, inicial, onConfirmar, onFechar }: {
 // ---------------------------------------------------------------------------
 // Evento personalizado
 // ---------------------------------------------------------------------------
-export function JanelaEvento({ onConfirmar, onFechar }: {
+export function JanelaEvento({ codigo, tempo, parada = false, onConfirmar, onFechar }: HoraDaFicha & {
+  /** Um marco da ficha (início, fim, transferência…): só falta a hora dele. */
+  codigo?: string;
   onConfirmar: (momento: string, dados: Record<string, unknown>) => void;
   onFechar: () => void;
 }) {
-  const [hora, setHora] = useState(horaLocal());
+  const [hora, setHora] = useState(horaInicial(undefined, parada));
   const [descricao, setDescricao] = useState("");
-  const momento = momentoDeHora(hora);
-  const ok = Boolean(momento) && descricao.trim().length > 1;
+  const lido = momentoNaFicha(hora, tempo);
+  const momento = lido.ok ? lido.momento : null;
+  const ok = Boolean(momento) && (Boolean(codigo) || descricao.trim().length > 1);
   return (
-    <Janela titulo="Outro evento" largura="estreita" onFechar={onFechar}
+    <Janela titulo={codigo ? rotuloDoEvento(codigo) : "Outro evento"} largura="estreita" onFechar={onFechar}
       rodape={<Rodape onFechar={onFechar} form="evoFormEv" ok={ok} rotulo="Registrar" />}>
       <form id="evoFormEv" className="evoForm" onSubmit={(e) => {
         e.preventDefault();
-        if (ok && momento) onConfirmar(momento, { codigo: "personalizado", descricao: descricao.trim() });
+        if (ok && momento) onConfirmar(momento, codigo ? { codigo } : { codigo: "personalizado", descricao: descricao.trim() });
       }}>
-        <label className="evoCampo"><span>O que aconteceu</span>
-          <input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={300} autoFocus
-            placeholder="Ex.: broncoespasmo, tratado com…" />
-        </label>
-        <CampoHora valor={hora} onMudar={setHora} />
+        {codigo ? <p className="evoNota">Esta ficha já terminou: informe a hora em que foi.</p> : (
+          <label className="evoCampo"><span>O que aconteceu</span>
+            <input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={300} autoFocus
+              placeholder="Ex.: broncoespasmo, tratado com…" />
+          </label>
+        )}
+        <CampoHora valor={hora} onMudar={setHora} lido={lido} tempo={tempo} parada={parada} />
       </form>
     </Janela>
   );

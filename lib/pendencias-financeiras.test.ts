@@ -26,7 +26,8 @@ test("cada pendência com quantidade, valor, prioridade, idade e destino; urgên
   assert.deepEqual(tipos(l), ["plantao_sem_valor", "procedimento_sem_valor", "atrasados", "sem_vencimento"],
     "alta antes de média; sem valor (desconhecido) antes do que tem valor");
   const atraso = l.find((x) => x.tipo === "atrasados")!;
-  assert.deepEqual([atraso.n, atraso.valor, atraso.prioridade, atraso.dias, atraso.acao], [1, 1500, "alta", 72, "Acompanhar cobrança"]);
+  // 41 dias desde o vencimento (01/11), e não 72 desde o serviço (01/01/2027).
+  assert.deepEqual([atraso.n, atraso.valor, atraso.prioridade, atraso.dias, atraso.acao], [1, 1500, "alta", 41, "Acompanhar cobrança"]);
   assert.deepEqual(atraso.destino, { tarefa: "recebimentos", vista: "atraso" });
   assert.deepEqual(l.find((x) => x.tipo === "sem_vencimento")!.destino, { tarefa: "vencimentos" });
   assert.equal(l.find((x) => x.tipo === "plantao_sem_valor")!.valor, null, "sem valor: o valor é justamente o que falta");

@@ -119,7 +119,7 @@ function Opcoes({ rotulo, opcoes }: { rotulo: string; opcoes: string[] }) {
 // dor, mobilidade atlanto-occipital, BIS, tubo nº) cabe nos campos livres.
 function ModeloDeFicha() {
   return (
-    <div className="fichaModelo" aria-label="Modelo de ficha de avaliação pré-anestésica em branco">
+    <div className="fichaModelo" role="group" aria-label="Modelo de ficha de avaliação pré-anestésica em branco">
       <div className="fmTopo">
         <strong>Avaliação pré-anestésica</strong>
         <span>Data: ____/____/______</span>
@@ -215,7 +215,7 @@ const FARMACOS_DA_FOLHA: { titulo: string; itens: [string, string][] }[] = [
 function LinhaDaGrade({ rotulo, classe = "" }: { rotulo: ReactNode; classe?: string }) {
   return (
     <tr className={classe}>
-      <th scope="row">{rotulo}</th>
+      {rotulo ? <th scope="row">{rotulo}</th> : <td />}
       {Array.from({ length: COLUNAS_DA_GRADE }, (_, i) => <td key={i} />)}
     </tr>
   );
@@ -223,7 +223,7 @@ function LinhaDaGrade({ rotulo, classe = "" }: { rotulo: ReactNode; classe?: str
 
 function ModeloDeFichaIntraoperatoria() {
   return (
-    <div className="fichaModelo fichaIntra" aria-label="Modelo de ficha de anestesia do intraoperatório em branco">
+    <div className="fichaModelo fichaIntra" role="group" aria-label="Modelo de ficha de anestesia do intraoperatório em branco">
       <div className="fmTopo">
         <strong>Ficha de anestesia</strong>
         <span>Data: ____/____/______</span>
@@ -350,24 +350,24 @@ export default function FichaAnestesicaPage() {
             a avaliação e a prescrição pré-anestésicas, a evolução clínica e o tratamento intra e
             pós-anestésico. Cada fase tem a sua ficha:
           </p>
-          <div className="escTabela" tabIndex={0} role="region" aria-label="Tabela: As três fichas da anestesia">
+          <div className="escTabela escTabelaEmpilha" tabIndex={0} role="region" aria-label="Tabela: As três fichas da anestesia">
             <table>
               <thead>
                 <tr><th>Ficha</th><th>Quando</th><th>O que registra</th><th>Norma</th></tr>
               </thead>
               <tbody>
                 <tr><td><strong>Avaliação pré-anestésica</strong></td>
-                  <td>Antes da internação ou da entrada no centro cirúrgico</td>
-                  <td>História, exame físico, via aérea, jejum, risco e prescrição pré-anestésica</td>
-                  <td>Anexo II</td></tr>
+                  <td data-rotulo="Quando">Antes da internação ou da entrada no centro cirúrgico</td>
+                  <td data-rotulo="O que registra">História, exame físico, via aérea, jejum, risco e prescrição pré-anestésica</td>
+                  <td data-rotulo="Norma">Anexo II</td></tr>
                 <tr><td><strong>Ficha de anestesia</strong></td>
-                  <td>Durante o procedimento</td>
-                  <td>Técnica, monitorização, parâmetros, fármacos e intercorrências</td>
-                  <td>Anexo III</td></tr>
+                  <td data-rotulo="Quando">Durante o procedimento</td>
+                  <td data-rotulo="O que registra">Técnica, monitorização, parâmetros, fármacos e intercorrências</td>
+                  <td data-rotulo="Norma">Anexo III</td></tr>
                 <tr><td><strong>Recuperação pós-anestésica</strong></td>
-                  <td>Da admissão à alta da SRPA</td>
-                  <td>Consciência, sinais vitais, dor, atividade motora e condutas</td>
-                  <td>Anexo IV</td></tr>
+                  <td data-rotulo="Quando">Da admissão à alta da SRPA</td>
+                  <td data-rotulo="O que registra">Consciência, sinais vitais, dor, atividade motora e condutas</td>
+                  <td data-rotulo="Norma">Anexo IV</td></tr>
               </tbody>
             </table>
           </div>

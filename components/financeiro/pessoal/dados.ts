@@ -54,18 +54,18 @@ export function useItensPessoais(perfilId: string, mes: string, nomeDoLocal: (id
     void Promise.all([
       // Anotação pessoal (férias, aniversário) fica na agenda (202612100001).
       todas<PlantaoCru>((a, b) => sb.from("plantoes").select(COLUNAS_DO_PLANTAO).eq("perfil_id", perfilId).eq("natureza", "plantao")
-        .gte("data", de).lte("data", ate).neq("situacao", "cancelado").order("data").range(a, b) as never),
+        .gte("data", de).lte("data", ate).neq("situacao", "cancelado").order("data").order("id").range(a, b) as never),
       todas<ProducaoCru>((a, b) => sb.from("producao_do_dia").select(COLUNAS_DA_PRODUCAO).eq("perfil_id", perfilId)
-        .gte("data", de).lte("data", ate).order("data").range(a, b) as never),
+        .gte("data", de).lte("data", ate).order("data").order("id").range(a, b) as never),
       todas<LancamentoCru>((a, b) => sb.from("lancamentos_pessoais").select(COLUNAS_DO_LANCAMENTO).eq("perfil_id", perfilId)
-        .gte("data", de).lte("data", ate).neq("situacao", "cancelado").order("data").range(a, b) as never),
+        .gte("data", de).lte("data", ate).neq("situacao", "cancelado").order("data").order("id").range(a, b) as never),
       // As despesas pessoais: só o dono lê (202612090001).
       todas<DespesaPessoal>((a, b) => sb.from("despesas").select("id,data,descricao,categoria,valor,recorrente").eq("perfil_id", perfilId)
-        .eq("escopo", "pessoal").gte("data", de).lte("data", ate).order("data").range(a, b) as never),
+        .eq("escopo", "pessoal").gte("data", de).lte("data", ate).order("data").order("id").range(a, b) as never),
       // Os pagamentos (parcial, em lote, com desconto — 202612120003): só o dono lê.
       todas<ParteCrua>((a, b) => sb.from("recebimento_partes")
         .select("origem,item_id,recebimento_id,valor,liquido,desconto,glosa,recebimento:recebimentos_pessoais(recebido_em,forma,estornado_em,observacoes)")
-        .eq("perfil_id", perfilId).order("created_at").range(a, b) as never),
+        .eq("perfil_id", perfilId).order("created_at").order("id").range(a, b) as never),
     ]).then(([p, q, l, d, r]) => {
       if (!vivo) return;
       const falha = p.error ?? q.error ?? (l.error?.code === "42P01" ? null : l.error) ?? (r.error?.code === "42P01" ? null : r.error);

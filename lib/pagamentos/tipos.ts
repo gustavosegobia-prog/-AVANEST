@@ -127,6 +127,29 @@ export type EventoDeCobranca = {
 };
 
 /**
+ * Uma assinatura que ainda existe no gateway: está em dia, em teste, ou com
+ * mensalidade vencida que o gateway ainda tenta cobrar.
+ *
+ * Enquanto ela existir, abrir outra para a mesma organização cobra duas vezes.
+ */
+export type AssinaturaViva = {
+  id: string;
+  clienteId: string | null;
+  /** Em dia ou em teste. Falso: há cobrança que não passou. */
+  emDia: boolean;
+  /** A página da fatura em aberto, onde se paga com outro cartão. */
+  faturaAberta: string | null;
+};
+
+/** O que o banco sabe da assinatura desta organização, para procurar no gateway. */
+export type OndeProcurar = {
+  institutionId: string;
+  /** O vínculo gravado: o id da assinatura, ou o da sessão de checkout que ainda não terminou. */
+  vinculo: string | null;
+  clienteId: string | null;
+};
+
+/**
  * O que o resto do sistema pede a um gateway.
  *
  * O webhook de propósito NÃO está aqui. Cada provedor autentica do seu jeito —
@@ -142,6 +165,21 @@ export interface AdaptadorDePagamento {
   configurado(): boolean;
   criarAssinatura(dados: NovaAssinatura): Promise<AssinaturaCriada>;
   cancelarAssinatura(assinaturaId: string): Promise<void>;
+  /**
+   * Desfaz o cancelamento que ainda não aconteceu: a assinatura volta a
+   * renovar. Falso quando ela já terminou e não há o que reativar.
+   */
+  reativarAssinatura(assinaturaId: string): Promise<boolean>;
+  /**
+   * A assinatura desta organização que ainda existe no gateway, ou nula.
+   *
+   * LANÇA quando não consegue perguntar. Nulo quer dizer "conferi e não há";
+   * trocar uma falha de rede por nulo abriria uma segunda assinatura por cima
+   * da primeira.
+   */
+  assinaturaViva(onde: OndeProcurar): Promise<AssinaturaViva | null>;
+  /** A tela do gateway onde o cliente troca o cartão e paga o que deve. */
+  abrirPortal(clienteId: string, retorno: string): Promise<string>;
   /**
    * Procura um cupom pelo código digitado. Opcional de propósito: nem todo
    * gateway tem cupom — o Mercado Pago nunca teve — e um provedor sem isto

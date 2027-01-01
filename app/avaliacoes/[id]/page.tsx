@@ -8,15 +8,8 @@ import type { QuestionarioRespondido } from "@/components/questionario/na-avalia
 const QUESTIONARIO_VALE_DIAS = 120;
 const desdeQuando = (dias: number) => new Date(Date.now() - dias * 86400000).toISOString();
 
-export default async function AssessmentPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ editar?: string }>;
-}) {
+export default async function AssessmentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { editar } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -26,7 +19,11 @@ export default async function AssessmentPage({
   ]);
   if (!avaliacao) notFound();
   if (!perfil) redirect("/login");
-  if (avaliacao.status === "concluida" && editar !== "1") redirect(`/avaliacoes/${avaliacao.id}/documentos`);
+  // SÓ O RASCUNHO ABRE PARA DIGITAR. O banco recusa qualquer mudança na
+  // concluída (proteger_avaliacao_concluida), e está certo: é o documento
+  // assinado. O antigo "?editar=1" abria o formulário mesmo assim, e a pessoa
+  // digitava o que nunca seria gravado. A leitura é a tela de documentos.
+  if (avaliacao.status !== "rascunho") redirect(`/avaliacoes/${avaliacao.id}/documentos`);
   const { data: paciente } = await supabase
     .from("pacientes")
     .select("id,nome,cpf,rg,data_nascimento,idade_anos,sexo,telefone,email,hospital,cirurgia,especialidade,procedimento,convenio,data_consulta,horario")

@@ -11,6 +11,7 @@ import {
   type GrupoDoResultado, type ItemFechado, type Periodo, type Regime,
 } from "@/lib/resultado-gerencial";
 import { NOME_DA_CATEGORIA, type CategoriaId } from "@/lib/despesas";
+import { todas } from "@/lib/paginar";
 
 // O RESULTADO GERENCIAL DO GRUPO (fase 4, seção 19, 17/12/2026): a tela do
 // demonstrativo de lib/resultado-gerencial.ts. Os repasses vêm do banco
@@ -21,6 +22,9 @@ import { NOME_DA_CATEGORIA, type CategoriaId } from "@/lib/despesas";
 const n = (v: unknown) => Number(v) || 0;
 
 type Repasses = Pick<DadosDoResultado, "enviados" | "grupo" | "fechamentos" | "itens" | "regras">;
+
+/** A conta individual: não há repasse a descontar. */
+export const SEM_REPASSES: { dados: Repasses; erro: boolean } = { dados: { enviados: [], grupo: [], fechamentos: [], itens: [], regras: [] }, erro: false };
 
 /** Carrega o que o demonstrativo precisa dos repasses, entre duas datas. */
 export function useRepassesDoResultado(de: string, ate: string, ativo = true) {
@@ -34,11 +38,11 @@ export function useRepassesDoResultado(de: string, ate: string, ativo = true) {
     // repassado no período mesmo quando o serviço foi antes.
     const noPeriodo = `and(data.gte.${de},data.lte.${ate}),and(repassado_em.gte.${de},repassado_em.lte.${ate})`;
     void Promise.all([
-      sb.from("producao_do_dia").select("id,perfil_id,data,valor,repasse_valor,repassado_em").not("enviado_em", "is", null).or(noPeriodo).limit(10000),
-      sb.from("lancamentos_pessoais").select("id,perfil_id,data,valor,repasse_valor,repassado_em").not("enviado_em", "is", null).or(noPeriodo).limit(10000),
-      sb.from("lancamentos_do_grupo").select("id,medico_id,data,valor,repasse_status,repasse_valor,repassado_em").neq("situacao", "cancelado").or(noPeriodo).limit(10000),
-      sb.from("fechamentos_de_repasse").select("id,regra,liquido,pago_em,cancelado_em").limit(5000),
-      sb.from("fechamento_de_repasse_itens").select("fechamento_id,origem,item_id,parte").limit(20000),
+      todas((a, b) => sb.from("producao_do_dia").select("id,perfil_id,data,valor,repasse_valor,repassado_em").not("enviado_em", "is", null).or(noPeriodo).order("id").range(a, b)),
+      todas((a, b) => sb.from("lancamentos_pessoais").select("id,perfil_id,data,valor,repasse_valor,repassado_em").not("enviado_em", "is", null).or(noPeriodo).order("id").range(a, b)),
+      todas((a, b) => sb.from("lancamentos_do_grupo").select("id,medico_id,data,valor,repasse_status,repasse_valor,repassado_em").neq("situacao", "cancelado").or(noPeriodo).order("id").range(a, b)),
+      todas((a, b) => sb.from("fechamentos_de_repasse").select("id,regra,liquido,pago_em,cancelado_em").order("id").range(a, b)),
+      todas((a, b) => sb.from("fechamento_de_repasse_itens").select("fechamento_id,origem,item_id,parte").order("origem").order("item_id").range(a, b)),
       sb.from("regras_de_repasse").select("id,medico_id,percentual,taxa_administrativa,retencao,vigente_de,observacao"),
     ]).then(([p, l, g, f, i, r]) => {
       if (!vivo) return;
@@ -70,7 +74,7 @@ function variacao(atual: number, antes: number) {
   return `${v > 0 ? "+" : ""}${v.toFixed(1).replace(".", ",")}%`;
 }
 
-export function ResultadoGerencial({ mes, hoje, receitas, provisorias, entradas, entradasSemData, despesas, consultas, inicioDosDados, valor }: {
+export function ResultadoGerencial({ mes, hoje, receitas, provisorias, entradas, entradasSemData, despesas, consultas, inicioDosDados, valor, comRepasses = true }: {
   mes: string; hoje: string;
   receitas: ReadonlyArray<Receita>; provisorias: ReadonlyArray<Receita>;
   entradas: ReadonlyArray<{ data: string; valor: number }>; entradasSemData: number;
@@ -78,12 +82,15 @@ export function ResultadoGerencial({ mes, hoje, receitas, provisorias, entradas,
   /** AAAA-MM do primeiro mês carregado. */
   inicioDosDados: string | null;
   valor: (n: number) => string;
+  /** Conta individual: não há repasse a descontar. */
+  comRepasses?: boolean;
 }) {
   const [regime, setRegime] = useState<Regime>("competencia");
   const [periodo, setPeriodo] = useState<Periodo>("mes");
   const atual = intervaloDe(mes, periodo);
   const antes = intervaloAnterior(mes, periodo);
-  const carga = useRepassesDoResultado(antes.de, atual.ate);
+  const doGrupo = useRepassesDoResultado(antes.de, atual.ate, comRepasses);
+  const carga = comRepasses ? doGrupo : SEM_REPASSES;
   const dados: DadosDoResultado | null = useMemo(() => carga && {
     receitas, provisorias, entradas, entradasSemData, despesas, consultas, hoje, inicioDosDados, ...carga.dados,
   }, [carga, receitas, provisorias, entradas, entradasSemData, despesas, consultas, hoje, inicioDosDados]);

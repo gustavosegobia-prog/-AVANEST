@@ -34,3 +34,12 @@ export function lerDinheiro(bruto: string | number | null | undefined): number {
   const valor = Number(texto);
   return Number.isFinite(valor) && valor > 0 ? valor : 0;
 }
+
+/**
+ * Quanto falta receber, em centavos exatos. 350 - 233,33 dá 116,66999… no
+ * computador, e a pessoa que digitava o saldo certo, 116,67, lia que passava
+ * do saldo: sobrava um centavo em aberto para sempre (01/01/2027).
+ */
+export function saldoEmCentavos(valor: number | string | null, recebido: number | string | null): number {
+  return Math.max(0, Math.round((Number(valor) || 0) * 100) - Math.round((Number(recebido) || 0) * 100)) / 100;
+}
