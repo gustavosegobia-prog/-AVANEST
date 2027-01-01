@@ -13,16 +13,26 @@ describe("índice de Lee", () => {
   });
 
   it("liga cada total à classe e à taxa publicadas", () => {
-    assert.deepEqual(lerLee(0), { classe: "I", risco: "0,4%" });
-    assert.deepEqual(lerLee(1), { classe: "II", risco: "0,9%" });
-    assert.deepEqual(lerLee(2), { classe: "III", risco: "6,6%" });
-    assert.deepEqual(lerLee(3), { classe: "IV", risco: "11%" });
+    // CCS 2017, Tabela 2, conferida no artigo (responsável técnico, 01/01/2027).
+    const ccs = { desfecho: "infarto, parada cardíaca ou morte em 30 dias", fonte: "CCS 2017" };
+    assert.deepEqual(lerLee(0), { classe: "I", risco: "3,9%", ...ccs });
+    assert.deepEqual(lerLee(1), { classe: "II", risco: "6,0%", ...ccs });
+    assert.deepEqual(lerLee(2), { classe: "III", risco: "10,1%", ...ccs });
+    assert.deepEqual(lerLee(3), { classe: "IV", risco: "15,0%", ...ccs });
   });
 
   it("de 3 pontos em diante fica tudo na classe IV", () => {
     // A coorte original não separou 3 de 6. Inventar uma quinta faixa daria a
     // um número um respaldo que ele não tem.
     for (const pontos of [3, 4, 5, 6]) assert.equal(lerLee(pontos).classe, "IV");
+  });
+
+  it("a avaliação concluída antes da mudança reimprime com os números de 1999", () => {
+    assert.deepEqual([0, 1, 2, 3].map((p) => lerLee(p, "2026-12-20T15:00:00Z").risco), ["0,4%", "0,9%", "6,6%", "11%"]);
+    assert.equal(lerLee(2, "2026-12-20T15:00:00Z").fonte, "Lee 1999");
+    assert.equal(lerLee(2, "2027-01-02T02:59:59Z").fonte, "Lee 1999", "ainda é dia 1º em Brasília");
+    assert.equal(lerLee(2, "2027-01-02T03:00:00Z").fonte, "CCS 2017");
+    for (const semData of [undefined, null, "", "ontem"]) assert.equal(lerLee(2, semData).risco, "10,1%");
   });
 
   it("as duas listas de leitura andam juntas", () => {
