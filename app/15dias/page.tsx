@@ -7,6 +7,7 @@ import { createClient } from "@/utils/supabase/server";
 import { DIAS_DE_TESTE, OFERTA_DO_TESTE, dataPorExtenso, fimDoTeste } from "@/lib/teste-gratis";
 import { CAMINHO_DA_CAMPANHA, origemDoLink } from "@/lib/link-da-campanha";
 import { QUANTOS_DE_CRISE } from "@/lib/intercorrencias/catalogo";
+import { fraseDoPrecoDeEntrada, precoDeEntrada } from "@/lib/preco-de-entrada";
 
 // A porta da campanha do teste grátis — 15 dias desde 27/10/2026 (era /2meses,
 // que redireciona para cá).
@@ -16,11 +17,14 @@ import { QUANTOS_DE_CRISE } from "@/lib/intercorrencias/catalogo";
 // o link a quem administra o sistema". Quem lesse a campanha e quisesse
 // experimentar batia nessa parede.
 //
-// É uma página de UMA DECISÃO SÓ, e por isso não tem menu, não tem link para
-// os planos e não tem preço. Ela chega pelo direct do Instagram, é lida no
-// telefone em poucos segundos, e tudo que não leva ao botão está competindo
-// com ele. O preço está a um clique dali para frente, na hora em que ele
-// importa — que é quando o teste acaba.
+// É uma página de UMA DECISÃO SÓ, e por isso não tem menu. Ela chega pelo
+// direct do Instagram, é lida no telefone em poucos segundos, e tudo que não
+// leva ao botão está competindo com ele.
+//
+// O PREÇO DE ENTRADA aparece em uma linha, antes do botão (01/01/2027, decisão
+// do dono). Até ali a página não tinha preço, mas a capa tinha; quando ele saiu
+// da capa, quem vinha pelo botão do teste só via o valor depois de criar a
+// conta, na tela do cartão. Sai da tabela de planos, nunca digitado.
 //
 // O QUE ELA NÃO ESCONDE: que o cartão é cadastrado no início. Desde 15/10/2026
 // o teste começa com o cartão, e a primeira cobrança vence no fim dele.
@@ -54,6 +58,8 @@ export default async function TesteGratisPage({
   // verdade — lib/teste-gratis.ts —, então a data desta página é a data que
   // vai valer, e não uma estimativa de propaganda.
   const ate = dataPorExtenso(fimDoTeste(new Date()));
+  // Sem resposta da tabela, o link fica sem o número: nunca um preço errado.
+  const preco = fraseDoPrecoDeEntrada(await precoDeEntrada())?.replace(/^P/, "p") ?? "veja os planos e preços";
 
   return (
     <main className="avnLoginPage">
@@ -90,7 +96,8 @@ export default async function TesteGratisPage({
           {/* O ESCOPO, dito ANTES do botão. Com o cartão cadastrado, o teste
               já é da assinatura: o sistema inteiro, e não só uma parte. */}
           <p className="avnCampanhaEscopo">
-            Nos {DIAS_DE_TESTE} dias você usa o sistema completo, com os seis módulos.
+            Nos {DIAS_DE_TESTE} dias você usa o sistema completo, com os seis módulos. Depois do
+            teste: <Link href="/planos">{preco}</Link>.
           </p>
 
           <Link className="avnLoginSubmit avnCampanhaBotao" href={`/criar-conta?origem=${origem}`}>

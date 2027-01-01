@@ -1,5 +1,7 @@
 // ===========================================================================
-// "Planos a partir de R$ X/mês" — o preço de entrada que a capa mostra
+// "Planos a partir de R$ X/mês" — o preço de entrada
+// Desde janeiro de 2027 a linha aparece em /15dias, e a capa só o declara nos
+// dados estruturados para a busca.
 // ===========================================================================
 // O número sai da mesma tabela que a página de planos lê (`planos`, só os
 // ativos), e nunca é digitado: preço escrito à mão na capa vira mentira no
