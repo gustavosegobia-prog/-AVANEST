@@ -22,17 +22,22 @@ import { Inter, Manrope } from "next/font/google";
 import { AppLogo } from "@/components/app-logo";
 import { AbrirNoLogin } from "@/components/abrir-no-login";
 import { AcessoDaCapa } from "@/components/capa/acesso-da-capa";
-import { Icone } from "@/components/icone";
+import { Demonstracao } from "@/components/capa/demonstracao";
+import { MenuDaCapa } from "@/components/capa/menu-da-capa";
+import { SecoesQueMudaram } from "@/components/capa/secoes-que-mudaram";
+import { PAGINAS_DE_CONTEUDO } from "@/components/rodape-publico";
 import { CAMINHO_DA_CAMPANHA } from "@/lib/link-da-campanha";
 import { DIAS_DE_TESTE, OFERTA_DO_TESTE } from "@/lib/teste-gratis";
 import { precoDeEntrada } from "@/lib/preco-de-entrada";
 import { ID_DA_ORGANIZACAO } from "@/lib/schema";
 import { PularParaOConteudo } from "@/components/pular-para-o-conteudo";
 
-// A CAPA É A PORTA DE ENTRADA (dezembro de 2026, pedido do dono). Quem abre o
-// site quase sempre já é cliente e quer entrar: o login fica aberto aqui, sem
-// clique a mais, e a vitrine detalhada mora em /recursos e /planos. No
-// computador a capa cabe numa tela só; no celular o login vem primeiro.
+// A CAPA É A PORTA DE ENTRADA (janeiro de 2027, pedido do dono). Quem já usa o
+// AVANEST entra assim que a página abre: o formulário de verdade fica no topo.
+// Quem está conhecendo vê a ficha anestésica em uso, a escala e o financeiro
+// num tablet só. O resto mora nas páginas internas: módulos, questionário,
+// história e perguntas em /recursos; valores e cobrança em /planos; a sedação
+// ambulatorial em /sedacao-ambulatorial.
 
 // O que o site é, em linguagem de máquina.
 //
@@ -103,32 +108,21 @@ const DADOS_ESTRUTURADOS = {
 
 export const revalidate = 3600;
 
-const fonteDosTitulos = Manrope({ subsets: ["latin"], weight: ["600", "700"], variable: "--fonte-capa-titulo", display: "swap" });
-const fonteDoTexto = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--fonte-capa-texto", display: "swap" });
+const fonteDosTitulos = Manrope({ subsets: ["latin"], weight: ["700"], variable: "--fonte-capa-titulo", display: "swap" });
+const fonteDoTexto = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--fonte-capa-texto", display: "swap" });
 
-const WHATSAPP = "https://wa.me/5541997870810?text=Ol%C3%A1%2C%20gostaria%20de%20falar%20sobre%20o%20AVANEST.";
-
-const MENU: [string, string][] = [
-  ["Recursos", "/recursos"],
-  ["Planos", "/planos"],
-  ["Sobre nós", "/recursos#sobre"],
-  ["Contato", WHATSAPP],
-];
-
-function ItemDoMenu({ rotulo, href }: { rotulo: string; href: string }) {
-  return href.startsWith("http")
-    ? <a href={href} target="_blank" rel="noreferrer">{rotulo}</a>
-    : <Link href={href}>{rotulo}</Link>;
-}
+const SUPORTE = "https://wa.me/5541997870810?text=" + encodeURIComponent("Olá! Preciso de ajuda com o AVANEST.");
+const TESTE = `${CAMINHO_DA_CAMPANHA}?de=site`;
+const MENU = [["Recursos", "/recursos"], ["Planos", "/planos"]] as const;
 
 export default async function HomePage() {
   const preco = await precoDeEntrada();
-  const ano = new Date().getFullYear();
 
   return (
-    <div className={`capa capaAzul ${fonteDosTitulos.variable} ${fonteDoTexto.variable}`}>
+    <div className={`capa ${fonteDosTitulos.variable} ${fonteDoTexto.variable}`}>
       {/* Aberto pelo atalho da tela de início, vai direto para o login. */}
       <AbrirNoLogin />
+      <SecoesQueMudaram />
       <script
         type="application/ld+json"
         // O conteúdo é a constante logo acima, escrita à mão neste arquivo, e
@@ -138,56 +132,48 @@ export default async function HomePage() {
       />
       <PularParaOConteudo />
 
-      <header className="capaTopo">
-        <Link href="/" className="capaMarca" aria-label="AVANEST, página inicial"><AppLogo /></Link>
-        <nav aria-label="Principal" className="capaMenu">
-          {MENU.map(([rotulo, href]) => <ItemDoMenu key={rotulo} rotulo={rotulo} href={href} />)}
-        </nav>
-        {/* No celular o menu se recolhe num botão: o login precisa da tela. */}
-        <details className="capaMenuCelular">
-          <summary aria-label="Abrir o menu"><Icone nome="pontos" tamanho={20} /></summary>
-          <nav aria-label="Principal (celular)">
-            {MENU.map(([rotulo, href]) => <ItemDoMenu key={rotulo} rotulo={rotulo} href={href} />)}
+      <div className="capaTopo">
+        <header className="capaBarra">
+          <Link href="/" className="capaMarca"><AppLogo /></Link>
+          <nav className="capaMenu" aria-label="Principal">
+            {MENU.map(([nome, href]) => <Link key={href} href={href}>{nome}</Link>)}
           </nav>
-        </details>
-      </header>
+          {/* No celular, o suporte e o menu compacto ficam ao lado da marca. */}
+          <a className="capaSuporte" href={SUPORTE} target="_blank" rel="noreferrer" aria-label="Suporte pelo WhatsApp">Suporte</a>
+          <MenuDaCapa itens={[...MENU, ["Segurança dos dados", "/seguranca"]]} />
+        </header>
+        <AcessoDaCapa enderecoDoTeste={TESTE} diasDeTeste={DIAS_DE_TESTE} />
+      </div>
 
       <main className="capaPrincipal" id="conteudo" tabIndex={-1}>
-        <section className="capaApresentacao" aria-labelledby="capa-titulo">
-          <h1 id="capa-titulo">
-            Sua rotina em anestesiologia,<br className="capaQuebra" /> <span>em um só lugar.</span>
-          </h1>
-          <p className="capaSubtitulo">
-            Da avaliação pré-anestésica à gestão financeira, tudo integrado em uma única plataforma.
-          </p>
-          <Link className="capaTeste" href={CAMINHO_DA_CAMPANHA}>
-            Experimente grátis por {DIAS_DE_TESTE} dias <Icone nome="avancar" tamanho={16} />
-          </Link>
-          {/* O traçado do monitor: um complexo só, desenhado uma vez ao abrir.
-              É o único movimento da página. */}
-          <svg className="capaTracado" viewBox="0 0 640 120" aria-hidden="true" focusable="false">
-            <path className="capaTracadoBase" d="M0 78 H640" />
-            <path className="capaTracadoLinha"
-              d="M0 78 H210 C218 78 222 70 230 70 C238 70 242 78 250 78 H268 L276 88 L292 18 L306 104 L316 78 H344 C360 78 368 58 384 58 C400 58 408 78 424 78 H640" />
-            <circle className="capaTracadoPonto" cx="640" cy="78" r="4" />
-          </svg>
-        </section>
-
-        <section className="capaAcesso" aria-labelledby="capa-acesso-titulo">
-          <AcessoDaCapa />
-        </section>
+        <div className="capaPrincipalMiolo">
+          <div className="capaApresentacao">
+            <h1>
+              <span>Da avaliação</span> <span>pré-anestésica</span> <span className="capaDestaque">à ficha em sala.</span>
+            </h1>
+            <p>Organize os plantões e acompanhe os honorários da equipe no mesmo sistema.</p>
+            <Link className="capaTeste" href={TESTE}>Teste grátis por {DIAS_DE_TESTE} dias</Link>
+          </div>
+          <Demonstracao />
+        </div>
       </main>
 
       <footer className="capaRodape">
-        <nav aria-label="Rodapé">
-          <Link href="/privacidade">Política de privacidade</Link>
-          <Link href="/termos">Termos de uso</Link>
-          <Link href="/privacidade">LGPD</Link>
-          <a href="mailto:suporte@avanest.com.br">Suporte</a>
-          <a href="https://www.instagram.com/useavanest/" target="_blank" rel="noreferrer">Instagram</a>
-          <a href={WHATSAPP} target="_blank" rel="noreferrer">WhatsApp</a>
-        </nav>
-        <p>© {ano} AVANEST</p>
+        <div className="capaRodapeMiolo">
+          <p>G. Segobia Serviços Médicos Ltda. — CNPJ 55.965.276/0001-04</p>
+          <nav aria-label="Empresa e suporte">
+            <Link href="/seguranca">Segurança dos dados</Link>
+            <Link href="/privacidade">Privacidade</Link>
+            <Link href="/termos">Termos de uso</Link>
+            <Link href="/cookies#preferencias">Preferências de cookies</Link>
+            <a href="mailto:suporte@avanest.com.br">suporte@avanest.com.br</a>
+          </nav>
+          {/* As páginas que respondem às buscas continuam ligadas pela capa, a
+              página mais forte do site para o Google. */}
+          <nav aria-label="Para anestesiologistas">
+            {PAGINAS_DE_CONTEUDO.map((p) => <Link key={p.href} href={p.href}>{p.nome}</Link>)}
+          </nav>
+        </div>
       </footer>
     </div>
   );

@@ -35,7 +35,10 @@ test("as páginas de conteúdo estão no sitemap e fora do bloqueio do robots", 
 test("as páginas de conteúdo são ligadas pelo rodapé, pela capa e pelo /recursos", () => {
   // Página que só o sitemap aponta é tratada pelo buscador como periferia.
   const rodape = ler("components/rodape-publico.tsx");
+  // A capa liga cada uma pelo rodapé dela, com a mesma lista do rodapé público (janeiro de 2027).
   const capa = ler("app/page.tsx");
+  assert.match(capa, /PAGINAS_DE_CONTEUDO\.map\(/);
+  const vitrine = ler("components/recursos/vitrine.tsx");
   const recursos = ler("app/recursos/page.tsx");
   for (const p of PAGINAS) {
     assert.ok(rodape.includes(`"${p.caminho}"`), `${p.caminho} fora do rodapé`);
@@ -44,7 +47,7 @@ test("as páginas de conteúdo são ligadas pelo rodapé, pela capa e pelo /recu
         `${p.caminho} sem link no guia`);
       continue;
     }
-    assert.ok(capa.includes(`"${p.caminho}"`), `${p.caminho} sem link na capa`);
+    assert.ok(vitrine.includes(`"${p.caminho}"`), `${p.caminho} sem link nas seções de /recursos`);
     assert.ok(recursos.includes(`"${p.caminho}"`), `${p.caminho} sem link no /recursos`);
   }
 });

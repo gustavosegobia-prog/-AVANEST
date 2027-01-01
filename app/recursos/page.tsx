@@ -7,6 +7,9 @@ import { RodapePublico } from "@/components/rodape-publico";
 import { MEDIDAS_DE_SEGURANCA } from "@/lib/seguranca";
 import { QUANTOS_DE_APOIO, QUANTOS_DE_CRISE } from "@/lib/intercorrencias/catalogo";
 import { PularParaOConteudo } from "@/components/pular-para-o-conteudo";
+import {
+  ComeceHoje, DoisPerfis, ModulosComTelas, PerguntasFrequentes, QuemFaz, QuestionarioPeloWhatsApp,
+} from "@/components/recursos/vitrine";
 
 // A trilha que aparece no lugar da URL crua no resultado do Google.
 // Breadcrumb é dos poucos dados estruturados que ainda mudam o que se
@@ -297,8 +300,14 @@ export default function RecursosPage() {
         </p>
       </section>
 
-      {BLOCOS.map((bloco) => (
-        <section className="recBloco" key={bloco.titulo}>
+      {/* O que era da capa até dezembro de 2026: primeiro as telas, depois o detalhe. */}
+      <ModulosComTelas />
+      <QuestionarioPeloWhatsApp />
+      <DoisPerfis whatsappUrl={whatsappUrl} />
+
+      {BLOCOS.map((bloco, i) => (
+        <section className="recBloco" key={bloco.titulo}
+          id={i === 0 ? "detalhes" : bloco.titulo === "O dinheiro do plantão" ? "financeiro" : undefined}>
           <h2>{bloco.titulo}</h2>
           <div className="recGrade">
             {bloco.itens.map(([titulo, texto]) => (
@@ -314,7 +323,11 @@ export default function RecursosPage() {
         </section>
       ))}
 
-      <section className="recFim" id="sobre">
+      <ComeceHoje />
+      <QuemFaz />
+      <PerguntasFrequentes />
+
+      <section className="recFim">
         <h2>Feito por quem passa o plantão dentro do centro cirúrgico.</h2>
         <p>
           O AVANEST nasceu no serviço de anestesiologia de Campo Mourão, para resolver o

@@ -69,7 +69,11 @@ test("a promessa aparece na capa e na página de planos, com a condição do car
   // está olhando número. Desde 27/10/2026 a oferta é "15 dias grátis, com o
   // cartão cadastrado e a primeira cobrança no fim deles" — e "sem cartão"
   // não pode sobrar em tela nenhuma de quem ainda vai se cadastrar.
-  for (const tela of ["app/page.tsx", "app/planos/page.tsx", "app/15dias/page.tsx", "app/criar-conta/page.tsx",
+  // A capa de janeiro de 2027 só tem o botão do teste, que leva a /15dias: é lá,
+  // antes do cadastro, que a condição do cartão é dita. O texto dela foi fixado pelo dono.
+  assert.match(ler("app/page.tsx"), /Teste grátis por \{DIAS_DE_TESTE\} dias/);
+  assert.doesNotMatch(ler("app/page.tsx"), /sem cartão/i);
+  for (const tela of ["components/recursos/vitrine.tsx", "app/planos/page.tsx", "app/15dias/page.tsx", "app/criar-conta/page.tsx",
     "app/escala-medica/page.tsx", "app/avaliacao-pre-anestesica-digital/page.tsx", "components/pagina-de-conteudo.tsx"]) {
     const codigo = ler(tela);
     assert.match(codigo, /15 dias|\{DIAS_DE_TESTE\} dias|OFERTA_DO_TESTE/, `a promessa sumiu de ${tela}`);

@@ -10,7 +10,11 @@ import { codigoDigitado, exigeDuasEtapas } from "@/lib/duas-etapas";
 import { faltaCartao } from "@/lib/teste-gratis";
 import { apagarTodas } from "@/lib/evolucao/guardadas";
 
-export function LoginForm({ passwordChanged = false, convite = "", plano = "" }: { passwordChanged?: boolean; convite?: string; plano?: string }) {
+export function LoginForm({ passwordChanged = false, convite = "", plano = "", naCapa = false }: {
+  passwordChanged?: boolean; convite?: string; plano?: string;
+  /** No topo da capa (components/capa/acesso-da-capa.tsx): a verificação só carrega quando a pessoa mexe no formulário. */
+  naCapa?: boolean;
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -22,13 +26,15 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "" }:
   // precisa de um token NOVO — e o botão espera por ele em vez de enviar sem,
   // que era o que fazia a tela dizer "a verificação de segurança falhou" para
   // quem tinha acabado de digitar a senha certa.
-  const captcha = useCaptcha("light");  // o cartão de login é sempre branco, mesmo no tema escuro
+  // O fundo do login é sempre branco, mesmo no tema escuro.
+  const captcha = useCaptcha("light", naCapa ? { aparencia: "interaction-only", adiado: true } : {});
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
     setTentou(true);
     setError("");
+    captcha.ativar();
     const form = new FormData(event.currentTarget);
     const supabase = createClient();
     // Espera o token aqui, e não travando o botão: se ele não vier, seguimos
@@ -147,7 +153,7 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "" }:
 
   if (pedeCodigo) {
     return (
-      <form className="loginForm" onSubmit={confirmarCodigo}>
+      <form className="loginForm loginFormCodigo" onSubmit={confirmarCodigo}>
         <p className="loginSuccess" role="status">Senha conferida. Agora o código do aplicativo autenticador do seu celular.</p>
         <label htmlFor="codigo">Código de 6 dígitos</label>
         <input id="codigo" className="duasEtapasCodigo" inputMode="numeric" autoComplete="one-time-code"
@@ -168,7 +174,11 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "" }:
   }
 
   return (
-    <form className="loginForm" onSubmit={handleSubmit}>
+    // `method` e `action` só valem se alguém apertar Enter antes de a página
+    // terminar de carregar: sem eles, o navegador enviaria o formulário por
+    // GET, com a senha escrita no endereço. Carregada, quem envia é handleSubmit.
+    <form className="loginForm" method="post" action="/login" onSubmit={handleSubmit}
+      onFocusCapture={captcha.ativar} onPointerDownCapture={captcha.ativar}>
       {passwordChanged && <p className="loginSuccess" role="status">Senha alterada com sucesso. Entre usando a nova senha.</p>}
       <label htmlFor="email">E-mail</label>
       <input id="email" name="email" type="email" autoComplete="email" spellCheck={false} autoCapitalize="none"

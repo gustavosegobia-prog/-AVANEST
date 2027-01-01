@@ -83,7 +83,7 @@ function carregarScript(): Promise<void> {
  * Por isso quem chama passa `key={tentativa}` e incrementa a cada erro: o
  * componente é remontado, o quadro antigo é removido e nasce um token novo.
  */
-export function Turnstile({ onToken, onFalha, aoMontar, tema = "auto" }: {
+export function Turnstile({ onToken, onFalha, aoMontar, tema = "auto", aparencia = "always" }: {
   onToken: (token: string) => void;
   /** O código de erro do Turnstile, quando ele recusa. Ver `explicarErro`. */
   onFalha?: (codigo: string) => void;
@@ -98,6 +98,13 @@ export function Turnstile({ onToken, onFalha, aoMontar, tema = "auto" }: {
    * componente na tela, e por isso a escolha vem de fora.
    */
   tema?: "auto" | "light" | "dark";
+  /**
+   * `interaction-only` só na capa (janeiro de 2027): o login fica no topo da
+   * página, e o quadro de 65px aberto para todo visitante empurraria o
+   * conteúdo. A conferência é a mesma; o quadro aparece quando o Cloudflare
+   * pede um clique. Nas outras telas, visível, pelo motivo escrito abaixo.
+   */
+  aparencia?: "always" | "interaction-only";
 }) {
   const caixa = useRef<HTMLDivElement>(null);
   // O callback numa ref para o efeito não depender da identidade dele — sem
@@ -155,7 +162,7 @@ export function Turnstile({ onToken, onFalha, aoMontar, tema = "auto" }: {
           // não há o que olhar, e a pessoa presa na tela de login não tem
           // nenhuma pista. O quadro do Turnstile mostra sozinho o que está
           // acontecendo — resolvendo, pedindo clique ou recusando o domínio.
-          appearance: "always",
+          appearance: aparencia,
           callback: (token: string) => aviso.current(token),
           // Token vencido ou erro de rede zeram o que temos. Melhor mandar
           // vazio e o Supabase recusar com clareza do que mandar um token
@@ -190,7 +197,7 @@ export function Turnstile({ onToken, onFalha, aoMontar, tema = "auto" }: {
     // `tema` entra nas dependências, e na prática é constante: cada formulário
     // passa um valor fixo. Se um dia virar dinâmico, trocar de cor exige
     // desenhar o quadro de novo mesmo — e a limpeza acima já cuida disso.
-  }, [tema]);
+  }, [tema, aparencia]);
 
   if (!CHAVE) return null;
   return <div className="avnCaptcha" ref={caixa} />;
@@ -231,7 +238,16 @@ const ESPERA = 6000;
  * (entrar, criar conta, recuperar senha, trocar senha) e a que ficasse de fora
  * seria justamente a que ninguém testa.
  */
-export function useCaptcha(tema: "auto" | "light" | "dark" = "auto") {
+export function useCaptcha(tema: "auto" | "light" | "dark" = "auto", opcoes: {
+  aparencia?: "always" | "interaction-only";
+  /**
+   * Só carrega o Cloudflare quando alguém mexe no formulário (`ativar`). Na
+   * capa a maioria dos visitantes não vai entrar: baixar a verificação para
+   * todos atrasaria a página e avisaria a Cloudflare de cada visita.
+   */
+  adiado?: boolean;
+} = {}) {
+  const [ativo, setAtivo] = useState(!opcoes.adiado);
   const [token, setToken] = useState("");
   const [erro, setErro] = useState("");
   // O mesmo token numa ref: `esperarToken` roda dentro do envio, fora do
@@ -255,7 +271,11 @@ export function useCaptcha(tema: "auto" | "light" | "dark" = "auto") {
      * verificação" na segunda tentativa: o widget era arrancado no meio do
      * desafio. Renovar é `reset`, e é o Cloudflare quem oferece.
      */
-    widget: <Turnstile onToken={guardar} onFalha={setErro} aoMontar={registrar} tema={tema} />,
+    widget: ativo
+      ? <Turnstile onToken={guardar} onFalha={setErro} aoMontar={registrar} tema={tema} aparencia={opcoes.aparencia} />
+      : null,
+    /** Com `adiado`: monta o quadro. Chamar de novo não faz nada. */
+    ativar: () => setAtivo(true),
     /**
      * Espera um token por alguns segundos e devolve o que houver.
      *

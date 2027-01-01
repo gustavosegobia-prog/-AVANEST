@@ -51,8 +51,9 @@ test("segurança: a página entra no rodapé, no sitemap e no FAQ, e cabe no res
   assert.match(ler("app/sitemap.ts"), /caminho: "\/seguranca"/);
   assert.doesNotMatch(ler("app/robots.ts"), /"\/seguranca"/);
   assert.match(ler("components/abertura-animada.tsx"), /"seguranca"/);
-  // O FAQ "Os dados ficam seguros?" aponta para ela, na capa e na escala médica.
-  const capa = ler("app/page.tsx");
+  // O FAQ "Os dados ficam seguros?" aponta para ela, em /recursos (era a capa até 2026) e na escala médica.
+  assert.match(ler("app/page.tsx"), /href="\/seguranca"/);
+  const capa = ler("components/recursos/vitrine.tsx");
   assert.match(capa.slice(capa.indexOf("Os dados dos pacientes ficam seguros?")), /^[^]*?href="\/seguranca"/);
   const escala = ler("app/escala-medica/page.tsx");
   assert.match(escala.slice(escala.indexOf("Os dados ficam seguros?"), escala.indexOf("Os dados ficam seguros?") + 400), /href="\/seguranca"/);

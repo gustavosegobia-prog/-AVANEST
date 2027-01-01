@@ -14,8 +14,8 @@ test("cada página pública tem o link e o destino, nesta ordem", () => {
   for (const caminho of PAGINAS) {
     const fonte = fs.readFileSync(new URL(`../${caminho}`, import.meta.url), "utf8");
     const link = fonte.indexOf("<PularParaOConteudo />");
-    // A capa nova (dezembro de 2026) tem o topo próprio, "capaTopo".
-    const topo = fonte.search(/<header className="(avnNav|capaTopo)/);
+    // A capa nova (janeiro de 2027) tem o topo próprio, "capaBarra".
+    const topo = fonte.search(/<header className="(avnNav|capaBarra)/);
     const destino = fonte.indexOf('id="conteudo" tabIndex={-1}');
     assert.ok(link > 0 && link < topo, `${caminho}: o link vem antes do menu`);
     assert.ok(destino > topo, `${caminho}: o destino vem depois do menu`);

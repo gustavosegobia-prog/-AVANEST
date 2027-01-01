@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const ler = (caminho: string) => fs.readFileSync(new URL(`../${caminho}`, import.meta.url), "utf8");
+// Desde janeiro de 2027 a capa é a porta de entrada (login e demonstração); as
+// seções detalhadas moram em /recursos, em components/recursos/vitrine.tsx.
 const capa = () => ler("app/page.tsx");
+const vitrine = () => ler("components/recursos/vitrine.tsx");
 const secao = (texto: string, classe: string) => {
   const inicio = texto.indexOf(`<section className="${classe}"`);
   assert.ok(inicio >= 0, `sumiu a seção ${classe}`);
@@ -11,7 +14,7 @@ const secao = (texto: string, classe: string) => {
 };
 
 test("capa, Comece hoje: três passos, cada um conferido no fluxo de verdade", () => {
-  const comece = secao(capa(), "avnComece");
+  const comece = secao(vitrine(), "avnComece");
   assert.equal(comece.match(/<li>/g)?.length, 3);
   assert.match(comece, /Sem projeto de implantação\. Funciona no celular, no tablet e no computador\./);
   // Sem número digitado: o teste é DIAS_DE_TESTE / OFERTA_DO_TESTE.
@@ -36,7 +39,9 @@ test("capa, Comece hoje: três passos, cada um conferido no fluxo de verdade", (
 test("capa, Quem está por trás do AVANEST: antes das perguntas, o texto do responsável (segunda versão), sem CRM, e fora de produção se deixar de estar confirmado", async () => {
   const { ARQUIVO_DA_FOTO, QUEM_FAZ, mostrarQuemFaz } = await import("./quem-faz.ts");
   const { AUTOR } = await import("./autoria.ts");
-  const texto = capa();
+  const texto = vitrine();
+  const pagina = ler("app/recursos/page.tsx");
+  assert.ok(pagina.indexOf("<QuemFaz />") > 0 && pagina.indexOf("<QuemFaz />") < pagina.indexOf("<PerguntasFrequentes />"), "em /recursos, antes das perguntas");
   const quemFaz = texto.indexOf('className={`avnQuemFaz'), perguntas = texto.indexOf('className="recBloco avnPerguntasCapa"');
   assert.ok(quemFaz > 0 && quemFaz < perguntas, "o bloco vem antes das perguntas frequentes");
   // O texto é o que o responsável escreveu e confirmou em 05/11/2026 (segunda versão),
@@ -71,7 +76,7 @@ test("capa, Quem está por trás do AVANEST: antes das perguntas, o texto do res
 test("o número do teste não é digitado nos botões e no rodapé: sai de DIAS_DE_TESTE / OFERTA_DO_TESTE", () => {
   // Mudou o teste, mudam os botões. Antes, cada "Começar 15 dias grátis" era um número escrito à mão.
   const semComentarios = (c: string) => ler(c).split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)).join("\n");
-  for (const arquivo of ["app/page.tsx", "components/pagina-de-conteudo.tsx", "components/rodape-publico.tsx"]) {
+  for (const arquivo of ["app/page.tsx", "components/recursos/vitrine.tsx", "components/pagina-de-conteudo.tsx", "components/rodape-publico.tsx"]) {
     const codigo = semComentarios(arquivo);
     assert.doesNotMatch(codigo, /Começar 15 dias|depois dos 15 dias|>15 dias grátis</, arquivo);
     assert.match(codigo, /OFERTA_DO_TESTE/, arquivo);
@@ -85,9 +90,61 @@ test("o número de protocolos não é digitado: sai do catálogo, o que está li
   assert.equal(QUANTOS_DE_CRISE + QUANTOS_DE_APOIO, PROTOCOLOS_LIBERADOS.length);
   assert.ok(QUANTOS_DE_CRISE > 0 && QUANTOS_DE_APOIO > 0);
   const semComentarios = (c: string) => ler(c).split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)).join("\n");
-  for (const arquivo of ["app/page.tsx", "app/recursos/page.tsx", "app/15dias/page.tsx"]) {
+  for (const arquivo of ["components/recursos/vitrine.tsx", "app/recursos/page.tsx", "app/15dias/page.tsx"]) {
     const codigo = semComentarios(arquivo);
     assert.doesNotMatch(codigo, /\b\d+ protocolos\b/, arquivo);
     assert.match(codigo, /QUANTOS_DE_CRISE\}? protocolos/, arquivo);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// A capa de janeiro de 2027
+// ---------------------------------------------------------------------------
+test("capa nova: o título, a frase de apoio e um botão comercial só, com os textos pedidos", () => {
+  const texto = capa();
+  assert.equal(texto.match(/<h1>/g)?.length, 1);
+  const h1 = texto.slice(texto.indexOf("<h1>"), texto.indexOf("</h1>")).replace(/<[^>]+>/g, " ").replace(/\{[^}]*\}/g, " ").replace(/\s+/g, " ").trim();
+  assert.equal(h1, "Da avaliação pré-anestésica à ficha em sala.");
+  assert.match(texto, /Organize os plantões e acompanhe os honorários da equipe no mesmo sistema\./);
+  assert.equal(texto.match(/className="capaTeste"/g)?.length, 1);
+  // O teste leva ao fluxo de sempre, que diz as condições antes do cadastro.
+  assert.match(texto, /const TESTE = `\$\{CAMINHO_DA_CAMPANHA\}\?de=site`/);
+  assert.match(ler("app/15dias/page.tsx"), /Cancele antes e não paga nada/);
+});
+
+test("capa nova: o login é o componente de /login, e o endereço nunca leva a senha", () => {
+  const acesso = ler("components/capa/acesso-da-capa.tsx");
+  assert.match(acesso, /import \{ LoginForm \} from "@\/app\/login\/login-form";/);
+  assert.doesNotMatch(acesso, /signInWithPassword|type="password"/, "a capa não reescreve a autenticação");
+  // Conectado, o botão vai a /login, que decide o destino (hospital, assinatura, painel).
+  assert.match(acesso, /href="\/login" prefetch=\{false\}>Acessar sistema/);
+  // Enter antes de a página carregar: POST, e não a senha na barra de endereço.
+  assert.match(ler("app/login/login-form.tsx"), /<form className="loginForm" method="post" action="\/login"/);
+  // /login continua uma página própria, com a verificação de segurança visível de sempre.
+  assert.match(ler("app/login/page.tsx"), /<LoginForm passwordChanged=/);
+  assert.match(ler("components/turnstile.tsx"), /aparencia = "always"/);
+});
+
+test("capa nova: a demonstração tem as três abas, só telas que existem, com a legenda", () => {
+  const demo = ler("components/capa/demonstracao.tsx");
+  assert.deepEqual([...demo.matchAll(/nome: "([^"]+)", src: "([^"]+)"/g)].map((m) => m[1]), ["Ficha anestésica", "Escalas", "Financeiro"]);
+  for (const [, , src] of demo.matchAll(/nome: "([^"]+)", src: "([^"]+)"/g))
+    assert.ok(fs.existsSync(new URL(`../public${src}`, import.meta.url)), `falta ${src}`);
+  assert.equal(demo.match(/dados fictícios\)",/g)?.length, 3, "cada texto alternativo diz que os dados são fictícios");
+  assert.match(demo, /Demonstração com dados fictícios/);
+  assert.doesNotMatch(demo, /setInterval/, "a troca parte de quem usa");
+});
+
+test("o conteúdo que saiu da capa continua no site, e a âncora antiga chega nele", async () => {
+  const pagina = ler("app/recursos/page.tsx");
+  for (const parte of ["ModulosComTelas", "QuestionarioPeloWhatsApp", "DoisPerfis", "ComeceHoje", "QuemFaz", "PerguntasFrequentes"])
+    assert.ok(pagina.includes(`<${parte}`), `${parte} fora de /recursos`);
+  const mapa = ler("components/capa/secoes-que-mudaram.tsx");
+  const destinos = [...mapa.matchAll(/"#[a-z-]+": "([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(destinos.length, 3);
+  for (const d of destinos) {
+    const [rota, ancora] = d.split("#");
+    const fonte = rota === "/recursos" ? vitrine() : ler(`app${rota}/page.tsx`);
+    assert.ok(fonte.includes(`id="${ancora}"`), `${d} não existe`);
   }
 });
