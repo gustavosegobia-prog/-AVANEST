@@ -14,14 +14,12 @@
 // privado não são copiados.
 
 export type PlantaoDaCopia = {
+  id: string;
   perfil_id: string;
   local_id: string | null;
   data: string;
   hora_inicio: string;
   hora_fim: string;
-  valor: number;
-  /** R$ 0,00 digitado de propósito (o banco guarda 0 também para "ninguém digitou"). */
-  valor_informado?: boolean;
   situacao: string;
   privado?: boolean;
   natureza?: string;
@@ -30,11 +28,9 @@ export type PlantaoDaCopia = {
 export type ModoDaCopia = "semana" | "dia";
 
 export type PlantaoCopiado = {
+  /** O plantão do mês anterior. O valor sai dele, dentro do banco (copiar_plantoes, 202701010010). */
+  origem: string;
   perfil_id: string; local_id: string | null; data: string; hora_inicio: string; hora_fim: string;
-  /** O valor do mês de origem, quando havia (o banco marca "valor informado" sozinho). */
-  valor: number;
-  /** Só vai junto quando o zero foi digitado de propósito (revisão do PR #253). */
-  valor_informado?: true;
 };
 
 export type Copia = {
@@ -88,10 +84,9 @@ export function copiarMes(
     const chave = `${p.perfil_id}|${data}|${hhmm(p.hora_inicio)}`;
     if (ocupado.has(chave)) { jaExistiam++; continue; }
     ocupado.add(chave);
-    const valor = Number(p.valor) > 0 ? Number(p.valor) : 0;
     novos.push({
-      perfil_id: p.perfil_id, local_id: p.local_id, data, hora_inicio: hhmm(p.hora_inicio), hora_fim: hhmm(p.hora_fim), valor,
-      ...(valor === 0 && p.valor_informado === true ? { valor_informado: true as const } : {}),
+      origem: p.id,
+      perfil_id: p.perfil_id, local_id: p.local_id, data, hora_inicio: hhmm(p.hora_inicio), hora_fim: hhmm(p.hora_fim),
     });
   }
   return { novos, jaExistiam, semDia };

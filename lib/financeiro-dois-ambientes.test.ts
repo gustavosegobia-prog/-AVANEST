@@ -102,7 +102,7 @@ test("Meu financeiro: o menu do redesenho, e cada consulta busca só o da pessoa
   assert.doesNotMatch(pessoal, /\["relatorios", "Relatórios"/);
   const dados = ler("components/financeiro/pessoal/dados.ts");
   // As três fontes, cada uma presa ao dono.
-  const consultas = dados.match(/from\("(plantoes|producao_do_dia|lancamentos_pessoais)"\)\.select\([^)]*\)\.eq\("perfil_id", perfilId\)/g) ?? [];
+  const consultas = dados.match(/(?:from\("(?:producao_do_dia|lancamentos_pessoais)"\)|escalaVisivel\(sb, \{ de, ate, soMeus: true \}\)\s*)\.select\([^)]*\)\.eq\("perfil_id", perfilId\)/g) ?? [];
   assert.equal(consultas.length, 3, "toda leitura do Meu financeiro filtra pelo dono");
   // O gráfico do ano também: quem tem o financeiro do grupo lê a produção enviada dos colegas.
   assert.match(ler("components/meu-financeiro.tsx"), /\.eq\("perfil_id", perfilId\)\.gte\("data", de\)/);

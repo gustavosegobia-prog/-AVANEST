@@ -5,6 +5,7 @@ import { hoje, somarDias } from "@/lib/data-local";
 import { CAMPOS_DO_CASO, abreOCentro, anestesistasDaEquipe, noHospital, type Caso, type PlantaoDaEscala, type Sala } from "@/lib/centro-cirurgico";
 import { casaDaSessao } from "./casa";
 import { MapaCirurgico, type Anestesista } from "@/components/centro/mapa-cirurgico";
+import { escalaVisivel } from "@/lib/escala-visivel";
 
 export const metadata: Metadata = {
   title: "Mapa cirúrgico | AVANEST",
@@ -44,8 +45,8 @@ export default async function MapaCirurgicoPage({ searchParams }: { searchParams
     noHospital(supabase.from("centro_casos").select(CAMPOS_DO_CASO).eq("institution_id", inst).eq("data", dia), casa.localId),
     supabase.from("perfis").select("id, nome, role, status, atuacao_medica").eq("institution_id", inst),
     // Ontem também: a cirurgia das 5h é do plantão de 24h que começou ontem às 7h.
-    supabase.from("plantoes").select("data, hora_inicio, hora_fim, perfil_id, situacao")
-      .eq("institution_id", inst).eq("privado", false).gte("data", somarDias(dia, -1)).lte("data", dia),
+    escalaVisivel(supabase, { de: somarDias(dia, -1), ate: dia })
+      .select("data, hora_inicio, hora_fim, perfil_id, situacao").eq("institution_id", inst).eq("privado", false),
   ]);
 
   // Quem anestesia: o médico da casa, e quem atua como médico. Recepção e
