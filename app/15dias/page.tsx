@@ -76,9 +76,9 @@ export default async function TesteGratisPage({
             <li><b>Recepção</b>
               <span>A agenda do dia por médico e por hospital.</span></li>
             <li><b>Consulta pré-anestésica</b>
-              <span>Lee, STOP-Bang e Apfel calculados, e os documentos no timbre do hospital.</span></li>
+              <span>Lee, STOP-Bang e Apfel calculados, e os documentos no timbre do hospital. O paciente pode responder a anamnese antes, pelo WhatsApp.</span></li>
             <li><b>Ficha anestésica</b>
-              <span>No tablet, dentro da sala, impressa em A4.</span></li>
+              <span>No tablet, dentro da sala, impressa em A4. Em clínica e consultório, com a sedação pela Resolução CFM 2.471/2026.</span></li>
             <li><b>Manejo de crises</b>
               <span>{QUANTOS_DE_CRISE} protocolos com as doses pelo peso do paciente.</span></li>
             <li><b>Escala pessoal e do grupo</b>

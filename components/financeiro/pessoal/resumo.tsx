@@ -6,7 +6,7 @@ import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { useFocoPreso, useTravaDeRolagem } from "@/components/admin-ui";
 import {
-  contagemDaParte, painelDoMes, resumoDoMes, resumoSemVencimento, saldoDe, somar, variacaoEscrita,
+  deOndeEntrou, contagemDaParte, painelDoMes, resumoDoMes, resumoSemVencimento, saldoDe, somar, variacaoEscrita,
   type DespesaSimples, type ItemPessoal, type ValorComItens,
 } from "@/lib/meu-financeiro-itens";
 import { SeloFinanceiro, dataCurta } from "@/components/financeiro/pessoal/lista";
@@ -62,7 +62,7 @@ export function NumerosDoMes({ itens, despesas = [], mes, hoje, onIr }: {
   const sv = resumoSemVencimento(itens, hoje);
   const mesCurto = MES_CURTO(mes).toLowerCase();
   const comparacao = pm.anterior.parcial ? `vs. ${MES_CURTO(somarMeses(mes, -1)).toLowerCase()}, mesmos dias` : `vs. ${MES_CURTO(somarMeses(mes, -1)).toLowerCase()}`;
-  const deOnde = pm.entrouPorMes.map((g) => `${g.mes === mes ? "deste mês" : MES_CURTO(g.mes).toLowerCase()} ${f(g.valor)}`).join(" · ");
+  const deOnde = deOndeEntrou(pm.entrouPorMes, mes, (m) => MES_CURTO(m).toLowerCase(), f);
   // As contagens por tipo moram no seletor de plantões e anestesias, logo
   // acima (12/12/2026); aqui fica só o total, com o que ele soma.
   const contagem = contagemDaParte(r) ? "feito e agendado" : "nada lançado";
@@ -73,7 +73,7 @@ export function NumerosDoMes({ itens, despesas = [], mes, hoje, onIr }: {
     semLista?: boolean };
   const cartoes: Cartao[] = modo === "caixa" ? [
     { chave: "entradas", rotulo: `Entrou na conta em ${mesCurto}`, valor: pm.entrou.valor, frase: "Pagamentos que caíram no mês, pela data do pagamento, de qualquer mês de trabalho.",
-      meta: deOnde ? `do trabalho de ${deOnde}` : "nenhum pagamento com data neste mês", numero: pm.entrou, acao: ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "recebidos" }] },
+      meta: deOnde || "nenhum pagamento com data neste mês", numero: pm.entrou, acao: ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "recebidos" }] },
     { chave: "saidas", rotulo: `Saiu em ${mesCurto}`, valor: pm.saidas, frase: "Despesas lançadas no mês, pela data da despesa.", tom: " saida",
       meta: plural(pm.nSaidas, "despesa", "despesas"), numero: pm.entrou, acao: ["Abrir Despesas", { tarefa: "despesas" }], direto: { tarefa: "despesas" } },
     { chave: "liquido", rotulo: "Resultado do período", valor: pm.entrou.valor - pm.saidas, frase: "Entradas menos saídas do mês. Não é saldo bancário: não há saldo inicial informado.",
@@ -82,7 +82,7 @@ export function NumerosDoMes({ itens, despesas = [], mes, hoje, onIr }: {
     { chave: "realizada", rotulo: "Produção realizada", valor: pm.realizada.valor, frase: `Serviços feitos em ${mesCurto}, pela data do serviço.`,
       meta: `${plural(pm.realizada.itens.length, "item", "itens")} · ${variacaoEscrita(pm.realizada.valor, pm.anterior.realizada)} ${comparacao}`, numero: pm.realizada, acao: ["Ver na tabela", { tarefa: "producao" }] },
     { chave: "entrou", rotulo: `Entrou na conta em ${mesCurto}`, valor: pm.entrou.valor, frase: "Pagamentos que caíram no mês, de qualquer mês de trabalho.",
-      meta: deOnde ? `do trabalho de ${deOnde}` : "nenhum pagamento com data neste mês", numero: pm.entrou, acao: ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "recebidos" }] },
+      meta: deOnde || "nenhum pagamento com data neste mês", numero: pm.entrou, acao: ["Ver em Recebimentos", { tarefa: "recebimentos", vista: "recebidos" }] },
     { chave: "pendente", rotulo: "A receber", valor: pm.pendenteTotal.valor, frase: "Pendente de todos os meses (últimos 24).",
       meta: `todos os meses · da produção de ${mesCurto}: ${f(pm.saldoDaCompetencia.valor)}`, numero: pm.pendenteTotal, acao: ["Registrar recebimento", { tarefa: "recebimentos", vista: "aberto" }] },
     { chave: "prevista", rotulo: "Produção prevista", valor: pm.prevista.valor, frase: `Plantões agendados até o fim de ${mesCurto}, ainda não realizados.`, tom: " previsto",

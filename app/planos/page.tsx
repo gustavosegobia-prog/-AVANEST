@@ -169,7 +169,7 @@ export default async function PlanosPage() {
       <header className="avnNav">
         <Link href="/"><AppLogo /></Link>
         <nav aria-label="Principal">
-          <a className="avnLogin" href="/login">Login</a>
+          <a className="avnLogin" href="/login">Entrar</a>
           <a className="avnPrimary" href="#planos">Ver planos</a>
         </nav>
       </header>

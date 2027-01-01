@@ -202,7 +202,7 @@ export default function InstalarNoCelular() {
       <header className="avnNav">
         <Link href="/" aria-label="AVANEST"><AppLogo /></Link>
         <nav aria-label="Principal">
-          <a className="avnLogin" href="/login">Login</a>
+          <a className="avnLogin" href="/login">Entrar</a>
         </nav>
       </header>
 

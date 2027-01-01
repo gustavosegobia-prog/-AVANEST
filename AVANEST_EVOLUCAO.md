@@ -899,3 +899,13 @@ Feita só com leitura do banco de produção (nada alterado). O que foi conferid
 
 1. **Prompt mestre, fase 2 (continuação):** botões, campos de filtro e contraste já estão no guia (auditoria nas 7 telas, 3 aparências, 1280 e 390 px). Avisos, estados vazios e tabelas também, em 20/12. Falta conferir as telas menos usadas (configurações, janelas de cadastro) com a mesma auditoria.
 2. **Prompt mestre, fase 2:** tokens e componentes globais (botão, campo, tabela, gaveta, alerta, estado vazio), começando pelos que se repetem no Financeiro, na Escala e no Admin.
+
+## Capa nova (janeiro de 2027)
+
+Brief do dono, com prévia aprovada em 01/01/2027.
+
+- **Capa (`app/page.tsx`, `components/capa/`):** o formulário real de `/login` no topo, "Da avaliação pré-anestésica à ficha em sala.", o botão do teste e um tablet com três abas (ficha, escalas, financeiro), que se podem ampliar. No celular, o login vem primeiro. Conectado, "Acessar sistema" pelo cookie da sessão (`lib/roteiro-da-sessao.ts`).
+- **Recursos (`components/recursos/vitrine.tsx`):** recebeu os módulos com as telas, o questionário pelo WhatsApp, os dois perfis, o Comece hoje, quem faz e as perguntas. Cada módulo traz o detalhe recolhido. As âncoras antigas da capa levam até lá.
+- **Login (também em `/login`):** o código das duas etapas recebe o foco; cada recusa diz o motivo; o foco volta ao campo depois do erro; Enter antes de a página carregar não põe a senha no endereço.
+- **Meu financeiro:** "do trabalho deste mês", e não "de deste mês".
+- **Pendências:** a captura da ficha corta o gráfico (falta um caso de demonstração completo); decidir se `/15dias` mostra o preço de entrada; carregar o Supabase só quando a pessoa mexe no login (a capa responderia antes no celular).

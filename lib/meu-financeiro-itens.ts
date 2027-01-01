@@ -798,6 +798,17 @@ export function composicaoDoMes(itens: ReadonlyArray<ItemPessoal>, mes: string, 
 /** A composição de 11/12/2026, agora com os procedimentos dentro do hospital. */
 export const composicaoPorHospital = (itens: ReadonlyArray<ItemPessoal>, mes: string) => composicaoDoMes(itens, mes, "hospital");
 
+/**
+ * De que trabalho veio o dinheiro que entrou, por extenso: "do trabalho deste
+ * mês R$ 3.050,00 · de setembro R$ 9.000,00". Sem entrada, texto vazio. O mês
+ * aberto na tela é "deste mês"; os outros, pelo nome.
+ */
+export function deOndeEntrou(partes: ReadonlyArray<{ mes: string; valor: number }>, mes: string,
+  nomeDoMes: (mes: string) => string, dinheiro: (valor: number) => string): string {
+  if (!partes.length) return "";
+  return `do trabalho ${partes.map((p) => `${p.mes === mes ? "deste mês" : `de ${nomeDoMes(p.mes)}`} ${dinheiro(p.valor)}`).join(" · ")}`;
+}
+
 /** O que caiu na conta no mês, agrupado pelo mês do trabalho de origem. */
 export function entrouPorMesDoTrabalho(itens: ReadonlyArray<ItemPessoal>, mes: string) {
   const grupos = new Map<string, { mes: string; valor: number; itens: ItemPessoal[] }>();

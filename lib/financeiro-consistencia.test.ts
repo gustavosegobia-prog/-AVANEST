@@ -82,6 +82,11 @@ test("Meu financeiro: o mês em três leituras (visão geral, competência, caix
     [["Hospital X", 3, 3600, 0], ["Hospital Y", 1, 1800, 1800]]);
   // O que caiu em dezembro, dizendo de que mês era.
   assert.deepEqual(m.entrouPorMesDoTrabalho(itens, "2026-12").map((g) => [g.mes, g.valor]), [["2026-12", 1500], ["2026-10", 2000]]);
+  // A frase embaixo de "Entrou na conta": era "do trabalho de deste mês R$ …" (corrigida em janeiro de 2027).
+  const nome = (x: string) => ({ "2026-12": "dez", "2026-10": "out" })[x] ?? x, reais = (v: number) => `R$ ${v}`;
+  assert.equal(m.deOndeEntrou(m.entrouPorMesDoTrabalho(itens, "2026-12"), "2026-12", nome, reais), "do trabalho deste mês R$ 1500 · de out R$ 2000");
+  assert.equal(m.deOndeEntrou([{ mes: "2026-10", valor: 2000 }], "2026-12", nome, reais), "do trabalho de out R$ 2000");
+  assert.equal(m.deOndeEntrou([], "2026-12", nome, reais), "", "sem entrada, a tela diz que não houve pagamento");
   // O gráfico por mês: outubro aparece como recebido em outubro.
   const pm = m.producaoPorMesDoTrabalho(itens, ["2026-10", "2026-11", "2026-12"]);
   assert.deepEqual(pm.map((x) => [x.mes, x.recebido, x.aReceber, x.previsto]), [["2026-10", 2000, 0, 0], ["2026-11", 0, 0, 0], ["2026-12", 1500, 2100, 1800]]);
