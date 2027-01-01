@@ -1529,7 +1529,7 @@ button:disabled{cursor:not-allowed}
 .recMais summary{display:flex;align-items:center;gap:12px;min-height:54px;padding:10px 18px;color:var(--avn-ink);font-size:16px;line-height:1.4;cursor:pointer;list-style:none}
 .recMais summary::-webkit-details-marker{display:none}
 .recMais summary :is(b,h3){margin:0;font-size:16px;font-weight:650;letter-spacing:0}
-.recMais summary span{color:var(--avn-muted);font-size:14.5px}
+.recMais summary span{color:var(--avn-muted);font-size:14.5px;white-space:nowrap}
 .recMais summary svg{flex:none;margin-left:auto;color:var(--avn-muted);transition:transform .18s ease}
 .recMais[open] summary svg{transform:rotate(180deg)}
 .recMais summary:hover{color:#0b6d64}
