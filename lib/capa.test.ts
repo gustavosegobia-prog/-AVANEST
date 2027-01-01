@@ -118,8 +118,11 @@ test("capa nova: o login é o componente de /login, e o endereço nunca leva a s
   assert.doesNotMatch(acesso, /signInWithPassword|type="password"/, "a capa não reescreve a autenticação");
   // Conectado, o botão vai a /login, que decide o destino (hospital, assinatura, painel).
   assert.match(acesso, /href="\/login" prefetch=\{false\}>Acessar sistema/);
+  // Os dois estados estão no HTML, e o cookie decide antes de a página aparecer.
+  assert.match(acesso, /COOKIE_DA_SESSAO\.test\(document\.cookie\)/);
+  assert.match(capa(), /__html: ROTEIRO_DA_SESSAO/);
   // Enter antes de a página carregar: POST, e não a senha na barra de endereço.
-  assert.match(ler("app/login/login-form.tsx"), /<form className="loginForm" method="post" action="\/login"/);
+  assert.match(ler("app/login/login-form.tsx"), /<form key="entrar" className="loginForm" method="post" action="\/login"/);
   // /login continua uma página própria, com a verificação de segurança visível de sempre.
   assert.match(ler("app/login/page.tsx"), /<LoginForm passwordChanged=/);
   assert.match(ler("components/turnstile.tsx"), /aparencia = "always"/);
@@ -147,4 +150,19 @@ test("o conteúdo que saiu da capa continua no site, e a âncora antiga chega ne
     const fonte = rota === "/recursos" ? vitrine() : ler(`app${rota}/page.tsx`);
     assert.ok(fonte.includes(`id="${ancora}"`), `${d} não existe`);
   }
+});
+
+test("login: cada recusa diz o seu motivo, e as duas etapas não dividem o campo do e-mail", () => {
+  const form = ler("app/login/login-form.tsx");
+  for (const frase of ["Falta confirmar o seu e-mail.", "Muitas tentativas seguidas.", "Sem resposta do servidor.", "E-mail ou senha inválidos."])
+    assert.ok(form.includes(frase), frase);
+  // Sem a `key`, o React reaproveitava o <input> do e-mail e o do código aparecia sem foco.
+  assert.match(form, /<form key="codigo"/);
+  assert.match(form, /<form key="entrar"/);
+});
+
+test("roteiro da sessão: reconhece o cookie do Supabase, inteiro ou em partes, e mais nada", async () => {
+  const { COOKIE_DA_SESSAO } = await import("./roteiro-da-sessao.ts");
+  for (const sim of ["sb-abc-auth-token=x", "a=1; sb-abc-auth-token.0=x", "a=1; sb-abc-auth-token=x; b=2"]) assert.ok(COOKIE_DA_SESSAO.test(sim), sim);
+  for (const nao of ["", "a=1; b=2", "x-sb-abc-auth-token=1", "outro=sb-abc-auth-token"]) assert.ok(!COOKIE_DA_SESSAO.test(nao), nao);
 });

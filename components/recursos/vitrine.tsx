@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
+import { Icone } from "@/components/icone";
 import { CAMINHO_DA_CAMPANHA } from "@/lib/link-da-campanha";
 import { DIAS_DE_TESTE, OFERTA_DO_TESTE } from "@/lib/teste-gratis";
 import { ARQUIVO_DA_FOTO, QUEM_FAZ, mostrarQuemFaz } from "@/lib/quem-faz";
@@ -11,7 +13,10 @@ import { mensagemDoQuestionario } from "@/lib/questionario-pre";
 // faz e as perguntas frequentes vieram para /recursos, com o mesmo texto. A
 // sedação ambulatorial já tinha a página dela (/sedacao-ambulatorial).
 
+export type ChaveDoModulo = "recepcao" | "consulta" | "ficha" | "crises" | "escala" | "financeiro";
+
 type Modulo = {
+  chave: ChaveDoModulo; curto: string;
   nome: string; texto: string; itens: string[]; link?: [string, string];
   tela: [string, number, number]; alt: string; tablet?: boolean;
   segunda?: [string, number, number, string];
@@ -25,7 +30,7 @@ type Modulo = {
  */
 const MODULOS: Modulo[] = [
   {
-    nome: "Recepção",
+    chave: "recepcao", curto: "Recepção", nome: "Recepção",
     texto: "A agenda do dia por médico e por hospital. A recepção marca, registra a chegada e acompanha cada paciente até a consulta terminar, sem abrir o conteúdo clínico.",
     itens: ["Agendado, aguardando, em atendimento e concluído na mesma lista", "Busca por nome, CPF ou telefone",
       "Falta, desmarcação e reagendamento ficam no histórico",
@@ -34,7 +39,7 @@ const MODULOS: Modulo[] = [
     alt: "Recepção do AVANEST: a agenda do dia com pacientes concluídos, em atendimento e aguardando (dados fictícios)",
   },
   {
-    nome: "Consulta pré-anestésica",
+    chave: "consulta", curto: "Consulta pré-anestésica", nome: "Consulta pré-anestésica",
     texto: "Nove etapas no celular ou no computador. Lee, STOP-Bang e Apfel saem calculados do que já foi respondido, e a ASA é você quem escolhe.",
     itens: ["Ficha, termo de consentimento e orientações impressos no timbre do hospital",
       "O medicamento a suspender sai com o prazo escrito", "Os dados da consulta seguem para a ficha anestésica",
@@ -44,7 +49,7 @@ const MODULOS: Modulo[] = [
     alt: "Avaliação pré-anestésica no AVANEST: as nove etapas e a identificação da paciente (dados fictícios)",
   },
   {
-    nome: "Ficha anestésica",
+    chave: "ficha", curto: "Ficha anestésica", nome: "Ficha anestésica",
     texto: "A folha de anestesia no tablet, dentro da sala. Você toca no gráfico para lançar PA e FC e registra medicação, infusão, gases e eventos com um toque.",
     itens: ["Doses sugeridas pelo peso e pela idade, que você confere antes de registrar",
       "Salva a cada lançamento e guarda autor e horário de cada registro", "Imprime em A4 no formato da folha de papel",
@@ -54,7 +59,7 @@ const MODULOS: Modulo[] = [
     alt: "Ficha anestésica no tablet: gases, infusões, líquidos, sinais vitais e a lista de medicação (dados fictícios)",
   },
   {
-    nome: "Manejo de crises",
+    chave: "crises", curto: "Crises", nome: "Manejo de crises",
     texto: `${QUANTOS_DE_CRISE} protocolos de crise em anestesia, de PCR e anafilaxia a hipertermia maligna e via aérea difícil. Com o peso e a idade do paciente, as doses saem calculadas, com o volume de cada apresentação.`,
     itens: ["Agir agora em passos numerados, para ler de longe", "Ritmos de parada como aparecem no monitor",
       "Cada protocolo cita a diretriz de onde saiu e sai em PDF para deixar na sala"],
@@ -62,7 +67,7 @@ const MODULOS: Modulo[] = [
     alt: "Hipertermia maligna no AVANEST: dantroleno calculado para 72 kg, com o volume em frascos (dados fictícios)",
   },
   {
-    nome: "Escala pessoal e do grupo",
+    chave: "escala", curto: "Escala", nome: "Escala pessoal e do grupo",
     texto: "Uma escala por hospital para o grupo e a sua, reunindo todos os lugares onde você trabalha. O plantão troca de mãos com aceite, e o nome de quem pediu e de quem aceitou fica registrado.",
     itens: ["Mês, semana ou lista, com os feriados marcados", "Cada médico recebe os próprios plantões por e-mail",
       "Plantões fora do grupo entram na sua escala e só você vê"],
@@ -71,11 +76,10 @@ const MODULOS: Modulo[] = [
     alt: "Escala do grupo no AVANEST: o mês em calendário, com os anestesiologistas da manhã, da tarde e da noite em cada dia (dados fictícios)",
   },
   {
-    nome: "Financeiro pessoal e do grupo",
+    chave: "financeiro", curto: "Financeiro", nome: "Financeiro pessoal e do grupo",
     texto: "Para o grupo, produção, notas, glosas, recebimentos e repasses, com a composição de cada número. Para você, quanto fez, quanto recebeu e quanto ainda falta receber.",
     itens: ["Faturado, recebido e a receber por convênio e por competência", "Glosas com prazo de recurso e cobranças em atraso apontadas",
       "Meu financeiro: o ano em um gráfico, plantão por plantão"],
-    link: ["/recursos#financeiro", "O controle financeiro por dentro"],
     tela: ["/capa/demonstracao-financeiro.webp", 2000, 1390],
     alt: "Financeiro do grupo no AVANEST: produção confirmada, entradas no caixa, pendências, repasses e o gráfico por mês (dados fictícios)",
     segunda: ["/capa/demonstracao-meu-financeiro.webp", 2000, 1390, "Meu financeiro no AVANEST: a produção do médico no mês, o que entrou na conta, o que falta receber e o gráfico por mês (dados fictícios)"],
@@ -121,19 +125,17 @@ function MensagemDoQuestionario() {
 }
 
 
-/** Os seis módulos, com a tela de verdade de cada um. */
-export function ModulosComTelas() {
+/** Os módulos no índice da página: [nome, âncora]. */
+export const INDICE_DOS_MODULOS = MODULOS.map((m): [string, string] => [m.curto, `#${m.chave}`]);
+
+/** Os seis módulos, com a tela de verdade de cada um e, embaixo, o detalhe recolhido que a página passar. */
+export function ModulosComTelas({ detalhes }: { detalhes: (modulo: ChaveDoModulo) => ReactNode }) {
   return (
-    <section className="avnModulos" id="como-funciona" aria-labelledby="avn-modulos-titulo">
-      <h2 id="avn-modulos-titulo">Da recepção ao fechamento do mês, no mesmo sistema.</h2>
-      <p className="avnModulosLead">
-        Seis módulos com os mesmos pacientes, a mesma equipe e os mesmos hospitais. O que entra
-        na consulta segue para a sala, e o que acontece na sala chega ao financeiro.
-      </p>
+    <section className="avnModulos recModulos" id="como-funciona" aria-label="Os seis módulos">
       {MODULOS.map((m) => (
-        <article key={m.nome} className="avnModulo">
+        <article key={m.nome} className="avnModulo" id={m.chave}>
           <div className="avnModuloTexto">
-            <h3>{m.nome}</h3>
+            <h2>{m.nome}</h2>
             <p>{m.texto}</p>
             <ul>{m.itens.map((x) => <li key={x}>{x}</li>)}</ul>
             {m.link && <a className="avnCartaoLink" href={m.link[0]}>{m.link[1]} →</a>}
@@ -149,12 +151,12 @@ export function ModulosComTelas() {
               </span>
             )}
           </figure>
+          <div className="recModuloDetalhes">{detalhes(m.chave)}</div>
         </article>
       ))}
       <p className="avnModulosNota">Telas reais do sistema, com pacientes e médicos fictícios.</p>
       <div className="avnActions">
         <a className="avnPrimary" href={`${CAMINHO_DA_CAMPANHA}?de=modulos`}>Começar {OFERTA_DO_TESTE}</a>
-        <a className="avnSecondary" href="#detalhes">Ver tudo, módulo por módulo</a>
       </div>
     </section>
   );
@@ -315,58 +317,58 @@ export function QuemFaz() {
  */
 export function PerguntasFrequentes() {
   return (
-    <section className="recBloco avnPerguntasCapa" aria-labelledby="avn-perguntas">
+    <section id="perguntas" className="recBloco avnPerguntasCapa" aria-labelledby="avn-perguntas">
       <h2 id="avn-perguntas">Perguntas frequentes</h2>
-      <div className="conteudoPerguntas">
-        <article>
-          <h3>O que um software para anestesista precisa fazer?</h3>
+      <div className="recPerguntas">
+        <details className="recMais">
+          <summary><h3>O que um software para anestesista precisa fazer?</h3><Icone nome="seta" tamanho={18} /></summary>
           <p>Registrar a avaliação pré-anestésica e a ficha de anestesia com o que a Resolução
             CFM 2.174/2017 pede, apoiar a equipe numa crise, organizar a escala e mostrar o que
             foi produzido e recebido. O AVANEST faz isso no mesmo lugar, com a recepção junto.</p>
-        </article>
-        <article>
-          <h3>O paciente pode responder antes da consulta?</h3>
+        </details>
+        <details className="recMais">
+          <summary><h3>O paciente pode responder antes da consulta?</h3><Icone nome="seta" tamanho={18} /></summary>
           <p>Pode. A recepção manda pelo WhatsApp um link pessoal, que vale 7 dias. O paciente
             responde no celular, em menos de 10 minutos, e pode mandar a foto da receita. As
             respostas aparecem na avaliação pré-anestésica com os alertas em destaque e só entram
             na ficha quando você toca em Trazer as respostas.</p>
-        </article>
-        <article>
-          <h3>O AVANEST faz a ficha anestésica?</h3>
+        </details>
+        <details className="recMais">
+          <summary><h3>O AVANEST faz a ficha anestésica?</h3><Icone nome="seta" tamanho={18} /></summary>
           <p>Faz. A ficha de anestesia do intraoperatório é preenchida no tablet durante o caso,
             puxa os dados da avaliação pré-anestésica e sai impressa em A4 no formato da folha de
             papel. O que cada ficha deve conter está na página da{" "}
             <a href="/ficha-anestesica">ficha anestésica</a>. Na sedação em clínica, a mesma
             ficha traz a cirurgia segura, a recuperação e as orientações de alta da{" "}
             <a href="/sedacao-ambulatorial">Resolução CFM 2.471/2026</a>.</p>
-        </article>
-        <article>
-          <h3>Tem protocolo para crise em anestesia?</h3>
+        </details>
+        <details className="recMais">
+          <summary><h3>Tem protocolo para crise em anestesia?</h3><Icone nome="seta" tamanho={18} /></summary>
           <p>Tem. São {QUANTOS_DE_CRISE} protocolos, de PCR e anafilaxia a hipertermia maligna e via aérea
             difícil. Com o peso e a idade do paciente, as doses saem calculadas, com o volume de
             cada apresentação. Cada protocolo cita a diretriz de onde saiu.</p>
-        </article>
-        <article>
-          <h3>Serve para a escala médica do grupo?</h3>
+        </details>
+        <details className="recMais">
+          <summary><h3>Serve para a escala médica do grupo?</h3><Icone nome="seta" tamanho={18} /></summary>
           <p>Sim. Uma escala por hospital, troca de plantão com aceite, aviso no celular e o
             fechamento do mês. Veja como funciona a <a href="/escala-medica">escala médica</a>.</p>
-        </article>
-        <article>
-          <h3>Funciona no celular?</h3>
+        </details>
+        <details className="recMais">
+          <summary><h3>Funciona no celular?</h3><Icone nome="seta" tamanho={18} /></summary>
           <p>Sim. Abre no navegador e pode ser <a href="/app">instalado na tela de início</a> do
             iPhone e do Android.</p>
-        </article>
-        <article>
-          <h3>Quanto custa?</h3>
+        </details>
+        <details className="recMais">
+          <summary><h3>Quanto custa?</h3><Icone nome="seta" tamanho={18} /></summary>
           <p>Os primeiros {DIAS_DE_TESTE} dias são grátis: você cadastra o cartão no início e a
             primeira cobrança só vence depois deles. Os valores estão em <a href="/planos">planos e preços</a>.</p>
-        </article>
-        <article>
-          <h3>Os dados dos pacientes ficam seguros?</h3>
+        </details>
+        <details className="recMais">
+          <summary><h3>Os dados dos pacientes ficam seguros?</h3><Icone nome="seta" tamanho={18} /></summary>
           <p>Cada serviço só enxerga os próprios dados, a trava fica no banco de dados e cada
             alteração guarda autor, data e hora. A recepção não abre o conteúdo clínico. O resumo
             para hospitais e cooperativas está em <a href="/seguranca">segurança dos dados</a>.</p>
-        </article>
+        </details>
       </div>
     </section>
   );

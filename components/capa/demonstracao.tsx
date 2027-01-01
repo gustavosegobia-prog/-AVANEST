@@ -37,19 +37,26 @@ export function Demonstracao() {
   const janela = useRef<HTMLDialogElement>(null);
   const tela = TELAS[ativa];
 
-  // As outras duas telas ficam prontas no navegador depois que a página
-  // assenta: a primeira troca de aba já encontra a imagem.
+  // As outras duas telas são baixadas quando as abas entram na janela: a troca
+  // já encontra a imagem, e quem só veio entrar, no celular, não paga por elas.
+  const linhaDasAbas = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const espera = setTimeout(() => {
+    const linha = linhaDasAbas.current;
+    if (!linha || !("IntersectionObserver" in window)) return;
+    const vigia = new IntersectionObserver((vistas) => {
+      if (!vistas.some((v) => v.isIntersecting)) return;
+      vigia.disconnect();
       for (const t of TELAS.slice(1)) {
         const { props } = getImageProps({ src: t.src, width: t.largura, height: t.altura, alt: "", sizes: TAMANHOS });
         const img = new window.Image();
+        img.fetchPriority = "low";
         img.sizes = props.sizes ?? "";
         img.srcset = props.srcSet ?? "";
         img.src = props.src;
       }
-    }, 2500);
-    return () => clearTimeout(espera);
+    });
+    vigia.observe(linha);
+    return () => vigia.disconnect();
   }, []);
 
   /** As setas andam entre as abas, e Home/End vão à primeira e à última. */
@@ -73,7 +80,7 @@ export function Demonstracao() {
         </div>
       </div>
 
-      <div className="capaAbasLinha">
+      <div className="capaAbasLinha" ref={linhaDasAbas}>
         <div className="capaAbas" role="tablist" aria-label="Telas do sistema" onKeyDown={aoTeclar}>
           {TELAS.map((t, i) => (
             <button key={t.id} ref={(el) => { abas.current[i] = el; }} type="button" role="tab" id={`capa-aba-${t.id}`}

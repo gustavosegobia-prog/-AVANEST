@@ -7,43 +7,46 @@
 //
 // Quem já está conectado vê "Acessar sistema": o botão leva a /login, que
 // manda para o lugar certo pelo mesmo caminho de sempre (escolha do hospital,
-// assinatura). A sessão é lida do próprio navegador, sem ir ao servidor, para
-// a capa continuar estática; nada da conta aparece nesta página pública.
+// assinatura). Os dois estados estão no HTML, e o atributo data-sessao do
+// <html> mostra um deles (lib/roteiro-da-sessao.ts): a capa continua estática,
+// e nada da conta aparece nesta página pública.
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
 import { LoginForm } from "@/app/login/login-form";
+import { COOKIE_DA_SESSAO } from "@/lib/roteiro-da-sessao";
 
 export function AcessoDaCapa({ enderecoDoTeste, diasDeTeste }: { enderecoDoTeste: string; diasDeTeste: number }) {
-  const [conectado, setConectado] = useState(false);
-
   useEffect(() => {
+    const raiz = document.documentElement;
+    const mostrarFormulario = () => { delete raiz.dataset.sessao; };
+    // Sem o cookie não há o que conferir. (Quem chega de outra página do site
+    // não passa pelo roteiro do HTML: o atributo é posto aqui.)
+    if (!COOKIE_DA_SESSAO.test(document.cookie)) { mostrarFormulario(); return; }
+    raiz.dataset.sessao = "ativa";
     let vivo = true;
     void createClient().auth.getSession().then(
-      ({ data }) => { if (vivo) setConectado(Boolean(data.session)); },
-      () => { /* Sem conseguir ler a sessão, o formulário continua no lugar. */ },
+      ({ data }) => { if (vivo && !data.session) mostrarFormulario(); },
+      () => { if (vivo) mostrarFormulario(); },
     );
     return () => { vivo = false; };
   }, []);
 
-  if (conectado) {
-    return (
-      <section className="capaAcesso conectado" aria-labelledby="capa-acesso-titulo">
-        <h2 id="capa-acesso-titulo">Você já está conectado</h2>
+  return (
+    <>
+      <section className="capaAcesso conectado" aria-labelledby="capa-conectado-titulo">
+        <h2 id="capa-conectado-titulo">Você já está conectado</h2>
         <Link className="avnLoginSubmit" href="/login" prefetch={false}>Acessar sistema</Link>
       </section>
-    );
-  }
-
-  return (
-    <section className="capaAcesso" aria-labelledby="capa-acesso-titulo">
-      <h2 id="capa-acesso-titulo">Acesse sua conta</h2>
-      <LoginForm naCapa />
-      {/* Só no celular: no computador, o botão do teste fica ao lado da demonstração. */}
-      <p className="capaAcessoTeste">
-        Ainda não usa o AVANEST? <Link href={enderecoDoTeste}>Teste grátis por {diasDeTeste} dias</Link>
-      </p>
-    </section>
+      <section className="capaAcesso entrar" aria-labelledby="capa-acesso-titulo">
+        <h2 id="capa-acesso-titulo">Acesse sua conta</h2>
+        <LoginForm naCapa />
+        {/* Só no celular: no computador, o botão do teste fica ao lado da demonstração. */}
+        <p className="capaAcessoTeste">
+          Sistema para anestesiologistas. Ainda não usa? <Link href={enderecoDoTeste}>Teste grátis por {diasDeTeste} dias</Link>
+        </p>
+      </section>
+    </>
   );
 }

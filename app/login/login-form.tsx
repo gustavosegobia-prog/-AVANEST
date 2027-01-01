@@ -10,6 +10,28 @@ import { codigoDigitado, exigeDuasEtapas } from "@/lib/duas-etapas";
 import { faltaCartao } from "@/lib/teste-gratis";
 import { apagarTodas } from "@/lib/evolucao/guardadas";
 
+/**
+ * Enquanto envia, o botão fica desabilitado, e o navegador tira o foco dele.
+ * Com o erro na tela, o foco volta ao campo, e não ao começo da página.
+ */
+function devolverFoco(formulario: HTMLFormElement, campo: string) {
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body) formulario.querySelector<HTMLInputElement>(campo)?.focus();
+  });
+}
+
+/**
+ * O motivo da recusa, para a pessoa não trocar uma senha que estava certa. O
+ * aviso do e-mail sem confirmação só vem do servidor com a senha correta:
+ * não revela a ninguém quais contas existem.
+ */
+function motivoDaRecusa(erro: { code?: string; status?: number; name?: string }): string {
+  if (erro.code === "email_not_confirmed") return "Falta confirmar o seu e-mail. Abra a mensagem que enviamos no cadastro e toque no link.";
+  if (erro.status === 429) return "Muitas tentativas seguidas. Espere um minuto e tente de novo.";
+  if (erro.name === "AuthRetryableFetchError") return "Sem resposta do servidor. Confira a internet e tente de novo.";
+  return "E-mail ou senha inválidos.";
+}
+
 export function LoginForm({ passwordChanged = false, convite = "", plano = "", naCapa = false }: {
   passwordChanged?: boolean; convite?: string; plano?: string;
   /** No topo da capa (components/capa/acesso-da-capa.tsx): a verificação só carrega quando a pessoa mexe no formulário. */
@@ -35,7 +57,8 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "", n
     setTentou(true);
     setError("");
     captcha.ativar();
-    const form = new FormData(event.currentTarget);
+    const formulario = event.currentTarget;
+    const form = new FormData(formulario);
     const supabase = createClient();
     // Espera o token aqui, e não travando o botão: se ele não vier, seguimos
     // e o servidor diz o motivo. Botão preso não tem saída.
@@ -53,9 +76,10 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "", n
       // sabe por quê o token não existiu.
       setError(/captcha/i.test(signInError.message)
         ? "A verificação de segurança falhou. Tente de novo em alguns segundos."
-        : "E-mail ou senha inválidos.");
+        : motivoDaRecusa(signInError));
       captcha.reiniciar();
       setLoading(false);
+      devolverFoco(formulario, "#password");
       return;
     }
     // VERIFICAÇÃO EM DUAS ETAPAS. Quem ativou o código entra com a senha numa
@@ -73,6 +97,7 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "", n
 
   async function confirmarCodigo(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const formulario = event.currentTarget;
     if (codigo.length !== 6) { setError("O código tem 6 dígitos."); return; }
     setLoading(true);
     setError("");
@@ -87,6 +112,7 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "", n
       setError(/rate|too many/i.test(erroDoCodigo.message)
         ? "Muitas tentativas seguidas. Espere um minuto e tente de novo."
         : "Código incorreto ou vencido. Use o código que está no aplicativo agora — ele muda a cada 30 segundos.");
+      devolverFoco(formulario, "#codigo");
       return;
     }
     const { data: { user } } = await supabase.auth.getUser();
@@ -153,13 +179,16 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "", n
 
   if (pedeCodigo) {
     return (
-      <form className="loginForm loginFormCodigo" onSubmit={confirmarCodigo}>
-        <p className="loginSuccess" role="status">Senha conferida. Agora o código do aplicativo autenticador do seu celular.</p>
+      // A `key` separa as duas etapas: sem ela o React reaproveitava o campo do
+      // e-mail, e o do código aparecia sem foco (achado de janeiro de 2027).
+      <form key="codigo" className="loginForm loginFormCodigo" onSubmit={confirmarCodigo}>
+        <p className="loginSuccess" role="status" id="codigo-aviso">Senha conferida. Agora o código do aplicativo autenticador do seu celular.</p>
         <label htmlFor="codigo">Código de 6 dígitos</label>
         <input id="codigo" className="duasEtapasCodigo" inputMode="numeric" autoComplete="one-time-code"
           pattern="[0-9]*" placeholder="000000" autoFocus value={codigo}
+          aria-invalid={error ? true : undefined} aria-describedby={error ? "codigo-erro" : "codigo-aviso"}
           onChange={(e) => setCodigo(codigoDigitado(e.target.value))} />
-        {error && <p className="loginError" role="alert">{error}</p>}
+        {error && <p className="loginError" role="alert" id="codigo-erro">{error}</p>}
         <button className="avnLoginSubmit" type="submit" disabled={loading || codigo.length !== 6}>
           {loading ? "Confirmando…" : "Entrar"}
         </button>
@@ -177,19 +206,20 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "", n
     // `method` e `action` só valem se alguém apertar Enter antes de a página
     // terminar de carregar: sem eles, o navegador enviaria o formulário por
     // GET, com a senha escrita no endereço. Carregada, quem envia é handleSubmit.
-    <form className="loginForm" method="post" action="/login" onSubmit={handleSubmit}
+    <form key="entrar" className="loginForm" method="post" action="/login" onSubmit={handleSubmit}
       onFocusCapture={captcha.ativar} onPointerDownCapture={captcha.ativar}>
       {passwordChanged && <p className="loginSuccess" role="status">Senha alterada com sucesso. Entre usando a nova senha.</p>}
       <label htmlFor="email">E-mail</label>
       <input id="email" name="email" type="email" autoComplete="email" spellCheck={false} autoCapitalize="none"
-        placeholder="voce@exemplo.com.br" required />
+        placeholder="voce@exemplo.com.br" required aria-invalid={error ? true : undefined} aria-describedby={error ? "login-erro" : undefined} />
       <label htmlFor="password">Senha</label>
       <div className="avnPasswordField">
-        <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Sua senha" required />
+        <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Sua senha" required
+          aria-invalid={error ? true : undefined} aria-describedby={error ? "login-erro" : undefined} />
         {/* O olho no lugar da palavra (dezembro de 2026): o nome do botão vai
-            para o leitor de tela pelo aria-label, e o estado pelo aria-pressed. */}
+            para o leitor de tela pelo aria-label, que muda com o estado. */}
         <button type="button" className="avnSenhaOlho" onClick={() => setShowPassword((value) => !value)}
-          aria-label={showPassword ? "Ocultar a senha" : "Mostrar a senha"} aria-pressed={showPassword}>
+          aria-label={showPassword ? "Ocultar a senha" : "Mostrar a senha"}>
           <Icone nome={showPassword ? "olhoFechado" : "olho"} tamanho={18} />
         </button>
       </div>
@@ -206,7 +236,7 @@ export function LoginForm({ passwordChanged = false, convite = "", plano = "", n
       {tentou && captcha.recusa && (
         <p className="loginError" role="alert">Verificação de segurança: {captcha.recusa}.</p>
       )}
-      {error && <p className="loginError" role="alert">{error}</p>}
+      {error && <p className="loginError" role="alert" id="login-erro">{error}</p>}
       <Link className="avnForgotPassword" href="/recuperar-senha">Esqueci minha senha</Link>
       <button className="avnLoginSubmit" type="submit" disabled={loading}>
         {loading ? "Entrando…" : "Entrar"}

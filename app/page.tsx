@@ -25,10 +25,11 @@ import { AcessoDaCapa } from "@/components/capa/acesso-da-capa";
 import { Demonstracao } from "@/components/capa/demonstracao";
 import { MenuDaCapa } from "@/components/capa/menu-da-capa";
 import { SecoesQueMudaram } from "@/components/capa/secoes-que-mudaram";
-import { PAGINAS_DE_CONTEUDO } from "@/components/rodape-publico";
+import { ESCORES_NO_RODAPE, PAGINAS_DE_CONTEUDO } from "@/components/rodape-publico";
 import { CAMINHO_DA_CAMPANHA } from "@/lib/link-da-campanha";
 import { DIAS_DE_TESTE, OFERTA_DO_TESTE } from "@/lib/teste-gratis";
 import { precoDeEntrada } from "@/lib/preco-de-entrada";
+import { ROTEIRO_DA_SESSAO } from "@/lib/roteiro-da-sessao";
 import { ID_DA_ORGANIZACAO } from "@/lib/schema";
 import { PularParaOConteudo } from "@/components/pular-para-o-conteudo";
 
@@ -130,11 +131,12 @@ export default async function HomePage() {
         // URL, então não há entrada externa para escapar.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(dadosEstruturados(preco)) }}
       />
+      <script dangerouslySetInnerHTML={{ __html: ROTEIRO_DA_SESSAO }} />
       <PularParaOConteudo />
 
       <div className="capaTopo">
         <header className="capaBarra">
-          <Link href="/" className="capaMarca"><AppLogo /></Link>
+          <Link href="/" className="capaMarca" prefetch={false}><AppLogo /></Link>
           <nav className="capaMenu" aria-label="Principal">
             {MENU.map(([nome, href]) => <Link key={href} href={href}>{nome}</Link>)}
           </nav>
@@ -161,17 +163,28 @@ export default async function HomePage() {
       <footer className="capaRodape">
         <div className="capaRodapeMiolo">
           <p>G. Segobia Serviços Médicos Ltda. — CNPJ 55.965.276/0001-04</p>
-          <nav aria-label="Empresa e suporte">
-            <Link href="/seguranca">Segurança dos dados</Link>
-            <Link href="/privacidade">Privacidade</Link>
-            <Link href="/termos">Termos de uso</Link>
-            <Link href="/cookies#preferencias">Preferências de cookies</Link>
-            <a href="mailto:suporte@avanest.com.br">suporte@avanest.com.br</a>
+          <nav aria-label="Empresa">
+            <Link href="/seguranca" prefetch={false}>Segurança dos dados</Link>
+            <Link href="/privacidade" prefetch={false}>Privacidade</Link>
+            <Link href="/termos" prefetch={false}>Termos de uso</Link>
+            <Link href="/cookies#preferencias" prefetch={false}>Preferências de cookies</Link>
           </nav>
           {/* As páginas que respondem às buscas continuam ligadas pela capa, a
               página mais forte do site para o Google. */}
           <nav aria-label="Para anestesiologistas">
-            {PAGINAS_DE_CONTEUDO.map((p) => <Link key={p.href} href={p.href}>{p.nome}</Link>)}
+            {PAGINAS_DE_CONTEUDO.map((p) => <Link key={p.href} href={p.href} prefetch={false}>{p.nome}</Link>)}
+          </nav>
+          <nav aria-label="Suporte">
+            <a href={SUPORTE} target="_blank" rel="noreferrer">Suporte no WhatsApp</a>
+            <a href="mailto:suporte@avanest.com.br">suporte@avanest.com.br</a>
+          </nav>
+          {/* O nome do que o AVANEST é, como se procura, e as páginas que só a
+              capa antiga ligava: sem link, o Google tinha deixado os escores de fora. */}
+          <p className="capaRodapeExtra">Software para anestesistas e grupos de anestesia</p>
+          <nav aria-label="Escores e avaliação digital" className="capaRodapeExtra">
+            {[...ESCORES_NO_RODAPE, { href: "/avaliacao-pre-anestesica-digital", nome: "Avaliação pré-anestésica digital" }].map((p) => (
+              <Link key={p.href} href={p.href} prefetch={false}>{p.nome}</Link>
+            ))}
           </nav>
         </div>
       </footer>

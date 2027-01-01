@@ -7,8 +7,11 @@ import { RodapePublico } from "@/components/rodape-publico";
 import { MEDIDAS_DE_SEGURANCA } from "@/lib/seguranca";
 import { QUANTOS_DE_APOIO, QUANTOS_DE_CRISE } from "@/lib/intercorrencias/catalogo";
 import { PularParaOConteudo } from "@/components/pular-para-o-conteudo";
+import { Icone } from "@/components/icone";
+import { CAMINHO_DA_CAMPANHA } from "@/lib/link-da-campanha";
+import { DIAS_DE_TESTE, OFERTA_DO_TESTE } from "@/lib/teste-gratis";
 import {
-  ComeceHoje, DoisPerfis, ModulosComTelas, PerguntasFrequentes, QuemFaz, QuestionarioPeloWhatsApp,
+  ComeceHoje, DoisPerfis, INDICE_DOS_MODULOS, ModulosComTelas, PerguntasFrequentes, QuemFaz, QuestionarioPeloWhatsApp, type ChaveDoModulo,
 } from "@/components/recursos/vitrine";
 
 // A trilha que aparece no lugar da URL crua no resultado do Google.
@@ -18,10 +21,10 @@ import {
 const TRILHA = [{ nome: "Início", caminho: "/" }, { nome: "O que o AVANEST faz", caminho: "/recursos" }];
 
 export const metadata: Metadata = paginaPublica({
-  titulo: "O que o AVANEST faz | Sistema para anestesiologistas",
+  titulo: "Sistema para anestesiologistas: tudo o que o AVANEST faz",
   descricao:
-    "Recepção, avaliação pré-anestésica, ficha anestésica no tablet, protocolos de crise com "
-    + "doses pelo peso, escala por hospital e financeiro do médico e do grupo.",
+    "Avaliação pré-anestésica com questionário pelo WhatsApp, ficha anestésica no tablet, crises "
+    + "com dose pelo peso, escala e financeiro do médico e do grupo.",
   caminho: "/recursos",
 });
 
@@ -41,11 +44,14 @@ export const metadata: Metadata = paginaPublica({
 // `leia`: a página que trata o assunto do bloco por inteiro, para quem quer
 // mais do que os cartões. É também o que liga o /recursos às páginas que
 // respondem às buscas — com o nome da busca no texto do link.
-type Bloco = { titulo: string; itens: [string, string][]; leia?: [string, string] };
+// `modulo`: embaixo de qual módulo o bloco aparece, recolhido. Sem ele, o bloco
+// vale para o sistema inteiro.
+type Bloco = { titulo: string; itens: [string, string][]; leia?: [string, string]; modulo?: ChaveDoModulo };
 
 const BLOCOS: Bloco[] = [
   {
     titulo: "A recepção",
+    modulo: "recepcao",
     itens: [
       ["A agenda do dia por médico e por hospital",
         "A recepção marca, registra a chegada e acompanha cada paciente até o fim da consulta. "
@@ -63,6 +69,7 @@ const BLOCOS: Bloco[] = [
   },
   {
     titulo: "A avaliação pré-anestésica",
+    modulo: "consulta",
     leia: ["/avaliacao-pre-anestesica", "O que a avaliação pré-anestésica deve conter"],
     itens: [
       ["Nove etapas, salvas enquanto você digita",
@@ -89,6 +96,7 @@ const BLOCOS: Bloco[] = [
   },
   {
     titulo: "A ficha anestésica",
+    modulo: "ficha",
     leia: ["/ficha-anestesica", "O que a ficha anestésica deve conter"],
     itens: [
       ["No tablet, dentro da sala",
@@ -112,6 +120,7 @@ const BLOCOS: Bloco[] = [
   // A sedação em clínica e consultório (Resolução CFM 2.471/2026, 05/12/2026).
   {
     titulo: "A sedação ambulatorial",
+    modulo: "ficha",
     leia: ["/sedacao-ambulatorial", "A Resolução CFM 2.471/2026 na ficha"],
     itens: [
       ["Cirurgia segura na chegada do paciente",
@@ -131,6 +140,7 @@ const BLOCOS: Bloco[] = [
   },
   {
     titulo: "O manejo de crises",
+    modulo: "crises",
     itens: [
       [`${QUANTOS_DE_CRISE} protocolos de crise em anestesia`,
         "Parada cardíaca, anafilaxia, hipertermia maligna, via aérea difícil, crises obstétricas e "
@@ -149,6 +159,7 @@ const BLOCOS: Bloco[] = [
   },
   {
     titulo: "O que sai impresso",
+    modulo: "ficha",
     leia: ["/ficha-anestesica", "As fichas da anestesia e um modelo para imprimir"],
     itens: [
       ["Ficha, termo de consentimento e orientações",
@@ -161,6 +172,7 @@ const BLOCOS: Bloco[] = [
   },
   {
     titulo: "A escala do serviço",
+    modulo: "escala",
     leia: ["/escala-medica", "A escala médica em detalhe"],
     itens: [
       ["Uma escala por hospital, e a sua com todos juntos",
@@ -189,6 +201,7 @@ const BLOCOS: Bloco[] = [
   },
   {
     titulo: "O dinheiro do plantão",
+    modulo: "financeiro",
     itens: [
       ["A produção do dia, anotada com o jaleco ainda vestido",
         "Nome, convênio e cirurgia de cada paciente em uma linha só, com o cursor voltando para o "
@@ -270,6 +283,32 @@ const BLOCOS: Bloco[] = [
   },
 ];
 
+/** O detalhe de um assunto, recolhido: o texto continua na página, para quem procura e para o buscador. */
+function Detalhe({ bloco }: { bloco: Bloco }) {
+  return (
+    <details className="recMais">
+      <summary><b>{bloco.titulo}</b><span>{bloco.itens.length} detalhes</span><Icone nome="seta" tamanho={18} /></summary>
+      <div className="recGrade">
+        {bloco.itens.map(([titulo, texto]) => (
+          <article key={titulo}>
+            <h3>{titulo}</h3>
+            <p>{texto}</p>
+          </article>
+        ))}
+      </div>
+      {bloco.leia && <Link className="avnCartaoLink" href={bloco.leia[0]}>{bloco.leia[1]} →</Link>}
+    </details>
+  );
+}
+
+const detalhesDo = (modulo: ChaveDoModulo) =>
+  BLOCOS.filter((b) => b.modulo === modulo).map((b) => <Detalhe key={b.titulo} bloco={b} />);
+
+const INDICE: [string, string][] = [
+  ...INDICE_DOS_MODULOS, ["Questionário pelo WhatsApp", "#questionario-whatsapp"], ["Segurança", "#sistema-inteiro"],
+  ["Quem faz", "#sobre"], ["Perguntas", "#perguntas"],
+];
+
 export default function RecursosPage() {
   const whatsappUrl =
     "https://wa.me/5541997870810?text=Ol%C3%A1%2C%20gostaria%20de%20agendar%20uma%20conversa%20de%2015%20minutos%20sobre%20o%20AVANEST.";
@@ -282,10 +321,10 @@ export default function RecursosPage() {
       />
     <main className="avnLanding">
       <PularParaOConteudo />
-      <header className="avnNav">
+      <header className="avnNav avnNavComPlanos">
         <Link href="/"><AppLogo /></Link>
         <nav aria-label="Principal">
-          <a className="avnLogin" href="/login">Login</a>
+          <a className="avnLogin" href="/login">Entrar</a>
           <a className="avnPrimary" href="/planos">Ver planos</a>
         </nav>
       </header>
@@ -294,34 +333,25 @@ export default function RecursosPage() {
         <p className="avnEyebrow">O SISTEMA POR DENTRO</p>
         <h1>O dia inteiro do anestesiologista, em um sistema só.</h1>
         <p className="avnLead">
-          Da recepção do paciente ao valor que entra no fim do mês, passando pela consulta
-          pré-anestésica, pela ficha da sala, pelos protocolos de crise, pela escala do serviço
-          e pelo fechamento que vai para o financeiro.
+          Seis módulos com os mesmos pacientes, a mesma equipe e os mesmos hospitais. O que entra na
+          consulta segue para a sala, e o que acontece na sala chega ao financeiro.
         </p>
+        <nav className="recIndice" aria-label="Nesta página">
+          {INDICE.map(([nome, href]) => <a key={href} href={href}>{nome}</a>)}
+        </nav>
       </section>
 
-      {/* O que era da capa até dezembro de 2026: primeiro as telas, depois o detalhe. */}
-      <ModulosComTelas />
+      {/* Cada módulo com a tela dele e, embaixo, o detalhe recolhido. Até
+          dezembro de 2026 as telas ficavam na capa e o detalhe aqui: juntos em
+          sequência, o mesmo dia era contado duas vezes. */}
+      <ModulosComTelas detalhes={detalhesDo} />
       <QuestionarioPeloWhatsApp />
       <DoisPerfis whatsappUrl={whatsappUrl} />
 
-      {BLOCOS.map((bloco, i) => (
-        <section className="recBloco" key={bloco.titulo}
-          id={i === 0 ? "detalhes" : bloco.titulo === "O dinheiro do plantão" ? "financeiro" : undefined}>
-          <h2>{bloco.titulo}</h2>
-          <div className="recGrade">
-            {bloco.itens.map(([titulo, texto]) => (
-              <article key={titulo}>
-                <h3>{titulo}</h3>
-                <p>{texto}</p>
-              </article>
-            ))}
-          </div>
-          {bloco.leia && (
-            <Link className="avnCartaoLink" href={bloco.leia[0]}>{bloco.leia[1]} →</Link>
-          )}
-        </section>
-      ))}
+      <section className="recBloco recInteiro" id="sistema-inteiro">
+        <h2>Vale para todos os módulos</h2>
+        {BLOCOS.filter((b) => !b.modulo).map((b) => <Detalhe key={b.titulo} bloco={b} />)}
+      </section>
 
       <ComeceHoje />
       <QuemFaz />
@@ -330,12 +360,12 @@ export default function RecursosPage() {
       <section className="recFim">
         <h2>Feito por quem passa o plantão dentro do centro cirúrgico.</h2>
         <p>
-          O AVANEST nasceu no serviço de anestesiologia de Campo Mourão, para resolver o
-          que atrapalhava o dia por lá. Cada detalhe desta página existe porque faltou
-          num plantão.
+          Cada detalhe desta página existe porque faltou num plantão. São {OFERTA_DO_TESTE} com o sistema
+          completo: a primeira cobrança só vence depois dos {DIAS_DE_TESTE} dias, e cancelando antes você não paga nada.
         </p>
         <div className="avnActions">
-          <a className="avnPrimary" href="/planos">Ver planos e preços</a>
+          <a className="avnPrimary" href={`${CAMINHO_DA_CAMPANHA}?de=recursos`}>Começar {OFERTA_DO_TESTE}</a>
+          <a className="avnSecondary" href="/planos">Ver planos e preços</a>
           <a className="avnSecondary" href={whatsappUrl} target="_blank" rel="noreferrer">
             Conversar 15 minutos
           </a>
