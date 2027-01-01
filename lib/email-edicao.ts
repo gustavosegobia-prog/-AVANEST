@@ -42,16 +42,20 @@ export type PessoaDoAviso = {
 
 /**
  * Quem recebe: médico com conta ativa, e-mail no cadastro e sem ter desligado
- * este aviso. O mesmo endereço em duas organizações recebe uma vez só.
+ * este aviso.
+ *
+ * Quem tem dois cadastros com o mesmo endereço é uma pessoa só: recebe uma vez,
+ * mesmo que o recibo esteja no outro cadastro, e sair por um vale para os dois.
  */
-export function quemRecebe(pessoas: ReadonlyArray<PessoaDoAviso>): PessoaDoAviso[] {
-  const vistos = new Set<string>();
+export function quemRecebe(pessoas: ReadonlyArray<PessoaDoAviso>, jaForam: ReadonlySet<string> = new Set()): PessoaDoAviso[] {
+  const endereco = (p: PessoaDoAviso) => String(p.email ?? "").trim().toLowerCase();
+  const fora = new Set(pessoas
+    .filter((p) => jaForam.has(p.id) || !comPadrao(p.preferencias_aviso).email_atualizacao).map(endereco));
   return pessoas.filter((p) => {
-    const email = String(p.email ?? "").trim().toLowerCase();
-    if (!email || vistos.has(email)) return false;
+    const email = endereco(p);
+    if (!email || fora.has(email)) return false;
     if (p.status !== "ativo" || p.sem_acesso === true || !RECEBEM.includes(String(p.role))) return false;
-    if (!comPadrao(p.preferencias_aviso).email_atualizacao) return false;
-    vistos.add(email);
+    fora.add(email);
     return true;
   });
 }

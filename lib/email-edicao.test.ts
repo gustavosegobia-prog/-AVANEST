@@ -37,6 +37,11 @@ test("quem recebe: médico ativo com e-mail, uma vez por endereço, e só se nã
     p("repetido", { email: "MEDICO@exemplo.com " }),
   ]);
   assert.deepEqual(lista.map((x) => x.id), ["medico", "dono", "admin", "outras"]);
+  // Dois cadastros, um endereço: o recibo ou a saída de um vale para o outro.
+  const dois = [p("a", { email: "x@exemplo.com" }), p("b", { email: "X@exemplo.com" })];
+  assert.deepEqual(quemRecebe(dois, new Set(["b"])), [], "já recebeu pelo outro cadastro");
+  assert.deepEqual(quemRecebe([dois[0], { ...dois[1], preferencias_aviso: { email_atualizacao: false } }]), [], "saiu pelo outro cadastro");
+  assert.deepEqual(quemRecebe(dois, new Set()).map((x) => x.id), ["a"]);
 });
 
 test("só edição recém-aprovada avisa, e cada pessoa tem um recibo por edição", () => {
@@ -49,6 +54,9 @@ test("só edição recém-aprovada avisa, e cada pessoa tem um recibo por ediç�
   assert.ok(rota.indexOf(".insert({ perfil_id: pessoa.id, chave })") < rota.indexOf("await enviarEmail("), "o recibo vem antes do envio");
   assert.match(rota, /\.eq\("status", "publicada"\)/, "nada sai sem a aprovação do dono");
   assert.match(rota, /segredoConfere\(/);
+  assert.ok(rota.indexOf("> TEMPO_DA_RODADA_MS") < rota.indexOf(".insert({ perfil_id: pessoa.id, chave })"), "o tempo é conferido antes do recibo");
+  const num = (nome: string) => Number(rota.match(new RegExp(`${nome} = ([\\d_]+)`))![1].replace(/_/g, ""));
+  assert.ok(num("TEMPO_DA_RODADA_MS") + num("TEMPO_DO_ENVIO_MS") + 5_000 <= num("maxDuration") * 1000, "o último envio termina antes de a função ser cortada");
   const crons = (JSON.parse(ler("vercel.json")) as { crons: { path: string }[] }).crons;
   assert.ok(crons.some((c) => c.path === "/api/atualizacoes/avisar"));
   assert.match(efeitoDaAprovacao({ agente: "ciencia", edicaoId: "e1", campanhaDeEmail: null, aoAprovar: "" } as never), /recebem por e-mail/);

@@ -25,8 +25,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Por rodada, com folga no minuto da função. O resto sai na próxima. */
-const POR_RODADA = 50;
+/**
+ * Depois disto não se começa outro envio; o resto sai na próxima rodada. A
+ * função é cortada aos 60 segundos, e um corte entre o recibo e o envio
+ * deixaria a pessoa marcada sem ter recebido.
+ */
+const TEMPO_DA_RODADA_MS = 35_000;
+/** Um envio que não responde neste tempo conta como serviço fora do ar. */
+const TEMPO_DO_ENVIO_MS = 15_000;
 /** O Resend aceita dois envios por segundo. */
 const INTERVALO_MS = 600;
 
@@ -64,7 +70,7 @@ export async function GET(request: NextRequest) {
     console.error("[api/atualizacoes/avisar] pessoas", erroPessoas);
     return NextResponse.json({ ok: true, enviados: 0, motivo: "falha-consulta" });
   }
-  const recebem = quemRecebe((pessoas ?? []) as PessoaDoAviso[]);
+  const todos = (pessoas ?? []) as PessoaDoAviso[];
 
   let enviados = 0, tentativas = 0, parou = "";
   for (const edicao of edicoes) {
@@ -73,15 +79,17 @@ export async function GET(request: NextRequest) {
     // Sem saber quem já recebeu, não se manda: repetir para todos é pior que atrasar.
     if (erroRecibos) { parou = "falha-recibos"; break; }
     const jaForam = new Set((recibos ?? []).map((r) => String(r.perfil_id)));
-    const faltam = recebem.filter((p) => !jaForam.has(p.id));
-    for (const pessoa of faltam) {
-      if (tentativas >= POR_RODADA) { parou = "proxima-rodada"; break; }
+    for (const pessoa of quemRecebe(todos, jaForam)) {
+      if (Date.now() - agora.getTime() > TEMPO_DA_RODADA_MS) { parou = "proxima-rodada"; break; }
       const { error: ocupado } = await admin.from("avisos_enviados").insert({ perfil_id: pessoa.id, chave });
       if (ocupado) continue;
       if (tentativas > 0) await new Promise((r) => setTimeout(r, INTERVALO_MS));
       tentativas += 1;
       const resultado = await enviarEmail({
         para: String(pessoa.email).trim(),
+        limiteMs: TEMPO_DO_ENVIO_MS,
+        // Se o serviço mandou e a resposta se perdeu, tentar de novo não repete o e-mail.
+        chaveUnica: `${chave}:${pessoa.id}`,
         ...emailDaEdicao({ edicao, nome: pessoa.nome, urlSair: urlParaSair(pessoa.id, segredo) }),
       });
       if (resultado.ok) { enviados += 1; continue; }
