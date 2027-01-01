@@ -17,6 +17,7 @@ import {
   apagarOuCancelar, baixarFolhaDaNota, desfazerRecebimento, enviarOuRetirar, informarValor,
   registrarNotaFiscal, registrarRecebimento,
 } from "@/components/financeiro/pessoal/dados";
+import { lerDinheiro } from "@/lib/dinheiro";
 
 const DATA = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
 export const dataCurta = (iso: string) => DATA.format(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
@@ -191,8 +192,8 @@ function InformarValor({ i, onFeito, onCancelar }: { i: ItemPessoal; onFeito: (e
   return (
     <form className="finInformarValor" onSubmit={async (e) => {
       e.preventDefault();
-      const v = Number(texto.replace(/\s|R\$/gi, "").replace(/\./g, "").replace(",", "."));
-      if (!Number.isFinite(v) || v <= 0) { onFeito("Informe um valor maior que zero."); return; }
+      const v = lerDinheiro(texto);
+      if (v <= 0) { onFeito("Informe um valor maior que zero."); return; }
       setOcupado(true);
       onFeito(await informarValor(i, v));
       setOcupado(false);

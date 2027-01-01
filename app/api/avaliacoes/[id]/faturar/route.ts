@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/server";
 import { enforceRateLimit, validateMutationRequest } from "@/lib/request-security";
-import { hoje } from "@/lib/data-local";
+import { dataLocal, hoje } from "@/lib/data-local";
 import { regraDaConsulta } from "@/lib/precos-do-convenio";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -101,7 +101,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   const valor = Number(rule?.valor ?? 0);
   const repassePercentual = Number(rule?.repasse_percentual ?? 0);
   const referenceDate =
-    patient.data_consulta || assessment.concluida_at?.slice(0, 10) || hoje();
+    patient.data_consulta
+    || (assessment.concluida_at ? dataLocal(new Date(assessment.concluida_at)) : hoje());
 
   // A RECEPÇÃO PODE TER CHEGADO PRIMEIRO. Um particular que pagou no balcão já
   // tem lançamento aberto, com o valor real e a forma de pagamento — e sem

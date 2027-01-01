@@ -6,6 +6,7 @@ import { useValoresOcultos } from "@/components/olho-valores";
 import { dinheiro } from "@/components/honorarios/comum";
 import { hoje as hojeLocal, ultimoDiaDoMes } from "@/lib/data-local";
 import { ROTULO_DO_ENVIO, ROTULO_DO_TIPO, statusDoEnvio } from "@/lib/financeiro-pessoal";
+import { lerDinheiro } from "@/lib/dinheiro";
 
 // O Financeiro do grupo (09/12/2026, docs/financeiro-dois-ambientes.md, M3 e M4).
 // Aqui só chega o que o médico enviou (a regra do banco só devolve o enviado),
@@ -126,8 +127,13 @@ export function LancamentosDoGrupo({ institutionId, mes, medicos, locais, onMudo
 
   async function salvar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const valor = Number(String(f.get("valor") ?? "").replace(/\./g, "").replace(",", ".")) || 0;
+    // Guardado antes do await: depois dele o React já soltou o evento, e o
+    // reset() falhava. O lançamento gravava, o formulário continuava aberto
+    // com o valor dentro, e a pessoa lançava de novo (01/01/2027).
+    const formulario = e.currentTarget;
+    const f = new FormData(formulario);
+    const valor = lerDinheiro(String(f.get("valor") ?? ""));
+    if (valor <= 0) { setErro("Informe um valor maior que zero."); return; }
     setOcupado(true); setErro("");
     const { error } = await createClient().from("lancamentos_do_grupo").insert({
       institution_id: institutionId, tipo: f.get("tipo"), data: f.get("data"),
@@ -140,7 +146,7 @@ export function LancamentosDoGrupo({ institutionId, mes, medicos, locais, onMudo
     });
     setOcupado(false);
     if (error) { setErro(`Não foi possível lançar: ${error.message}`); return; }
-    e.currentTarget.reset(); setAberto(false); await carregar(); onMudou?.();
+    formulario.reset(); setAberto(false); await carregar(); onMudou?.();
   }
   async function mudar(l: DoGrupo, campos: Partial<DoGrupo>) {
     const { error } = await createClient().from("lancamentos_do_grupo").update(campos).eq("id", l.id);

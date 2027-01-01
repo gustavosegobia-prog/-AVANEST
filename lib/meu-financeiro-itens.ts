@@ -332,6 +332,30 @@ export function emAtraso(i: ItemPessoal, hoje: string) {
   return emAberto(i) && Boolean(i.vencimento) && i.vencimento! < hoje;
 }
 
+export type MesDoAno = { competencia: string; indice: number; valor: number; recebido: number; noPrazo: number; atrasado: number; previsto: number };
+
+/**
+ * O gráfico do ano, com os MESMOS itens da Visão geral. Ele fazia a conta por
+ * outro caminho, que não conhecia o repasse, o vencimento nem o lançamento à
+ * mão: a Visão geral dizia "recebido R$ 5.000" e o gráfico, "a receber
+ * R$ 5.000" (01/01/2027).
+ */
+export function anoMesAMes(itens: ReadonlyArray<ItemPessoal>, ano: number, hoje: string): MesDoAno[] {
+  return Array.from({ length: 12 }, (_, indice) => {
+    const competencia = `${ano}-${String(indice + 1).padStart(2, "0")}`;
+    const m: MesDoAno = { competencia, indice, valor: 0, recebido: 0, noPrazo: 0, atrasado: 0, previsto: 0 };
+    for (const i of itens) {
+      if (!i.data.startsWith(competencia)) continue;
+      if (i.situacao === "previsto") { m.previsto += i.valor; continue; }
+      m.recebido += i.recebido;
+      if (emAtraso(i, hoje)) m.atrasado += saldoDe(i);
+      else if (emAberto(i)) m.noPrazo += saldoDe(i);
+    }
+    m.valor = m.recebido + m.noPrazo + m.atrasado;
+    return m;
+  });
+}
+
 /** A receber sem vencimento informado: o tempo corre, mas não é atraso. */
 export const semVencimento = (i: ItemPessoal) => emAberto(i) && !i.vencimento;
 

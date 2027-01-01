@@ -149,6 +149,8 @@ export type ProducaoBruta = {
   /** O passo do envio (envio_status), para separar o provisório. */
   envio_status?: string | null;
   grupo_recebido_em?: string | null;
+  /** Conta individual: o dia da baixa da própria pessoa. No grupo não se passa: o caixa é o do grupo. */
+  recebido_em?: string | null;
   /** Quando foi enviada ao grupo (timestamptz). */
   enviado_em?: string | null;
 };
@@ -175,7 +177,7 @@ export function deProducao(item: ProducaoBruta): Receita | null {
     recebido: item.situacao === "recebido" ? numero(item.valor) : 0,
     hospital: item.local_nome?.trim() || null,
     provisoria: item.envio_status === "enviado",
-    recebidoEm: item.grupo_recebido_em ?? null,
+    recebidoEm: item.grupo_recebido_em ?? (item.situacao === "recebido" ? item.recebido_em ?? null : null),
     enviadoEm: item.enviado_em ? dataLocal(new Date(item.enviado_em)) : null,
   };
 }
@@ -240,6 +242,8 @@ export type PlantaoBruto = {
   local_id?: string | null;
   local_texto?: string | null;
   local_nome?: string | null;
+  /** O dia em que o plantão foi pago. Sem ele, o dinheiro não entra no caixa do mês. */
+  pago_em?: string | null;
 };
 
 /**
@@ -266,6 +270,7 @@ export function dePlantao(item: PlantaoBruto): Receita | null {
     pagador: onde,
     valor: numero(item.valor),
     recebido: item.situacao === "pago" ? numero(item.valor) : 0,
+    recebidoEm: item.situacao === "pago" ? item.pago_em ?? null : null,
     hospital: onde,
   };
 }

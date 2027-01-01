@@ -105,7 +105,7 @@ import { LancamentosDoGrupo, LancamentosEnviados } from "@/components/financeiro
 import { FilaDeConferencia, ProducaoPorMedicoEHospital, RepassesDoMes, type LinhaDaProducao } from "@/components/financeiro/grupo/paineis";
 import { GavetaDoGrupoAberta, GraficosDoGrupo, KpisDoGrupo, ProximosVencimentosDoGrupo, useRepassesDoMes, type GavetaDoGrupo, type Kpi } from "@/components/financeiro/grupo/graficos";
 import { DestaqueDaConferencia } from "@/components/financeiro/grupo/conferencia";
-import { ResultadoGerencial, useRepassesDoResultado } from "@/components/financeiro/grupo/resultado";
+import { ResultadoGerencial, SEM_REPASSES, useRepassesDoResultado } from "@/components/financeiro/grupo/resultado";
 import { demonstrativoDeCompetencia, intervaloDe } from "@/lib/resultado-gerencial";
 import type { ConsultaDoFluxo } from "@/lib/fluxo-do-faturamento";
 import { resumoDaConferencia } from "@/lib/conferencia-do-grupo";
@@ -148,7 +148,7 @@ const NOMES_MES = ["janeiro","fevereiro","março","abril","maio","junho",
 import { dataLocal, hoje, mesAtual, somarDias } from "@/lib/data-local";
 import { areasLiberadas, modulosDaOrganizacao, papeisConvidaveis } from "@/lib/modulos";
 import { CONVENIOS } from "@/lib/convenios";
-import { lerDinheiro } from "@/lib/dinheiro";
+import { lerDinheiro, saldoEmCentavos } from "@/lib/dinheiro";
 import { senhaRecusada } from "@/lib/senha-recusada";
 import { DUAS_ETAPAS_LIGADA, exigeDuasEtapas } from "@/lib/duas-etapas";
 import { DuasEtapasNaConta } from "@/components/duas-etapas-na-conta";
@@ -430,7 +430,7 @@ export function DashboardClient({
   /** O hospital (local_id) de cada anestesia enviada, para o filtro por hospital. */
   localDaProducao?: Record<string, string | null>;
   /** O passo do envio e o dia em que o grupo recebeu, de cada anestesia enviada. */
-  envioDaProducao?: Record<string, { status: string | null; recebidoEm: string | null; enviadoEm?: string | null }>;
+  envioDaProducao?: Record<string, { status: string | null; recebidoEm: string | null; enviadoEm?: string | null; baixaEm?: string | null }>;
   /** A chave pública do VAPID. Vazia = push não configurado, e o convite some. */
   chavePush?: string;
   /** Onde a pessoa está atendendo agora. Null quando a organização ainda não cadastrou nenhum local. */
@@ -1685,7 +1685,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   enviosAguardando?:number;
   /** O local de cada anestesia enviada (id → local_id), para o filtro por hospital. */
   localDaProducao?:Record<string,string|null>;
-  envioDaProducao?:Record<string,{status:string|null;recebidoEm:string|null;enviadoEm?:string|null}>;
+  envioDaProducao?:Record<string,{status:string|null;recebidoEm:string|null;enviadoEm?:string|null;baixaEm?:string|null}>;
   /** O nome curto do grupo, para o título "Financeiro do grupo — INOVANEST". Nulo na conta individual. */
   nomeDoGrupo?:string|null}) {
   const [busy,setBusy]=useState("");
@@ -1807,7 +1807,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
       const r=deConsulta({...item,hospital:item.hospital||paciente?.hospital||null},paciente?.nome);
       if(r) lista.push(r);
     }
-    for(const item of producaoDaReceita){ const e=envioDaProducao[item.id]; const r=deProducao({...item,local_nome:nomeDoLocal?.(localDaProducao[item.id]??null)||null,envio_status:e?.status??null,grupo_recebido_em:e?.recebidoEm??null,enviado_em:e?.enviadoEm??null}); if(r) lista.push(r); }
+    for(const item of producaoDaReceita){ const e=envioDaProducao[item.id]; const r=deProducao({...item,local_nome:nomeDoLocal?.(localDaProducao[item.id]??null)||null,envio_status:e?.status??null,grupo_recebido_em:e?.recebidoEm??null,recebido_em:e?.baixaEm??null,enviado_em:e?.enviadoEm??null}); if(r) lista.push(r); }
     // Só na conta individual: lá não há "dinheiro de cada um" a separar.
     for(const item of plantoesDaReceita){ const r=dePlantao(item); if(r) lista.push(r); }
     // O lançamento do grupo e o pessoal ENVIADO (09/12/2026): cada um com a sua
@@ -1875,7 +1875,8 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   // muda o faturado e não deve acender aviso. Meses fora da janela carregada
   // (producao_do_periodo traz doze meses) ficam de fora — sem a produção de
   // agora, a comparação diria "mudou" para tudo.
-  const inicioDaJanela=Array.from({length:11}).reduce<string>(m=>mesAnterior(m),mesAtual());
+  // O mesmo começo da busca (page.tsx, inicioDoFinanceiro).
+  const inicioDaJanela=`${Number(mesAtual().slice(0,4))-1}-01`;
   const producaoMudou=periodos
     .filter(p=>p.status==="fechado"&&p.producao_no_fechamento&&p.periodo>=inicioDaJanela)
     .map(p=>{
@@ -2004,7 +2005,10 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
   // (lib/resultado-gerencial.ts), pela competência: receita líquida − repasses
   // − despesas. Antes era produção confirmada − despesas, sem os repasses.
   const intervaloDoMes=intervaloDe(period,"mes");
-  const repassesDoResultado=useRepassesDoResultado(intervaloDoMes.de,intervaloDoMes.ate,ehGrupo&&!escalaNoFinanceiro);
+  // Na conta individual não há repasse a descontar: o resultado sai direto, em
+  // vez de ficar em "calculando" para sempre (01/01/2027).
+  const repassesDoGrupo=useRepassesDoResultado(intervaloDoMes.de,intervaloDoMes.ate,ehGrupo&&!escalaNoFinanceiro);
+  const repassesDoResultado=ehGrupo?repassesDoGrupo:SEM_REPASSES;
   const resultadoGerencialDoMes=repassesDoResultado?demonstrativoDeCompetencia({receitas,provisorias,
     entradas:entradasDoGrupoTodas.entradas,entradasSemData:entradasDoGrupoTodas.semData,despesas,consultas:financeiro,
     hoje:hojeIso,inicioDosDados:inicioDaJanela,...repassesDoResultado.dados},intervaloDoMes):null;
@@ -2252,7 +2256,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
 
   async function registerPayment(item:Financeiro) {
     const amount=lerDinheiro(values[item.id]||"");
-    const balance=Math.max(0,Number(item.valor)-Number(item.recebido));
+    const balance=saldoEmCentavos(item.valor,item.recebido);
     if(!Number.isFinite(amount)||amount<=0){setMessage("Informe um valor de pagamento válido.");return}
     if(amount>balance){setMessage(`O pagamento não pode ultrapassar o saldo de ${money(balance)}.`);return}
     setBusy(item.id); const client=createClient();
@@ -2602,7 +2606,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         // "Estornar": o banco recusa apagar lançamento com dinheiro registrado,
         // e a tela não pode oferecer o que a regra recusa.
         const pagamentosDoItem=pagamentos.filter(pg=>pg.atendimento_id===item.id);
-        const balance=Math.max(0,Number(item.valor)-Number(item.recebido));
+        const balance=saldoEmCentavos(item.valor,item.recebido);
         // R$ 0,00 não é quitado (11/12/2026): sem valor é pendência de cadastro;
         // convênio gratuito é "sem cobrança" (lib/painel-financeiro.ts).
         const sit=situacaoDoRecebivel(Number(item.valor),Number(item.recebido),gratuitos.has(chaveDoPagador(item.convenio)));
@@ -2810,7 +2814,7 @@ function FinanceView({perfil,pacientes,avaliacoes,financeiro,pagamentos,periodos
         Lê a receita do grupo inteiro, sem os filtros de hospital e médico. */}
     <ResultadoGerencial mes={period} hoje={hojeIso} receitas={receitas} provisorias={provisorias}
       entradas={entradasDoGrupoTodas.entradas} entradasSemData={entradasDoGrupoTodas.semData} despesas={despesas}
-      consultas={financeiro} inicioDosDados={inicioDaJanela} valor={valorVisivel}/>
+      consultas={financeiro} inicioDosDados={inicioDaJanela} valor={valorVisivel} comRepasses={ehGrupo}/>
 
     <PainelRecolhivel chave="fin-categorias" titulo="Para onde foi o dinheiro"
      >
@@ -3174,9 +3178,14 @@ function PainelAssinatura({onRefresh}:{onRefresh:()=>void}) {
 
   async function reativar(){
     setEncerrando(true); setErro(""); setAviso("");
-    const {error}=await createClient().rpc("reativar_assinatura");
+    // Pela rota, e não direto no banco: quem religa a renovação é o Stripe, e a
+    // marca só sai daqui depois de ele confirmar (01/01/2027).
+    const resposta=await fetch("/api/assinatura/reativar",{
+      method:"POST",headers:{"Content-Type":"application/json"},body:"{}",
+    }).catch(()=>null);
+    const corpo=await resposta?.json().catch(()=>null);
     setEncerrando(false);
-    if(error){ setErro(error.message); return; }
+    if(!resposta?.ok){ setErro(corpo?.error||"Não consegui reativar. Tente de novo."); return; }
     setAviso("Assinatura reativada. A cobrança volta a renovar normalmente.");
     setVersao(v=>v+1);
     onRefresh();
@@ -3716,8 +3725,8 @@ function NovaDespesa({periodo,ocupado,onSalvar}:{
     evento.preventDefault();
     const texto=descricao.trim();
     if(!texto){setErro("Escreva do que é a despesa.");return}
-    const numero=Number(valor.replace(/\s|R\$/gi,"").replace(/\./g,"").replace(",","."));
-    if(!Number.isFinite(numero)||numero<=0){setErro("Informe um valor maior que zero.");return}
+    const numero=lerDinheiro(valor);
+    if(numero<=0){setErro("Informe um valor maior que zero.");return}
     setErro("");
     if(await onSalvar({data,descricao:texto,categoria,valor:numero,recorrente})){
       setDescricao("");setValor("");setRecorrente(false);

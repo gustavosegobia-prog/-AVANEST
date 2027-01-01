@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { DashboardClient, type DashboardView } from "./dashboard-client";
 import { COOKIE_LOCAL, decidirLocalDaSessao, nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
-import { edicaoCientificaNova, escalaPublicada, lembreteDeConfirmacao, lembretesDoDinheiro, montarAvisos, semOsAdiados } from "@/lib/avisos";
+import { edicaoCientificaNova, escalaPublicada, lembreteDeConfirmacao, lembretesDoDinheiro, montarAvisos, producaoQueElaCobra, semOsAdiados } from "@/lib/avisos";
 import { mostrarPrimeirosPassos, noPrimeiroMes, primeirosPassos, type Passo } from "@/lib/primeiros-passos";
 import { nomeCurto } from "@/lib/escala";
 import { hoje as hojeNoBrasil, mesAtual, somarMeses } from "@/lib/data-local";
@@ -263,7 +263,10 @@ export default async function DashboardPage({
   // Doze meses para a receita do Financeiro: o envelhecimento olha o que está
   // em aberto, e conta de mais de um ano é caso de perda contábil e não de
   // cobrança.
-  const dozeMesesAtras = `${somarMeses(mes, -12)}-01`;
+  // Desde 1º de janeiro do ano ANTERIOR, e não doze meses corridos: com doze,
+  // o resultado de "Ano" perdia um mês do ano passado a cada mês que virava —
+  // em 1º de fevereiro, janeiro sumia da conta (01/01/2027).
+  const inicioDoFinanceiro = `${Number(mes.slice(0, 4)) - 1}-01-01`;
   // Dois meses cobrem a troca mais antiga que ainda faz sentido responder.
   const doisMesesAtras = `${somarMeses(mes, -2)}-01`;
 
@@ -391,7 +394,7 @@ export default async function DashboardPage({
     // Seis meses para trás bastam: o lembrete só olha os três últimos meses
     // fechados, e trazer o histórico inteiro seria carregar anos de linhas para
     // somar três números.
-    supabase.from("producao_do_dia").select("data,situacao,valor")
+    supabase.from("producao_do_dia").select("data,situacao,valor,enviado_em,envio_status,grupo_recebido_em,repassado_em")
       .eq("perfil_id", user.id).gte("data", seisMesesAtras),
     // Os mesmos plantões servem a três avisos diferentes, e por isso a consulta
     // é uma só: o que falta receber, o que falta confirmar e a escala do mês
@@ -432,7 +435,7 @@ export default async function DashboardPage({
     //
     // A função soma o que foi ENVIADO ao financeiro, com a permissão certa.
     needsFinanceData
-      ? todas<ProducaoBruta>((de, ate) => supabase.rpc("producao_do_periodo", { p_de: dozeMesesAtras, p_ate: hoje }).order("id").range(de, ate))
+      ? todas<ProducaoBruta>((de, ate) => supabase.rpc("producao_do_periodo", { p_de: inicioDoFinanceiro, p_ate: hoje }).order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
 
     // O outro lado do caixa. Doze meses porque o lembrete de despesa recorrente
@@ -444,7 +447,7 @@ export default async function DashboardPage({
           // Só as do grupo: as pessoais de quem administra ficam no Meu
           // financeiro dele (202612090001), fora das contas da clínica.
           .eq("escopo", "grupo")
-          .gte("data", dozeMesesAtras).order("data", { ascending: false }).order("id").range(de, ate))
+          .gte("data", inicioDoFinanceiro).order("data", { ascending: false }).order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
 
     // NA CONTA INDIVIDUAL O PLANTÃO É RECEITA DO SERVIÇO (07/12/2026).
@@ -453,8 +456,8 @@ export default async function DashboardPage({
     // dela, e só o que já aconteceu (lib/receitas.ts, dePlantao).
     needsFinanceData && instituicao?.tipo === "individual"
       ? todas((de, ate) => supabase.from("plantoes")
-          .select("id,perfil_id,data,valor,situacao,local_id,local_texto")
-          .eq("perfil_id", user.id).eq("natureza", "plantao").gte("data", dozeMesesAtras).lte("data", hoje)
+          .select("id,perfil_id,data,valor,situacao,local_id,local_texto,pago_em")
+          .eq("perfil_id", user.id).eq("natureza", "plantao").gte("data", inicioDoFinanceiro).lte("data", hoje)
           .order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
 
@@ -465,11 +468,11 @@ export default async function DashboardPage({
     // não. E quantos envios esperam aprovação, para a Atenção hoje.
     needsFinanceData
       ? todas((de, ate) => supabase.from("lancamentos_do_grupo").select("id,tipo,data,valor,situacao,medico_id,descricao,convenio,local_id,local_texto,vencimento,recebido_em")
-          .gte("data", dozeMesesAtras).order("id").range(de, ate))
+          .gte("data", inicioDoFinanceiro).order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
     needsFinanceData
       ? todas((de, ate) => supabase.from("lancamentos_pessoais").select("id,tipo,data,valor,situacao,perfil_id,descricao,convenio,grupo_recebido_em,local_id,local_texto,envio_status,vencimento,enviado_em")
-          .not("enviado_em", "is", null).gte("data", dozeMesesAtras).order("id").range(de, ate))
+          .not("enviado_em", "is", null).gte("data", inicioDoFinanceiro).order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
     needsFinanceData || (initialView === "inicio" && canFinance)
       ? supabase.from("producao_do_dia").select("id", { count: "exact", head: true })
@@ -482,7 +485,12 @@ export default async function DashboardPage({
     // O hospital de cada anestesia enviada, para o filtro por hospital do
     // Financeiro do grupo (a função producao_do_periodo não devolve o local).
     needsFinanceData
-      ? todas((de, ate) => supabase.from("producao_do_dia").select("id,local_id,envio_status,grupo_recebido_em,enviado_em").not("enviado_em", "is", null).gte("data", dozeMesesAtras).order("id").range(de, ate))
+      // Na conta individual não há envio: valem todas as dela, com o dia da
+      // baixa (recebido_em), que é quando o dinheiro entrou no caixa.
+      ? todas((de, ate) => {
+          const q = supabase.from("producao_do_dia").select("id,local_id,envio_status,grupo_recebido_em,enviado_em,recebido_em").gte("data", inicioDoFinanceiro);
+          return (instituicao?.tipo === "individual" ? q.eq("perfil_id", user.id) : q.not("enviado_em", "is", null)).order("id").range(de, ate);
+        })
       : Promise.resolve({ data: [] }),
 
     // Os convênios da organização para o cadastro de paciente. A tabela de
@@ -544,7 +552,7 @@ export default async function DashboardPage({
     vistoEm: avisosVistos?.lido_em ?? null,
   }).concat(lembretesDoDinheiro({
     hoje,
-    producao: producaoDoAviso ?? [],
+    producao: producaoQueElaCobra(producaoDoAviso ?? [], instituicao?.tipo !== "individual"),
     plantoes: plantoesDoDinheiro ?? [],
   })).concat(lembreteDeConfirmacao({
     hoje,
@@ -655,8 +663,10 @@ export default async function DashboardPage({
       ]}
       enviosAguardando={(producaoAguardando ?? 0) + (lancamentosAguardando ?? 0)}
       localDaProducao={Object.fromEntries(((locaisDaProducao ?? []) as { id: string; local_id: string | null }[]).map((x) => [x.id, x.local_id]))}
-      envioDaProducao={Object.fromEntries(((locaisDaProducao ?? []) as { id: string; envio_status: string | null; grupo_recebido_em: string | null; enviado_em: string | null }[])
-        .map((x) => [x.id, { status: x.envio_status, recebidoEm: x.grupo_recebido_em, enviadoEm: x.enviado_em }]))}
+      envioDaProducao={Object.fromEntries(((locaisDaProducao ?? []) as { id: string; envio_status: string | null; grupo_recebido_em: string | null; enviado_em: string | null; recebido_em: string | null }[])
+        .map((x) => [x.id, { status: x.envio_status, recebidoEm: x.grupo_recebido_em, enviadoEm: x.enviado_em,
+          // O dia da baixa do médico só é caixa do serviço na conta individual.
+          baixaEm: instituicao?.tipo === "individual" ? x.recebido_em : null }]))}
       // O "atualizado em" do Financeiro: o momento em que ESTA leitura do
       // banco aconteceu. Um router.refresh() refaz a leitura e o carimbo.
       carregadoEm={new Date().toISOString()}

@@ -1,4 +1,5 @@
-// ===========================================================================
+
+import { podeEnviar, statusDoEnvio } from "./financeiro-pessoal.ts";// ===========================================================================
 // Avisos: o que espera você, num lugar só
 // ===========================================================================
 // A escolha de fundo aqui é NÃO ter tabela de notificação.
@@ -198,7 +199,20 @@ const dinheiro = (v: number) =>
 const contar = (n: number, um: string, muitos: string) =>
   `${n} ${n === 1 ? um : muitos}`;
 
-export type LinhaDeDinheiro = { data: string; situacao: string; valor: number };
+export type LinhaDeDinheiro = {
+  data: string; situacao: string; valor: number;
+  enviado_em?: string | null; envio_status?: string | null; grupo_recebido_em?: string | null; repassado_em?: string | null;
+};
+
+/**
+ * A produção que ainda é a pessoa quem cobra. No grupo, o que ela ENVIOU passa
+ * a ser cobrado pelo financeiro do grupo, e `situacao` continua "a cobrar" na
+ * linha dela: o sino cobrava do médico dez anestesias que o grupo já tinha
+ * recebido e repassado (01/01/2027). Devolvida volta a ser dela. Na conta
+ * individual não há grupo: vale tudo.
+ */
+export const producaoQueElaCobra = <T extends LinhaDeDinheiro>(linhas: ReadonlyArray<T>, grupo: boolean): T[] =>
+  linhas.filter((l) => !grupo || podeEnviar(statusDoEnvio({ ...l, enviado_em: l.enviado_em ?? null })));
 
 /**
  * O que ficou para trás no dinheiro, mês a mês.

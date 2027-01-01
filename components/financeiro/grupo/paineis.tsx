@@ -8,6 +8,7 @@ import { dinheiro } from "@/components/honorarios/comum";
 import { Dialogo } from "@/components/financeiro/dialogo";
 import { ultimoDiaDoMes } from "@/lib/data-local";
 import { ROTULO_DO_TIPO } from "@/lib/financeiro-pessoal";
+import { todas } from "@/lib/paginar";
 
 // O Financeiro do grupo redesenhado (09/12/2026): a fila do que os médicos
 // enviaram para conferir, a produção do mês por médico e hospital juntando as
@@ -280,8 +281,8 @@ export function ProducaoPorMedicoEHospital({ mes, avaliacoes, nomeDoMedico, nome
     const sb = createClient();
     const de = `${mes}-01`, ate = ultimoDiaDoMes(mes);
     void Promise.all([
-      sb.from("producao_do_dia").select("id,perfil_id,data,paciente,procedimento,convenio,valor,situacao,local_id,grupo_recebido_em,envio_status")
-        .not("enviado_em", "is", null).gte("data", de).lte("data", ate).limit(5000),
+      todas((a, b) => sb.from("producao_do_dia").select("id,perfil_id,data,paciente,procedimento,convenio,valor,situacao,local_id,grupo_recebido_em,envio_status")
+        .not("enviado_em", "is", null).gte("data", de).lte("data", ate).order("id").range(a, b)),
       sb.from("lancamentos_pessoais").select("id,perfil_id,tipo,data,descricao,convenio,valor,local_id,local_texto,situacao,grupo_recebido_em,envio_status")
         .not("enviado_em", "is", null).neq("situacao", "cancelado").gte("data", de).lte("data", ate),
       sb.from("lancamentos_do_grupo").select("id,medico_id,tipo,data,descricao,convenio,valor,local_id,local_texto,situacao")
@@ -445,7 +446,7 @@ export function RepassesDoMes({ mes, consultas, onIr }: {
     const sb = createClient();
     const de = `${mes}-01`, ate = ultimoDiaDoMes(mes);
     void Promise.all([
-      sb.from("producao_do_dia").select("valor,repasse_valor,grupo_recebido_em,repassado_em").not("enviado_em", "is", null).gte("data", de).lte("data", ate).limit(5000),
+      todas((a, b) => sb.from("producao_do_dia").select("valor,repasse_valor,grupo_recebido_em,repassado_em").not("enviado_em", "is", null).gte("data", de).lte("data", ate).order("id").range(a, b)),
       sb.from("lancamentos_pessoais").select("valor,repasse_valor,grupo_recebido_em,repassado_em").not("enviado_em", "is", null).gte("data", de).lte("data", ate),
       sb.from("lancamentos_do_grupo").select("valor,repasse_valor,repasse_status,situacao").gte("data", de).lte("data", ate).neq("situacao", "cancelado"),
     ]).then(([p, l, g]) => {
