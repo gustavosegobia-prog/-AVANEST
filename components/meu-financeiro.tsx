@@ -18,7 +18,6 @@ import { hoje as hojeLocal } from "@/lib/data-local";
 import { lerDinheiro } from "@/lib/dinheiro";
 import { useItensPessoais } from "@/components/financeiro/pessoal/dados";
 import { todas } from "@/lib/paginar";
-import { escalaVisivel } from "@/lib/escala-visivel";
 
 // A conta de UMA pessoa, mesmo dentro de um grupo.
 //
@@ -167,9 +166,9 @@ export function MeuFinanceiro({
       { data: prod, error: erroProd },
       { data: desp, error: erroDesp },
     ] = await Promise.all([
-      todas((a, b) => escalaVisivel(cliente, { de, ate, soMeus: true })
+      todas((a, b) => cliente.from("plantoes")
         .select("id,perfil_id,data,valor,horas,situacao,local_id,local_texto,faturado_em,hora_inicio,hora_fim")
-        .eq("perfil_id", perfilId).eq("natureza", "plantao").order("data").order("id").range(a, b)),
+        .eq("perfil_id", perfilId).eq("natureza", "plantao").gte("data", de).lte("data", ate).order("data").order("id").range(a, b)),
       // Só a da pessoa: quem tem o financeiro do grupo também lê a produção
       // que os colegas ENVIARAM, e ela não pode entrar na conta pessoal.
       todas((a, b) => cliente.from("producao_do_dia")

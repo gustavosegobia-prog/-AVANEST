@@ -57,24 +57,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceKey) {
-    return NextResponse.json(
-      { error: "O servidor não está configurado para registrar a assinatura." },
-      { status: 503 },
-    );
-  }
-
-  const admin = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-
   // Quem já tem assinatura ativa não abre outra. Duas assinaturas na mesma
   // organização cobrariam duas vezes, e a segunda passaria a mandar no
   // vínculo — a renovação da primeira chegaria sem dono. Encerrar é pelo painel
   // da conta (Admin › Plano e cobrança); trocar de plano, hoje, é com o suporte.
-  // Os códigos da assinatura só o servidor lê (202701010011).
-  const { data: atual, error: erroAtual } = await admin
+  const { data: atual, error: erroAtual } = await supabase
     .from("instituicoes").select("plano,pagamento_assinatura_id,pagamento_cliente_id,assinatura_ate")
     .eq("id", perfil.institution_id).maybeSingle();
   // Sem ler o que já existe não dá para saber se esta seria a segunda.
@@ -98,6 +85,18 @@ export async function POST(request: NextRequest) {
       { status: 503 },
     );
   }
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) {
+    return NextResponse.json(
+      { error: "O servidor não está configurado para registrar a assinatura." },
+      { status: 503 },
+    );
+  }
+
+  const admin = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://avanest.com.br";
 
   // A ASSINATURA ANTERIOR AINDA EXISTE? O cartão recusado deixa a organização

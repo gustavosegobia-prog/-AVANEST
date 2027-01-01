@@ -46,7 +46,6 @@ import { IndicadoresDaEscala } from "@/components/indicadores-da-escala";
 import { copiarMes, type Copia, type ModoDaCopia, type PlantaoDaCopia } from "@/lib/escala-copiar";
 import { DIAS_DO_HISTORICO, historicoDasTrocas, linhaDoHistorico, type TrocaResolvida } from "@/lib/trocas-historico";
 import { lerDinheiro } from "@/lib/dinheiro";
-import { escalaVisivel } from "@/lib/escala-visivel";
 
 // Plantões: a escala, o valor e a troca.
 //
@@ -1275,9 +1274,7 @@ export function Plantoes({
       supabase.from("modelos_plantao").select("*").eq("ativo", true).order("nome"),
       // Paginado (lib/paginar.ts): um grupo de vinte anestesiologistas em três
       // turnos passa de mil plantões no mês, e o banco corta a resposta em mil.
-      // Pela função, e não pela tabela: o dinheiro do plantão dos colegas não
-      // sai do banco (202701010010). Nas linhas deles o valor vem vazio.
-      todas<Plantao>((de, ate) => escalaVisivel(supabase, { de: primeiro, ate: ultimo }).select("*").order("data").order("id").range(de, ate)),
+      todas<Plantao>((de, ate) => supabase.from("plantoes").select("*").gte("data", primeiro).lte("data", ultimo).order("data").order("id").range(de, ate)),
       supabase.from("trocas_plantao").select("*").eq("status", "pendente").order("created_at", { ascending: false }),
       // Em que hospitais ESTA pessoa trabalha — de qualquer mês, e não só do
       // que está aberto: quem cobre um lugar uma vez por trimestre veria a
@@ -1310,7 +1307,7 @@ export function Plantoes({
     const jaTenho = new Set(((plans ?? []) as Plantao[]).map((x) => x.id));
     const faltam = [...new Set(pendentes.map((x) => x.plantao_id))].filter((id) => !jaTenho.has(id));
     if (faltam.length) {
-      const { data: extras } = await escalaVisivel(supabase, { ids: faltam }).select("*");
+      const { data: extras } = await supabase.from("plantoes").select("*").in("id", faltam);
       setPlantoesDeTrocas((extras ?? []) as Plantao[]);
     } else {
       setPlantoesDeTrocas([]);
@@ -1401,12 +1398,10 @@ export function Plantoes({
     digitado: number,
   ): Promise<number> {
     if (Number(digitado) > 0) return Number(digitado);
-    // O do colega quem sabe é o banco: ele mesmo põe o último valor dele
-    // naquele hospital quando o plantão é gravado (202701010010).
-    if (dono !== perfilId) return 0;
     if (!alvo.local_id && !String(alvo.local_texto ?? "").trim()) return 0;
-    const { data, error } = await escalaVisivel(createClient(), { soMeus: true }).select("id,data,valor,local_id,local_texto,situacao")
-      .gt("valor", 0).neq("situacao", "cancelado")
+    const { data, error } = await createClient()
+      .from("plantoes").select("id,data,valor,local_id,local_texto,situacao")
+      .eq("perfil_id", dono).gt("valor", 0).neq("situacao", "cancelado")
       // Os mais recentes bastam: a função quer o ÚLTIMO valor, e trazer três
       // anos de escala para achar uma linha seria carregar o mês inteiro de
       // todo mundo a cada lançamento.
@@ -1420,9 +1415,9 @@ export function Plantoes({
     setErro(""); setAviso("");
     setCopiando({ localId, modo: "semana", origem: null, gravando: false, erro: "" });
     const anterior = somarMeses(mes, -1);
-    const { data, error } = await escalaVisivel(createClient(), { de: `${anterior}-01`, ate: ultimoDiaDoMes(anterior) })
-      .select("id,perfil_id,local_id,data,hora_inicio,hora_fim,situacao,privado,natureza")
-      .eq("local_id", localId).order("data");
+    const { data, error } = await createClient().from("plantoes")
+      .select("perfil_id,local_id,data,hora_inicio,hora_fim,valor,valor_informado,situacao,privado,natureza")
+      .eq("local_id", localId).gte("data", `${anterior}-01`).lte("data", ultimoDiaDoMes(anterior)).order("data");
     // Só preenche a janela do MESMO hospital (revisão do PR #253): a resposta
     // atrasada de uma cópia cancelada não pode cair na cópia de outro.
     setCopiando((c) => c && c.localId === localId
@@ -1433,18 +1428,23 @@ export function Plantoes({
   async function gravarCopia(copia: Copia) {
     if (!copia.novos.length) return;
     setCopiando((c) => c && { ...c, gravando: true, erro: "" });
-    // Só de qual plantão para qual dia: pessoa, horário e valor o banco tira do
-    // plantão de origem, e o valor de cada um não passa por aqui.
-    const { data, error } = await createClient()
-      .rpc("copiar_plantoes", { p_itens: copia.novos.map((n) => ({ origem: n.origem, data: n.data })) });
-    if (error) {
-      setCopiando((c) => c && { ...c, gravando: false, erro: error.code === "23505"
-        ? "Alguém já tem plantão num desses dias e horários. Nada foi copiado: atualize a tela e tente de novo."
-        : error.code === "P0001" ? error.message : "Não foi possível copiar a escala. Nada foi gravado." });
-      void carregar();
-      return;
+    const linhas = copia.novos.map((n) => ({
+      institution_id: institutionId, perfil_id: n.perfil_id, local_id: n.local_id, data: n.data,
+      hora_inicio: n.hora_inicio, hora_fim: n.hora_fim, valor: n.valor, created_by: perfilId,
+      ...(n.valor_informado ? { valor_informado: true } : {}),
+    }));
+    let gravados = 0;
+    for (let k = 0; k < linhas.length; k += 200) {
+      const { data, error } = await createClient().from("plantoes").insert(linhas.slice(k, k + 200)).select("id");
+      if (error) {
+        setCopiando((c) => c && { ...c, gravando: false, erro: gravados
+          ? `${gravados} plantões foram copiados, e o resto parou: ${error.code === "23505" ? "alguém já tinha plantão num desses horários" : "o servidor recusou"}. Confira o calendário.`
+          : error.code === "23505" ? "Alguém já tem plantão num desses dias e horários. Atualize a tela e tente de novo." : "Não foi possível copiar a escala." });
+        void carregar();
+        return;
+      }
+      gravados += data?.length ?? 0;
     }
-    const gravados = Number(data) || 0;
     setCopiando(null);
     setAviso(`${gravados} ${gravados === 1 ? "plantão copiado" : "plantões copiados"} do mês anterior. Confira e use "Avisar a equipe" quando a escala estiver pronta.`);
     void carregar();
@@ -1679,11 +1679,12 @@ export function Plantoes({
   async function aplicarValorNoLocal() {
     if (!ofertaDeValor) return;
     setAplicandoValor(true); setErro("");
-    const { data, error } = await createClient()
-      .rpc("repetir_valor_nos_plantoes", { p_ids: ofertaDeValor.ids, p_valor: ofertaDeValor.valor });
+    const { data, error } = await createClient().from("plantoes")
+      .update({ valor: ofertaDeValor.valor, valor_informado: true, updated_at: new Date().toISOString() })
+      .in("id", ofertaDeValor.ids).eq("valor", 0).eq("valor_informado", false).select("id");
     setAplicandoValor(false);
     if (error) { setErro(error.message || "Não foi possível repetir o valor."); return; }
-    const quantos = Number(data) || 0;
+    const quantos = data?.length ?? 0;
     setOfertaDeValor(null);
     setAviso(quantos === 1
       ? "Valor repetido em 1 plantão."
@@ -2035,7 +2036,8 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
     let vivo = true;
     void (async () => {
       const sb = createClient();
-      const { data } = await todas<Plantao>((de, ate) => escalaVisivel(sb, { de: fora[0], ate: fora[fora.length - 1] }).select("*").order("data").order("id").range(de, ate));
+      const { data } = await todas<Plantao>((de, ate) => sb.from("plantoes").select("*")
+        .gte("data", fora[0]).lte("data", fora[fora.length - 1]).order("data").order("id").range(de, ate));
       if (vivo) setForaDoMes(((data ?? []) as Plantao[]).sort(emOrdemDoDia));
     })();
     return () => { vivo = false; };
@@ -3703,6 +3705,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
           perfilId={perfilId} institutionId={institutionId} locais={locais} mesAberto={mes}
           colegas={escalaveis.map((c) => ({ id: c.id, nome: c.nome, apelido: apelidos.get(c.id) ?? null }))}
           localSugerido={["todos", "sem"].includes(hospitalAtivo) ? "" : hospitalAtivo}
+          valorDoColega={(dono, alvo) => valorDoHospital(dono, alvo, 0)}
           onFechar={() => setImportandoGrupo(false)}
           onImportado={(quantos, primeiraData) => {
             setImportandoGrupo(false);

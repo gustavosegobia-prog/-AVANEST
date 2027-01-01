@@ -8,7 +8,6 @@ import { nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
 import estilos from "@/components/centro/mapa.module.css";
 import proprios from "./importar-escala.module.css";
 import { ArquivoDaEscala, HorariosDosTurnos, PADRAO, lerArquivoDaEscala, localDoArquivo, plural } from "./importar-escala";
-import { escalaVisivel } from "@/lib/escala-visivel";
 
 // IMPORTAR A ESCALA DO GRUPO (22/11/2026): quem monta a escala sobe a planilha,
 // o PDF ou o print do mês, e cada nome da escala vira os plantões do colega
@@ -25,7 +24,7 @@ export type ColegaDaEscala = { id: string; nome: string; apelido?: string | null
 const NINGUEM = "";
 
 export function ImportarEscalaDoGrupo({
-  perfilId, institutionId, colegas, locais, localSugerido, mesAberto, onFechar, onImportado,
+  perfilId, institutionId, colegas, locais, localSugerido, mesAberto, valorDoColega, onFechar, onImportado,
 }: {
   /** Quem está importando (quem monta a escala): é o `created_by`. */
   perfilId: string;
@@ -36,6 +35,8 @@ export function ImportarEscalaDoGrupo({
   /** O hospital da escala aberta, quando é um só. */
   localSugerido: string;
   mesAberto: string;
+  /** O último valor que aquele hospital pagou ao colega, como no lançamento à mão. */
+  valorDoColega?: (dono: string, alvo: { local_id: string | null; local_texto: string | null }) => Promise<number>;
   onFechar: () => void;
   onImportado: (quantos: number, primeiraData: string) => void;
 }) {
@@ -89,8 +90,8 @@ export function ImportarEscalaDoGrupo({
     if (!consulta) return;
     const [de, ate, lista] = consulta.split("|");
     let vivo = true;
-    void escalaVisivel(createClient(), { de, ate }).select("perfil_id,data,hora_inicio")
-      .in("perfil_id", lista.split(",")).neq("situacao", "cancelado")
+    void createClient().from("plantoes").select("perfil_id,data,hora_inicio")
+      .in("perfil_id", lista.split(",")).neq("situacao", "cancelado").gte("data", de).lte("data", ate)
       .then(({ data }) => {
         if (vivo) setExistentes(new Set((data ?? []).map((r) => `${r.perfil_id}|${r.data}|${String(r.hora_inicio).slice(0, 5)}`)));
       });
@@ -111,13 +112,12 @@ export function ImportarEscalaDoGrupo({
       const linhas = [];
       for (const x of ligados) {
         const dono = mapa[x.pessoa];
+        const valor = valorDoColega ? await valorDoColega(dono, lugar).catch(() => 0) : 0;
         for (const p of novos(x)) {
           linhas.push({
             institution_id: institutionId, perfil_id: dono, ...lugar, privado: false,
             data: p.data, hora_inicio: horarioDe(p).inicio, hora_fim: horarioDe(p).fim,
-            // Sem valor: o banco põe o último que aquele hospital pagou ao
-            // colega, e ele não passa por aqui (202701010010).
-            created_by: perfilId,
+            valor, created_by: perfilId,
           });
         }
       }

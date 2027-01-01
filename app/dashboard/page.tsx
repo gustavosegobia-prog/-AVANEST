@@ -15,7 +15,6 @@ import { abreOCentro } from "@/lib/centro-cirurgico";
 import { todas } from "@/lib/paginar";
 import { COOKIE_DO_INICIO, proximoPlantao as acharProximoPlantao } from "@/lib/inicio";
 import type { ProducaoBruta } from "@/lib/receitas";
-import { escalaVisivel } from "@/lib/escala-visivel";
 
 export default async function DashboardPage({
   searchParams,
@@ -402,9 +401,8 @@ export default async function DashboardPage({
     // que alguém acabou de lançar. `created_at` e `created_by` são deste
     // último — é a diferença entre "entrou plantão meu" e "eu lancei um
     // plantão", e sem o autor o coordenador receberia aviso da própria escala.
-    escalaVisivel(supabase, { de: seisMesesAtras, soMeus: true })
-      .select("data,situacao,valor,confirmado_em,privado,created_at,created_by,hora_inicio,hora_fim,local_id,local_texto")
-      .eq("natureza", "plantao"),
+    supabase.from("plantoes").select("data,situacao,valor,confirmado_em,privado,created_at,created_by,hora_inicio,hora_fim,local_id,local_texto")
+      .eq("perfil_id", user.id).eq("natureza", "plantao").gte("data", seisMesesAtras),
 
     // A OUTRA fonte de receita do serviço, para o Financeiro. Era duas.
     //
@@ -457,8 +455,9 @@ export default async function DashboardPage({
     // Sozinho, a pessoa é o serviço: "vai direto para o faturamento". Só os
     // dela, e só o que já aconteceu (lib/receitas.ts, dePlantao).
     needsFinanceData && instituicao?.tipo === "individual"
-      ? todas((de, ate) => escalaVisivel(supabase, { de: inicioDoFinanceiro, ate: hoje, soMeus: true })
-          .select("id,perfil_id,data,valor,situacao,local_id,local_texto,pago_em").eq("natureza", "plantao")
+      ? todas((de, ate) => supabase.from("plantoes")
+          .select("id,perfil_id,data,valor,situacao,local_id,local_texto,pago_em")
+          .eq("perfil_id", user.id).eq("natureza", "plantao").gte("data", inicioDoFinanceiro).lte("data", hoje)
           .order("id").range(de, ate))
       : Promise.resolve({ data: [] }),
 

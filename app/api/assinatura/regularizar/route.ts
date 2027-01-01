@@ -39,12 +39,7 @@ export async function POST(request: NextRequest) {
       { error: "O pagamento online não está disponível agora. Fale com o AVANEST pelo WhatsApp." }, { status: 503 });
   }
 
-  // Os códigos da assinatura só o servidor lê (202701010011). Quem pode pedir já
-  // foi conferido acima, e o id sai do perfil da sessão.
-  const admin = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: org, error } = await admin
+  const { data: org, error } = await supabase
     .from("instituicoes").select("pagamento_assinatura_id,pagamento_cliente_id")
     .eq("id", perfil.institution_id).maybeSingle();
   if (error || !org) {
@@ -74,6 +69,9 @@ export async function POST(request: NextRequest) {
   // de volta para a assinatura que existe, que é a que um cancelamento futuro
   // precisa encontrar. Se falhar, o pagamento não depende disso.
   if (achada.assinaturaId !== org.pagamento_assinatura_id) {
+    const admin = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
     const { error: erroVinculo } = await admin.rpc("vincular_assinatura", {
       p_institution_id: perfil.institution_id,
       p_provedor: provedor.nome,

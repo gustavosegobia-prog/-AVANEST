@@ -181,7 +181,7 @@ test("tela: importar só na Minha escala, do próprio médico, sem duplicar", as
   const janela = ler("components/importar-escala.tsx");
   // Sempre para quem importa; o que já está na escala vem desmarcado; o repetido que escapar o banco recusa e a tela conta.
   assert.match(janela, /institution_id: institutionId, perfil_id: perfilId, \.\.\.lugar, privado,/);
-  assert.match(janela, /escalaVisivel\(createClient\(\), \{ de, ate, soMeus: true \}\)[\s\S]{0,80}\.eq\("perfil_id", perfilId\)\.neq\("situacao", "cancelado"\)/);
+  assert.match(janela, /\.eq\("perfil_id", perfilId\)\.neq\("situacao", "cancelado"\)\.gte\("data", de\)\.lte\("data", ate\)/);
   assert.match(janela, /const marcado = \(p: [^)]*\) => escolha\.get\(chave\(p\)\) \?\? !jaTem\(p\);/);
   assert.match(janela, /else if \(e\.code === "23505"\) jaEstavam\+\+;/);
   // O mesmo padrão do lançamento à mão: quem não monta a escala começa em "Só meu".
@@ -226,13 +226,11 @@ test("tela: a escala do grupo só para quem monta a escala, cada um com o seu va
   const plantoes = ler("components/plantoes.tsx");
   assert.match(plantoes, /\{ehAdmin && escopo === "grupo" && \(\s*<button className="outlineClinical" onClick=\{\(\) => \{ setErro\(""\); setAviso\(""\); setImportandoGrupo\(true\); \}\}/);
   assert.match(plantoes, /colegas=\{escalaveis\.map\(\(c\) => \(\{ id: c\.id, nome: c\.nome, apelido: apelidos\.get\(c\.id\) \?\? null \}\)\)\}/);
+  assert.match(plantoes, /valorDoColega=\{\(dono, alvo\) => valorDoHospital\(dono, alvo, 0\)\}/);
   const janela = ler("components/importar-escala-do-grupo.tsx");
   assert.match(janela, /institution_id: institutionId, perfil_id: dono, \.\.\.lugar, privado: false,/);
-  // "Cada um com o seu valor" desde 01/01/2027 é o banco que põe, na gravação
-  // (valor_do_colega_na_escala): o valor do colega não passa pelo navegador.
-  assert.doesNotMatch(janela, /valor\b[^\n]*created_by|valorDoColega/);
-  assert.match(janela, /created_by: perfilId,/);
-  assert.match(janela, /escalaVisivel\(createClient\(\), \{ de, ate \}\)[\s\S]{0,80}\.in\("perfil_id", lista\.split\(","\)\)\.neq\("situacao", "cancelado"\)/);
+  assert.match(janela, /valor, created_by: perfilId,/);
+  assert.match(janela, /\.in\("perfil_id", lista\.split\(","\)\)\.neq\("situacao", "cancelado"\)\.gte\("data", de\)\.lte\("data", ate\)/);
   assert.match(janela, /else if \(e\.code !== "23505"\) throw e;/);
   assert.match(janela, /setMapa\(Object\.fromEntries\(lida\.pessoas\.map\(\(p\) => \[p, colegaDaPessoa\(p, colegas\) \?\? NINGUEM\]\)\)\);/);
 });

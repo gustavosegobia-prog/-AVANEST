@@ -12,7 +12,6 @@ import { aceita, comPadrao, comoTocar } from "@/lib/preferencias-de-aviso";
 import { enviarEmail, emailConfigurado, enderecoValido } from "@/lib/email";
 import { escalaPublicadaEmail, type PlantaoDoEmail } from "@/lib/email-escala";
 import { recusaDoAvisoDePlantao, recusaDoAvisoDeTroca } from "@/lib/aviso-autorizado";
-import { escalaVisivel } from "@/lib/escala-visivel";
 
 // Toca o telefone de quem precisa saber.
 //
@@ -229,8 +228,9 @@ export async function POST(request: NextRequest) {
     // O PLANTÃO INTEIRO, e não só de quem ele é. O push cabe num número — "8
     // plantões seus" —, mas o e-mail leva a escala dentro, e para isso precisa
     // do dia, do horário e do lugar de cada um. Ver lib/email-escala.ts.
-    const { data: plantoes, error: erroPlantoes } = await escalaVisivel(supabase, { de: `${mes}-01`, ate: ultimoDiaDoMes(mes) })
-      .select("perfil_id, data, hora_inicio, hora_fim, local_id, local_texto").neq("situacao", "cancelado")
+    const { data: plantoes, error: erroPlantoes } = await supabase
+      .from("plantoes").select("perfil_id, data, hora_inicio, hora_fim, local_id, local_texto")
+      .gte("data", `${mes}-01`).lte("data", ultimoDiaDoMes(mes)).neq("situacao", "cancelado")
       .order("data").order("hora_inicio");
     // Erro de consulta não é "ninguém para avisar". Confundir os dois foi
     // exatamente o que escondeu o defeito acima por semanas.
@@ -297,8 +297,9 @@ export async function POST(request: NextRequest) {
     // De ontem em diante: o plantão da noite de ontem ainda está correndo, e
     // ainda pode ser confirmado até meia hora depois do fim.
     const desde = [`${mes}-01`, somarDias(dataLocal(), -1)].sort()[1];
-    let consulta = escalaVisivel(supabase, { de: desde, ate: ultimoDiaDoMes(mes) })
+    let consulta = supabase.from("plantoes")
       .select("perfil_id, data, hora_inicio, hora_fim, situacao, privado, confirmado_em")
+      .gte("data", desde).lte("data", ultimoDiaDoMes(mes))
       .eq("situacao", "escalado").is("confirmado_em", null).eq("privado", false);
     if (local === "sem") consulta = consulta.is("local_id", null);
     else if (local !== "todos") consulta = consulta.eq("local_id", local);
@@ -339,9 +340,10 @@ export async function POST(request: NextRequest) {
     // Lido do banco, com a sessão de quem pediu — nunca do corpo do pedido. É a
     // mesma regra da troca e do chat: conteúdo pronto vindo do navegador é um
     // megafone com a marca da casa entregue a qualquer sessão válida.
-    const { data: plantao } = await escalaVisivel(supabase, { ids: [id] })
+    const { data: plantao } = await supabase
+      .from("plantoes")
       .select("id, perfil_id, data, hora_inicio, hora_fim, local_texto, local_id, situacao")
-      .maybeSingle();
+      .eq("id", id).maybeSingle();
     // Nulo é o RLS dizendo que esta pessoa não vê este plantão. A resposta é a
     // mesma de "não existe", para não confirmar a existência de um plantão de
     // outra organização.

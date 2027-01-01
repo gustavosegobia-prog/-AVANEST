@@ -13,7 +13,6 @@ import { normalizar } from "@/lib/centro-importar";
 import { nomeDoLocal, type LocalDisponivel } from "@/lib/local-ativo";
 import estilos from "@/components/centro/mapa.module.css";
 import proprios from "./importar-escala.module.css";
-import { escalaVisivel } from "@/lib/escala-visivel";
 
 // IMPORTAR A ESCALA RECEBIDA (20/11/2026): o médico recebe a escala do mês —
 // planilha, PDF ou print do grupo — e os plantões dele entram na escala
@@ -192,8 +191,8 @@ export function ImportarEscala({
     if (!periodo) return;
     const [de, ate] = periodo.split("|");
     let vivo = true;
-    void escalaVisivel(createClient(), { de, ate, soMeus: true }).select("data,hora_inicio")
-      .eq("perfil_id", perfilId).neq("situacao", "cancelado")
+    void createClient().from("plantoes").select("data,hora_inicio")
+      .eq("perfil_id", perfilId).neq("situacao", "cancelado").gte("data", de).lte("data", ate)
       .then(({ data }) => {
         if (vivo) setExistentes(new Set((data ?? []).map((r) => `${r.data}|${String(r.hora_inicio).slice(0, 5)}`)));
       });

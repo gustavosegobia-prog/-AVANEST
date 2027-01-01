@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/utils/supabase/server";
-import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { enforceRateLimit, validateMutationRequest } from "@/lib/request-security";
 import { emailConfigurado, enviarEmail, provedorDeEmail } from "@/lib/email";
 import { emailDeTeste } from "@/lib/email-teste";
@@ -49,11 +48,7 @@ export async function POST(request: NextRequest) {
     }, { status: 503 });
   }
 
-  // O preço contratado só o servidor lê (202701010011). A organização é a da sessão.
-  const admin = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: instituicao } = await admin
+  const { data: instituicao } = await supabase
     .from("instituicoes").select("nome,tipo,preco_contratado,valor_por_profissional")
     .eq("id", perfil.institution_id).maybeSingle();
 
