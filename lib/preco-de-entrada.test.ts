@@ -56,3 +56,11 @@ test("preço da capa: vem da tabela, com cache, e a capa continua estática", ()
   assert.match(consulta, /ativo=eq\.true/);
   assert.match(ler("app/planos/page.tsx"), /from\("planos"\)\.select\([^)]*\)\.eq\("ativo", true\)/);
 });
+
+test("teste grátis: o preço de entrada aparece antes do botão, vindo da tabela", () => {
+  const pagina = ler("app/15dias/page.tsx");
+  assert.match(pagina, /fraseDoPrecoDeEntrada\(await precoDeEntrada\(\)\)\?\.replace\(\/\^P\/, "p"\) \?\? "veja os planos e preços"/);
+  const linha = pagina.indexOf('<Link href="/planos">{preco}</Link>'), botao = pagina.indexOf("avnCampanhaBotao");
+  assert.ok(linha > 0 && linha < botao, "o valor vem antes de criar a conta");
+  assert.doesNotMatch(pagina, /R\$ ?\d/, "nenhum valor digitado");
+});

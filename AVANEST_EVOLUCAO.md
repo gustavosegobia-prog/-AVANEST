@@ -908,4 +908,5 @@ Brief do dono, com prévia aprovada em 01/01/2027.
 - **Recursos (`components/recursos/vitrine.tsx`):** recebeu os módulos com as telas, o questionário pelo WhatsApp, os dois perfis, o Comece hoje, quem faz e as perguntas. Cada módulo traz o detalhe recolhido. As âncoras antigas da capa levam até lá.
 - **Login (também em `/login`):** o código das duas etapas recebe o foco; cada recusa diz o motivo; o foco volta ao campo depois do erro; Enter antes de a página carregar não põe a senha no endereço.
 - **Meu financeiro:** "do trabalho deste mês", e não "de deste mês".
-- **Pendências:** a captura da ficha corta o gráfico (falta um caso de demonstração completo); decidir se `/15dias` mostra o preço de entrada; carregar o Supabase só quando a pessoa mexe no login (a capa responderia antes no celular).
+- **Pendências:** a captura da ficha corta o gráfico (falta um caso de demonstração completo); carregar o Supabase só quando a pessoa mexe no login (a capa responderia antes no celular).
+- **Preço em `/15dias` (01/01/2027, decisão do dono):** "Planos a partir de R$ …/mês" antes do botão, pela tabela de planos, com link para `/planos`.

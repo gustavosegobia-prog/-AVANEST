@@ -5238,6 +5238,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
   border-left:2px solid #0d7a5b;border-bottom:2px solid #0d7a5b;transform:rotate(-45deg)}
 .avnCampanhaLista b{display:block;color:var(--cor-tinta-forte)}
 .avnCampanhaLista span{display:block;margin-top:3px;font-size:13.5px;color:#5a7086}
+.avnCampanhaEscopo a{color:#0b6a61;font-weight:650;text-decoration:underline;text-underline-offset:3px}
 .avnCampanhaEscopo{font-size:13px;color:#5a7086!important;border-left:3px solid var(--cor-borda);
   padding-left:11px;margin:0 0 18px!important}
 /* Link com cara de botão: precisa do alinhamento que o <button> traz de graça. */
