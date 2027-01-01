@@ -213,7 +213,7 @@ test("escala: compromisso e férias ficam na agenda, sem valor, execução, conf
 });
 
 test("modelo do grupo sem hospital: vale o que está aberto na tela, ou o único da casa", () => {
-  // 01/01/2027: o "TARDE" não tinha hospital, e dezessete plantões saíram "Sem local".
+  // 01/01/2027: o "TARDE" não tinha hospital, e o plantão do colega saiu "Sem local".
   assert.match(tela, /modelo\.local_id \?\? \(modelo\.owner_id \? null\s*: !\["todos", "sem"\]\.includes\(hospitalAtivo\) \? hospitalAtivo\s*: locaisAtivos\.length === 1 \? locaisAtivos\[0\]\.id : null\)/);
   assert.match(tela, /local_id: doHospital, modelo_id: modelo\.id/);
   assert.match(tela, /sem hospital: o modelo não tem um/, "sem como saber, a tela avisa");

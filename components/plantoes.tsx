@@ -1457,8 +1457,8 @@ export function Plantoes({
     const dono = ehAdmin && para ? para : perfilId;
     const supabase = createClient();
     // O MODELO DO GRUPO SEM HOSPITAL (01/01/2027): o "TARDE" do FUNDHOSPAR não
-    // tinha hospital no cadastro, e dezessete plantões saíram "Sem local" na
-    // escala. Vale o hospital que está aberto na tela; sem ele, o único da casa.
+    // tinha hospital no cadastro, e o plantão lançado por ele saiu "Sem local" na
+    // escala do colega. Vale o hospital que está aberto na tela; sem ele, o único da casa.
     // O modelo pessoal fica como está: sem hospital, ele é de outro lugar.
     const doHospital = modelo.local_id ?? (modelo.owner_id ? null
       : !["todos", "sem"].includes(hospitalAtivo) ? hospitalAtivo
