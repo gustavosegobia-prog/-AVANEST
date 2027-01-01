@@ -3,6 +3,7 @@ import { paginaPublica } from "@/lib/metadados";
 import { comoJson, migalhas } from "@/lib/schema";
 import { CalculadoraDeEscore } from "@/components/calculadora-de-escore";
 import { PaginaDeEscore, dadosDeEscore } from "@/components/pagina-de-escore";
+import { LEE_CLASSES, LEE_IC95, LEE_RISCO, LEE_RISCO_1999 } from "@/lib/escores";
 
 const CAMINHO = "/escores/indice-de-lee";
 const TRILHA = [
@@ -20,6 +21,8 @@ export const metadata: Metadata = paginaPublica({
   artigo: true,
 });
 
+const PONTOS = ["0", "1", "2", "3 ou mais"];
+
 export default function IndiceDeLeePage() {
   return (
     <>
@@ -27,7 +30,7 @@ export default function IndiceDeLeePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(dadosDeEscore({
           nome: "Índice de Lee (RCRI) — calculadora e interpretação",
-          descricao: "Risco de evento cardíaco maior em cirurgia não cardíaca.",
+          descricao: "Risco de infarto, parada cardíaca ou morte em 30 dias na cirurgia não cardíaca.",
           caminho: CAMINHO,
           revisadoEm: REVISADO_EM,
         })) }}
@@ -40,7 +43,7 @@ export default function IndiceDeLeePage() {
         revisadoEm={REVISADO_EM}
         sobretitulo="ESCORES NA AVALIAÇÃO PRÉ-ANESTÉSICA"
         titulo="Índice de Lee (RCRI)"
-        resumo="Risco de evento cardíaco maior em cirurgia não cardíaca. Marque os critérios presentes — a conta é feita no seu navegador e nada é enviado nem guardado."
+        resumo="Risco de infarto, parada cardíaca ou morte em 30 dias na cirurgia não cardíaca. Marque os critérios presentes — a conta é feita no seu navegador e nada é enviado nem guardado."
         atual={CAMINHO}
       >
         <section className="escCorpo">
@@ -51,10 +54,9 @@ export default function IndiceDeLeePage() {
           <h2>Para que serve</h2>
           <p>
             O RCRI — <em>Revised Cardiac Risk Index</em>, ou índice de Lee — estima a
-            chance de infarto, parada cardíaca ou bloqueio total durante e logo depois de
-            uma cirurgia não cardíaca. É o escore que sustenta a conversa com o
+            chance de complicação cardíaca grave em uma cirurgia não cardíaca. É o escore que sustenta a conversa com o
             cardiologista: em vez de “o paciente é hipertenso, pode operar?”, ele permite
-            dizer “classe III, risco em torno de 6,6%, o que o senhor sugere”.
+            dizer “classe III, risco em torno de {LEE_RISCO[2]} em 30 dias, o que o senhor sugere”.
           </p>
           <p>
             São seis critérios, cada um valendo exatamente um ponto. Nenhum pesa mais que
@@ -67,21 +69,43 @@ export default function IndiceDeLeePage() {
           <div className="escTabela" tabIndex={0} role="region" aria-label="Tabela: Como ler o resultado">
             <table>
               <thead>
-                <tr><th>Pontos</th><th>Classe</th><th>Evento cardíaco maior</th></tr>
+                <tr><th>Pontos</th><th>Classe</th><th>Infarto, parada cardíaca ou morte em 30 dias (CCS 2017)</th><th>Intervalo de confiança de 95%</th></tr>
               </thead>
               <tbody>
-                <tr><td>0</td><td>I</td><td>≈ 0,4%</td></tr>
-                <tr><td>1</td><td>II</td><td>≈ 0,9%</td></tr>
-                <tr><td>2</td><td>III</td><td>≈ 6,6%</td></tr>
-                <tr><td>3 ou mais</td><td>IV</td><td>≈ 11%</td></tr>
+                {LEE_CLASSES.map((classe, i) => (
+                  <tr key={classe}><td>{PONTOS[i]}</td><td>{classe}</td><td>{LEE_RISCO[i]}</td><td>{LEE_IC95[i]}</td></tr>
+                ))}
               </tbody>
             </table>
           </div>
           <p className="escNota">
-            De três pontos em diante tudo cai na classe IV. Não é arredondamento: a coorte
-            original não separou três de seis critérios, e uma quinta faixa inventada aqui
-            daria a um número um respaldo que ele não tem.
+            De três pontos em diante tudo cai na classe IV. Não é arredondamento: nem a coorte
+            original nem a diretriz separaram três de seis critérios, e uma quinta faixa
+            inventada aqui daria a um número um respaldo que ele não tem.
           </p>
+        </section>
+
+        <section className="recBloco">
+          <h2>Por que o número mudou: 1999 e 2017</h2>
+          <p>
+            Muita tabela ainda traz o risco da publicação original, de 1999. A diretriz da
+            Sociedade Cardiovascular Canadense, de 2017, juntou estudos de validação mais
+            recentes e chegou a valores maiores. Eles mediram troponina, que é mais sensível
+            que a CK-MB usada em 1999, e parte deles incluiu cirurgia de emergência. O
+            desfecho também é outro, e por isso as duas colunas não se comparam linha a linha.
+          </p>
+          <div className="escTabela" tabIndex={0} role="region" aria-label="Tabela: risco em 1999 e em 2017">
+            <table>
+              <thead>
+                <tr><th>Pontos</th><th>CCS 2017 (em uso)</th><th>Lee 1999 (histórico)</th></tr>
+              </thead>
+              <tbody>
+                {LEE_RISCO.map((risco, i) => (
+                  <tr key={risco}><td>{PONTOS[i]}</td><td>{risco}</td><td>{LEE_RISCO_1999[i]}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section className="recBloco">
@@ -108,7 +132,13 @@ export default function IndiceDeLeePage() {
         </section>
 
         <section className="recBloco">
-          <h2>Referência</h2>
+          <h2>Referências</h2>
+          <p className="escNota">
+            Duceppe E, Parlow J, MacDonald P, et al. Canadian Cardiovascular Society
+            Guidelines on Perioperative Cardiac Risk Assessment and Management for Patients
+            Who Undergo Noncardiac Surgery. <em>Can J Cardiol</em>. 2017;33(1):17–32.
+            Tabela 2. doi:10.1016/j.cjca.2016.09.008
+          </p>
           <p className="escNota">
             Lee TH, Marcantonio ER, Mangione CM, et al. Derivation and prospective
             validation of a simple index for prediction of cardiac risk of major

@@ -37,6 +37,11 @@ export const MEDICATION_ORIENTATION_ACTIONS = ["Suspender", "Individualizar", "A
 const SOURCE =
   "Guia Perioperatório de Medicamentos, versão 1.0, revisão 07/2026 — SAESP 2025; Miller 7ª ed.; AHA/ACC 2024; ADA 2026; CHEST 2022; ASRA 5ª ed. 2025";
 
+// Os quatro anticoagulantes diretos: o prazo sai de lib/anticoagulantes-diretos,
+// por dose, indicação, função renal e técnica. Por isso não têm `suspendDays`.
+const SOURCE_DOAC =
+  "ASRA, 5ª edição, 2025: Kopp SL, et al., Reg Anesth Pain Med, doi:10.1136/rapm-2024-105766 (Tabela 1 e págs. 8 a 10). Sem neuroeixo: Guia Perioperatório de Medicamentos, versão 1.0, revisão 07/2026.";
+
 export const MEDICATION_GUIDE: MedicationGuideEntry[] = [
   {
     key: "losartana",
@@ -132,11 +137,10 @@ export const MEDICATION_GUIDE: MedicationGuideEntry[] = [
     activeIngredient: "Rivaroxabana",
     medicationClass: "DOAC (anti-Xa)",
     defaultAction: "Suspender",
-    timing: "Função renal preservada: cerca de 24 h antes em baixo/moderado risco hemorrágico ou 48 h em alto risco.",
-    restart: "Em geral, após cerca de 24 h em baixo/moderado risco ou 48–72 h em alto risco, somente com hemostasia segura.",
-    adjustments: "Neuroeixo: dose terapêutica ≥72 h. Aumentar intervalo em insuficiência renal, baixo peso, interações ou sangramento catastrófico. Não fazer ponte rotineira.",
-    source: SOURCE,
-    suspendDays: 2,
+    timing: "Neuroeixo ou bloqueio profundo: dose baixa, 24 h; dose alta, 72 h. Sem neuroeixo, com função renal preservada: 24 h em baixo/moderado risco hemorrágico ou 48 h em alto risco.",
+    restart: "Depois do neuroeixo ou da retirada do cateter: pelo menos 24 h na dose alta e 6 h na dose baixa. Pela cirurgia, em geral 24 h em baixo/moderado risco ou 48–72 h em alto risco, com hemostasia segura.",
+    adjustments: "Clearance menor que 30 mL/min: avaliação individual (ASRA, dose baixa: 30 h). Aumentar o intervalo em baixo peso, interações ou sangramento catastrófico. Não fazer ponte rotineira.",
+    source: SOURCE_DOAC,
   },
   {
     key: "apixabana",
@@ -145,11 +149,10 @@ export const MEDICATION_GUIDE: MedicationGuideEntry[] = [
     activeIngredient: "Apixabana",
     medicationClass: "DOAC (anti-Xa)",
     defaultAction: "Suspender",
-    timing: "Função renal preservada: cerca de 24 h antes em baixo/moderado risco hemorrágico ou 48 h em alto risco.",
-    restart: "Em geral, após cerca de 24 h em baixo/moderado risco ou 48–72 h em alto risco, somente com hemostasia segura.",
-    adjustments: "Neuroeixo: dose terapêutica ≥72 h. Individualizar por função renal, dose, peso e risco hemorrágico.",
-    source: SOURCE,
-    suspendDays: 2,
+    timing: "Neuroeixo ou bloqueio profundo: dose baixa, 36 h; dose alta, 72 h. Sem neuroeixo, com função renal preservada: 24 h em baixo/moderado risco hemorrágico ou 48 h em alto risco.",
+    restart: "Depois do neuroeixo ou da retirada do cateter: pelo menos 24 h na dose alta e 6 h na dose baixa. Pela cirurgia, em geral 24 h em baixo/moderado risco ou 48–72 h em alto risco, com hemostasia segura.",
+    adjustments: "2,5 mg de 12 em 12 h é dose baixa na profilaxia e dose ALTA na fibrilação atrial. Clearance menor que 30 mL/min: avaliação individual. Considerar peso, interações e risco hemorrágico.",
+    source: SOURCE_DOAC,
   },
   {
     key: "varfarina",
@@ -358,11 +361,10 @@ export const MEDICATION_GUIDE: MedicationGuideEntry[] = [
     activeIngredient: "Dabigatrana",
     medicationClass: "DOAC (anti-IIa)",
     defaultAction: "Suspender",
-    timing: "Depende da função renal: ClCr ≥50 mL/min, 24–48 h antes; ClCr 30–50 mL/min, 48–96 h antes.",
-    restart: "Após 24 h em baixo/moderado risco ou 48–72 h em alto risco, com hemostasia segura.",
-    adjustments: "Neuroeixo exige intervalo ampliado. Idarucizumabe é o antídoto específico em sangramento grave.",
-    source: SOURCE,
-    suspendDays: 2,
+    timing: "Neuroeixo ou bloqueio profundo: dose baixa, 48 h; dose alta, 72 h com clearance de 50 mL/min ou mais e 120 h de 30 a 49. Sem neuroeixo: 24–48 h com clearance de 50 ou mais; 48–96 h de 30 a 49.",
+    restart: "Depois do neuroeixo ou da retirada do cateter: pelo menos 24 h na dose alta e 6 h na dose baixa. Pela cirurgia, em geral 24 h em baixo/moderado risco ou 48–72 h em alto risco, com hemostasia segura.",
+    adjustments: "Clearance menor que 30 mL/min: a ASRA sugere não fazer neuroeixo nem bloqueio profundo sem nível plasmático menor que 30 ng/mL. Idarucizumabe é o antídoto específico em sangramento grave.",
+    source: SOURCE_DOAC,
   },
   {
     key: "edoxabana",
@@ -371,11 +373,10 @@ export const MEDICATION_GUIDE: MedicationGuideEntry[] = [
     activeIngredient: "Edoxabana",
     medicationClass: "DOAC (anti-Xa)",
     defaultAction: "Suspender",
-    timing: "Função renal preservada: cerca de 24 h antes em baixo/moderado risco ou 48 h em alto risco.",
-    restart: "Após 24 h em baixo/moderado risco ou 48–72 h em alto risco, com hemostasia segura.",
-    adjustments: "Neuroeixo: dose terapêutica ≥72 h. Ampliar intervalo na disfunção renal.",
-    source: SOURCE,
-    suspendDays: 2,
+    timing: "Neuroeixo ou bloqueio profundo: 72 h (a ASRA não tem dose baixa de edoxabana). Sem neuroeixo, com função renal preservada: 24 h em baixo/moderado risco hemorrágico ou 48 h em alto risco.",
+    restart: "Depois do neuroeixo ou da retirada do cateter: pelo menos 24 h na dose alta e 6 h na dose baixa. Pela cirurgia, em geral 24 h em baixo/moderado risco ou 48–72 h em alto risco, com hemostasia segura.",
+    adjustments: "Clearance menor que 30 mL/min: avaliação individual. Ampliar o intervalo na disfunção renal.",
+    source: SOURCE_DOAC,
   },
   {
     key: "bcc",
