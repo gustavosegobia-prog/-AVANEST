@@ -211,3 +211,16 @@ test("escala: compromisso e férias ficam na agenda, sem valor, execução, conf
   assert.match(painel, /p\.perfil_id === perfilId && p\.natureza === "anotacao" \? \(/);
   assert.doesNotMatch(tela, /É uma anotação pessoal/);
 });
+
+test("modelo do grupo sem hospital: vale o aberto na escala da equipe, ou o único da casa", () => {
+  // 01/01/2027: o "TARDE" não tinha hospital, e o plantão do colega saiu "Sem local".
+  assert.match(tela, /modelo\.local_id \?\? \(modelo\.owner_id \? null\s*: escopo === "grupo" && !\["todos", "sem"\]\.includes\(hospitalAtivo\) \? hospitalAtivo\s*: locaisAtivos\.length === 1 \? locaisAtivos\[0\]\.id : null\)/);
+  assert.match(tela, /local_id: doHospital, modelo_id: modelo\.id/);
+  assert.match(tela, /O modelo não tem hospital: use “Outro horário…”/, "sem como saber, a tela avisa, no seu plantão e no do colega");
+});
+
+test("o médico que não pode mudar o plantão do grupo lê por quê, e com quem falar", () => {
+  assert.match(tela, /\{!ehAdmin && !p\.privado && p\.situacao !== "cancelado" && \(/);
+  assert.match(tela, /Lançado por \$\{nomePorId\.get\(p\.created_by\)\}/);
+  assert.match(tela, /só quem monta a escala muda/);
+});

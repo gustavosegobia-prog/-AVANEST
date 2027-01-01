@@ -44,7 +44,7 @@ export function AcessoDaCapa({ enderecoDoTeste, diasDeTeste }: { enderecoDoTeste
         <LoginForm naCapa />
         {/* Só no celular: no computador, o botão do teste fica ao lado da demonstração. */}
         <p className="capaAcessoTeste">
-          Sistema para anestesiologistas. Ainda não usa? <Link href={enderecoDoTeste}>Teste grátis por {diasDeTeste} dias</Link>
+          Ainda não usa? <Link href={enderecoDoTeste}>Teste grátis por {diasDeTeste} dias</Link>
         </p>
       </section>
     </>

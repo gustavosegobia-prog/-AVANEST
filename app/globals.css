@@ -11405,26 +11405,30 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
 .capaSoLeitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* O topo */
-.capaTopo{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:clamp(28px,4vw,64px);min-height:120px;
-  padding:20px var(--capa-margem);background:#fff}
+/* Uma linha só (01/01/2027, "está muito larga"): eram 120 px, são 72. */
+.capaTopo{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:clamp(28px,4vw,64px);min-height:72px;
+  padding:12px var(--capa-margem);background:#fff}
 .capaBarra{display:flex;align-items:center;gap:clamp(24px,2.6vw,40px)}
 .capaMarca{display:inline-flex;text-decoration:none}
 .capa .avnBrand{gap:11px}
-.capa .avnMark{width:42px;height:42px}
-.capa .avnBrand strong{font-size:21px;letter-spacing:.12em}
+.capa .avnMark{width:38px;height:38px}
+.capa .avnBrand strong{font-size:20px;letter-spacing:.12em}
 .capa .avnBrand small{color:var(--capa-fraca);font-size:8px;letter-spacing:.18em}
 .capaMenu{display:flex;gap:clamp(18px,1.8vw,28px)}
 .capaMenu a,.capaSuporte{display:inline-flex;align-items:center;min-height:44px;color:var(--capa-tinta);font-size:16px;font-weight:500;text-decoration:none}
 .capaMenu a:hover,.capaSuporte:hover{color:var(--capa-petroleo);text-decoration:underline;text-underline-offset:6px}
 .capaSuporte,.capaMenuCelular{display:none}
 
-/* O login: rótulo em cima, campos e botão alinhados pela base */
+/* O login: o rótulo mora dentro do campo, no alto, e não some quando se digita.
+   Na etapa do código ele volta para cima do campo, que é um só. */
 /* A mesma largura da coluna do tablet, logo abaixo: as bordas coincidem. */
 .capaAcesso{justify-self:end;width:100%;max-width:calc((100vw - 2*var(--capa-margem) - clamp(32px,4vw,64px))*.57)}
 .capaAcesso h2{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.capaAcesso .loginForm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;column-gap:14px;row-gap:0;align-items:end;margin:0}
+.capaAcesso .loginForm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;column-gap:12px;row-gap:0;align-items:center;margin:0}
 .capaAcesso .loginForm label{margin:0 0 6px;color:var(--capa-tinta);font-size:14px;font-weight:600;line-height:20px;letter-spacing:0;text-transform:none}
-.capaAcesso .loginForm input{width:100%;height:46px;margin:0;padding:0 13px;border:1px solid var(--capa-campo);border-radius:8px;background:#fff;
+.capaAcesso .loginForm:not(.loginFormCodigo) label{position:relative;z-index:1;align-self:start;justify-self:start;margin:7px 0 0 15px;color:var(--capa-fraca);font-size:12px;line-height:14px;pointer-events:none}
+.capaAcesso .loginForm:not(.loginFormCodigo) input{padding:19px 14px 3px}
+.capaAcesso .loginForm input{width:100%;height:48px;margin:0;padding:0 14px;border:1px solid var(--capa-campo);border-radius:8px;background:#fff;
   color:var(--capa-tinta);font:inherit;font-size:16px;transition:border-color .15s ease,box-shadow .15s ease}
 .capaAcesso .loginForm input::placeholder{color:#63788b;opacity:1}
 .capaAcesso .loginForm input:hover{border-color:#4a6076}
@@ -11436,10 +11440,10 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
   border:0;border-radius:8px;background:none;color:var(--capa-fraca);transform:translateY(-50%);cursor:pointer}
 .capaAcesso .avnPasswordField .avnSenhaOlho:hover{color:var(--capa-tinta)}
 .capaAcesso .avnPasswordField .avnSenhaOlho:focus-visible{outline-offset:-4px}
-.capaAcesso .avnForgotPassword{min-height:0;margin:0 0 6px;padding:0;color:var(--capa-petroleo);font-size:14px;font-weight:500;line-height:20px;text-decoration:underline;
+.capaAcesso .avnForgotPassword{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:0 2px;color:var(--capa-petroleo);font-size:14px;font-weight:500;line-height:20px;white-space:nowrap;text-decoration:underline;
   text-decoration-color:rgba(0,110,98,.4);text-underline-offset:3px}
 .capaAcesso .avnForgotPassword:hover{text-decoration-color:currentColor}
-.capaAcesso .avnLoginSubmit{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:108px;height:46px;min-height:46px;margin:0;padding:0 11px;
+.capaAcesso .avnLoginSubmit{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:104px;height:48px;min-height:48px;margin:0;padding:0 11px;
   border:0;border-radius:8px;background:var(--capa-petroleo);box-shadow:none;color:#fff;font:inherit;font-size:16px;font-weight:600;text-decoration:none;cursor:pointer;
   transition:background .15s ease}
 .capaAcesso .avnLoginSubmit:hover{background:#00594f;filter:none}
@@ -11449,20 +11453,20 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
 .capaAcesso .loginSuccess{background:#e3f4ee;color:#075e46}
 .capaAcesso .avnCaptcha:not(:empty){margin-top:10px}
 .capaAcesso .avnCaptcha:has(iframe:not([style*="display: none"])){min-height:0}
-.capaAcesso .avnLoginCancel{height:46px;margin:0;padding:0 12px;border:0;background:none;color:var(--capa-petroleo);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.capaAcesso .avnLoginCancel{height:48px;margin:0;padding:0 12px;border:0;background:none;color:var(--capa-petroleo);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .capaAcesso .loginFormCodigo .avnLoginSubmit:disabled{cursor:not-allowed}
-.capaAcesso.conectado{display:flex;align-items:center;justify-content:flex-end;min-height:72px}
+.capaAcesso.conectado{display:flex;align-items:center;justify-content:flex-end;min-height:48px}
 .capaAcesso.conectado .avnLoginSubmit{padding:0 24px}
 /* Um estado de cada vez, pelo cookie da sessão (lib/roteiro-da-sessao.ts). */
 html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .capaAcesso.entrar{display:none}
 .capaAcessoTeste{display:none}
 @media (min-width:641px){
   .capaAcesso label[for=email]{grid-area:1/1}
-  .capaAcesso #email{grid-area:2/1}
-  .capaAcesso label[for=password]{grid-area:1/2;justify-self:start}
-  .capaAcesso .avnPasswordField{grid-area:2/2}
-  .capaAcesso .avnForgotPassword{grid-area:1/2;justify-self:end}
-  .capaAcesso .loginForm:not(.loginFormCodigo) .avnLoginSubmit{grid-area:2/3}
+  .capaAcesso #email{grid-area:1/1}
+  .capaAcesso label[for=password]{grid-area:1/2}
+  .capaAcesso .avnPasswordField{grid-area:1/2}
+  .capaAcesso .avnForgotPassword{grid-area:1/3}
+  .capaAcesso .loginForm:not(.loginFormCodigo) .avnLoginSubmit{grid-area:1/4}
   .capaAcesso :is(.avnCaptcha,.loginError,.loginSuccess){grid-column:1/-1}
   /* O código das duas etapas: um campo, Entrar e Usar outra conta na mesma linha. */
   .capaAcesso .loginFormCodigo{grid-template-columns:minmax(0,1fr) auto auto}
@@ -11486,7 +11490,7 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
 .capaTeste:hover{background:#86eacf}
 
 /* O tablet: a moldura e a altura da tela não mudam entre as abas */
-.capaDemonstracao{min-width:0;width:min(100%,max(560px,calc((100svh - 352px)*1.439)));justify-self:end}
+.capaDemonstracao{min-width:0;width:min(100%,max(560px,calc((100svh - 318px)*1.439)));justify-self:end}
 .capaTablet{padding:clamp(8px,.9vw,13px);border:1px solid rgba(206,221,231,.28);border-radius:clamp(18px,1.8vw,26px);background:#03101c}
 .capaTela{overflow:hidden;aspect-ratio:1000/695;border-radius:clamp(8px,.9vw,13px);background:#eef3f8;cursor:zoom-in}
 .capaTela img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
@@ -11520,23 +11524,32 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
 /* No computador a tela ampliada cabe inteira na altura: quem amplia quer ver tudo. */
 @media (min-width:1101px){.capaAmpliada{width:min(96vw,max(1002px,calc((94dvh - 62px)*1.439)))}}
 
-/* O rodapé */
-.capaRodape{display:block;height:auto;padding:11px var(--capa-margem) 13px;border-top:1px solid rgba(206,221,231,.18);background:var(--capa-marinho);color:#a9bfce;
+/* O rodapé, por assunto (01/01/2027): em cima, o que se procura e com quem falar;
+   embaixo, menor e mais apagado, a empresa e os documentos. Os títulos dos grupos
+   só aparecem no celular, onde cada grupo vira uma coluna. */
+.capaRodape{display:block;height:auto;padding:10px var(--capa-margem) 12px;border-top:1px solid rgba(206,221,231,.18);background:var(--capa-marinho);color:#a9bfce;
   font-size:14px;font-weight:400;letter-spacing:0;text-align:left}
-.capaRodapeMiolo{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 32px}
-.capaRodape p{margin:0;padding:4px 0;line-height:1.5}
-.capaRodape nav{display:flex;flex-wrap:wrap;gap:0 22px}
-
-.capaRodape a{display:inline-flex;align-items:center;min-height:28px;color:var(--capa-apoio);text-decoration:none}
-/* Os escores e a página digital: no notebook baixo ficam de fora, para a capa caber numa tela. */
-@media (min-width:961px) and (max-height:859px){.capaRodape .capaRodapeExtra{display:none}}
+.capaRodapeLinha{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 32px}
+.capaRodape nav{display:flex;flex-wrap:wrap;gap:0 24px}
+.capaRodape nav b{display:none}
+.capaRodape a{display:inline-flex;align-items:center;min-height:32px;color:#e1ebf1;font-weight:500;text-decoration:none}
 .capaRodape a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
+.capaRodapeEscores a{color:var(--capa-apoio);font-weight:400}
+.capaRodapeBase{margin-top:8px;padding-top:6px;border-top:1px solid rgba(206,221,231,.16)}
+.capaRodape p{margin:0;font-size:13px;line-height:1.5}
+.capaRodape p span+span::before{content:"·";margin:0 8px 0 4px}
+.capaRodapeLegal a{color:#a9bfce;font-size:13px;font-weight:400}
+/* Os escores e a frase do que o AVANEST é: no notebook baixo ficam de fora, para a capa caber numa tela. */
+@media (min-width:961px) and (max-height:859px){.capaRodape .capaRodapeExtra{display:none}}
 
 /* Notebook pequeno, tablet e zoom: o login desce para a própria linha */
-@media (max-width:1100px){
-  .capaTopo{grid-template-columns:minmax(0,1fr);row-gap:10px;min-height:0;padding-top:14px;padding-bottom:18px}
+@media (max-width:1399px){.capaAcesso{max-width:none}}
+@media (max-width:1180px){
+  .capaTopo{grid-template-columns:minmax(0,1fr);row-gap:8px;min-height:0;padding-top:8px;padding-bottom:12px}
   .capaBarra{justify-content:space-between}
-  .capaAcesso{justify-self:stretch;max-width:none}
+  .capaAcesso{justify-self:stretch}
+}
+@media (max-width:1100px){
   .capa h1{font-size:clamp(38px,4.3vw,48px)}
   .capaDemonstracao{width:100%}
 }
@@ -11551,7 +11564,7 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
 /* Celular: marca, suporte e menu; o login inteiro; depois o sistema */
 @media (max-width:640px){
   .capa{--capa-margem:20px}
-  .capaTopo{row-gap:4px;padding-top:8px;padding-bottom:16px}
+  .capaTopo{row-gap:6px;padding-top:6px;padding-bottom:8px}
   .capaBarra{gap:6px}
   .capaMenu{display:none}
   .capa .avnMark{width:36px;height:36px}
@@ -11565,17 +11578,21 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
     border-radius:8px;background:#fff;box-shadow:0 14px 30px -14px rgba(7,27,45,.4)}
   .capaMenuCelular nav a{display:flex;align-items:center;min-height:48px;padding:0 14px;border-radius:6px;color:var(--capa-tinta);font-size:16px;font-weight:500;text-decoration:none}
   .capaMenuCelular nav a+a{border-top:1px solid #e6edf2;border-radius:0}
-  .capaAcesso h2{position:static;width:auto;height:auto;margin:10px 0 12px;overflow:visible;clip-path:none;white-space:normal;font-family:var(--fonte-capa-titulo),Manrope,sans-serif;
-    font-size:22px;font-weight:700;line-height:1.25;letter-spacing:-.02em;color:var(--capa-tinta)}
-  .capaAcesso .loginForm{grid-template-columns:minmax(0,1fr)}
-  .capaAcesso .loginForm label[for=password]{margin-top:12px}
-  .capaAcesso .loginForm :is(input,.avnLoginSubmit){height:48px}
-  .capaAcesso .avnForgotPassword{display:inline-flex;align-items:center;justify-self:end;min-height:44px;margin:0;font-size:15px}
+  /* Campo sobre campo, e a última linha com a saída à esquerda e o botão à direita. */
+  .capaAcesso .loginForm{grid-template-columns:auto minmax(0,1fr);gap:10px 16px}
+  .capaAcesso .loginForm>*{grid-column:1/-1}
+  .capaAcesso .loginForm :is(input,.avnLoginSubmit){height:50px}
+  .capaAcesso .loginForm:not(.loginFormCodigo) input{padding-top:20px}
+  .capaAcesso label[for=email],.capaAcesso #email{grid-row:1}
+  .capaAcesso label[for=password],.capaAcesso .avnPasswordField{grid-row:2}
+  .capaAcesso .loginForm:not(.loginFormCodigo) .avnForgotPassword{grid-column:1;font-size:15px}
+  .capaAcesso .loginForm:not(.loginFormCodigo) .avnLoginSubmit{grid-column:2}
+  .capaAcesso :is(.loginError,.loginSuccess,.avnCaptcha:not(:empty)){margin-top:0}
+  .capaAcesso .avnCaptcha:empty{display:none}
   .capaAcesso .avnLoginSubmit{width:100%}
-  .capaAcesso .loginFormCodigo label{margin-top:12px}
-  .capaAcesso .loginFormCodigo .avnLoginSubmit{margin-top:12px}
+  .capaAcesso .loginFormCodigo label{margin:0}
   .capaAcesso.conectado{display:block;min-height:0}
-  .capaAcessoTeste{display:block;margin:10px 0 0;color:var(--capa-fraca);font-size:15px;line-height:1.5;text-align:center}
+  .capaAcessoTeste{display:block;margin:2px 0 0;color:var(--capa-fraca);font-size:15px;line-height:1.5;text-align:center}
   .capaAcessoTeste a{display:inline-flex;align-items:center;min-height:44px;color:var(--capa-petroleo);font-weight:600;text-underline-offset:3px}
   .capaPrincipal{padding-top:28px;padding-bottom:28px}
   .capaPrincipalMiolo{row-gap:22px}
@@ -11591,10 +11608,18 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
   .capaLegenda{margin-top:10px;text-align:center}
   .capaAmpliada{width:100vw;max-height:100dvh;height:100dvh;border:0;border-radius:0}
   .capaAmpliadaTopo span{display:block;margin:0}
-  .capaRodape{padding-top:18px;padding-bottom:24px}
-  .capaRodapeMiolo{display:grid;gap:10px}
-  .capaRodape nav{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
-  .capaRodape a{min-height:40px;line-height:1.35}
+  /* Quatro grupos em duas colunas, com título; a empresa fecha embaixo. */
+  .capaRodape{padding-top:22px;padding-bottom:24px}
+  .capaRodapeMiolo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:20px 12px}
+  .capaRodapeLinha{display:contents}
+  .capaRodapeSuporte{order:2}
+  .capaRodapeLegal{order:3}
+  .capaRodape nav{display:grid;align-content:start}
+  .capaRodape nav b{display:block;margin:0 0 2px;color:#fff;font-size:15px;font-weight:700}
+  .capaRodape nav a{min-height:36px;color:var(--capa-apoio);font-size:14px;font-weight:400;line-height:1.3}
+  .capaRodape p{order:4;grid-column:1/-1;padding-top:14px;border-top:1px solid rgba(206,221,231,.16)}
+  .capaRodape p span{display:block}
+  .capaRodape p span+span::before{content:none}
 }
 @media (prefers-reduced-motion:reduce){.capa *{transition:none!important}}
 /* Alto contraste do Windows: o fundo dos botões some, e a borda os devolve. */
@@ -11659,3 +11684,6 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
   /* "44 itens · R$ 57.119," perdia os centavos. */
   .finListaTotal{white-space:normal}
 }
+
+/* Por que o médico não muda o plantão do grupo, e com quem falar. */
+.plantaoQuemMuda{flex-basis:100%;color:var(--cor-tinta-fraca);font-size:14px;line-height:1.45}
