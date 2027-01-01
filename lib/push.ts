@@ -221,6 +221,23 @@ export type Resultado =
   /** `expirou` = o navegador desinstalou ou limpou os dados: apague a inscrição. */
   | { ok: false; status: number; expirou: boolean; detalhe: string };
 
+/** Quanto se espera o serviço de push responder. */
+const TEMPO_DO_PUSH_MS = 8_000;
+
+/**
+ * O endereço é de um serviço de notificação de navegador (Google, Apple,
+ * Mozilla ou Microsoft)? Quem escreve o endereço é o navegador da pessoa, mas
+ * quem o chama é o nosso servidor: aceitar qualquer um faria dele um robô que
+ * visita o site que alguém mandar (01/01/2027).
+ */
+export function servicoDePushConhecido(endpoint: string): boolean {
+  let url: URL;
+  try { url = new URL(endpoint); } catch { return false; }
+  if (url.protocol !== "https:" || url.port || url.username || url.password) return false;
+  return /(^|\.)(googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/.test(url.hostname)
+    || /^jmt\d+\.google\.com$/.test(url.hostname);
+}
+
 /**
  * Manda uma notificação para uma inscrição.
  *
@@ -231,12 +248,17 @@ export type Resultado =
 export async function enviar(
   chaves: ChavesVapid, inscricao: Inscricao, notificacao: Notificacao,
 ): Promise<Resultado> {
+  if (!servicoDePushConhecido(inscricao.endpoint)) {
+    return { ok: false, status: 0, expirou: false, detalhe: "serviço de notificação desconhecido" };
+  }
   try {
     const corpo = cifrar(JSON.stringify(notificacao), inscricao);
     const resposta = await fetch(inscricao.endpoint, {
       method: "POST",
       headers: cabecalhos(chaves, inscricao.endpoint, corpo.length),
       body: new Uint8Array(corpo),
+      // Um aparelho que não responde não pode segurar a fila dos outros.
+      signal: AbortSignal.timeout(TEMPO_DO_PUSH_MS),
     });
     if (resposta.ok) return { ok: true, status: resposta.status };
     return {

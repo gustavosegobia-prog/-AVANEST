@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/utils/supabase/server";
+import { servicoDePushConhecido } from "@/lib/push";
 import { validateMutationRequest } from "@/lib/request-security";
 
 // Guarda (ou apaga) o aparelho que quer receber notificação.
@@ -26,7 +27,8 @@ export async function POST(request: NextRequest) {
   } | null;
 
   const endpoint = typeof corpo?.endpoint === "string" ? corpo.endpoint.trim() : "";
-  if (!endpoint || !/^https:\/\//.test(endpoint)) {
+  // Desligar vale para qualquer endereço já guardado; ligar, só para serviço conhecido.
+  if (!endpoint || (corpo?.sair !== true && !servicoDePushConhecido(endpoint))) {
     return NextResponse.json({ error: "Inscrição inválida." }, { status: 400 });
   }
 

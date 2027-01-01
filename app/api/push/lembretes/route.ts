@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { chavesDoAmbiente, enviar, type Inscricao, type Notificacao } from "@/lib/push";
 import {
-  lembreteDeConfirmacao, lembretesDoDinheiro, montarAvisos, semOsAdiados,
+  lembreteDeConfirmacao, lembretesDoDinheiro, montarAvisos, producaoQueElaCobra, semOsAdiados,
   chaveDoAviso, type Aviso,
 } from "@/lib/avisos";
 import {
@@ -15,6 +15,7 @@ import {
 } from "@/lib/lembrete-de-plantao";
 import { aceita, comPadrao, comoTocar } from "@/lib/preferencias-de-aviso";
 import { segredoConfere } from "@/lib/portaria";
+import { todas } from "@/lib/paginar";
 
 // O lembrete que ninguém dispara.
 //
@@ -139,14 +140,16 @@ export async function GET(request: NextRequest) {
   const [
     { data: ativos }, { data: plantoes }, { data: producao },
     { data: chamados }, { data: adiados }, { data: recibos },
-    { data: plantoesDaJanela },
+    { data: plantoesDaJanela }, { data: individuais },
   ] = await Promise.all([
     admin.from("perfis").select("id,preferencias_aviso").in("id", perfis).eq("status", "ativo"),
     // Anotação pessoal (férias, aniversário) não pede confirmação nem cobrança (202612100001).
-    admin.from("plantoes").select("perfil_id,data,situacao,valor,confirmado_em,privado").eq("natureza", "plantao")
-      .in("perfil_id", perfis).gte("data", seisMesesAtras),
-    admin.from("producao_do_dia").select("perfil_id,data,situacao,valor")
-      .in("perfil_id", perfis).gte("data", seisMesesAtras),
+    // De mil em mil (lib/paginar.ts): seis meses da equipe inteira passam disso,
+    // e o corte calava o lembrete de quem ficasse depois da milésima linha.
+    todas((a, b) => admin.from("plantoes").select("id,perfil_id,data,situacao,valor,confirmado_em,privado").eq("natureza", "plantao")
+      .in("perfil_id", perfis).gte("data", seisMesesAtras).order("id").range(a, b)),
+    todas((a, b) => admin.from("producao_do_dia").select("id,perfil_id,data,situacao,valor,enviado_em,envio_status,grupo_recebido_em,repassado_em")
+      .in("perfil_id", perfis).gte("data", seisMesesAtras).order("id").range(a, b)),
     admin.from("chamados").select("id,aberto_por,assunto,status,ultima_em,visto_autor_em")
       .in("aberto_por", perfis).eq("status", "respondido"),
     admin.from("avisos_adiados").select("perfil_id,chave,ate")
@@ -161,7 +164,10 @@ export async function GET(request: NextRequest) {
       .select("id,perfil_id,data,hora_inicio,hora_fim,situacao,local_texto,local_id,confirmado_em,privado")
       .in("perfil_id", perfis).gte("data", somarDias(hoje, -1)).lte("data", amanha)
       .neq("situacao", "cancelado").eq("natureza", "plantao"),
+    admin.from("instituicoes").select("id").eq("tipo", "individual")
+      .in("id", [...new Set(inscricoes.map((i) => i.institution_id))]),
   ]);
+  const soloDe = new Set((individuais ?? []).map((i) => String(i.id)));
 
   const porPerfil = <T extends { [k: string]: unknown }>(
     linhas: T[] | null, campo: keyof T,
@@ -212,7 +218,6 @@ export async function GET(request: NextRequest) {
 
   const mortas: string[] = [];
   const entregues: string[] = [];
-  const recibosNovos: { perfil_id: string; chave: string; enviado_em: string }[] = [];
   let enviadas = 0;
   let pessoas = 0;
 
@@ -234,6 +239,7 @@ export async function GET(request: NextRequest) {
       .map((r) => [String(r.chave), String(r.enviado_em)]));
 
     let algumChegou = false;
+    const recibosNovos: { perfil_id: string; chave: string; enviado_em: string }[] = [];
 
     /**
      * Manda para TODOS os aparelhos desta pessoa e diz se algum aceitou.
@@ -318,7 +324,8 @@ export async function GET(request: NextRequest) {
           chamados: chamadosDe.get(perfilId) ?? [], vistoEm: null,
         }),
         ...lembretesDoDinheiro({
-          hoje, producao: producaoDe.get(perfilId) ?? [], plantoes: meusPlantoes,
+          hoje, plantoes: meusPlantoes,
+          producao: producaoQueElaCobra(producaoDe.get(perfilId) ?? [], !soloDe.has(String(aparelhos[0].institution_id))),
         }),
         ...lembreteDeConfirmacao({ hoje, plantoes: meusPlantoes }),
       ];
@@ -339,14 +346,17 @@ export async function GET(request: NextRequest) {
     }
 
     if (algumChegou) pessoas++;
-  }
 
-  if (recibosNovos.length) {
-    // `upsert` porque a chave primária é (perfil, chave): o mesmo lembrete
-    // tocando de novo daqui a sete dias atualiza a linha em vez de duplicar.
-    const { error } = await admin.from("avisos_enviados")
-      .upsert(recibosNovos, { onConflict: "perfil_id,chave" });
-    if (error) console.error("[api/push/lembretes] recibos", error);
+    // O RECIBO É GRAVADO A CADA PESSOA, e não no fim de todas: uma rodada
+    // cortada no meio deixava sem recibo quem já tinha sido avisado, e a
+    // rodada seguinte avisava de novo (01/01/2027).
+    if (recibosNovos.length) {
+      // `upsert` porque a chave primária é (perfil, chave): o mesmo lembrete
+      // tocando de novo daqui a sete dias atualiza a linha em vez de duplicar.
+      const { error } = await admin.from("avisos_enviados")
+        .upsert(recibosNovos, { onConflict: "perfil_id,chave" });
+      if (error) console.error("[api/push/lembretes] recibos", error);
+    }
   }
   if (mortas.length) await admin.from("push_inscricoes").delete().in("id", mortas);
   if (entregues.length) {
