@@ -323,6 +323,20 @@ describe("o que cada aviso do Stripe pode mudar", () => {
     assert.equal(org.cancelada, false);
   });
 
+  it("a fatura paga antes do checkout também apaga a marca antiga", async () => {
+    const { org, avisar } = organizacao({ plano: "cancelado", vinculo: "cs_2", cancelada: true });
+    await avisar("invoice.paid", daFatura("in_2", "sub_B"));
+    assert.deepEqual([org.vinculo, org.cancelada], ["sub_B", false]);
+  });
+
+  it("o checkout atrasado não apaga o cancelamento da assinatura que já está valendo", async () => {
+    const { org, avisar } = organizacao({ plano: "trial", vinculo: "cs_1" });
+    await avisar("invoice.paid", daFatura("in_1", "sub_A"));
+    org.cancelada = true; // cancelou antes de o aviso do checkout chegar
+    await avisar("checkout.session.completed", doCheckout("cs_1", "sub_A"));
+    assert.deepEqual([org.vinculo, org.cancelada, org.plano], ["sub_A", true, "ativo"]);
+  });
+
   it("estorno e contestação seguem como estavam", async () => {
     // Não trazem assinatura: a regra do vínculo não muda o que eles fazem.
     const { org, avisar } = organizacao({ plano: "ativo", vinculo: "sub_A" });

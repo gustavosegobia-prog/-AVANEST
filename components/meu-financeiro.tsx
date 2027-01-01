@@ -536,7 +536,13 @@ export function MeuFinanceiro({
             por cima fazem coisa quando tocadas. Como botão, cada mês anuncia o
             próprio nome e valor, entra na navegação por teclado e diz qual está
             escolhido pelo `aria-pressed`. */}
-        <div className="mfGrafico">
+        {/* Sem a leitura do ano não há gráfico: doze meses "sem lançamento"
+            seriam uma afirmação sobre o ano, e a verdade é que ele não foi lido. */}
+        {doAno.itens === null || doAno.erro ? (
+          <p className={doAno.erro ? "clinicalError" : "emptyClinical"} role="status">
+            {doAno.erro ? `Não foi possível carregar o gráfico de ${ano}. Recarregue a página para tentar de novo.` : `Carregando o ano de ${ano}…`}
+          </p>
+        ) : <div className="mfGrafico">
           {porMes.map((m) => (
             <button
               type="button"
@@ -603,7 +609,7 @@ export function MeuFinanceiro({
               </span>
             </button>
           ))}
-        </div>
+        </div>}
         {/* A legenda sai da MESMA lista que desenha as barras, só que de baixo
             para cima — é a ordem em que a coluna se lê. Escrita à mão, ela
             ficaria para trás no dia em que uma faixa mudasse de nome ou de cor,
@@ -612,7 +618,7 @@ export function MeuFinanceiro({
             Cada faixa só entra quando existe no gráfico: explicar uma cor que
             não está desenhada em lugar nenhum é ensinar a procurar o que não
             há. */}
-        <div className="mfLegenda">
+        {!doAno.erro && <div className="mfLegenda">
           {[...FAIXAS].reverse()
             .filter((f) => porMes.some((m) => f.valor(m) > 0))
             .map((f) => (
@@ -620,7 +626,7 @@ export function MeuFinanceiro({
                 <i className={f.classe} aria-hidden="true" /> {f.rotulo}
               </span>
             ))}
-        </div>
+        </div>}
       </section>
       </>}
 

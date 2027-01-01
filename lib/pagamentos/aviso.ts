@@ -65,8 +65,10 @@ export async function aplicarAviso(
 
   if (trocaOVinculo) await banco.vincular(institutionId, evento);
   await banco.registrar(institutionId, evento);
-  // Checkout terminado é assinatura nova. O cancelamento marcado era da
-  // anterior, e deixado ali a tela diria "você cancelou" a quem acabou de assinar.
-  if (ehCheckout(evento)) await banco.limparCancelamento(institutionId);
+  // A assinatura mudou, e o cancelamento marcado era da anterior: deixado ali, a
+  // tela diria "você cancelou" a quem acabou de assinar. É a TROCA que limpa, e
+  // não o checkout: se a fatura paga chegou antes e a pessoa já cancelou a nova,
+  // o checkout atrasado apagaria um cancelamento que está valendo no Stripe.
+  if (trocaOVinculo) await banco.limparCancelamento(institutionId);
   return { aplicado: true, ...(!daVinculada && !trocaOVinculo ? { cobrancaDeOutra: true } : {}) };
 }
