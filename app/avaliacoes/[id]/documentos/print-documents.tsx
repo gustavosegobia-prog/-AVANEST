@@ -1,14 +1,15 @@
 "use client";
 
 import {Fragment,useMemo,useState} from "react";
-import { idadeDoPaciente } from "@/lib/idade";
+import { antropometriaDaAvaliacao, convenioDaAvaliacao, escoresDaAvaliacao, idadeNaAvaliacao, idadePorExtenso, sexoDaAvaliacao } from "@/lib/contas-da-avaliacao";
 import {createClient} from "@/utils/supabase/client";
 import {ehAntitrombotico,exigeOrientacao} from "@/lib/medication-guide";
 import {suspensionSummary} from "@/lib/medication-summary";
 import {frasePreditores,preditoresMarcados,resumoViaAerea,riscoNoMasculino} from "@/lib/via-aerea";
 import {BrandMark, NomeDaMarca} from "@/components/brand-mark";
 import {aplicarDados,termoVigenteEm,type VersaoDoTermo} from "@/lib/termo-consentimento";
-import { antropometriaPlausivel } from "@/lib/numero-clinico";
+import { decimalNaTela } from "@/lib/numero-clinico";
+import { dataDaCirurgia } from "@/lib/data-da-cirurgia";
 import { sangueDaGestanteTexto } from "@/lib/sangue-da-gestante";
 import { EnvioAoProntuario } from "./envio-ao-prontuario";
 import { regrasDoRodape } from "@/lib/rodape-de-impressao";
@@ -325,16 +326,14 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
     }
   }
   const medications=useMemo<Medication[]>(()=>{try{const v=JSON.parse(String(dados.medicamentos_json||"[]"));return Array.isArray(v)?v:[]}catch{return[]}},[dados.medicamentos_json]);
-  // A mesma conta da avaliação, do mesmo arquivo: a ficha impressa não pode
-  // mostrar uma idade diferente da que entrou nos escores.
-  const age=useMemo(()=>idadeDoPaciente(paciente).anos,[paciente]);
-  // O mesmo filtro da ficha: altura em metros no campo de centímetros não vira
-  // IMC 378583 no papel (lib/numero-clinico).
-  const weight=Number(dados.peso||0),height=Number(dados.altura||0),imc=antropometriaPlausivel(weight||null,height||null)?weight/((height/100)**2):0;
-  const heightInches=height/2.54;
-  const idealWeight=height?Math.max(30,(String(dados.sexo||paciente.sexo).toLowerCase()==="masculino"?50:45.5)+2.3*(heightInches-60)):0;
-  const adjustedWeight=idealWeight&&weight>idealWeight?idealWeight+0.4*(weight-idealWeight):(weight||idealWeight);
-  const patientSex=String(dados.sexo||paciente.sexo||"").toLowerCase();
+  // AS MESMAS CONTAS DA TELA, do mesmo arquivo (lib/contas-da-avaliacao). A
+  // idade é a do dia da conclusão; sexo e convênio corrigidos na avaliação
+  // mandam, e o cadastro só completa.
+  const idade=useMemo(()=>idadeNaAvaliacao(paciente,avaliacao.concluida_at),[paciente,avaliacao.concluida_at]);
+  const sexo=sexoDaAvaliacao(dados,paciente);
+  const medidas=antropometriaDaAvaliacao(dados,sexo,idade.anos);
+  const escores=escoresDaAvaliacao(dados,{sexo,idadeAnos:idade.anos,imc:medidas.imc});
+  const patientSex=sexo.toLowerCase();
   const previousSurgeryDetails=[
     dados.cirurgias_anteriores_cirurgia||dados.cirurgias_anteriores_detalhes
       ? `Cirurgia: ${text(dados.cirurgias_anteriores_cirurgia||dados.cirurgias_anteriores_detalhes)}`
@@ -410,13 +409,6 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
     ["Conclusão registrada",Boolean(dados.conclusao)],
   ] as [string,boolean][];
   const pending=checks.filter(([,ok])=>!ok).map(([label])=>label);
-  const rcriScore=["rcri_alto_risco","rcri_coronaria","rcri_ic","rcri_cerebrovascular","rcri_insulina"].filter(key=>dados[key]===true).length+(Number(String(dados.creatinina||"").replace(",","."))>2?1:0);
-  const stopScore=["stop_ronco","stop_cansaco","stop_apneia","stop_has"].filter(key=>dados[key]===true).length+
-    (Number(dados.circ_cervical||0)>40?1:0)+(imc>35?1:0)+((age??0)>50?1:0)+(String(paciente.sexo||dados.sexo).toLowerCase()==="masculino"?1:0);
-  const apfelScore=["apfel_historia","apfel_opioide"].filter(key=>dados[key]===true).length+
-    (String(paciente.sexo||dados.sexo).toLowerCase()==="feminino"?1:0)+
-    (String(dados.habitos||"")!=="Sim"||!String(dados.habitos_detalhes||"").toLowerCase().includes("tabag")?1:0);
-  const apfelRisk=["10%","21%","39%","61%","79%"][apfelScore];
   // A mesma conta da tela da avaliação, do mesmo arquivo. Antes eram duas, e
   // a do papel esquecia os achados do exame: Mallampati IV virava "Moderada
   // (1 preditor)" na ficha e "Alta (3)" na tela.
@@ -485,7 +477,9 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
     <div className="documentsMain">
       <div className="documentsHeading"><h1>{segundaVia?"Segunda via da avaliação pré-anestésica":"Documentos para impressão"}</h1><div>{segundaVia
         ?<a className="outlineClinical" href="/dashboard?area=recepcao">← Voltar à recepção</a>
-        :<a className="outlineClinical" href={`/avaliacoes/${avaliacao.id}?editar=1`}>← Voltar e corrigir avaliação</a>}{/* A concluída só abre nesta tela, então excluir precisa existir aqui —
+        :rascunho
+          ?<a className="outlineClinical" href={`/avaliacoes/${avaliacao.id}`}>← Voltar e corrigir avaliação</a>
+          :<a className="outlineClinical" href="/dashboard?area=medico">← Voltar às avaliações</a>}{/* A concluída só abre nesta tela, então excluir precisa existir aqui —
         era por isso que a opção "sumia" depois da conclusão. */}
       {!segundaVia&&["medico","admin","owner"].includes(perfil.role)&&!confirmDelete&&<button type="button" className="deleteAssessmentButton" onClick={()=>setConfirmDelete(true)}>Excluir avaliação</button>}</div></div>
       {confirmDelete&&<div className="deleteConfirmStrip" role="alertdialog" aria-label="Confirmar exclusão da avaliação">
@@ -497,6 +491,9 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
       </div>}
       {deleteError&&<p className="deleteAssessmentError" role="alert">{deleteError}</p>}
       <div className="documentInfo">Paciente: <b>{paciente.nome}</b> · Avaliação de {formatDate(avaliacao.concluida_at||avaliacao.updated_at)} · {text(dados.anestesiologista,perfil.nome)} ({text(dados.crm,perfil.crm||"CRM não informado")})</div>
+      {/* A concluída não muda. O caminho que existe hoje é uma avaliação nova
+          do mesmo paciente: ela nasce como a próxima versão, em branco. */}
+      {!segundaVia&&!rascunho&&<div className="documentInfo">Avaliação concluída não muda. Para corrigir, faça uma <a href="/dashboard?area=medico&novo=1&iniciar=1">nova avaliação</a> com o CPF deste paciente: ela começa em branco, e esta continua guardada.</div>}
       {/* Rodapé de cada folha impressa: paciente, documento e "Folha X de Y"
           (lib/rodape-de-impressao). Só na impressão, na margem da página. */}
       <style>{regrasDoRodape([
@@ -513,13 +510,16 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
             linhas={[
               facts([
                 ["Nome",paciente.nome,"nome"],["CPF",cpfPontuado(paciente.cpf)],
-                ["Idade",comUnidade(age,"anos")],["Sexo",sexoCurto(paciente.sexo)],
+                ["Idade",idadePorExtenso(idade).replace(/ /g,"\u00A0")],["Sexo",sexoCurto(sexo)],
               ]),
               facts([
-                ["Peso",comUnidade(weight||"","kg")],["Altura",comUnidade(height||"","cm")],["IMC",imc?imc.toFixed(1).replace(".",","):""],
-                ["Peso ideal",comUnidade(idealWeight?idealWeight.toFixed(0):"","kg")],
-                ["Peso ajustado",comUnidade(adjustedWeight?adjustedWeight.toFixed(0):"","kg")],
-                ["Convênio",paciente.convenio,"direita"],
+                ["Peso",comUnidade(decimalNaTela(medidas.pesoLido||""),"kg")],["Altura",comUnidade(decimalNaTela(medidas.alturaLida||""),"cm")],
+                ["IMC",medidas.imc?medidas.imc.toFixed(1).replace(".",","):""],
+                // Fora da faixa de Devine (criança, menos de 152 cm) a tela
+                // mostra "—"; aqui o campo simplesmente não sai.
+                ["Peso ideal",medidas.devineVale?comUnidade(medidas.pesoIdeal.toFixed(0),"kg"):""],
+                ["Peso ajustado",medidas.devineVale?comUnidade(medidas.pesoAjustado.toFixed(0),"kg"):""],
+                ["Convênio",convenioDaAvaliacao(dados,paciente),"direita"],
               ]),
             ]}/>
           <PaperBlock title="PROCEDIMENTO CIRÚRGICO" items={facts([
@@ -537,7 +537,7 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
             // antigas, que têm o nome digitado à mão.
             ["Hospital",dados.hospital||paciente.hospital||(local?.nome_fantasia||local?.nome||""),"wide"],
             ["Caráter",dados.carater],["Porte",dados.porte],["Lateralidade",dados.lateralidade],
-            ["Regime",dados.regime],["Data",formatDate(text(dados.data_cirurgia))],["Horário",dados.horario_cirurgia],
+            ["Regime",dados.regime],["Data da cirurgia",formatDate(dataDaCirurgia(dados))],["Horário",dados.horario_cirurgia],
           ])}/>
           {/* Resposta seca (o "Não" da maioria das perguntas) flui na mesma
               linha da seguinte; pergunta com detalhe ocupa a linha inteira.
@@ -610,7 +610,7 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
               ]),
             ]}
             extras={facts([["Outros exames",dados.exames_obs]])}/>
-          <PaperTitle>ESCORES E ESTRATIFICAÇÃO</PaperTitle><div className="paperScores">{hasText(dados.asa)&&<span><small>ASA</small><b>{text(dados.asa)}{dados.asa_emergencia===true?" + E":""}</b></span>}<span><small>LEE (RCRI)</small><b>{rcriScore} pt - Classe {["I","II","III","IV"][Math.min(rcriScore,3)]} - evento cardíaco maior ~{["0,4%","0,9%","6,6%","11%"][Math.min(rcriScore,3)]}</b></span><span><small>STOP-BANG</small><b>{stopScore}/8 - {stopScore<=2?"baixo risco":stopScore<=4?"risco intermediário":"alto risco"}</b></span><span><small>APFEL</small><b>{apfelScore}/4 - NVPO {apfelRisk}</b></span>{hasText(dados.capacidade_funcional)&&<span><small>CAPACIDADE FUNCIONAL</small><b>{text(dados.capacidade_funcional)}</b></span>}</div>
+          <PaperTitle>ESCORES E ESTRATIFICAÇÃO</PaperTitle><div className="paperScores">{hasText(dados.asa)&&<span><small>ASA</small><b>{text(dados.asa)}{dados.asa_emergencia===true?" + E":""}</b></span>}<span><small>LEE (RCRI)</small><b>{escores.lee.pontos} pt - Classe {escores.lee.classe} - evento cardíaco maior ~{escores.lee.risco}</b></span><span><small>STOP-BANG</small><b>{escores.stop.pontos}/8 - {escores.stop.risco}</b></span><span><small>APFEL</small><b>{escores.apfel.pontos}/4 - NVPO {escores.apfel.risco}{escores.apfel.faltaTabagismo?" · tabagismo não informado":""}</b></span>{hasText(dados.capacidade_funcional)&&<span><small>CAPACIDADE FUNCIONAL</small><b>{text(dados.capacidade_funcional)}</b></span>}</div>
           {/* O parecer do cardiologista e frase, nao escore: dentro da grade
               ele esticava a caixa dele e, por tabela, a altura de toda a
               linha. Embaixo, corrido, ocupa so o que precisa. */}

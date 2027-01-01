@@ -115,7 +115,7 @@ test("avaliação no celular: Voltar ao painel e o estado do salvamento não som
     "o Voltar volta a perder para `.evalRoleNav button:not(.active)` e some abaixo de 1100px");
   const fim = css.slice(css.indexOf("Avaliação: o estado do salvamento também no celular"));
   assert.match(fim, /\.evalSave\{display:flex;/, "o estado do salvamento voltou a ser escondido no celular");
-  assert.match(form, /setSaveError\(\(atual\) => atual \|\| motivoDaFalha\(error\?\.message\)\)/,
+  assert.match(form, /setSaveError\(motivoDaFalha\(erro\?\.message\)\)/,
     "o motivo legível voltou a ser trocado pela mensagem técnica");
 });
 
