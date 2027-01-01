@@ -3353,6 +3353,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin-inline-start:auto}
    sempre à vista, e o recuo é um só para todo o conteúdo. */
 .janela{width:min(560px,100%);max-height:min(90vh,calc(100dvh - 32px));display:flex;flex-direction:column;overflow:hidden;
   background:var(--cor-superficie);color:var(--cor-tinta);border:var(--borda-modal);border-radius:var(--raio-modal);box-shadow:var(--sombra-modal)}
+.janela.estreita{width:min(440px,100%)}
 .janela.larga{width:min(880px,100%)}
 /* Campos e botões por categoria, com os tokens de altura, borda e raio. */
 .janela .primaryClinical{min-height:var(--alt-botao-compacto);border-radius:var(--raio-1)}

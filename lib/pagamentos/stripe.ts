@@ -2,8 +2,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type {
   AdaptadorDePagamento,
   AssinaturaCriada,
+  AssinaturaViva,
   EventoDeCobranca,
   NovaAssinatura,
+  OndeProcurar,
 } from "./tipos.ts";
 import { comDesconto, normalizarCupom, type Cupom, type Duracao } from "./cupom.ts";
 
@@ -62,6 +64,17 @@ function form(dados: Record<string, unknown>, prefixo = ""): string[] {
   return partes;
 }
 
+/** O código vai junto porque "não existe" é uma resposta, e as outras falhas não são. */
+class ErroDoStripe extends Error {
+  readonly codigo: string;
+  constructor(status: number, texto: string) {
+    super(`Stripe respondeu ${status}: ${texto.slice(0, 400)}`);
+    let codigo = "";
+    try { codigo = String((JSON.parse(texto) as { error?: { code?: string } })?.error?.code ?? ""); } catch { /* corpo que não é JSON */ }
+    this.codigo = codigo;
+  }
+}
+
 async function chamar<T>(caminho: string, corpo?: Record<string, unknown>, metodo = "POST"): Promise<T> {
   const resposta = await fetch(`${API}${caminho}`, {
     method: metodo,
@@ -76,9 +89,21 @@ async function chamar<T>(caminho: string, corpo?: Record<string, unknown>, metod
   if (!resposta.ok) {
     // O Stripe devolve {error:{message,...}}, e a message explica o problema
     // melhor do que o status.
-    throw new Error(`Stripe respondeu ${resposta.status}: ${texto.slice(0, 400)}`);
+    throw new ErroDoStripe(resposta.status, texto);
   }
   return texto ? (JSON.parse(texto) as T) : ({} as T);
+}
+
+/** Lê um objeto do Stripe. Nulo só quando o Stripe diz que ele não existe. */
+async function ler<T>(caminho: string): Promise<T | null> {
+  try {
+    return await chamar<T>(caminho, undefined, "GET");
+  } catch (erro) {
+    // Pelo código, e não pelo 404: um endereço escrito errado também dá 404, e
+    // tomá-lo por "não existe assinatura" abriria a segunda.
+    if (erro instanceof ErroDoStripe && erro.codigo === "resource_missing") return null;
+    throw erro;
+  }
 }
 
 /**
@@ -302,6 +327,107 @@ export async function cancelarAssinatura(assinaturaId: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// A assinatura que já existe
+// ---------------------------------------------------------------------------
+
+type AssinaturaDoStripe = {
+  id: string;
+  status?: string;
+  customer?: string | null;
+  cancel_at_period_end?: boolean;
+  metadata?: Record<string, string> | null;
+  latest_invoice?: string | { status?: string | null; hosted_invoice_url?: string | null } | null;
+};
+
+/**
+ * Os dois únicos estados em que a assinatura acabou de vez. Todos os outros —
+ * até "incomplete" e "past_due" — ainda podem cobrar o cartão. A lista é a do
+ * que TERMINOU, e não a do que está vivo: um estado novo que o Stripe crie cai
+ * do lado seguro, o de não abrir uma segunda assinatura.
+ */
+const ENCERRADA = ["canceled", "incomplete_expired"];
+const acabou = (a: AssinaturaDoStripe) => ENCERRADA.includes(String(a.status ?? ""));
+
+function comoViva(a: AssinaturaDoStripe): AssinaturaViva {
+  const fatura = typeof a.latest_invoice === "object" ? a.latest_invoice : null;
+  const faturaAberta = fatura?.status === "open" ? fatura.hosted_invoice_url ?? null : null;
+  return {
+    id: a.id,
+    clienteId: typeof a.customer === "string" ? a.customer : null,
+    emDia: ["active", "trialing"].includes(String(a.status ?? "")),
+    faturaAberta,
+  };
+}
+
+/**
+ * Procura a assinatura da organização que ainda existe no Stripe.
+ *
+ * POR QUE ISTO EXISTE (01/01/2027): com o cartão recusado, a organização fica
+ * "suspensa" aqui, mas a assinatura continua viva no Stripe, que tenta cobrar
+ * de novo por dias. A tela só oferecia assinar outra vez, e o cliente ficava
+ * com duas: se a tentativa da primeira passasse, pagava em dobro.
+ *
+ * O vínculo gravado pode ser a assinatura (`sub_`) ou uma sessão de checkout
+ * (`cs_`) que ninguém terminou. No segundo caso a assinatura de verdade é
+ * achada pela sessão ou pelo cliente, que fica gravado desde a primeira compra.
+ */
+export async function assinaturaViva(onde: OndeProcurar): Promise<AssinaturaViva | null> {
+  let assinaturaId = onde.vinculo?.startsWith("sub_") ? onde.vinculo : null;
+
+  if (onde.vinculo?.startsWith("cs_")) {
+    const caminho = `/checkout/sessions/${encodeURIComponent(onde.vinculo)}`;
+    const sessao = await ler<{ status?: string; subscription?: string | null }>(caminho);
+    // Checkout aberto em outra aba ainda pode ser pago. Fecha antes de seguir,
+    // senão as duas abas viram duas assinaturas. Se ele terminou neste
+    // instante, o Stripe recusa fechar, isto lança, e nada novo é criado.
+    if (sessao?.status === "open") await chamar(`${caminho}/expire`);
+    // Terminou o checkout e o aviso ainda não chegou ao banco: já existe.
+    assinaturaId = sessao?.subscription ?? null;
+  }
+
+  if (assinaturaId) {
+    const vinculada = await ler<AssinaturaDoStripe>(
+      `/subscriptions/${encodeURIComponent(assinaturaId)}?${form({ expand: ["latest_invoice"] }).join("&")}`);
+    if (vinculada && !acabou(vinculada)) return comoViva(vinculada);
+  }
+
+  if (!onde.clienteId?.startsWith("cus_")) return null;
+  const busca = form({ customer: onde.clienteId, status: "all", limit: 100, expand: ["data.latest_invoice"] });
+  const doCliente = await ler<{ data?: AssinaturaDoStripe[] }>(`/subscriptions?${busca.join("&")}`);
+  const outra = (doCliente?.data ?? []).find((a) => {
+    const dona = a.metadata?.institution_id;
+    return !acabou(a) && (!dona || dona === onde.institutionId);
+  });
+  return outra ? comoViva(outra) : null;
+}
+
+/**
+ * Volta a renovar uma assinatura com cancelamento marcado para o fim do período.
+ *
+ * Confere o que o Stripe devolve, e não só que ele respondeu: dizer "voltou a
+ * renovar" sem ter voltado é a pessoa perder o acesso no fim do mês achando
+ * que estava tudo certo.
+ */
+export async function reativarAssinatura(assinaturaId: string): Promise<boolean> {
+  const caminho = `/subscriptions/${encodeURIComponent(assinaturaId)}`;
+  const atual = await ler<AssinaturaDoStripe>(caminho);
+  if (!atual || acabou(atual)) return false;
+  const depois = await chamar<AssinaturaDoStripe>(caminho, { cancel_at_period_end: false });
+  if (depois.cancel_at_period_end !== false) {
+    throw new Error("O Stripe não confirmou que a assinatura voltou a renovar.");
+  }
+  return true;
+}
+
+/** O portal de cobrança do Stripe: trocar o cartão, ver e pagar faturas. */
+export async function abrirPortal(clienteId: string, retorno: string): Promise<string> {
+  const sessao = await chamar<{ url?: string | null }>(
+    "/billing_portal/sessions", { customer: clienteId, return_url: retorno });
+  if (!sessao?.url) throw new Error("O Stripe não devolveu o link do portal de cobrança.");
+  return sessao.url;
+}
+
+// ---------------------------------------------------------------------------
 // Webhook
 // ---------------------------------------------------------------------------
 
@@ -353,6 +479,7 @@ export function conferirWebhook(dados: {
 type ObjetoStripe = {
   id?: string;
   object?: string;
+  status?: string | null;
   client_reference_id?: string | null;
   subscription?: string | null;
   customer?: string | null;
@@ -473,8 +600,12 @@ export function lerEvento(corpo: unknown): EventoDeCobranca | null {
     case "customer.subscription.updated": {
       const ate = typeof objeto.trial_end === "number" ? objeto.trial_end
         : fimDoPeriodo(objeto);
+      // Só a assinatura em dia ou em teste dá acesso. A que nasceu sem o cartão
+      // passar ("incomplete") ou ficou devendo ("past_due") também dispara este
+      // evento, com a data do período que ainda não foi pago.
+      const devendo = Boolean(objeto.status) && !["active", "trialing"].includes(String(objeto.status));
       // Sem data, o evento é só ruído: registra e não move validade nenhuma.
-      if (!ate) {
+      if (!ate || devendo) {
         return { ...base, idUnico: `stripe:${evento}:${objeto.id}`, status: "outro", valor: null, meses: 0, acessoAte: null };
       }
       return {
@@ -535,5 +666,8 @@ export const stripe: AdaptadorDePagamento = {
   configurado: stripeConfigurado,
   criarAssinatura,
   cancelarAssinatura,
+  reativarAssinatura,
+  assinaturaViva,
+  abrirPortal,
   buscarCupom,
 };

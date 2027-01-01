@@ -49,7 +49,7 @@ test("a rota avisa o dono depois de cancelar, e a tela fala do período grátis"
   assert.match(tela, /o valor já pago não é devolvido/);
   assert.doesNotMatch(tela, /será devolvido|(?<!não )é devolvido|prazo_de_reembolso|reembolso_devido/);
   assert.doesNotMatch(rota, /reembolso/i);
-  const termos = fs.readFileSync(new URL("../app/termos/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const termos = fs.readFileSync(new URL("../app/termos/page.tsx", import.meta.url), "utf8").replace(/\{" "\}/g, " ").replace(/\s+/g, " ");
   assert.match(termos, /o valor já pago <b>não é devolvido<\/b>/);
   assert.doesNotMatch(termos, /14 dias/);
   const planos = fs.readFileSync(new URL("../app/planos/page.tsx", import.meta.url), "utf8");

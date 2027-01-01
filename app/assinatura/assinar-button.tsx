@@ -5,6 +5,8 @@ import Link from "next/link";
 import { comDesconto, descreverCupom, normalizarCupom, type Cupom } from "@/lib/pagamentos/cupom";
 import { CANCELAR_SEM_MULTA, CONSEQUENCIA_DA_COPIA } from "@/lib/termos";
 
+const reais = (valor: number) => valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
 // Abre o checkout do provedor de pagamento. Vai daqui qual plano se quer, o aceite dos
 // documentos e o CÓDIGO do cupom, nunca quanto custa: o preço é decidido e congelado no
 // banco, e o desconto é conferido de novo no servidor antes de cobrar.
@@ -15,14 +17,19 @@ export function AssinarButton({
   plano,
   rotulo,
   valorMensal,
+  cobraHoje,
 }: {
   plano: string;
   rotulo: string;
   /** O preço já calculado pelo servidor, para mostrar quanto o cupom abate. */
   valorMensal: number;
+  /** Sem dias grátis: o cartão é cobrado assim que a pessoa confirmar no Stripe. */
+  cobraHoje: boolean;
 }) {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
+  /** A fatura em aberto da assinatura que já existe, quando o servidor acha uma. */
+  const [faturaAberta, setFaturaAberta] = useState("");
   const [aceite, setAceite] = useState(false);
 
   // O campo do cupom começa escondido de propósito. Um campo "cupom de
@@ -70,6 +77,7 @@ export function AssinarButton({
   async function assinar() {
     setCarregando(true);
     setErro("");
+    setFaturaAberta("");
     try {
       const resposta = await fetch("/api/assinatura/checkout", {
         method: "POST",
@@ -79,6 +87,7 @@ export function AssinarButton({
       const dados = await resposta.json().catch(() => null);
       if (!resposta.ok || !dados?.url) {
         setErro(dados?.error ?? "Não foi possível abrir o pagamento agora.");
+        setFaturaAberta(dados?.regularizar ?? "");
         setCarregando(false);
         return;
       }
@@ -92,6 +101,7 @@ export function AssinarButton({
   return (
     <>
       {erro && <p className="clinicalError" role="alert">{erro}</p>}
+      {faturaAberta && <a className="avnLoginSubmit" href={faturaAberta}>Pagar a mensalidade em aberto</a>}
 
       {cupom ? (
         <div className="avnCupomAplicado">
@@ -146,6 +156,13 @@ export function AssinarButton({
           <Link href="/privacidade" target="_blank">Política de Privacidade</Link>.
         </span>
       </label>
+      {/* O valor de hoje fica ao lado do botão que cobra, já com o cupom: é a
+          última coisa lida antes de ir para o Stripe. */}
+      {cobraHoje && (
+        <p className="avnPlanoNota">
+          O cartão é cobrado hoje: <strong>{reais(comDesconto(valorMensal, cupom))}</strong>. Depois, uma mensalidade por mês.
+        </p>
+      )}
       <button className="avnLoginSubmit" onClick={assinar} disabled={carregando || !aceite}>
         {carregando ? "Abrindo o pagamento…" : rotulo}
       </button>
@@ -155,7 +172,7 @@ export function AssinarButton({
         <p className="avnCupomTotal">
           Total com desconto:{" "}
           <strong>
-            {comDesconto(valorMensal, cupom).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+            {reais(comDesconto(valorMensal, cupom))}
           </strong>
           /mês
         </p>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { conferirWebhook, lerEvento } from "@/lib/pagamentos/stripe";
+import { aplicarAviso, type BancoDosAvisos } from "@/lib/pagamentos/aviso";
 import { emailConfigurado, enviarEmail } from "@/lib/email";
 import { boasVindas, primeiraCobranca } from "@/lib/email-boas-vindas";
 
@@ -79,37 +80,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ignorado: "organização não encontrada" });
     }
 
-    // Grava o id definitivo da assinatura no primeiro aviso que o traga.
-    //
-    // Até aqui a organização estava vinculada à sessão de checkout: a
-    // assinatura do Stripe só nasce quando o cliente termina de pagar. Sem esta
-    // linha, o cancelamento não teria o que cancelar, e as faturas dos meses
-    // seguintes — que não trazem client_reference_id — chegariam órfãs.
-    if (evento.assinaturaId) {
-      const { error } = await supabase.rpc("vincular_assinatura", {
-        p_institution_id: institutionId,
-        p_provedor: "stripe",
-        p_assinatura_id: evento.assinaturaId,
-        p_cliente_id: evento.clienteId,
-        p_email: null,
+    // O que este aviso muda, e em que ordem, está em lib/pagamentos/aviso.ts.
+    const resultado = await aplicarAviso(bancoDosAvisos(supabase), institutionId, evento);
+    if (resultado.cobrancaDeOutra) {
+      console.error("[webhook/stripe] DUAS ASSINATURAS cobrando a mesma organização", {
+        organizacao: institutionId, pagamento: evento.idUnico, assinatura: evento.assinaturaId,
       });
-      // Vínculo é conveniência; não pode impedir o pagamento de ser creditado.
-      if (error) console.error("[webhook/stripe] vincular", error);
     }
-
-    const { error } = await supabase.rpc("registrar_pagamento_assinatura", {
-      p_institution_id: institutionId,
-      p_mp_id: evento.idUnico,
-      p_tipo: evento.tipo,
-      p_status: evento.status,
-      p_valor: evento.valor,
-      p_meses: evento.meses,
-      p_payload: evento.payload,
-      // A data real do Stripe, quando o aviso traz. É ela que manda sobre a
-      // soma de meses — ver o comentário de acessoAte em lib/pagamentos/tipos.
-      p_acesso_ate: evento.acessoAte ? new Date(evento.acessoAte * 1000).toISOString() : null,
-    });
-    if (error) throw error;
+    if (!resultado.aplicado) {
+      return NextResponse.json({ ok: true, ignorado: resultado.motivo });
+    }
 
     // O e-mail de boas-vindas, e só no checkout — as faturas dos meses
     // seguintes não são novidade para ninguém. Depois de gravar, nunca antes:
@@ -131,6 +111,61 @@ export async function POST(request: NextRequest) {
 }
 
 type Admin = ReturnType<typeof admin>;
+
+/** O banco de verdade por trás da regra de lib/pagamentos/aviso.ts. */
+function bancoDosAvisos(supabase: Admin): BancoDosAvisos {
+  return {
+    async vinculoAtual(institutionId) {
+      const { data, error } = await supabase
+        .from("instituicoes").select("pagamento_assinatura_id").eq("id", institutionId).maybeSingle();
+      // Sem saber o vínculo não dá para decidir. O erro sobe, a rota responde
+      // 500 e o Stripe reenvia.
+      if (error) throw error;
+      return (data?.pagamento_assinatura_id as string | null) ?? null;
+    },
+    async jaRegistrados(ids) {
+      const { data, error } = await supabase.from("assinatura_eventos").select("mp_id").in("mp_id", ids);
+      if (error) throw error;
+      return (data ?? []).map((l) => String(l.mp_id));
+    },
+    // O id definitivo da assinatura: até o checkout terminar, a organização
+    // estava ligada à sessão. Sem ele o cancelamento não teria o que cancelar,
+    // e as faturas seguintes, que não trazem client_reference_id, chegariam órfãs.
+    async vincular(institutionId, evento) {
+      const { error } = await supabase.rpc("vincular_assinatura", {
+        p_institution_id: institutionId,
+        p_provedor: "stripe",
+        p_assinatura_id: evento.assinaturaId,
+        p_cliente_id: evento.clienteId,
+        p_email: null,
+      });
+      // Vínculo é conveniência; não pode impedir o pagamento de ser creditado.
+      if (error) console.error("[webhook/stripe] vincular", error);
+    },
+    async registrar(institutionId, evento) {
+      const { error } = await supabase.rpc("registrar_pagamento_assinatura", {
+        p_institution_id: institutionId,
+        p_mp_id: evento.idUnico,
+        p_tipo: evento.tipo,
+        p_status: evento.status,
+        p_valor: evento.valor,
+        p_meses: evento.meses,
+        p_payload: evento.payload,
+        // A data real do Stripe, quando o aviso traz. É ela que manda sobre a
+        // soma de meses — ver o comentário de acessoAte em lib/pagamentos/tipos.
+        p_acesso_ate: evento.acessoAte ? new Date(evento.acessoAte * 1000).toISOString() : null,
+      });
+      if (error) throw error;
+    },
+    async limparCancelamento(institutionId) {
+      const { error } = await supabase.from("instituicoes")
+        .update({ cancelada_em: null, cancelada_por: null, cancelamento_motivo: null })
+        .eq("id", institutionId).not("cancelada_em", "is", null);
+      // O pagamento já foi gravado, e isto é só a marca na tela: registra e segue.
+      if (error) console.error("[webhook/stripe] limpar o cancelamento antigo", error);
+    },
+  };
+}
 
 /**
  * Diz ao cliente, por escrito, o que ele acabou de contratar.
