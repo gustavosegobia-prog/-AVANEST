@@ -76,10 +76,10 @@ export default function TermosPage() {
         mensal do plano contratado.
       </p>
       <p>
-        <b>Cancelamento:</b> pode ser feito a qualquer momento pela própria conta, em
+        <b>Cancelamento:</b> pode ser feito a qualquer momento pela própria conta, em{" "}
         <b>Assinatura</b>, sem passar por atendimento. Não há multa nem fidelidade. Cancelando
         durante o período grátis (item 6), nada é cobrado. Depois dele, o cancelamento suspende as
-        cobranças seguintes: o acesso permanece até o fim do período já pago, e o valor já pago
+        cobranças seguintes: o acesso permanece até o fim do período já pago, e o valor já pago{" "}
         <b>não é devolvido</b>, nem de forma proporcional, ressalvados os casos em que a lei
         garanta a devolução.
       </p>

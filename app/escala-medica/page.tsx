@@ -73,13 +73,14 @@ const DEPOIS: [string, string][] = [
   ["Na parede do hospital e na agenda",
     "A escala sai impressa em paisagem, sempre em uma folha. E vai para o Calendário do iPhone "
     + "e para o Google Agenda num arquivo único, e não um evento de cada vez."],
-  ["Confirmar o plantão no dia",
-    "Um toque de quem trabalhou. A escala é o plano; a confirmação é o que aconteceu. Turno "
-    + "trocado na véspera ou cancelado por sala fechada não vai para a conta como se tivesse "
-    + "sido feito."],
+  ["Confirmar o plantão quando a escala sai",
+    "Um toque de quem vai trabalhar, a qualquer hora antes do turno. Se o plantão muda de "
+    + "pessoa, dia, horário ou local, a confirmação é pedida de novo. O plantão que termina sem ser "
+    + "cancelado conta como feito; o que não aconteceu, quem monta a escala marca como cancelado."],
   ["O fechamento do mês pronto para pagar",
-    "Dia, horário, horas e valor de cada profissional, com o total de cada um. Só o confirmado "
-    + "entra na conta; o que ficou sem confirmar aparece marcado, e não some."],
+    "Dia, horário, horas e valor de cada profissional, com o total de cada um. Entra na "
+    + "conta o plantão que já aconteceu e não foi cancelado; o que passou sem confirmação aparece "
+    + "marcado, para quem paga conferir."],
 ];
 
 export default function EscalaMedicaPage() {
@@ -155,7 +156,7 @@ export default function EscalaMedicaPage() {
                   <td>Uma folha em paisagem, pronta para imprimir.</td></tr>
                 <tr><td><strong>Fechamento do mês</strong></td>
                   <td>Somar à mão, a partir da escala planejada.</td>
-                  <td>Horas e valor por profissional, só do que foi confirmado.</td></tr>
+                  <td>Horas e valor por profissional, do que de fato aconteceu.</td></tr>
               </tbody>
             </table>
           </div>

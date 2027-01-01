@@ -104,8 +104,8 @@ export default async function TesteGratisPage({
             Começar meus {OFERTA_DO_TESTE}
           </Link>
           <p className="avnCampanhaRodape">
-            Para não ser cobrado, cancele antes de {ate} em Admin › Assinatura, sem falar com
-            ninguém. <b>Nada é apagado</b> se você cancelar — seus pacientes e documentos
+            Para não ser cobrado, cancele antes de {ate} em Admin › Plano e cobrança, sem falar
+            com ninguém. <b>Nada é apagado</b> se você cancelar — seus pacientes e documentos
             continuam guardados.
           </p>
           <Link className="avnLoginCancel" href="/login">Já tenho conta — entrar</Link>
