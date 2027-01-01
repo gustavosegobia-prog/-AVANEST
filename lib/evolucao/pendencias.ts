@@ -13,7 +13,8 @@ import type { Registro, TipoDeRegistro, Origem } from "./registros.ts";
 
 const ENCERRAR = "avanest:evolucao-encerrar:";
 const IMPRESSOES = "avanest:impressoes-sem-internet";
-const PREFIXOS = ["avanest:evolucao-fila:", "avanest:evolucao-cabecalho:", "avanest:evolucao-criar:", ENCERRAR];
+const PREFIXOS = ["avanest:evolucao-fila:", "avanest:evolucao-cabecalho:", "avanest:evolucao-cabecalho-base:", "avanest:evolucao-cabecalho-recusado:",
+  "avanest:evolucao-criar:", ENCERRAR];
 
 export type EncerramentoPendente = { pedidoEm: number; perfilId: string };
 

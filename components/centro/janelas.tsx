@@ -7,7 +7,7 @@ import { horaLocal } from "@/lib/data-local";
 import { CONVENIOS } from "@/lib/convenios";
 import {
   ALDRETE, ALDRETE_PARA_ALTA, CAMPOS_DO_CASO, MAPA_POR_HOSPITAL, comHospital, NOME_DA_ETAPA, NOME_DO_DESTINO, altaDaRpa, avisoDoAldrete, cancelar,
-  conferirHorario, desfazer, entrarEmSala, formDoCaso, formVazio, horaDe, instanteDoPasso, linhaDoForm,
+  conferirHorario, dataDoInstante, desfazer, entrarEmSala, formDoCaso, formVazio, horaDe, instanteDoPasso, linhaDoForm,
   rotuloDoDesfazer, sairDaSala, somaAldrete, TIPO_DE_ANESTESIA_NO_MAPA, TIPOS_DE_ANESTESIA,
   type Caso, type Destino, type FormDoCaso, type Mudanca, type Passo, type Sala,
 } from "@/lib/centro-cirurgico";
@@ -245,7 +245,10 @@ const TITULO_DO_PASSO: Record<Passo["acao"], string> = {
 export function JanelaDoPasso({ caso, acao, gravar, onFechar, onFeito }: {
   caso: Caso; acao: Passo["acao"]; gravar: Gravar; onFechar: () => void; onFeito: () => void;
 }) {
-  const [hora, setHora] = useState(() => horaLocal());
+  const [{ hora, lidaEm }, definirHora] = useState(() => ({ hora: horaLocal(), lidaEm: Date.now() }));
+  const setHora = (h: string) => definirHora({ hora: h, lidaEm: Date.now() });
+  // Passou da meia-noite: a data aparece, para conferir antes de gravar.
+  const dia = /^\d{2}:\d{2}$/.test(hora) ? dataDoInstante(new Date(instanteDoPasso(caso, acao, hora, lidaEm)).toISOString()) : caso.data;
   const [para, setPara] = useState<"rpa" | "uti">("rpa");
   const [pontos, setPontos] = useState<Record<string, number>>({});
   const [destino, setDestino] = useState<Destino>("quarto");
@@ -305,6 +308,7 @@ export function JanelaDoPasso({ caso, acao, gravar, onFechar, onFeito }: {
           <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} data-foco-inicial /></label>
         <button type="button" className="outlineClinical compact" onClick={() => setHora(horaLocal())}>Agora</button>
       </div>
+      {dia !== caso.data && <p className={estilos.dica} role="status">Dia {dia.split("-").reverse().join("/")}.</p>}
       {acao === "sair" && caso.entrada_sala_em && <p className={estilos.dica}>Entrou em sala às {horaDe(caso.entrada_sala_em)}.</p>}
       {acao === "alta" && caso.saida_sala_em && <p className={estilos.dica}>Chegou à RPA às {horaDe(caso.saida_sala_em)}.</p>}
 

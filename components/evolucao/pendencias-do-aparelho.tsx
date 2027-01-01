@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { lerCriacao } from "@/lib/evolucao/criacao";
+import { lerRecusaDoCabecalho } from "@/lib/evolucao/fila";
 import { apagarFicha, lerFicha } from "@/lib/evolucao/guardadas";
 import { esquecerFicha, fichasComPendencia, resumoDaFicha } from "@/lib/evolucao/pendencias";
 import { fichasQueSumiram, sincronizarAparelho } from "./sincronizar-aparelho";
@@ -19,18 +20,20 @@ async function lerPendencias(): Promise<Linha[]> {
   for (const id of fichasComPendencia()) {
     const r = resumoDaFicha(id);
     const criar = Boolean(lerCriacao(id));
+    const cabecalhoFora = lerRecusaDoCabecalho(id) !== null;
     const partes = [
       criar && "ficha criada sem internet",
       r.esperando > 0 && `${r.esperando} ${r.esperando === 1 ? "lançamento" : "lançamentos"} por enviar`,
       r.recusados > 0 && `${r.recusados} ${r.recusados === 1 ? "lançamento recusado" : "lançamentos recusados"}`,
+      cabecalhoFora && "parte do cabeçalho não entrou",
       r.encerrar && (r.recusados > 0 ? "encerramento esperando o recusado" : "encerramento guardado"),
     ].filter(Boolean) as string[];
-    // Só o cabeçalho pendente: pouco para avisar, sobe na próxima rodada.
+    // Só o cabeçalho esperando a vez: pouco para avisar, sobe na próxima rodada.
     if (!partes.length) continue;
     const copia = await lerFicha(id);
     linhas.push({
       id, nome: copia?.props.paciente.nome || "Ficha anestésica", texto: partes.join(" · "),
-      href: criar ? `/sem-internet?ficha=${id}` : `/evolucao/${id}`, recusado: r.recusados > 0,
+      href: criar ? `/sem-internet?ficha=${id}` : `/evolucao/${id}`, recusado: r.recusados > 0 || cabecalhoFora,
       // O recusado não sobe sozinho, e segura o encerramento: só "enviando" o que ainda vai.
       subindo: criar || r.esperando > 0 || (r.encerrar && r.recusados === 0),
     });
@@ -82,7 +85,7 @@ export function PendenciasDoAparelho() {
         <strong>Este aparelho tem dados da ficha anestésica ainda não enviados.</strong>
         <span>
           {semRede ? " Vão para o servidor quando a conexão voltar." : subindo ? " Enviando…" : ""}
-          {recusados && " O servidor recusou algum lançamento: abra a ficha para ver o motivo, tentar de novo ou descartar."}
+          {recusados && " Alguma coisa não entrou na ficha: abra para ver o motivo, tentar de novo ou descartar."}
           {linhas.some((l) => l.sumiu) && " Ficha excluída não abre mais: toque em “Tirar do aparelho”."}
         </span>
       </div>

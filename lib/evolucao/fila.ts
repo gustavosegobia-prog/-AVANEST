@@ -122,6 +122,31 @@ export function gravarFila(evolucaoId: string, fila: readonly Pendente[]) {
 // ---------------------------------------------------------------------------
 
 const chaveDoCabecalho = (evolucaoId: string) => `avanest:evolucao-cabecalho:${evolucaoId}`;
+const chaveDaBase = (evolucaoId: string) => `avanest:evolucao-cabecalho-base:${evolucaoId}`;
+const chaveDaRecusa = (evolucaoId: string) => `avanest:evolucao-cabecalho-recusado:${evolucaoId}`;
+
+/**
+ * Por que o cabeçalho guardado aqui não entrou (a ficha encerrou antes, o
+ * servidor não aceitou). Os campos continuam guardados, na chave de sempre: só
+ * saem quando o servidor os recebe ou quando alguém os descarta. Sem campos
+ * guardados, não há recusa (o motivo que sobrou não vale nada sozinho).
+ */
+export function lerRecusaDoCabecalho(evolucaoId: string): string | null {
+  try {
+    return (lerCabecalhoPendente(evolucaoId) && localStorage.getItem(chaveDaRecusa(evolucaoId))) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function gravarRecusaDoCabecalho(evolucaoId: string, motivo: string | null) {
+  try {
+    if (motivo) localStorage.setItem(chaveDaRecusa(evolucaoId), motivo);
+    else localStorage.removeItem(chaveDaRecusa(evolucaoId));
+  } catch {
+    // Sem armazenamento: o motivo fica só na tela aberta.
+  }
+}
 
 export function lerCabecalhoPendente(evolucaoId: string): Record<string, unknown> | null {
   try {
@@ -132,11 +157,31 @@ export function lerCabecalhoPendente(evolucaoId: string): Record<string, unknown
   }
 }
 
-/** Nulo (ou vazio) apaga: o servidor confirmou tudo. */
-export function gravarCabecalhoPendente(evolucaoId: string, campos: Record<string, unknown> | null) {
+/**
+ * O que o servidor tinha em cada campo pendente quando ele foi mudado aqui: é
+ * o que permite juntar com a mudança de outra pessoa (lib/evolucao/cabecalho.ts).
+ * O campo guardado pela versão anterior do site não está aqui.
+ */
+export function lerBaseDoCabecalho(evolucaoId: string): Record<string, unknown> {
   try {
-    if (campos && Object.keys(campos).length) localStorage.setItem(chaveDoCabecalho(evolucaoId), JSON.stringify(campos));
-    else localStorage.removeItem(chaveDoCabecalho(evolucaoId));
+    const v = JSON.parse(localStorage.getItem(chaveDaBase(evolucaoId)) ?? "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Nulo (ou vazio) apaga: o servidor confirmou tudo. Sem `base`, a que já estava guardada fica. */
+export function gravarCabecalhoPendente(evolucaoId: string, campos: Record<string, unknown> | null, base?: Record<string, unknown>) {
+  try {
+    if (campos && Object.keys(campos).length) {
+      localStorage.setItem(chaveDoCabecalho(evolucaoId), JSON.stringify(campos));
+      if (base) localStorage.setItem(chaveDaBase(evolucaoId), JSON.stringify(base));
+    } else {
+      localStorage.removeItem(chaveDaBase(evolucaoId));
+      localStorage.removeItem(chaveDoCabecalho(evolucaoId));
+      localStorage.removeItem(chaveDaRecusa(evolucaoId));
+    }
   } catch {
     // Sem armazenamento: o cabeçalho continua tentando da memória, como antes.
   }
@@ -166,6 +211,16 @@ export function motivoAoAbrirFolha(erro: { code?: string; message?: string; deta
   return "Não foi possível abrir a ficha. Confira a conexão e tente de novo.";
 }
 
+const objeto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** O mesmo valor, sem ligar para a ordem das chaves (o banco as devolve noutra ordem); nulo e ausente são o mesmo vazio. */
+export function igual(a: unknown, b: unknown): boolean {
+  if ((a ?? null) === (b ?? null)) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => igual(x, b[i]));
+  if (!objeto(a) || !objeto(b)) return false;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => igual(a[k], b[k]));
+}
+
 /**
  * O que continua pendente depois que o servidor confirmou `enviados`: sai o
  * campo que foi com o mesmo valor; fica o que mudou de novo enquanto a gravação
@@ -177,7 +232,7 @@ export function semOsConfirmados(
   if (!campos) return null;
   const resto: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(campos)) {
-    if (JSON.stringify(v) !== JSON.stringify(enviados[k])) resto[k] = v;
+    if (!igual(v, enviados[k])) resto[k] = v;
   }
   return Object.keys(resto).length ? resto : null;
 }

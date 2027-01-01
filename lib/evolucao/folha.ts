@@ -222,6 +222,13 @@ export function conferirEncerramento(
   if (inicio && fim && Date.parse(fim) <= Date.parse(inicio)) {
     p.push({ tipo: "inconsistencia", texto: "O fim da anestesia está antes do início." });
   }
+  // A data do cabeçalho é a que sai no papel. Diferente do dia do início, pode
+  // ser a cirurgia remarcada: a pessoa confere antes de encerrar.
+  const data = String(dados.data_procedimento ?? "");
+  if (inicio && /^\d{4}-\d{2}-\d{2}$/.test(data) && data !== dataLocal(new Date(inicio))) {
+    const br = (d: string) => d.split("-").reverse().join("/");
+    p.push({ tipo: "aviso", texto: `A data da ficha é ${br(data)}, e o início da anestesia foi em ${br(dataLocal(new Date(inicio)))}. Toque na data, no alto da ficha, para corrigir.` });
+  }
   const ic = horarioDoMarco(vigentes, "inicio_cirurgia"), fc = horarioDoMarco(vigentes, "fim_cirurgia");
   if (ic && fc && Date.parse(fc) <= Date.parse(ic)) {
     p.push({ tipo: "inconsistencia", texto: "O fim da cirurgia está antes do início." });

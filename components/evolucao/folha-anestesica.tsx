@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
+import { ehDataCompleta } from "@/lib/data-da-cirurgia";
 import { dataLocal, horaLocal } from "@/lib/data-local";
 import { Janela } from "@/components/janela";
 import { janelaVisivel } from "@/lib/evolucao/grafico";
@@ -25,19 +26,21 @@ import {
 } from "@/lib/evolucao/folha";
 import { asaRomana, camposDoPapel, sexoAbreviado } from "@/lib/evolucao/pre-papel";
 import { conferirAlergia } from "@/lib/evolucao/alergias";
+import { camposPorExtenso } from "@/lib/evolucao/cabecalho";
 import { marcasDeEvento } from "@/lib/evolucao/impressao";
 import { avaliarDose, idadeEmDias, type RegraDeDose } from "@/lib/evolucao/doses";
 import { idadeParaGravar } from "@/lib/evolucao/idade-e-equipe";
 import type { PacienteDaFolha } from "@/lib/evolucao/importar";
 import { apagarFicha, guardarFicha, pedirTelaSemInternet } from "@/lib/evolucao/guardadas";
 import { ehFalhaDeRede } from "@/lib/evolucao/pendencias";
+import { fichaParada, mesmoMinuto, momentoNaFicha, pertoDoRegistro, type TempoDaFicha } from "@/lib/evolucao/horario-na-ficha";
 import { useFolha, type Folha, type NovoRegistro, type Passo } from "./use-folha";
 import { GraficoSinais, type AlvoDaFaixa, type Toque } from "./grafico-sinais";
 import { JanelaMover, JanelaPonto, JanelaSinais, Historico, type NovoSinal } from "./janelas-sinais";
 import { JanelaMedicamento } from "./janela-medicamento";
 import { JanelaMonitor } from "./janela-monitor";
 import { IntercorrenciasNaFicha } from "@/components/intercorrencias/na-ficha";
-import { numero } from "./campos";
+import { CampoHora, numero } from "./campos";
 import { JanelaEncerrar, JanelaEvento, JanelaGas, JanelaInfusao, JanelaLiquido, JanelaReabrir } from "./janelas-folha";
 import { PreAnestesicaDaFolha } from "./pre-da-folha";
 import type { ModoDaFicha } from "@/lib/local-ativo";
@@ -66,8 +69,9 @@ type Abrir =
   | { tipo: "infusao"; acao: "iniciar" | "ajustar" | "encerrar"; infusao: Infusao | null; ms?: number; nome?: string }
   | { tipo: "infusaoAcoes"; infusao: Infusao; ms: number }
   | { tipo: "gas"; ms?: number }
-  | { tipo: "liquido"; sentido: "entrada" | "saida"; ms?: number; inicial?: { nome: string; categoria: string } }
-  | { tipo: "evento" }
+  | { tipo: "liquido"; sentido: "entrada" | "saida"; ms?: number; inicial?: { nome: string; categoria: string }; volume?: number }
+  /** `codigo`: o marco tocado na ficha que já terminou — falta só a hora. */
+  | { tipo: "evento"; codigo?: string }
   | { tipo: "monitor" }
   | { tipo: "intercorrencias" }
   | { tipo: "registro"; registro: Registro }
@@ -78,6 +82,11 @@ const ZOOMS = [60, 120, 240];
 const chaveFavoritos = (id: string) => `avanest:evo-favoritos:${id}`;
 const CHAVE_PRE = "avanest:evo-pre";
 const hora = (iso: string) => horaLocal(new Date(iso));
+/** A hora com o dia, quando não é hoje: a ficha de ontem completada hoje. */
+const horaEDia = (iso: string) => {
+  const dia = dataLocal(new Date(iso));
+  return dia === dataLocal() ? hora(iso) : `${hora(iso)} de ${dia.split("-").reverse().join("/")}`;
+};
 /** O minuto cheio de agora — evento rápido não registra segundos. */
 function lerDaSessao(chave: string) {
   try { return sessionStorage.getItem(chave) === "1"; } catch { return false; }
@@ -123,7 +132,7 @@ export function FolhaAnestesica({
   medicos: Medico[];
   eu: Medico;
 }) {
-  const f = useFolha(folhaInicial, registrosIniciais);
+  const f = useFolha(folhaInicial, registrosIniciais, Boolean(semInternet));
   const { folha, atuais, todos } = f;
 
   // A CÓPIA PARA ABRIR SEM INTERNET (lib/evolucao/guardadas.ts): a ficha
@@ -178,6 +187,8 @@ export function FolhaAnestesica({
   const [fechouNaChegada, setFechouNaChegada] = useState(false);
   const cirurgiaSeguraNaChegada = novaNaChegada && !vistaNoAparelho && !fechouNaChegada;
   const router = useRouter();
+  // A data do procedimento, enquanto é corrigida (vai pelo cabeçalho, como o resto dele).
+  const [editandoData, setEditandoData] = useState<string | null>(null);
   // A janela de corrigir a idade: o que se digitou, e o estado do envio.
   const [editandoIdade, setEditandoIdade] = useState<{ nascimento: string; anos: string; erro: string; salvando: boolean } | null>(null);
   /** `mudarHora`: o id do marco recém-registrado — o aviso oferece "Mudar hora". */
@@ -243,6 +254,16 @@ export function FolhaAnestesica({
   // A anestesia terminou há mais de um minuto (fim marcado ou paciente fora da sala).
   const terminou = () => aberta && fimMs !== null && agoraMs() > fimMs + 60_000;
   const terminouNaTela = aberta && fimMs !== null && agora > fimMs + 60_000;
+  // EM QUE DIA CAI A HORA DIGITADA (lib/evolucao/horario-na-ficha.ts): do
+  // começo ao fim da ficha. Na que terminou (ou parou) há horas, o toque rápido
+  // não grava "agora": pede a hora em que foi.
+  const tempo = useMemo((): TempoDaFicha => ({
+    aberturaMs: Date.parse(folha.inicio_em), primeiroMs: atuais.length ? Date.parse(atuais[0].momento) : null,
+    ultimoMs: atuais.length ? Date.parse(atuais[atuais.length - 1].momento) : null,
+    fimMs: fimAnestesia ? Date.parse(fimAnestesia) : null,
+  }), [folha.inicio_em, atuais, fimAnestesia]);
+  const passandoALimpo = () => aberta && fichaParada(tempo, agoraMs());
+  const parada = useMemo(() => aberta && agora > 0 && fichaParada(tempo, agora), [aberta, agora, tempo]);
   // A linha pronta do gráfico: PAS, PAD e FC em cada coluna do intervalo,
   // do começo até agora (ou até o fim da anestesia), para arrastar. Com a
   // anestesia terminada e a ficha aberta, ainda serve para completar depois.
@@ -258,12 +279,12 @@ export function FolhaAnestesica({
     ? linhasProntas(atuais, { inicioMs, ateMs: fimMs ?? agora, intervaloMin: folha.intervalo_minutos })
     : []), [aberta, agora, fimMs, inicioMs, atuais, folha.intervalo_minutos]);
   // "✓ Igual" é da coluna de agora, e só com valor de verdade: o ponto neutro não entra.
-  const colunaDeAgora = colunas.length && fimMs === null
+  const colunaDeAgora = colunas.length && fimMs === null && !parada
     && colunas[colunas.length - 1].ms === Math.floor((agora + 30000) / passoMs) * passoMs ? colunas[colunas.length - 1] : null;
   const rascunhoReal = (colunaDeAgora?.itens ?? []).filter((r) => r.origem !== "padrao");
   // O "✓ Igual" leva junto SpO₂, EtCO₂ e temperatura da coluna de agora: um
   // toque repete a coluna inteira. O "?" (nunca lançado) não entra.
-  const linhaDeAgora = fimMs === null
+  const linhaDeAgora = fimMs === null && !parada
     ? linha.filter((r): r is typeof r & { valor: number } => r.valor !== null && Math.floor(r.ms / passoMs) === Math.floor(agora / passoMs))
     : [];
   const textoDoRascunho = (() => {
@@ -359,7 +380,7 @@ export function FolhaAnestesica({
     const pam = mexeNaPa(r) ? passosDaPam(comoFica([{ tipo: r.tipo, ...novo }], r), [r.momento, momento]) : SEM_PAM;
     f.gesto([{ corrigir: r, novo }, ...pam.passos]);
     setAbrir(null);
-    if (pam.texto) setAviso({ texto: `${PARAMETROS[r.dados.parametro as Parametro]?.curto ?? ""} ${fmt(valor, 1)}${pam.texto} às ${hora(momento)}`, desfazer: true });
+    if (pam.texto) setAviso({ texto: `${PARAMETROS[r.dados.parametro as Parametro]?.curto ?? ""} ${fmt(valor, 1)}${pam.texto} às ${horaEDia(momento)}`, desfazer: true });
   }
 
   function excluirPonto(r: Registro, motivo: string) {
@@ -376,7 +397,7 @@ export function FolhaAnestesica({
     const pam = calcularPam && lista.some(mexeNaPa) ? passosDaPam(comoFica(lista), [momento]) : SEM_PAM;
     f.gesto([...lista.map((c): Passo => ({ criar: c })), ...pam.passos]);
     setAbrir(null);
-    setAviso({ texto: `${lista.map((c) => `${PARAMETROS[c.dados!.parametro as Parametro].curto} ${fmt(Number(c.dados!.valor), 1)}`).join(" · ")}${pam.texto} às ${hora(momento)}`, desfazer: false });
+    setAviso({ texto: `${lista.map((c) => `${PARAMETROS[c.dados!.parametro as Parametro].curto} ${fmt(Number(c.dados!.valor), 1)}`).join(" · ")}${pam.texto} às ${horaEDia(momento)}`, desfazer: false });
   }
 
   // O torniquete: um botão que insufla e desinsufla, com o tempo somado.
@@ -399,12 +420,17 @@ export function FolhaAnestesica({
   }
 
   function evento(codigo: string) {
+    if (passandoALimpo()) { setAbrir({ tipo: "evento", codigo }); return; }
     const recente = eventos.find((r) => r.dados.codigo === codigo && Math.abs(minutosEntre(r.momento, new Date())) < 1);
     if (recente) {
       setAviso({ texto: `${rotuloDoEvento(codigo)} já foi registrado às ${hora(recente.momento)}.`, desfazer: false });
       return;
     }
-    const momento = minutoAtual();
+    marcar(codigo, minutoAtual());
+  }
+
+  /** O marco na hora dele, com o que ele traz junto (o fim da anestesia, o destino, a Cirurgia segura). */
+  function marcar(codigo: string, momento: string) {
     const id = f.registrar({ tipo: "evento", momento, dados: { codigo } });
     // A transferência encerra o tempo da sala: sem "Fim da anestesia" marcado,
     // ele entra no mesmo minuto, e o destino da saída se preenche sozinho.
@@ -418,8 +444,8 @@ export function FolhaAnestesica({
     }
     setAviso({
       texto: saiu && !horarioDoMarco(atuais, "fim_anestesia")
-        ? `${rotuloDoEvento(codigo)} às ${hora(momento)} — fim da anestesia marcado no mesmo horário`
-        : `${rotuloDoEvento(codigo)} às ${hora(momento)}`,
+        ? `${rotuloDoEvento(codigo)} às ${horaEDia(momento)} — fim da anestesia marcado no mesmo horário`
+        : `${rotuloDoEvento(codigo)} às ${horaEDia(momento)}`,
       desfazer: !saiu,
       // O marco da tela: "Mudar hora" no próprio aviso (11/11/2026: "quero
       // alterar o início da anestesia, como faço?"). Depois, o botão com ✎.
@@ -434,6 +460,7 @@ export function FolhaAnestesica({
   // duas bolsas de verdade seguidas continuam possíveis.
   const ultimoRapido = useRef<{ chave: string; em: number } | null>(null);
   function liquidoRapido(nome: string, volume: number) {
+    if (passandoALimpo()) { setAbrir({ tipo: "liquido", sentido: "entrada", inicial: { nome, categoria: "cristaloide" }, volume }); return; }
     const chave = `${nome}|${volume}`;
     const agora = agoraMs();
     if (ultimoRapido.current?.chave === chave && agora - ultimoRapido.current.em < 2000) return;
@@ -462,7 +489,7 @@ export function FolhaAnestesica({
   function doseRapida(item: ItemDaLista, grupo: GrupoDaLista, dose: number) {
     // Terminada a anestesia, a dose não é lançada com o horário de agora: abre
     // a janela completa, que pede o horário em que foi dada.
-    if (terminou()) {
+    if (terminou() || passandoALimpo()) {
       setLinhaAberta(null);
       setAbrir({ tipo: "medicamento", escolhido: { item, grupo, dose } });
       return;
@@ -515,7 +542,13 @@ export function FolhaAnestesica({
     // SEM REDE, OU COM LANÇAMENTOS AINDA SUBINDO (05/12/2026): o encerramento
     // fica guardado no aparelho e sai logo depois deles (use-folha.ts). Antes
     // a ficha simplesmente não encerrava sem rede, e ficava aberta.
-    if (!navigator.onLine || f.aCriar || f.pendentes.some((p) => !p.recusado)) {
+    // O CABEÇALHO TAMBÉM (01/01/2027): encerrada, a ficha não o recebe mais. Com
+    // ele ainda subindo, o encerramento espera; recusado, a pessoa resolve antes.
+    if (f.cabecalhoSalvo === "recusado") {
+      setErroAcao(`Parte do cabeçalho ainda não entrou na ficha. ${f.cabecalhoFora?.motivo ?? ""} Resolva na faixa do alto da ficha antes de encerrar.`);
+      return;
+    }
+    if (!navigator.onLine || f.aCriar || f.cabecalhoSalvo !== "salvo" || f.pendentes.some((p) => !p.recusado)) {
       f.pedirEncerramento(eu.id);
       setAbrir(null);
       return;
@@ -528,7 +561,7 @@ export function FolhaAnestesica({
     if (error && ehFalhaDeRede(error)) { f.pedirEncerramento(eu.id); setAbrir(null); return; }
     if (error) { setErroAcao("Não foi possível encerrar agora. Confira a conexão."); return; }
     setAbrir(null);
-    await f.recarregarTudo();
+    await f.recarregar();
   }
 
   async function reabrir(motivo: string) {
@@ -538,7 +571,7 @@ export function FolhaAnestesica({
     setEncerrando(false);
     if (error) { setErroAcao("Não foi possível reabrir agora."); return; }
     setAbrir(null);
-    await f.recarregarTudo();
+    await f.recarregar();
   }
 
   // CORRIGIR A IDADE (25/11/2026): grava no cadastro do paciente, que é de
@@ -646,6 +679,8 @@ export function FolhaAnestesica({
           <span>
             {f.pendentes.some((p) => p.recusado)
               ? "Encerramento guardado neste aparelho: espera o lançamento recusado. Tente de novo ou descarte, e a ficha encerra."
+              : f.cabecalhoFora ? "Encerramento guardado neste aparelho: espera o cabeçalho que não entrou. Tente de novo ou descarte, e a ficha encerra."
+              : online ? "Terminando de salvar. A ficha encerra logo depois."
               : "Encerramento guardado neste aparelho: a ficha será encerrada assim que a conexão voltar, depois dos lançamentos."}
           </span>
           <button type="button" className="evoBotao fantasma" onClick={f.cancelarEncerramento}>Cancelar encerramento</button>
@@ -670,10 +705,23 @@ export function FolhaAnestesica({
           <button type="button" className="evoBotao fantasma" onClick={() => f.setRecusa(null)}>Fechar</button>
         </div>
       )}
-      {f.cabecalhoSalvo === "conflito" && (
+      {/* O cabeçalho que não entrou: o quê e por quê. Continua guardado até alguém decidir. */}
+      {f.cabecalhoFora && (
+        <div className="evoFaixa perigo" role="alert">
+          <span>
+            {f.cabecalhoFora.motivo} Não entrou na ficha: {camposPorExtenso(f.cabecalhoFora.campos)}.
+            {aberta ? "" : " Reabra a ficha para incluir, ou descarte."}
+          </span>
+          {aberta
+            ? <button type="button" className="evoBotao fantasma" onClick={f.tentarCabecalho}>Tentar de novo</button>
+            : <button type="button" className="evoBotao fantasma" onClick={() => { setErroAcao(null); setAbrir({ tipo: "reabrir" }); }}>Reabrir</button>}
+          <button type="button" className="evoBotao fantasma" onClick={() => void f.descartarCabecalho()}>Descartar</button>
+        </div>
+      )}
+      {f.disputa && (
         <div className="evoFaixa atencao" role="alert">
-          <span>Outra pessoa alterou o cabeçalho desta ficha. Recarregue para ver a versão atual antes de continuar.</span>
-          <button type="button" className="evoBotao fantasma" onClick={() => void f.recarregarTudo()}>Recarregar</button>
+          <span>{f.disputa}</span>
+          <button type="button" className="evoBotao fantasma" onClick={f.fecharDisputa}>Fechar</button>
         </div>
       )}
 
@@ -685,7 +733,21 @@ export function FolhaAnestesica({
       </div>
       <PreAnestesicaDaFolha dados={dados} paciente={paciente} idade={idade !== null ? `${idade} ${idade === 1 ? "ano" : "anos"}` : ""}
         idadeAnos={idade} onMudar={f.mudarCabecalho} leitura={!aberta} aberta={preAberta} onAlternar={() => mudarPreAberta(!preAberta)}
+        onEditarData={aberta ? () => setEditandoData(String(dados.data_procedimento ?? "")) : undefined}
         onEditarIdade={aberta ? () => setEditandoIdade({ nascimento: paciente.data_nascimento ?? "", anos: paciente.data_nascimento ? "" : (paciente.idade_anos != null ? String(paciente.idade_anos) : ""), erro: "", salvando: false }) : undefined} />
+      {editandoData !== null && (
+        <Janela titulo="Data do procedimento" largura="estreita" onFechar={() => setEditandoData(null)}
+          subtitulo="É a data que sai na ficha impressa. Os horários dos lançamentos não mudam."
+          rodape={<>
+            <button type="button" className="evoBotao secundario" onClick={() => setEditandoData(null)}>Cancelar</button>
+            <button type="button" className="evoBotao" disabled={!ehDataCompleta(editandoData)}
+              onClick={() => { f.mudarCabecalho({ data_procedimento: editandoData }); setEditandoData(null); }}>Salvar</button>
+          </>}>
+          <label className="clinicalField"><span>Data</span>
+            <input type="date" value={editandoData} onChange={(e) => setEditandoData(e.target.value)} />
+          </label>
+        </Janela>
+      )}
       {editandoIdade && (
         <Janela titulo="Idade do paciente" largura="estreita" onFechar={() => setEditandoIdade(null)}
           subtitulo="Corrige no cadastro do paciente: a ficha, a impressão e as doses por idade passam a usar a nova."
@@ -991,12 +1053,12 @@ export function FolhaAnestesica({
       )}
 
       {abrir?.tipo === "sinais" && (
-        <JanelaSinais ms={abrir.ms} foco={abrir.foco} so={abrir.so} temPamMedida={temPamMedida}
+        <JanelaSinais ms={abrir.ms} foco={abrir.foco} so={abrir.so} temPamMedida={temPamMedida} tempo={tempo} parada={parada}
           ultimo={abrir.so ? pontosDe(atuais, abrir.so).filter((pt) => abrir.ms === undefined || Date.parse(pt.momento) <= abrir.ms + 60000).pop()?.valor : undefined}
           onConfirmar={registrarSinais} onFechar={() => setAbrir(null)} />
       )}
       {abrir?.tipo === "ponto" && (
-        <JanelaPonto registro={abrir.registro} todos={todos} nomes={nomes} somenteLeitura={!aberta}
+        <JanelaPonto registro={abrir.registro} todos={todos} nomes={nomes} tempo={tempo} somenteLeitura={!aberta}
           onCorrigir={(momento, valor) => corrigirPonto(abrir.registro, momento, valor)}
           onExcluir={(motivo) => excluirPonto(abrir.registro, motivo)}
           onFechar={() => setAbrir(null)} />
@@ -1010,7 +1072,7 @@ export function FolhaAnestesica({
         <IntercorrenciasNaFicha paciente={pacienteDaDose} onFechar={() => setAbrir(null)} />
       )}
       {abrir?.tipo === "monitor" && (
-        <JanelaMonitor atuais={atuais} onFechar={() => setAbrir(null)}
+        <JanelaMonitor atuais={atuais} tempo={tempo} onFechar={() => setAbrir(null)}
           onLancar={(medidas) => {
             const lista = medidas.flatMap((m) => m.itens.map((i): NovoRegistro => (
               { tipo: "sinal", momento: m.momento, dados: { parametro: i.parametro, valor: i.valor }, origem: "importado" })));
@@ -1026,19 +1088,19 @@ export function FolhaAnestesica({
       {abrir?.tipo === "medicamento" && (
         <JanelaMedicamento pesoKg={pesoKg} idadeDias={idadeDias} paciente={pacienteDaDose} regras={regras} dadas={dadas}
           favoritos={favoritos} inicial={abrir.planejado?.dados ?? null} escolhido={abrir.escolhido ?? null} alergias={dados}
-          fimDaAnestesia={terminouNaTela ? fimAnestesia : null}
+          fimDaAnestesia={terminouNaTela ? fimAnestesia : null} tempo={tempo} parada={parada}
           onConfirmar={({ momento, dados: d }) => {
             if (abrir.planejado) f.corrigir(abrir.planejado, { momento, dados: d });
             else f.registrar({ tipo: "medicamento", momento, dados: d });
             if (d.status === "administrado") contarFavorito(String(d.nome));
             setAbrir(null);
-            setAviso({ texto: `${String(d.nome)} ${d.dose ? `${fmt(Number(d.dose))} ${d.unidade}` : ""} · ${String(d.status)} às ${hora(momento)}`, desfazer: !abrir.planejado });
+            setAviso({ texto: `${String(d.nome)} ${d.dose ? `${fmt(Number(d.dose))} ${d.unidade}` : ""} · ${String(d.status)} às ${horaEDia(momento)}`, desfazer: !abrir.planejado });
           }}
           onFechar={() => setAbrir(null)} />
       )}
       {abrir?.tipo === "infusao" && (
         <JanelaInfusao acao={abrir.acao} infusao={abrir.infusao} alergias={dados} ms={abrir.ms} nomeInicial={abrir.nome}
-          paciente={pacienteDaDose}
+          paciente={pacienteDaDose} tempo={tempo} parada={parada}
           onConfirmar={(momento, d) => { f.registrar({ tipo: "infusao", momento, dados: d }); setAbrir(null); }}
           onFechar={() => setAbrir(null)} />
       )}
@@ -1048,21 +1110,25 @@ export function FolhaAnestesica({
           onFechar={() => setAbrir(null)} />
       )}
       {abrir?.tipo === "gas" && (
-        <JanelaGas atual={gasAtual} ms={abrir.ms}
+        <JanelaGas atual={gasAtual} ms={abrir.ms} tempo={tempo} parada={parada}
           onConfirmar={(momento, d) => { f.registrar({ tipo: "gas", momento, dados: d }); setAbrir(null); }}
           onFechar={() => setAbrir(null)} />
       )}
       {abrir?.tipo === "liquido" && (
-        <JanelaLiquido sentido={abrir.sentido} ms={abrir.ms} inicial={abrir.inicial}
+        <JanelaLiquido sentido={abrir.sentido} ms={abrir.ms} inicial={abrir.inicial} volumeInicial={abrir.volume} tempo={tempo} parada={parada}
           onConfirmar={(momento, d) => { f.registrar({ tipo: "liquido", momento, dados: d }); setAbrir(null); }}
           onFechar={() => setAbrir(null)} />
       )}
       {abrir?.tipo === "evento" && (
-        <JanelaEvento onConfirmar={(momento, d) => { f.registrar({ tipo: "evento", momento, dados: d }); setAbrir(null); }}
+        <JanelaEvento codigo={abrir.codigo} tempo={tempo} parada={parada}
+          onConfirmar={(momento, d) => {
+            setAbrir(null);
+            if (abrir.codigo) marcar(abrir.codigo, momento); else f.registrar({ tipo: "evento", momento, dados: d });
+          }}
           onFechar={() => setAbrir(null)} />
       )}
       {abrir?.tipo === "registro" && (
-        <JanelaRegistro registro={abrir.registro} todos={todos} nomes={nomes} leitura={!aberta}
+        <JanelaRegistro registro={abrir.registro} todos={todos} nomes={nomes} tempo={tempo} leitura={!aberta}
           onMudarHora={(momento) => { f.corrigir(abrir.registro, { momento, dados: abrir.registro.dados, origem: abrir.registro.origem }); setAbrir(null); }}
           onExcluir={(motivo) => { f.excluir(abrir.registro, motivo); setAbrir(null); }}
           onFechar={() => setAbrir(null)} />
@@ -1179,9 +1245,10 @@ function Sincronia({ estado, pendentes, cabecalho, aCriar = false }: { estado: s
     : estado === "sem_conexao" ? `Sem conexão · ${pendentes} aguardando`
     : estado === "erro" ? "Registro recusado"
     : pendentes > 0 || estado === "salvando" || cabecalho === "salvando" ? "Salvando…"
+    : cabecalho === "recusado" ? "Cabeçalho não salvo"
     : cabecalho === "erro" ? "Cabeçalho aguardando conexão"
     : "Salvo";
-  const classe = estado === "sem_conexao" || cabecalho === "erro" ? "atencao" : estado === "erro" ? "perigo" : texto === "Salvo" ? "ok" : "";
+  const classe = estado === "sem_conexao" || cabecalho === "erro" ? "atencao" : estado === "erro" || cabecalho === "recusado" ? "perigo" : texto === "Salvo" ? "ok" : "";
   return <span className={`evoSincronia ${classe}`} role="status" aria-live="polite">{texto}</span>;
 }
 
@@ -1218,7 +1285,8 @@ function descrever(r: Registro): string {
 }
 
 /** Qualquer registro que não seja ponto do gráfico: ver, mudar o horário, excluir. */
-function JanelaRegistro({ registro, todos, nomes, leitura, onMudarHora, onExcluir, onFechar }: {
+function JanelaRegistro({ registro, todos, nomes, tempo, leitura, onMudarHora, onExcluir, onFechar }: {
+  tempo: TempoDaFicha;
   registro: Registro; todos: Registro[]; nomes: Map<string, string>; leitura: boolean;
   onMudarHora: (momento: string) => void; onExcluir: (motivo: string) => void; onFechar: () => void;
 }) {
@@ -1227,25 +1295,20 @@ function JanelaRegistro({ registro, todos, nomes, leitura, onMudarHora, onExclui
   const [motivo, setMotivo] = useState("");
   const alerta = registro.dados.alerta as { nivel?: string; motivos?: string[]; justificativa?: string } | undefined;
   const alergia = registro.dados.alerta_alergia as { termo?: string; alergias?: string; justificativa?: string | null } | undefined;
-  // O novo horário no mesmo dia do registro (ou no vizinho, se cruzar a meia-noite).
-  const novo = (() => {
-    const [h, m] = horaTxt.split(":").map(Number);
-    if (Number.isNaN(h) || Number.isNaN(m)) return null;
-    const [h0, m0] = hora(registro.momento).split(":").map(Number);
-    let diff = (h * 60 + m) - (h0 * 60 + m0);
-    if (diff > 720) diff -= 1440;
-    if (diff < -720) diff += 1440;
-    return new Date(Date.parse(registro.momento) + diff * 60000).toISOString();
-  })();
+  // O novo horário no dia do registro (ou no vizinho, se cruzar a meia-noite);
+  // o registro que ficou no dia errado volta para o dia da ficha.
+  const lido = momentoNaFicha(horaTxt, tempo, { perto: pertoDoRegistro(registro.momento, tempo) });
+  const novo = lido.ok ? lido.momento : null;
   return (
     <Janela titulo={descrever(registro)} largura="estreita" onFechar={onFechar}
+      subtitulo={dataLocal(new Date(registro.momento)) === dataLocal() ? undefined : `Lançado no dia ${dataLocal(new Date(registro.momento)).split("-").reverse().join("/")}`}
       rodape={leitura ? <button type="button" className="evoBotao secundario" onClick={onFechar}>Fechar</button>
         : excluindo ? <>
           <button type="button" className="evoBotao secundario" onClick={() => setExcluindo(false)}>Voltar</button>
           <button type="button" className="evoBotao perigo" disabled={motivo.trim().length < 3} onClick={() => onExcluir(motivo.trim())}>Excluir</button>
         </> : <>
           <button type="button" className="evoBotao secundario" onClick={() => setExcluindo(true)}>Excluir…</button>
-          <button type="button" className="evoBotao" disabled={!novo || novo === registro.momento}
+          <button type="button" className="evoBotao" disabled={!novo || mesmoMinuto(novo, registro.momento)}
             onClick={() => novo && onMudarHora(novo)}>Corrigir horário</button>
         </>}>
       <div className="evoForm">
@@ -1254,9 +1317,7 @@ function JanelaRegistro({ registro, todos, nomes, leitura, onMudarHora, onExclui
             <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} autoFocus />
           </label>
         ) : !leitura && (
-          <label className="evoCampo"><span>Horário</span>
-            <input type="time" value={horaTxt} onChange={(e) => setHoraTxt(e.target.value)} />
-          </label>
+          <CampoHora valor={horaTxt} onMudar={setHoraTxt} lido={lido} tempo={tempo} parada />
         )}
         {alergia && (
           <section className="evoAlergia">

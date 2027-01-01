@@ -2,13 +2,24 @@
 
 import { horaLocal } from "@/lib/data-local";
 import { lerDecimal } from "@/lib/numero-clinico";
+import { diaDoLancamento, type MomentoLido, type TempoDaFicha } from "@/lib/evolucao/horario-na-ficha";
 
 // Os campos que se repetem em todas as janelas da folha.
 
-/** Horário HH:MM, com "agora" e "−5 min" a um toque — a sala não tem tempo para relógio. */
-export function CampoHora({ valor, onMudar, rotulo = "Horário" }: {
+/**
+ * Horário HH:MM, com "agora" e "−5 min" a um toque — a sala não tem tempo para relógio.
+ *
+ * `lido` é a hora já posta no dia dela (lib/evolucao/horario-na-ficha.ts): a
+ * data aparece quando a ficha não é só de hoje, e a hora que ainda não chegou
+ * diz por que não entra. Na ficha que se está passando a limpo (`parada`) não
+ * há "Agora": o que se lança nela já aconteceu.
+ */
+export function CampoHora({ valor, onMudar, rotulo = "Horário", lido, tempo, parada = false }: {
   valor: string; onMudar: (v: string) => void; rotulo?: string;
+  lido?: MomentoLido; tempo?: TempoDaFicha; parada?: boolean;
 }) {
+  const erro = valor && lido && !lido.ok ? lido.erro : null;
+  const dia = lido && tempo ? diaDoLancamento(lido, tempo) : null;
   const deslocar = (min: number) => {
     const [h, m] = valor.split(":").map(Number);
     if (Number.isNaN(h)) return;
@@ -23,8 +34,10 @@ export function CampoHora({ valor, onMudar, rotulo = "Horário" }: {
       </label>
       <div className="evoHoraAtalhos">
         <button type="button" onClick={() => deslocar(-5)}>−5 min</button>
-        <button type="button" onClick={() => onMudar(horaLocal())}>Agora</button>
+        {!parada && <button type="button" onClick={() => onMudar(horaLocal())}>Agora</button>}
       </div>
+      {erro && <p className="evoErro" role="alert" style={{ flexBasis: "100%", margin: 0 }}>{erro}</p>}
+      {dia && <p className="evoNota" role="status" style={{ flexBasis: "100%", margin: 0 }}>{dia}</p>}
     </div>
   );
 }

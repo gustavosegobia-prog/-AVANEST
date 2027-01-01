@@ -79,6 +79,23 @@ test("a saída depois da meia-noite cai no dia seguinte", () => {
   assert.equal(new Date(instanteDoPasso(caso(), "entrar", "07:40", agora)).toISOString(), iso("2026-10-21", "07:40"));
 });
 
+test("a entrada depois da meia-noite é do dia seguinte ao do mapa; a da manhã e a marcada para a madrugada, não", () => {
+  const entrar = (horario: string | null, hora: string, agora: string) =>
+    new Date(instanteDoPasso(caso({ horario }), "entrar", hora, Date.parse(`${agora}:00-03:00`))).toISOString();
+  assert.equal(entrar("22:00:00", "00:40", "2026-10-22T00:45"), iso("2026-10-22", "00:40"));
+  assert.equal(entrar(null, "00:40", "2026-10-22T00:45"), iso("2026-10-22", "00:40"));
+  // Ainda no dia do mapa: a hora da madrugada é a de hoje.
+  assert.equal(entrar("07:30:00", "05:50", "2026-10-21T06:10"), iso("2026-10-21", "05:50"));
+  // Marcado para a madrugada, ou registrado na manhã seguinte.
+  assert.equal(entrar("01:00:00", "01:20", "2026-10-22T09:00"), iso("2026-10-21", "01:20"));
+  assert.equal(entrar("07:30:00", "07:40", "2026-10-22T09:00"), iso("2026-10-21", "07:40"));
+  // A saída segue a entrada.
+  const c = caso({ horario: "22:00:00", etapa: "em_sala", entrada_sala_em: iso("2026-10-22", "00:40") });
+  assert.equal(new Date(instanteDoPasso(c, "sair", "02:10", Date.parse("2026-10-22T02:15:00-03:00"))).toISOString(), iso("2026-10-22", "02:10"));
+  const janela = fs.readFileSync(new URL("../components/centro/janelas.tsx", import.meta.url), "utf8");
+  assert.match(janela, /dia !== caso\.data && <p/);
+});
+
 test("tempo na etapa e tempos de sala e de RPA", () => {
   const agora = Date.parse("2026-10-21T08:47:00-03:00");
   assert.equal(tempoNaEtapa(caso({ etapa: "em_sala", entrada_sala_em: iso("2026-10-21", "07:35") }), agora), 72);

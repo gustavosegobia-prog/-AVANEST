@@ -6,6 +6,7 @@
 // servidor monta com o que está no banco; a tela sem internet, com a cópia
 // do aparelho. O papel é o mesmo código.
 
+import { dataLocal } from "@/lib/data-local";
 import type { ReactNode } from "react";
 import { FolhaImpressa, type DadosDaImpressao } from "./folha-impressa";
 import { ChecklistImpresso, OrientacoesImpressas, RpaImpressa } from "./documentos-da-sedacao";
@@ -40,7 +41,7 @@ export function FolhasDaFicha({ folha, paciente, vigentes, instituicao, impresso
       servico: instituicao,
       paciente: {
         nome: paciente.nome,
-        idade: idadeParaImpressao(paciente.data_nascimento, new Date(`${dataDoProcedimento || new Date().toISOString().slice(0, 10)}T12:00:00-03:00`), paciente.idade_anos),
+        idade: idadeParaImpressao(paciente.data_nascimento, new Date(`${dataDoProcedimento || dataLocal()}T12:00:00-03:00`), paciente.idade_anos),
         data: dataDoDia(dataDoProcedimento),
       },
       procedimento: typeof d.procedimento === "string" ? d.procedimento : "",

@@ -55,7 +55,7 @@ function NumeroAsa({ m, n, marcado, onClick }: { m: Modo; n: number; marcado: bo
   );
 }
 
-export function PreAnestesicaDaFolha({ dados, paciente, idade, idadeAnos = null, onMudar, leitura = false, aberta = true, onAlternar, onEditarIdade }: {
+export function PreAnestesicaDaFolha({ dados, paciente, idade, idadeAnos = null, onMudar, leitura = false, aberta = true, onAlternar, onEditarIdade, onEditarData }: {
   dados: Dados;
   paciente: { nome: string; sexo: string | null };
   /** A idade como se escreve na ficha ("28 anos", "1 ano e 3 meses"). */
@@ -69,6 +69,8 @@ export function PreAnestesicaDaFolha({ dados, paciente, idade, idadeAnos = null,
   onAlternar?: () => void;
   /** Corrigir a idade no cadastro do paciente (só na tela, com a ficha aberta). */
   onEditarIdade?: () => void;
+  /** Corrigir a data do procedimento (só na tela, com a ficha aberta). */
+  onEditarData?: () => void;
 }) {
   const m: Modo = { impresso: !onMudar, leitura };
   const mudar: Mudar = onMudar ?? (() => {});
@@ -101,7 +103,12 @@ export function PreAnestesicaDaFolha({ dados, paciente, idade, idadeAnos = null,
               aria-label={`Idade: ${idade || "não informada"}. Corrigir`}>{idade || "Informar"}</button>
           : <b className="v">{idade}</b>}
       </div>
-      <div className="evoPFCel data"><span className="r">Data:</span><b className="v">{dataDoDia(t(dados.data_procedimento))}</b></div>
+      <div className="evoPFCel data"><span className="r">Data:</span>
+        {onEditarData && !m.impresso && !m.leitura
+          ? <button type="button" className="v evoPFIdade" onClick={onEditarData} title="Corrigir a data do procedimento"
+              aria-label={`Data do procedimento: ${dataDoDia(t(dados.data_procedimento)) || "não informada"}. Corrigir`}>{dataDoDia(t(dados.data_procedimento)) || "Informar"}</button>
+          : <b className="v">{dataDoDia(t(dados.data_procedimento))}</b>}
+      </div>
     </>
   );
 

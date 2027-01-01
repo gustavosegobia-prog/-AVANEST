@@ -3,14 +3,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import {
-  avisoDosRecusados, comCabecalhoPendente, esperaMs, gravarCabecalhoPendente, gravarFila, lerCabecalhoPendente, lerFila,
+  avisoDosRecusados, esperaMs, gravarCabecalhoPendente, gravarFila, gravarRecusaDoCabecalho, lerBaseDoCabecalho,
+  lerCabecalhoPendente, lerFila,
   semOsConfirmados, type Pendente,
 } from "@/lib/evolucao/fila";
+import {
+  CABECALHO_DA_ENCERRADA, avisoDaDisputa, juntarCabecalho, motivoDoCabecalho, respostaDoCabecalho, type Campos,
+} from "@/lib/evolucao/cabecalho";
 import { vigentes, type Registro, type TipoDeRegistro, type Origem } from "@/lib/evolucao/registros";
+import { registrosDaFicha } from "@/lib/evolucao/ler-registros";
+import { idsDoInicio } from "@/lib/evolucao/infusoes";
 import { lerCriacao } from "@/lib/evolucao/criacao";
 import { ehFalhaDeRede, gravarEncerramento, lerEncerramento, registrosDaFila } from "@/lib/evolucao/pendencias";
 import { garantirNoServidor } from "./criar-no-servidor";
-import { dataLocal } from "@/lib/data-local";
 
 // O estado da folha aberta: registros confirmados, fila de pendentes,
 // cabeçalho com salvamento automático, desfazer/refazer.
@@ -61,23 +66,18 @@ export type Passo =
   | { corrigir: Registro; novo: Omit<NovoRegistro, "tipo" | "substitui_id"> }
   | { excluir: Registro; motivo: string };
 
-/** HH:MM do relógio do serviço → ISO, no dia da referência (ou na véspera, se cairia no futuro). */
-export function momentoDeHora(hhmm: string, referencia: Date = new Date()): string | null {
-  if (!/^\d{2}:\d{2}$/.test(hhmm)) return null;
-  const iso = `${dataLocal(referencia)}T${hhmm}:00-03:00`;
-  let t = Date.parse(iso);
-  if (Number.isNaN(t)) return null;
-  if (t > Date.now() + 5 * 60000) t -= 86400000;
-  return new Date(t).toISOString();
-}
-
-export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
+/** `daCopia`: aberta pela cópia deste aparelho, sem internet — o cabeçalho dela já traz o que falta enviar. */
+export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[], daCopia = false) {
   const [folha, setFolha] = useState<Folha>(folhaInicial);
   const [registros, setRegistros] = useState<Registro[]>(registrosIniciais);
   const [pendentes, setPendentes] = useState<Pendente[]>([]);
   const [sincronia, setSincronia] = useState<Sincronia>("salvo");
   const [recusa, setRecusa] = useState<string | null>(null);
-  const [cabecalhoSalvo, setCabecalhoSalvo] = useState<"salvo" | "salvando" | "conflito" | "erro">("salvo");
+  const [cabecalhoSalvo, setCabecalhoSalvo] = useState<"salvo" | "salvando" | "erro" | "recusado">("salvo");
+  /** Os campos do cabeçalho que o servidor não aceitou, e por quê. Continuam guardados no aparelho. */
+  const [cabecalhoFora, setCabecalhoFora] = useState<{ motivo: string; campos: Campos } | null>(null);
+  /** Duas pessoas mudaram o mesmo campo: o que ficou e o que a outra tinha escrito. */
+  const [disputa, setDisputa] = useState<string | null>(null);
   const [desfazer, setDesfazer] = useState<Acao[]>([]);
   const [refazer, setRefazer] = useState<Acao[]>([]);
   const enviando = useRef(false);
@@ -85,7 +85,19 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
   const tentativa = useRef<ReturnType<typeof setTimeout> | null>(null);
   const enviarDeNovo = useRef<() => void>(() => {});
   /** Os campos do cabeçalho mudados neste aparelho e ainda não confirmados (lib/evolucao/fila.ts). */
-  const camposPendentes = useRef<Record<string, unknown> | null>(null);
+  const camposPendentes = useRef<Campos | null>(null);
+  /**
+   * O cabeçalho como o servidor tinha na última leitura ou gravação. O que vai
+   * para lá é sempre isto com os campos pendentes por cima, e é daqui que se
+   * sabe o que cada pessoa mudou (lib/evolucao/cabecalho.ts).
+   */
+  const doServidor = useRef<Campos>(folhaInicial.dados ?? {});
+  /** Os pendentes de que não se sabe o valor de antes (guardados pela versão anterior do site). */
+  const semBase = useRef<Set<string>>(new Set());
+  const lockRef = useRef(folhaInicial.lock_version);
+  /** Há campo pendente que ainda não saiu (a gravação em curso, ao terminar, manda). */
+  const cabecalhoPendente = useRef(false);
+  const agendarCabecalho = useRef<(ms: number) => void>(() => {});
 
   // A fila que ficou de uma queda de conexão ou de uma aba fechada volta aqui.
   useEffect(() => {
@@ -137,19 +149,63 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     gravarFila(folhaInicial.id, nova);
   }, [folhaInicial.id]);
 
+  /** Os campos pendentes no aparelho, cada um com o que o servidor tinha antes dele. */
+  const guardarPendentes = useCallback(() => {
+    const campos = camposPendentes.current;
+    gravarCabecalhoPendente(folhaInicial.id, campos, Object.fromEntries(Object.keys(campos ?? {})
+      .filter((k) => !semBase.current.has(k)).map((k) => [k, doServidor.current[k] ?? null])));
+  }, [folhaInicial.id]);
+
+  /**
+   * A ficha como está no servidor, junto do que foi mudado aqui e ainda não
+   * chegou lá. Aberta: as duas mudanças se juntam, e as daqui são mandadas.
+   * Encerrada: a tela mostra a ficha como ficou, e os campos que não entraram
+   * aparecem na faixa, guardados, até alguém reabrir ou descartar.
+   */
+  const receber = useCallback((f: Folha): boolean => {
+    // Resposta atrasada, de antes da última gravação: o cabeçalho daqui é mais novo.
+    if (f.lock_version < lockRef.current) return false;
+    const servidor = f.dados ?? {};
+    lockRef.current = f.lock_version;
+    if (f.status !== "aberta") {
+      const resto = semOsConfirmados(camposPendentes.current, servidor);
+      doServidor.current = servidor;
+      camposPendentes.current = resto;
+      cabecalhoPendente.current = false;
+      gravarCabecalhoPendente(f.id, resto);
+      if (resto) gravarRecusaDoCabecalho(f.id, CABECALHO_DA_ENCERRADA);
+      setCabecalhoFora(resto ? { motivo: CABECALHO_DA_ENCERRADA, campos: resto } : null);
+      setCabecalhoSalvo(resto ? "recusado" : "salvo");
+      setFolha({ ...f, dados: servidor });
+      return true;
+    }
+    const { dados, campos, disputas } = juntarCabecalho(doServidor.current, camposPendentes.current, servidor, semBase.current);
+    doServidor.current = servidor;
+    semBase.current = new Set();
+    camposPendentes.current = campos;
+    guardarPendentes();
+    if (disputas.length) setDisputa(avisoDaDisputa(disputas));
+    setFolha({ ...f, dados });
+    if (campos) {
+      gravarRecusaDoCabecalho(f.id, null);
+      setCabecalhoFora(null);
+      cabecalhoPendente.current = true;
+      agendarCabecalho.current(0);
+    } else { setCabecalhoFora(null); setCabecalhoSalvo("salvo"); }
+    return true;
+  }, [guardarPendentes]);
+
   const recarregar = useCallback(async () => {
     const supabase = createClient();
     const [{ data: f }, { data: r }] = await Promise.all([
       supabase.from("evolucoes_anestesicas")
         .select("id, institution_id, patient_id, avaliacao_id, status, dados, lock_version, versao, intervalo_minutos, inicio_em, encerrada_em, created_at")
         .eq("id", folhaInicial.id).maybeSingle(),
-      supabase.from("evolucao_registros").select("*").eq("evolucao_id", folhaInicial.id).order("momento").limit(5000),
+      registrosDaFicha(supabase, folhaInicial.id),
     ]);
-    // Os campos do cabeçalho mudados aqui e ainda não confirmados ficam por
-    // cima do que veio do servidor: recarregar não pode apagá-los da tela.
-    if (f) setFolha({ ...(f as Folha), dados: comCabecalhoPendente((f as Folha).dados ?? {}, camposPendentes.current) });
     if (r) setRegistros(r as Registro[]);
-  }, [folhaInicial.id]);
+    return f ? receber(f as Folha) : false;
+  }, [folhaInicial.id, receber]);
 
   const enviar = useCallback(async () => {
     if (enviando.current) return;
@@ -213,7 +269,8 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
       // cima de lançamento recusado (a pessoa precisa ver) nem de cabeçalho
       // ainda subindo (o servidor o recusaria depois de encerrada).
       if (lerEncerramento(folhaInicial.id) && !filaRef.current.some((x) => x.recusado)) {
-        if (camposPendentes.current) return; // o cabeçalho, ao terminar, chama de novo
+        // O cabeçalho, ao terminar, chama de novo; recusado, a faixa dele diz o que fazer.
+        if (camposPendentes.current) { setSincronia("salvo"); return; }
         setSincronia("salvando");
         const { error } = await createClient().rpc("encerrar_evolucao", { p_id: folhaInicial.id })
           .then((r) => r, (e: unknown) => ({ error: { message: e instanceof Error ? e.message : String(e) } as { code?: string; message: string } }));
@@ -251,7 +308,8 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
       const ultimo = registros.reduce((m, r) => (r.created_at && r.created_at > m ? r.created_at : m), "");
       let q = createClient().from("evolucao_registros").select("*").eq("evolucao_id", folhaInicial.id);
       if (ultimo) q = q.gt("created_at", ultimo);
-      const { data } = await q.limit(500);
+      // Em ordem de chegada: se vierem mais de 500, a próxima rodada continua daqui.
+      const { data } = await q.order("created_at").order("id").limit(500);
       if (data?.length) {
         setRegistros((atual) => {
           const ids = new Set(atual.map((r) => r.id));
@@ -341,7 +399,11 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
         registrar({ tipo: a.antigo.tipo, momento: a.antigo.momento, dados: a.antigo.dados, origem: a.antigo.origem,
           substitui_id: a.novoId, motivo: "Desfeito" }, { semDesfazer: true });
       } else {
-        registrar({ tipo: a.alvo.tipo, momento: a.alvo.momento, dados: a.alvo.dados, origem: a.alvo.origem,
+        // O registro volta com outro id. No início de uma infusão, leva os ids de
+        // antes: é por eles que os ajustes e o término o acham (lib/evolucao/infusoes.ts).
+        const dados = a.alvo.tipo === "infusao" && a.alvo.dados.acao === "iniciar"
+          ? { ...a.alvo.dados, restaura: idsDoInicio(a.alvo) } : a.alvo.dados;
+        registrar({ tipo: a.alvo.tipo, momento: a.alvo.momento, dados, origem: a.alvo.origem,
           motivo: "Exclusão desfeita" }, { semDesfazer: true });
       }
     };
@@ -370,9 +432,7 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
   }, [refazer, registrar]);
 
   // ---- Cabeçalho -------------------------------------------------------
-  const cabecalhoPendente = useRef<Record<string, unknown> | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lockRef = useRef(folhaInicial.lock_version);
   const gravarDeNovo = useRef<() => void>(() => {});
 
   // UMA GRAVAÇÃO DE CADA VEZ (22/11/2026). Com a rede lenta do centro
@@ -387,13 +447,13 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
 
   const gravarCabecalho = useCallback(async () => {
     if (gravando.current) return;
-    const dados = cabecalhoPendente.current;
-    if (!dados) return;
+    if (!cabecalhoPendente.current || !camposPendentes.current) return;
     gravando.current = true;
-    cabecalhoPendente.current = null;
     setCabecalhoSalvo("salvando");
     // A ficha criada sem internet precisa existir no servidor antes.
     const existe = await garantir();
+    cabecalhoPendente.current = false;
+    const dados: Campos = { ...doServidor.current, ...camposPendentes.current };
     const { data, error } = existe === "ok"
       ? await createClient().rpc("salvar_cabecalho_evolucao", {
         p_id: folhaInicial.id, p_lock_version: lockRef.current, p_dados: dados,
@@ -401,77 +461,131 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
       : { data: null, error: { message: existe === "parar" ? "FICHA_NAO_CRIADA" : "SEM_REDE" } };
     gravando.current = false;
     if (error) {
-      if (error.message.includes("CONFLITO_DE_EDICAO")) setCabecalhoSalvo("conflito");
-      else if (error.message === "FICHA_NAO_CRIADA") {
-        // Recusada (o motivo já está na faixa) ou levada a outra ficha: fica no aparelho, sem insistir.
-        cabecalhoPendente.current = cabecalhoPendente.current ?? dados;
-        setCabecalhoSalvo("erro");
-      } else {
-        // Sem rede: guarda para a próxima tentativa.
-        cabecalhoPendente.current = cabecalhoPendente.current ?? dados;
-        setCabecalhoSalvo("erro");
-        temporizador.current = setTimeout(() => gravarDeNovo.current(), 5000);
+      cabecalhoPendente.current = true;
+      // A ficha criada sem internet foi recusada (o motivo já está na faixa) ou
+      // levada a outra: os campos ficam no aparelho, sem insistir.
+      if (error.message === "FICHA_NAO_CRIADA") { setCabecalhoSalvo("erro"); return; }
+      const resposta = respostaDoCabecalho(error);
+      if (resposta === "recusado") {
+        const motivo = motivoDoCabecalho(error);
+        gravarRecusaDoCabecalho(folhaInicial.id, motivo);
+        if (camposPendentes.current) setCabecalhoFora({ motivo, campos: camposPendentes.current });
+        setCabecalhoSalvo("recusado");
+        return;
       }
+      // Outra pessoa gravou antes, ou a ficha encerrou: lê de novo, e `receber`
+      // junta as mudanças (ou guarda o que não entrou).
+      if (resposta !== "tentar_de_novo" && await recarregar().catch(() => false)) {
+        if (!camposPendentes.current && lerEncerramento(folhaInicial.id)) enviarDeNovo.current();
+        return;
+      }
+      // Sem rede: os campos ficam no aparelho para a próxima tentativa.
+      setCabecalhoSalvo("erro");
+      agendarCabecalho.current(5000);
       return;
     }
     const linha = Array.isArray(data) ? data[0] : data;
-    if (linha?.lock_version !== undefined) {
-      lockRef.current = linha.lock_version;
-      setFolha((f) => ({ ...f, lock_version: linha.lock_version }));
+    // Chegou depois de uma leitura mais nova: `receber` já acertou o que falta.
+    if (!(linha?.lock_version < lockRef.current)) {
+      if (linha?.lock_version !== undefined) {
+        lockRef.current = linha.lock_version;
+        setFolha((f) => ({ ...f, lock_version: linha.lock_version }));
+      }
+      doServidor.current = dados;
+      semBase.current = new Set();
+      // Do aparelho sai só o que o servidor recebeu com o mesmo valor.
+      camposPendentes.current = semOsConfirmados(camposPendentes.current, dados);
+      guardarPendentes();
     }
-    // Do aparelho sai só o que o servidor recebeu com o mesmo valor.
-    camposPendentes.current = semOsConfirmados(camposPendentes.current, dados);
-    gravarCabecalhoPendente(folhaInicial.id, camposPendentes.current);
+    gravarRecusaDoCabecalho(folhaInicial.id, null);
+    setCabecalhoFora(null);
     if (cabecalhoPendente.current) gravarDeNovo.current();
     else {
       setCabecalhoSalvo("salvo");
       // O encerramento esperava o cabeçalho.
       if (!camposPendentes.current && lerEncerramento(folhaInicial.id)) enviarDeNovo.current();
     }
-  }, [folhaInicial.id, garantir]);
+  }, [folhaInicial.id, garantir, recarregar, guardarPendentes]);
   useEffect(() => { gravarDeNovo.current = () => { void gravarCabecalho(); }; }, [gravarCabecalho]);
 
-  const mudarCabecalho = useCallback((mudanca: Record<string, unknown>) => {
+  useEffect(() => {
+    agendarCabecalho.current = (ms) => {
+      if (temporizador.current) clearTimeout(temporizador.current);
+      temporizador.current = setTimeout(() => gravarDeNovo.current(), ms);
+    };
+  }, []);
+
+  const mudarCabecalho = useCallback((mudou: Campos) => {
+    // Campo tirado vai como nulo: ausente, ele não sobreviveria à cópia do aparelho.
+    const mudanca = Object.fromEntries(Object.entries(mudou).map(([k, v]) => [k, v ?? null]));
     camposPendentes.current = { ...(camposPendentes.current ?? {}), ...mudanca };
-    gravarCabecalhoPendente(folhaInicial.id, camposPendentes.current);
-    setFolha((f) => {
-      const dados = { ...f.dados, ...mudanca };
-      cabecalhoPendente.current = dados;
-      return { ...f, dados };
-    });
+    guardarPendentes();
+    cabecalhoPendente.current = true;
+    setFolha((f) => ({ ...f, dados: { ...f.dados, ...mudanca } }));
     setCabecalhoSalvo("salvando");
-    if (temporizador.current) clearTimeout(temporizador.current);
-    temporizador.current = setTimeout(() => { void gravarCabecalho(); }, 700);
-  }, [gravarCabecalho, folhaInicial.id]);
+    agendarCabecalho.current(700);
+  }, [guardarPendentes]);
 
   // O cabeçalho mudado sem internet numa abertura anterior volta aqui, por
-  // cima do que o servidor tem, e é gravado. Ficha encerrada não recebe: o
-  // que ficou para trás é descartado.
+  // cima do que o servidor tem, e é gravado. Ficha encerrada no meio do caminho
+  // não recebe: o que ficou para trás aparece na faixa, com os campos, em vez
+  // de ser descartado calado (01/01/2027).
   useEffect(() => {
     const salvos = lerCabecalhoPendente(folhaInicial.id);
     if (!salvos) return;
-    if (folhaInicial.status !== "aberta") { gravarCabecalhoPendente(folhaInicial.id, null); return; }
+    if (folhaInicial.status !== "aberta") {
+      const resto = semOsConfirmados(salvos, doServidor.current);
+      camposPendentes.current = resto;
+      gravarCabecalhoPendente(folhaInicial.id, resto);
+      if (!resto) return;
+      gravarRecusaDoCabecalho(folhaInicial.id, CABECALHO_DA_ENCERRADA);
+      setCabecalhoFora({ motivo: CABECALHO_DA_ENCERRADA, campos: resto });
+      setCabecalhoSalvo("recusado");
+      return;
+    }
+    const antes = lerBaseDoCabecalho(folhaInicial.id);
+    const servidor = doServidor.current;
+    const semAntes = new Set(Object.keys(salvos).filter((k) => !(k in antes)));
+    const base = { ...servidor, ...Object.fromEntries(Object.keys(salvos).filter((k) => k in antes).map((k) => [k, antes[k]])) };
+    let dados: Campos = { ...servidor, ...salvos };
     camposPendentes.current = salvos;
-    setFolha((f) => {
-      const dados = comCabecalhoPendente(f.dados, salvos);
-      cabecalhoPendente.current = dados;
-      return { ...f, dados };
-    });
+    if (daCopia) {
+      // A cópia do aparelho já traz as mudanças daqui: não é o que o servidor tem.
+      doServidor.current = base;
+      semBase.current = semAntes;
+    } else {
+      // O que um colega mudou enquanto este aparelho estava sem internet se junta já.
+      const j = juntarCabecalho(base, salvos, servidor, semAntes);
+      dados = j.dados;
+      camposPendentes.current = j.campos;
+      const disputas = j.disputas.filter((d) => !semAntes.has(d.campo));
+      if (disputas.length) setDisputa(avisoDaDisputa(disputas));
+      guardarPendentes();
+      if (!j.campos) { setFolha((f) => ({ ...f, dados })); return; }
+    }
+    cabecalhoPendente.current = true;
+    setFolha((f) => ({ ...f, dados }));
     setCabecalhoSalvo("salvando");
-    temporizador.current = setTimeout(() => { void gravarCabecalho(); }, 700);
-  }, [folhaInicial.id, folhaInicial.status, gravarCabecalho]);
+    agendarCabecalho.current(700);
+  }, [folhaInicial.id, folhaInicial.status, daCopia, guardarPendentes]);
 
-  const recarregarTudo = useCallback(async () => {
-    // "Recarregar" depois de um conflito é escolher o que está no servidor: o
-    // que estava pendente neste aparelho sai.
+  /** Desistir do que não entrou: fica o que está no servidor. */
+  const descartarCabecalho = useCallback(async () => {
     camposPendentes.current = null;
-    cabecalhoPendente.current = null;
+    cabecalhoPendente.current = false;
     gravarCabecalhoPendente(folhaInicial.id, null);
-    await recarregar();
+    setCabecalhoFora(null);
     setCabecalhoSalvo("salvo");
+    if (!await recarregar().catch(() => false)) setFolha((f) => ({ ...f, dados: doServidor.current }));
+    // Sem ele na frente, o encerramento guardado segue.
+    enviarDeNovo.current();
   }, [recarregar, folhaInicial.id]);
-
-  useEffect(() => { lockRef.current = folha.lock_version; }, [folha.lock_version]);
+  /** Mandar de novo o cabeçalho recusado: a sessão renovada, ou o campo corrigido. */
+  const tentarCabecalho = useCallback(() => {
+    cabecalhoPendente.current = true;
+    setCabecalhoSalvo("salvando");
+    agendarCabecalho.current(0);
+  }, []);
 
   // ---- Visão para a tela ---------------------------------------------
   const pendentesComoRegistro: Registro[] = useMemo(() => registrosDaFila(pendentes), [pendentes]);
@@ -508,6 +622,7 @@ export function useFolha(folhaInicial: Folha, registrosIniciais: Registro[]) {
     folha, setFolha, registros, aCriar, aEncerrar, pedirEncerramento, cancelarEncerramento, todos, atuais, idsPendentes, pendentes, sincronia, recusa, setRecusa,
     registrar, registrarLote, corrigir, excluir, gesto, desfazerUltimo, refazerUltimo,
     podeDesfazer: desfazer.length > 0, podeRefazer: refazer.length > 0,
-    mudarCabecalho, cabecalhoSalvo, recarregarTudo, descartarRecusados, tentarRecusados,
+    mudarCabecalho, cabecalhoSalvo, cabecalhoFora, descartarCabecalho, tentarCabecalho, disputa, fecharDisputa: () => setDisputa(null),
+    recarregar, descartarRecusados, tentarRecusados,
   };
 }
