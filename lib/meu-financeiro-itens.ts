@@ -14,6 +14,7 @@ import {
   type StatusDoEnvio,
 } from "./financeiro-pessoal.ts";
 import type { OrigemDoVencimento } from "./regras-de-pagamento.ts";
+import { chaveDoPagador, rotulosDePagador } from "./financeiro-indicadores.ts";
 
 export type OrigemDoItem = "plantao" | "producao" | "lancamento";
 /** Os três filtros de Minha produção: Todos, Plantões e Procedimentos. */
@@ -504,7 +505,27 @@ export type FiltroDeItens = {
   hospital?: string;
   situacao?: SituacaoFinanceira | "sem_valor" | "";
   envio?: PassoDoEnvio | "";
+  /** Chaves de conveniosDosItens. Vazio é "todos"; com algum, o plantão sai: quem o paga é o hospital. */
+  convenios?: ReadonlySet<string>;
 };
+
+/** Null no plantão, que não tem convênio. Sem convênio escrito é particular, como nas outras telas. */
+export const chaveDoConvenio = (i: Pick<ItemPessoal, "origem" | "tipo" | "categoria" | "convenio">) =>
+  tipoDeProducao(i) === "plantao" ? null : chaveDoPagador(i.convenio);
+
+/**
+ * Os convênios que aparecem na lista, do mais frequente ao menos, para o filtro
+ * (02/01/2027, "não estou achando onde filtra pelos convênios"). "UNIMED" e
+ * "Unimed" são um só, com a grafia mais usada.
+ */
+export function conveniosDosItens(itens: ReadonlyArray<ItemPessoal>) {
+  const com = itens.filter((i) => chaveDoConvenio(i) !== null);
+  const rotulos = rotulosDePagador(com.map((i) => i.convenio));
+  const n = new Map<string, number>();
+  for (const i of com) n.set(chaveDoConvenio(i)!, (n.get(chaveDoConvenio(i)!) ?? 0) + 1);
+  return [...n].map(([chave, quantos]) => ({ chave, rotulo: rotulos.get(chave) ?? chave, quantos }))
+    .sort((a, b) => b.quantos - a.quantos || a.rotulo.localeCompare(b.rotulo, "pt-BR"));
+}
 
 export function filtrarItens(itens: ReadonlyArray<ItemPessoal>, f: FiltroDeItens) {
   return itens.filter((i) =>
@@ -512,7 +533,8 @@ export function filtrarItens(itens: ReadonlyArray<ItemPessoal>, f: FiltroDeItens
     && (!f.tipo || f.tipo === "todos" || tipoDeProducao(i) === f.tipo)
     && (!f.hospital || i.hospital === f.hospital)
     && (!f.situacao || (f.situacao === "sem_valor" ? i.semValor && i.situacao !== "sem_cobranca" : i.situacao === f.situacao))
-    && (!f.envio || (i.envio !== null && passoDoEnvio(i.envio) === f.envio)));
+    && (!f.envio || (i.envio !== null && passoDoEnvio(i.envio) === f.envio))
+    && (!f.convenios?.size || f.convenios.has(chaveDoConvenio(i) ?? "")));
 }
 
 export const somar = (itens: ReadonlyArray<ItemPessoal>, parte: (i: ItemPessoal) => number = (i) => i.valor) =>

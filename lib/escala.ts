@@ -127,20 +127,33 @@ export function partesDoPlantao(inicio: string, fim: string): ParteDoPlantao[] {
 }
 
 /**
- * A hora de começar, curta: "7h", "19h", "7:30". É o que a etiqueta do
- * calendário mostra no celular (11/12/2026), onde "07-19h · Hospital" não cabe
- * num quadrado de 45px e virava uma barrinha sem texto.
+ * O meu dia em três faixas, manhã, tarde e noite: as da escala do grupo, com os
+ * meus plantões (02/01/2027). Vazio no dia sem plantão: três faixas em branco
+ * num dia de folga são ruído. Compromisso e férias ficam de fora, porque não são
+ * turno de trabalho.
  */
-export function inicioCurto(hora: string): string {
-  const [h, m = "00"] = hhmm(hora).split(":");
-  const hh = String(Number(h));
-  return m === "00" ? `${hh}h` : `${hh}:${m}`;
+export function faixasDoMeuDia<P extends { hora_inicio: string; hora_fim: string; natureza?: string | null }>(doDia: readonly P[]) {
+  const turnos = doDia.filter((p) => p.natureza !== "anotacao");
+  return turnos.length === 0 ? [] : TURNOS_DO_DIA.map((f) => ({
+    id: f.id, nome: f.nome, letra: f.letra,
+    plantoes: turnos.filter((p) => turnosCobertos(p.hora_inicio, p.hora_fim).includes(f.id)),
+  }));
 }
 
-/** Onde começa cada parte da etiqueta: o plantão inteiro, ou o Diurno/Noturno do de 24 horas. */
-export function inicioDaParte(parte: ParteDoPlantao, inicioDoPlantao: string): string {
-  const turno = TURNOS_RAPIDOS.find((t) => t.id === parte.id);
-  return inicioCurto(turno ? turno.inicio : inicioDoPlantao);
+/** O que não distingue um lugar do outro quando só cabem duas letras. */
+const PALAVRA_COMUM = new Set(["hospital", "clinica", "centro", "instituto", "dr", "dra", "de", "da", "do", "das", "dos", "e"]);
+/**
+ * O lugar em duas letras, para o calendário no celular: "HOSPITAL SANTA CASA" é
+ * SC, "RESIDENCIA" é RE, "Odonto Dr Pedro" é OP. A legenda embaixo diz qual é qual.
+ */
+export function siglaDoLugar(nome: string): string {
+  const palavras = nome.trim().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const uteis = palavras.filter((p) => !PALAVRA_COMUM.has(semAcento(p)));
+  const [a, b] = uteis.length ? uteis : palavras;
+  if (!a) return "?";
+  // Já é uma sigla ("SC de CM"), ou é uma palavra só: as duas primeiras letras.
+  const ehSigla = a.length <= 3 && a === a.toUpperCase();
+  return (ehSigla || !b ? a.slice(0, 2) : a[0] + b[0]).toUpperCase();
 }
 
 /** "Manhã", "Manhã e tarde", "24 horas" — o turno dito por extenso. */
@@ -1603,21 +1616,41 @@ export function nomeParaCadastrar(busca: string, equipe: ReadonlyArray<{ nome: s
   return equipe.some((p) => comparavel(p.nome) === alvo) ? null : nome;
 }
 
+/** O nome do lugar escrito à mão, como chave: sem acento, sem maiúscula, sem espaço sobrando. */
+export const chaveDoLugarEscrito = (nome: string) => comparavel(nome);
+
 /**
- * A cor de um lugar escrito à mão (plantão sem hospital cadastrado), entre as
- * cores da paleta (11/12/2026). Fixa pelo nome — a mesma em todo mês, como a
- * do hospital cadastrado é fixa pelo id — e, quando dá, diferente das que os
- * hospitais cadastrados já usam: dois lugares escritos à mão no mesmo mês
- * deixam de sair no mesmo cinza, que não dizia qual era qual.
+ * A cor de cada lugar escrito à mão (plantão sem hospital cadastrado), entre as
+ * cores da paleta (11/12/2026). A preferida sai do nome, a mesma em todo mês,
+ * como a do hospital cadastrado sai do id.
+ *
+ * SEM REPETIR (02/01/2027, "não dá para mudar de cor se o lugar não for o
+ * mesmo?"). Cada nome era sorteado sozinho, e "SC de CM", "RESIDENCIA" e
+ * "Odonto Dr Pedro" caíram os três no mesmo lilás. Agora a lista é decidida
+ * junta: quem chega depois e encontra a cor ocupada anda na paleta até uma
+ * livre, de cinco em cinco, porque as vizinhas se parecem. Por isso a ORDEM
+ * importa: quem chama manda os lugares mais antigos na frente, e eles guardam a
+ * cor quando um novo aparece.
  */
-export function corDoLugarEscrito(nome: string, paleta: readonly string[], usadas: ReadonlySet<string>): string {
-  const chave = nome.trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  let h = 0;
-  for (const c of chave) h = (h * 31 + c.codePointAt(0)!) >>> 0;
-  const inicio = h % paleta.length;
-  for (let i = 0; i < paleta.length; i++) {
-    const cor = paleta[(inicio + i) % paleta.length];
-    if (!usadas.has(cor)) return cor;
+export function coresDosLugaresEscritos(
+  nomes: readonly string[], paleta: readonly string[], dosHospitais: ReadonlySet<string>,
+): Map<string, string> {
+  const cores = new Map<string, string>();
+  const tomadas = new Set(dosHospitais);
+  const passo = paleta.length % 5 === 0 ? 1 : 5;
+  for (const nome of nomes) {
+    const chave = chaveDoLugarEscrito(nome);
+    if (!chave || cores.has(chave)) continue;
+    let h = 0;
+    for (const c of chave) h = (h * 31 + c.codePointAt(0)!) >>> 0;
+    const inicio = h % paleta.length;
+    let cor = paleta[inicio];
+    for (let i = 0; i < paleta.length; i++) {
+      const livre = paleta[(inicio + i * passo) % paleta.length];
+      if (!tomadas.has(livre)) { cor = livre; break; }
+    }
+    tomadas.add(cor);
+    cores.set(chave, cor);
   }
-  return paleta[inicio];
+  return cores;
 }

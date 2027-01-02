@@ -3503,6 +3503,13 @@ button.localAtivoBadge{border:0;background:none;font:inherit;cursor:pointer;text
    vazio é marcado — contorno tracejado e letra em âmbar —, e legível. */
 .plantaoFaixa.vazia{background:none;outline:1px dashed color-mix(in srgb,var(--cor-atencao) 60%,transparent);outline-offset:-1px}
 .plantaoFaixa.vazia>b,.plantaoFaixa.vazia .plantaoVazio{color:var(--cor-atencao)}
+/* Na escala PESSOAL o turno vazio é folga, e não falta de gente: sem contorno e
+   sem âmbar. A letra fica, para as três faixas se lerem na mesma altura. */
+.plantaoFaixa.livre{background:none}
+/* A mesma altura com e sem lugar: as três letras ficam na mesma linha em toda a semana. */
+.plantaoCalendario.pessoal .plantaoFaixa{min-height:22px;align-items:center}
+/* O compromisso e as férias: uma linha por cima das faixas, com o texto inteiro. */
+.plantaoEtiqueta.etqCompromisso{max-width:100%}
 /* O resultado que não é sucesso nem erro: a operação correu bem e não havia o
    que fazer. Âmbar, que é a cor de "olha isto", e não vermelho, que é a de
    "algo quebrou" — vermelho gasto em resultado correto é vermelho que se
@@ -3543,30 +3550,24 @@ button.localAtivoBadge{border:0;background:none;font:inherit;cursor:pointer;text
    não cabia num quadrado de 45px e virava uma barrinha sem texto, cada dia
    tinha 86px de altura, e o calendário ficava abaixo de quatro botões e três
    filtros. No celular:
-   - a etiqueta mostra a hora de começar ("7h", "19h") na cor do hospital, e
-     a legenda logo acima diz de qual hospital é cada cor;
+   - o lugar sai em duas letras, na cor dele, e a legenda embaixo diz qual é
+     qual (02/01/2027: eram a hora de começar; agora são as faixas M, T, N);
    - o dia encolhe para 60px: o mês cabe na tela;
    - "Adicionar à agenda", "Imprimir", "Importar escala" e os filtros ficam
      atrás de um botão só, "Opções", ao lado de "Lançar plantão" (ver a barra
      do calendário no celular, mais abaixo).
    A escala do grupo (faixas M, T, N com as pessoas) continua como era. */
-.etqHora,.escalaFiltrosAbrir{display:none}
+.escalaFiltrosAbrir{display:none}
 @media(max-width:760px){
   .escalaFiltrosAbrir{display:inline-flex;align-items:center;justify-content:center;gap:6px}
   .escalaFiltros:not(.aberto){display:none}
   .plantaoCalendario.pessoal .plantaoGrade{gap:4px}
   .plantaoCalendario.pessoal .plantaoDia{min-height:60px;padding:4px 3px;gap:3px;border-radius:10px}
   .plantaoCalendario.pessoal .plantaoDia>b{font-size:12px;padding-left:2px}
-  .plantaoCalendario.pessoal .plantaoEtiqueta{padding:2px 0;border-left:0;border-radius:6px;text-align:center;
-    background:color-mix(in srgb,var(--med-cor,var(--cor-tinta-fraca)) 42%,var(--cor-superficie))}
-  .plantaoCalendario.pessoal .plantaoEtiqueta>b,.plantaoCalendario.pessoal .plantaoEtiqueta>span{display:none}
-  .plantaoCalendario.pessoal .etqHora{display:block;font-style:normal;font-size:11px;font-weight:800;
-    line-height:1.25;color:var(--cor-tinta-forte)}
+  .plantaoCalendario.pessoal .plantaoEtiqueta{padding:2px 3px;border-left:0;font-size:11px}
   .plantaoCalendario.pessoal .plantaoMais{padding-left:2px;font-size:10.5px}
   /* Debaixo do calendário: o respiro vai para baixo. */
   .plantaoLegenda.plantaoLegendaLocais{padding:12px 14px 14px}
-  .plantaoLegendaLocais .plantaoLegendaItem{padding:3px 9px 3px 6px}
-  .plantaoLegendaLocais .plantaoLegendaItem>i{min-width:12px;width:12px;height:12px;padding:0}
 }
 
 /* A LEGENDA das iniciais. Só no telefone: no computador o nome está escrito
@@ -10298,6 +10299,7 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
 .financeMain .finListaTopo .finFiltroCampo,.finFiltrosGrupo .finFiltroCampo{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500}
 .financeMain .finFiltroCampo select{min-height:var(--alt-campo-compacto);border-radius:var(--raio-1);font-size:14px;border-color:var(--cor-borda-forte)}
 .financeMain .finMaisFiltros{padding:0 20px 12px;border-bottom:1px solid var(--cor-borda)}
+@media(min-width:601px){.financeMain .finLista .producaoFiltroConvenio{padding-left:20px;padding-right:20px}}
 .finMaisFiltrosBotao{font-size:13.5px}
 .finListaTotal{margin-left:auto;font-size:13px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums;white-space:nowrap}
 .financeMain .finSegmento{padding:3px;border-radius:9px;gap:2px}

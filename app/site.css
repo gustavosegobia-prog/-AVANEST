@@ -2183,6 +2183,10 @@ button:disabled{cursor:not-allowed}
 /* Era apagada (45% de opacidade): o "N" vazio ficava em 1,87:1 e o turno sem
    ninguém, que é a informação, virava o elemento mais fraco da tela. Agora o
    vazio é marcado — contorno tracejado e letra em âmbar —, e legível. */
+/* Na escala PESSOAL o turno vazio é folga, e não falta de gente: sem contorno e
+   sem âmbar. A letra fica, para as três faixas se lerem na mesma altura. */
+/* A mesma altura com e sem lugar: as três letras ficam na mesma linha em toda a semana. */
+/* O compromisso e as férias: uma linha por cima das faixas, com o texto inteiro. */
 /* O resultado que não é sucesso nem erro: a operação correu bem e não havia o
    que fazer. Âmbar, que é a cor de "olha isto", e não vermelho, que é a de
    "algo quebrou" — vermelho gasto em resultado correto é vermelho que se
@@ -2211,8 +2215,8 @@ button:disabled{cursor:not-allowed}
    não cabia num quadrado de 45px e virava uma barrinha sem texto, cada dia
    tinha 86px de altura, e o calendário ficava abaixo de quatro botões e três
    filtros. No celular:
-   - a etiqueta mostra a hora de começar ("7h", "19h") na cor do hospital, e
-     a legenda logo acima diz de qual hospital é cada cor;
+   - o lugar sai em duas letras, na cor dele, e a legenda embaixo diz qual é
+     qual (02/01/2027: eram a hora de começar; agora são as faixas M, T, N);
    - o dia encolhe para 60px: o mês cabe na tela;
    - "Adicionar à agenda", "Imprimir", "Importar escala" e os filtros ficam
      atrás de um botão só, "Opções", ao lado de "Lançar plantão" (ver a barra

@@ -115,23 +115,14 @@ test("valor e execução se mudam no painel do dia; a lista do mês só lê, abr
   assert.doesNotMatch(corpo, /Bruno<\/td><td>Hospital A<\/td><td class="num">R\$/);
 });
 
-test("calendário do mês no celular (11/12/2026): hora na cor do hospital, dia menor, filtros atrás de um botão", async () => {
-  const { inicioCurto, inicioDaParte, partesDoPlantao } = await import("./escala.ts");
+test("calendário do mês no celular (11/12/2026): lugar na cor dele, dia menor, filtros atrás de um botão", async () => {
   const { quantosFiltros, FILTROS_DA_ESCALA } = await import("./escala-painel.ts");
-  // A hora de começar, curta.
-  assert.equal(inicioCurto("07:00:00"), "7h");
-  assert.equal(inicioCurto("19:00"), "19h");
-  assert.equal(inicioCurto("07:30:00"), "7:30");
-  // O de 24 horas vira duas etiquetas: o Diurno começa às 7, o Noturno às 19.
-  const partes = partesDoPlantao("07:00:00", "07:00:00");
-  assert.deepEqual(partes.map((parte) => inicioDaParte(parte, "07:00:00")), ["7h", "19h"]);
-  assert.deepEqual(partesDoPlantao("19:00:00", "07:00:00").map((parte) => inicioDaParte(parte, "19:00:00")), ["19h"]);
   // Quantos filtros estão ligados, para o botão do celular.
   assert.equal(quantosFiltros(FILTROS_DA_ESCALA), 0);
   assert.equal(quantosFiltros({ ...FILTROS_DA_ESCALA, turno: "noite" as never, local: "l1" }), 2);
   // A tela.
-  // A anotação (compromisso, férias) mostra a descrição, e não uma hora.
-  assert.match(tela, /<em className="etqHora" aria-hidden="true">\{p\.natureza === "anotacao" \? \(p\.local_texto\?\.trim\(\) \|\| "Agenda"\)\.slice\(0, 7\) : inicioDaParte\(parte, p\.hora_inicio\)\}<\/em>/);
+  // O compromisso e as férias mostram a descrição, uma vez só, e não uma hora.
+  assert.match(tela, /etqCompromisso med-\$\{corDoLugar\(p\)\}`\}[^]{0,160}\{p\.local_texto\?\.trim\(\) \|\| "Agenda"\}/);
   assert.match(tela, /className=\{`plantaoCalendario\$\{escopo === "grupo" \? "" : " pessoal"\}`\}/);
   // Um botão só, "Opções", abre as outras ações e os filtros.
   assert.match(tela, /className="outlineClinical escalaFiltrosAbrir"\s+aria-expanded=\{opcoesNoCelular\} aria-controls="escala-acoes escala-filtros"/);
@@ -141,16 +132,17 @@ test("calendário do mês no celular (11/12/2026): hora na cor do hospital, dia 
   assert.match(tela, /className="plantaoLegenda plantaoLegendaLocais"/);
   // O lugar escrito à mão (sem hospital cadastrado) aparece na legenda pelo
   // nome e com cor própria, na legenda e na etiqueta.
-  assert.match(tela, /const chave = p\.local_id \?\? \(texto \? `texto:\$\{texto\.toLocaleLowerCase\("pt-BR"\)\}` : "sem"\);/);
-  assert.match(tela, /className=\{`plantaoEtiqueta etqLocal med-\$\{corDoLugar\(p\)\}`\}/);
-  const { corDoLugarEscrito } = await import("./escala.ts");
+  assert.match(tela, /const chave = p\.local_id \?\? \(texto \? `texto:\$\{chaveDoLugarEscrito\(texto\)\}` : "sem"\);/);
+  assert.match(tela, /<em key=\{p\.id\} className=\{`med-\$\{corDoLugar\(p\)\}`\}>/);
+  const { coresDosLugaresEscritos } = await import("./escala.ts");
   const paleta = ["m1", "m2", "m3", "m4"];
-  const a = corDoLugarEscrito("Hospital Regional", paleta, new Set(["m1"]));
-  assert.equal(corDoLugarEscrito("  hospital regional ", paleta, new Set(["m1"])), a, "a mesma cor para o mesmo nome");
+  const cor = (nome: string, usadas: string[]) => coresDosLugaresEscritos([nome], paleta, new Set(usadas)).values().next().value!;
+  const a = cor("Hospital Regional", ["m1"]);
+  assert.equal(cor("  hospital regional ", ["m1"]), a, "a mesma cor para o mesmo nome");
   assert.notEqual(a, "m1", "não repete a cor de um hospital cadastrado, quando dá");
-  assert.equal(corDoLugarEscrito("Clínica X", paleta, new Set(paleta)).startsWith("m"), true);
+  assert.equal(cor("Clínica X", paleta).startsWith("m"), true);
   // O CSS: só no celular, e só na escala pessoal.
-  assert.match(css, /\.etqHora,\.escalaFiltrosAbrir\{display:none\}/);
+  assert.match(css, /\n\.escalaFiltrosAbrir\{display:none\}/);
   assert.match(css, /\.escalaFiltros:not\(\.aberto\)\{display:none\}/);
   assert.match(css, /\.plantaoCalendario\.pessoal \.plantaoDia\{min-height:60px/);
   assert.match(css, /\.plantaoBarraAcoes>\.primaryClinical\{grid-column:span 4;order:-2\}/);
@@ -225,4 +217,46 @@ test("o médico que não pode mudar o plantão do grupo lê por quê, e com quem
   assert.match(tela, /\{!ehAdmin && !p\.privado && p\.situacao !== "cancelado" && \(/);
   assert.match(tela, /Lançado por \$\{nomePorId\.get\(p\.created_by\)\}/);
   assert.match(tela, /só quem monta a escala muda/);
+});
+
+test("cada lugar escrito à mão tem a sua cor, e o antigo não perde a dele", async () => {
+  // 02/01/2027: "SC de CM", "RESIDENCIA" e "Odonto Dr Pedro" saíam no mesmo lilás.
+  const { coresDosLugaresEscritos } = await import("./escala.ts");
+  const paleta = Array.from({ length: 14 }, (_, i) => `m${i + 1}`);
+  const tres = coresDosLugaresEscritos(["SC de CM", "RESIDENCIA", "Odonto Dr Pedro"], paleta, new Set(["m1"]));
+  assert.equal(new Set(tres.values()).size, 3);
+  assert.ok(![...tres.values()].includes("m1"), "nem a do hospital cadastrado");
+  // Um lugar novo, no fim da lista, não troca a cor de ninguém.
+  const quatro = coresDosLugaresEscritos(["SC de CM", "RESIDENCIA", "Odonto Dr Pedro", "Mamborê"], paleta, new Set(["m1"]));
+  for (const [nome, cor] of tres) assert.equal(quatro.get(nome), cor, nome);
+  assert.equal(new Set(quatro.values()).size, 4);
+  // O mesmo lugar escrito de dois jeitos é um só.
+  assert.equal(coresDosLugaresEscritos(["Residência", "RESIDENCIA "], paleta, new Set()).size, 1);
+  // Treze lugares, treze cores; do décimo quarto em diante repete, e não quebra.
+  const muitos = coresDosLugaresEscritos(Array.from({ length: 16 }, (_, i) => `Clínica ${i}`), paleta, new Set(["m1"]));
+  assert.equal(new Set([...muitos.values()].slice(0, 13)).size, 13);
+  assert.equal(muitos.size, 16);
+  // A tela manda os meus lugares de vários meses, do mais antigo ao mais novo.
+  assert.match(tela, /select\("local_id,local_texto,natureza"\)[^]{0,160}\.order\("data"\)/);
+});
+
+test("escala pessoal em três faixas, manhã, tarde e noite, como a do grupo", async () => {
+  // 02/01/2027, pedido do dono.
+  const { faixasDoMeuDia, siglaDoLugar } = await import("./escala.ts");
+  const p = (hora_inicio: string, hora_fim: string, natureza = "plantao") => ({ hora_inicio, hora_fim, natureza });
+  const quem = (dia: ReturnType<typeof p>[]) => faixasDoMeuDia(dia).map((f) => `${f.letra}${f.plantoes.length}`).join(" ");
+  assert.equal(quem([p("07:00:00", "13:00:00")]), "M1 T0 N0");
+  assert.equal(quem([p("07:00", "19:00"), p("19:00", "07:00")]), "M1 T1 N1", "o diurno de um lugar e a noite de outro");
+  assert.equal(quem([p("07:00", "07:00")]), "M1 T1 N1", "o de 24 horas cobre as três");
+  assert.equal(quem([p("07:00", "13:00"), p("13:00", "19:00")]), "M1 T1 N0");
+  // Dia sem plantão não desenha faixa; férias e compromisso não são turno.
+  assert.equal(quem([]), "");
+  assert.equal(quem([p("00:00", "23:59", "anotacao")]), "");
+  assert.equal(quem([p("07:00", "13:00"), p("15:00", "16:00", "anotacao")]), "M1 T0 N0");
+  // Duas letras no celular.
+  assert.deepEqual(["HOSPITAL SANTA CASA", "SC de CM", "RESIDENCIA", "Odonto Dr Pedro", "FUNDHOSPAR", "Residência Santa Casa", "Mamborê", "Hospital", ""].map(siglaDoLugar),
+    ["SC", "SC", "RE", "OP", "FU", "RS", "MA", "HO", "?"]);
+  // A folga não sai em âmbar: aquilo é "falta gente", e é da escala do grupo.
+  assert.match(tela, /plantaoFaixa\$\{f\.plantoes\.length \? "" : " livre"\}/);
+  assert.match(css, /\.plantaoFaixa\.livre\{background:none\}/);
 });
