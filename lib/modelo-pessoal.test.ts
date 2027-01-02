@@ -35,3 +35,10 @@ test("a escala grava o plantão do modelo pessoal como privado, nos dois caminho
   assert.match(tela, /const desfazer = !soMeu && lugarDoModelo !== null && form\.privado && form\.local_texto === lugarDoModelo;/);
   assert.match(tela, /desfazer \? \{ privado: !ehAdmin, local_texto: "" \} : \{\}/);
 });
+
+test("lugar escrito à mão em Para mim: a tela avisa que os colegas veem, e esconde num toque", () => {
+  // 02/01/2027: uma clínica lançada como "Para mim" ficou à vista do grupo.
+  const tela = fs.readFileSync(new URL("../components/plantoes.tsx", import.meta.url), "utf8");
+  assert.match(tela, /form\.perfil_id === perfilId && colegas\.length > 1 && \([^]{0,160}Os colegas veem este plantão e este nome\./);
+  assert.match(tela, /onClick=\{\(\) => setForm\(\{ \.\.\.form, privado: true, perfil_id: perfilId \}\)\}>Deixar só meu<\/button>/);
+});

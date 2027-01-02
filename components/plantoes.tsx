@@ -4605,6 +4605,16 @@ function LancarPlantao({
                               cadastre em <strong>Admin → Organização e locais → Locais de atendimento</strong>.</>
                           : "Aparece na escala e na folha impressa como você escrever."}
                       </small>
+                      {/* "Para mim" é da escala do grupo. Sem este aviso, quem queria a
+                          clínica só para si escrevia o nome dela à vista de todos
+                          (02/01/2027): o dia, o horário e o lugar. */}
+                      {form.perfil_id === perfilId && colegas.length > 1 && (
+                        <small className="campoDica plantaoVistoPeloGrupo">
+                          Os colegas veem este plantão e este nome.{" "}
+                          <button type="button" className="admLinkBotao"
+                            onClick={() => setForm({ ...form, privado: true, perfil_id: perfilId })}>Deixar só meu</button>
+                        </small>
+                      )}
                     </label>
                   )}
                 </>}
