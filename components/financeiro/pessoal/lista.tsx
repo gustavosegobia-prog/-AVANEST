@@ -422,8 +422,9 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
       )}
 
       {/* À vista, e não atrás de "Mais filtros": é por convênio que se confere e se
-          cobra a anestesia. O mesmo desenho do filtro da Produção do mês. */}
-      {(convenios.length > 1 || conveniosAtivos.length > 0) && (
+          cobra a anestesia. O mesmo desenho do filtro da Produção do mês. Com um
+          convênio só, aparece quando há plantões para separar dele. */}
+      {(convenios.length > 1 || (convenios.length === 1 && convenios[0].quantos < semConvenio.length)) && (
         <div className="producaoFiltroConvenio" role="group" aria-label="Filtrar por convênio">
           <span>Convênio:</span>
           <button type="button" aria-pressed={conveniosAtivos.length === 0} onClick={() => setSoConvenios(new Set())}>Todos</button>

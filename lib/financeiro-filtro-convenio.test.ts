@@ -37,6 +37,8 @@ test("a tela: o filtro fica à vista, e vale para a lista, o total e a seleção
   assert.doesNotMatch(tela.slice(tela.indexOf("{modo === \"producao\" && maisFiltros && ("), filtro), /soConvenios/, "e não atrás de Mais filtros");
   assert.match(tela, /const linhas = porHospital\(visiveis, hoje\);/);
   assert.match(tela, /const marcadosNaTela = visiveis\.filter\(/);
+  // Um convênio só, no meio de plantões, também se separa.
+  assert.match(tela, /convenios\.length === 1 && convenios\[0\]\.quantos < semConvenio\.length/);
   // Filtro de um convênio que não existe no recorte atual não esconde a lista inteira.
   assert.match(tela, /const conveniosAtivos = convenios\.filter\(\(c\) => soConvenios\.has\(c\.chave\)\);/);
 });
