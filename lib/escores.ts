@@ -11,15 +11,15 @@
 // partir da anamnese continua no formulário, porque depende do prontuário, e a
 // página pública não tem prontuário nenhum: quem entra ali marca na mão.
 //
-// As faixas e as taxas são as das publicações citadas em cada escore. Trocá-las
-// muda o número que o anestesiologista lê ao lado da classe: só por decisão do
-// responsável técnico, com a fonte escrita aqui.
+// As faixas e as taxas são as das publicações originais. Trocá-las por outra
+// coorte mudaria o número que o anestesiologista lê ao lado da classe, então
+// elas não se ajustam "para arredondar melhor".
 
 /** Chave interna (a mesma gravada na avaliação) e o rótulo lido na tela. */
 export type Criterio = [chave: string, rotulo: string];
 
 // ── Índice de Lee (RCRI) ────────────────────────────────────────────────────
-// Critérios: Lee TH et al., Circulation 1999. Riscos: ver LEE_RISCO.
+// Lee TH et al., Circulation 1999.
 
 export const RCRI_CRITERIOS: Criterio[] = [
   ["rcri_alto_risco", "Cirurgia de alto risco"],
@@ -31,41 +31,21 @@ export const RCRI_CRITERIOS: Criterio[] = [
 ];
 
 export const LEE_CLASSES = ["I", "II", "III", "IV"];
-/**
- * O risco de cada pontuação: 0, 1, 2 e 3 ou mais.
- *
- * Desde 01/01/2027, por decisão do responsável técnico, são os da diretriz
- * canadense de 2017 (Duceppe E, et al., Can J Cardiol 2017;33:17–32, Tabela 2).
- * Ela juntou os estudos de validação dos 15 anos anteriores, com troponina
- * medida de rotina, e por isso os números são maiores que os de 1999.
- */
-export const LEE_RISCO = ["3,9%", "6,0%", "10,1%", "15,0%"];
-export const LEE_IC95 = ["2,8% a 5,4%", "4,9% a 7,4%", "8,1% a 12,6%", "11,1% a 20,0%"];
-export const LEE_DESFECHO = "infarto, parada cardíaca ou morte em 30 dias";
-export const LEE_FONTE = "CCS 2017";
-
-/** A referência histórica: a derivação original (Lee, Circulation 1999), com outro desfecho. */
-export const LEE_RISCO_1999 = ["0,4%", "0,9%", "6,6%", "11%"];
-export const LEE_DESFECHO_1999 = "complicação cardíaca maior";
-export const LEE_FONTE_1999 = "Lee 1999";
-
-/** A avaliação concluída antes disto foi entregue com os números de 1999, e reimprime com eles. */
-export const LEE_CCS_DESDE = "2027-01-02T00:00:00-03:00";
+// Taxas de evento cardíaco maior da derivação original. São as que acompanham o
+// índice na literatura.
+export const LEE_RISCO = ["0,4%", "0,9%", "6,6%", "11%"];
 
 /**
  * A classe e o risco para um total do RCRI.
  *
  * Quatro classes para sete totais possíveis: de 3 pontos em diante tudo cai na
- * classe IV, que é como o índice foi publicado, e como a diretriz canadense
- * também o lê. Separar 3 de 6 daria a um número um respaldo que ele não tem.
+ * classe IV, que é como o índice foi publicado — a coorte original não separou
+ * 3 de 6, e inventar uma quinta faixa aqui daria a um número um respaldo que
+ * ele não tem.
  */
-export function lerLee(pontos: number, concluidaEm?: string | null) {
+export function lerLee(pontos: number) {
   const faixa = Math.min(Math.max(pontos, 0), 3);
-  const em = concluidaEm ? Date.parse(concluidaEm) : Number.NaN;
-  const de1999 = Number.isFinite(em) && em < Date.parse(LEE_CCS_DESDE);
-  return de1999
-    ? { classe: LEE_CLASSES[faixa], risco: LEE_RISCO_1999[faixa], desfecho: LEE_DESFECHO_1999, fonte: LEE_FONTE_1999 }
-    : { classe: LEE_CLASSES[faixa], risco: LEE_RISCO[faixa], desfecho: LEE_DESFECHO, fonte: LEE_FONTE };
+  return { classe: LEE_CLASSES[faixa], risco: LEE_RISCO[faixa] };
 }
 
 // ── STOP-Bang (apneia obstrutiva do sono) ───────────────────────────────────

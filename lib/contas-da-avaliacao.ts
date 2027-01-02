@@ -145,18 +145,14 @@ export function criteriosDerivados(
   };
 }
 
-export function escoresDaAvaliacao(dados: Dados, contexto: {
-  sexo: string; idadeAnos: number | null; imc: number;
-  /** Só na avaliação concluída: o Lee reimprime com a referência da época. */
-  concluidaEm?: string | null;
-}) {
+export function escoresDaAvaliacao(dados: Dados, contexto: { sexo: string; idadeAnos: number | null; imc: number }) {
   const derivados = criteriosDerivados(dados, contexto);
   const somar = (criterios: Criterio[]) =>
     criterios.filter(([chave]) => (derivados[chave] ? derivados[chave].ligado : dados[chave] === true)).length;
   const lee = somar(RCRI_CRITERIOS), stop = somar(STOP_BANG_CRITERIOS), apfel = somar(APFEL_CRITERIOS);
   return {
     derivados,
-    lee: { pontos: lee, ...lerLee(lee, contexto.concluidaEm) },
+    lee: { pontos: lee, ...lerLee(lee) },
     stop: { pontos: stop, risco: lerStopBang(stop) },
     apfel: { pontos: apfel, risco: lerApfel(apfel), faltaTabagismo: tabagismoDaAvaliacao(dados) === "sem_resposta" },
   };

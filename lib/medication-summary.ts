@@ -1,4 +1,4 @@
-import { findMedicationGuideEntry } from "./medication-guide.ts";
+import { findMedicationGuideEntry } from "@/lib/medication-guide";
 
 /**
  * Como o prazo de suspensão é dito no papel.

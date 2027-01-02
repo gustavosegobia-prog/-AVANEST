@@ -72,7 +72,7 @@ test("escores: cortes e pontuação de sempre", () => {
     rcri_alto_risco: true, rcri_insulina: true, creatinina: "2,4", circ_cervical: "41",
     stop_ronco: true, stop_has: true, habitos: "Não", apfel_opioide: true,
   }, { sexo: "Masculino", idadeAnos: 51, imc: 36 });
-  assert.deepEqual([e.lee.pontos, e.lee.classe, e.lee.risco], [3, "IV", "15,0%"]);
+  assert.deepEqual([e.lee.pontos, e.lee.classe, e.lee.risco], [3, "IV", "11%"]);
   assert.deepEqual([e.stop.pontos, e.stop.risco], [6, "alto risco"]);
   assert.deepEqual([e.apfel.pontos, e.apfel.risco], [2, "≈ 39%"]);
   // No corte, não conta: creatinina 2,0, pescoço 40, IMC 35, 50 anos.
