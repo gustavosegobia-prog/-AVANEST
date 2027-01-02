@@ -15,6 +15,8 @@ import { momentoNaFicha, type TempoDaFicha } from "@/lib/evolucao/horario-na-fic
 import { CampoHora, CampoNumero, Escolha, numero } from "./campos";
 import { SugestoesDeDose } from "./sugestoes-de-dose";
 import { sugerirDoses, unidadeDaLinha, type PacienteDaFicha } from "@/lib/evolucao/sugestoes";
+import { avisosDeLimite } from "@/lib/evolucao/limites";
+import { agenteDoNome } from "@/lib/calculos/anestesicos-locais";
 
 // Registrar um medicamento.
 //
@@ -48,6 +50,9 @@ const FORMAS = [
 const SITUACOES = [
   { valor: "administrado", rotulo: "Administrado" }, { valor: "preparado", rotulo: "Preparado" },
   { valor: "planejado", rotulo: "Planejado" },
+] as const;
+const ADRENALINA = [
+  { valor: "", rotulo: "Não informada" }, { valor: "sem", rotulo: "Sem adrenalina" }, { valor: "com", rotulo: "Com adrenalina" },
 ] as const;
 const INDICACOES = ["Indução", "Manutenção", "Analgesia", "Antibioticoprofilaxia", "Antiemese", "Reversão",
   "Raquianestesia", "Peridural", "Bloqueio", "Vasopressor", "Outra"];
@@ -110,6 +115,9 @@ export function JanelaMedicamento({
   const [situacao, setSituacao] = useState<string>("administrado");
   const [indicacao, setIndicacao] = useState(String(inicial?.indicacao ?? ""));
   const [obs, setObs] = useState(String(inicial?.observacao ?? ""));
+  // Muda o máximo da lidocaína e da bupivacaína. Sem informar, vale o menor.
+  const [adrenalina, setAdrenalina] = useState<"" | "com" | "sem">(
+    inicial?.adrenalina === "com" || inicial?.adrenalina === "sem" ? inicial.adrenalina : "");
   const [justificativa, setJustificativa] = useState("");
   const [justificaAlergia, setJustificaAlergia] = useState("");
 
@@ -138,9 +146,13 @@ export function JanelaMedicamento({
   // As doses da tabela para este fármaco: as da via escolhida primeiro.
   const sugestoes = useMemo(() => {
     if (!nome || !paciente) return null;
-    const r = sugerirDoses(nome, paciente, { unidade, contexto: grupo === "sedacao" ? "sedacao" : undefined });
+    const r = sugerirDoses(nome, paciente, { unidade, contexto: grupo === "sedacao" ? "sedacao" : undefined, dadas });
     return { ...r, cartoes: [...r.cartoes].sort((a, b) => Number(b.via === via) - Number(a.via === via)) };
-  }, [nome, paciente, unidade, grupo, via]);
+  }, [nome, paciente, unidade, grupo, via, dadas]);
+  const perguntaAdrenalina = Boolean(nome && agenteDoNome(nome)) && via !== "EV" && via !== "intratecal";
+  const avisos = nome && paciente ? avisosDeLimite({
+    nome, dose: doseN, unidade, via, adrenalina: perguntaAdrenalina && adrenalina ? adrenalina : null, dadas, paciente,
+  }) : [];
   const administrando = situacao === "administrado";
   const precisaJustificar = administrando && conferencia?.exigeJustificativa === true;
   // Alergia: avisa sempre; para ADMINISTRAR, pede justificativa (o servidor confere de novo).
@@ -175,6 +187,7 @@ export function JanelaMedicamento({
       ...(apresentacao.trim() ? { apresentacao: apresentacao.trim() } : {}),
       ...(indicacao ? { indicacao } : {}),
       ...(obs.trim() ? { observacao: obs.trim() } : {}),
+      ...(perguntaAdrenalina && adrenalina ? { adrenalina } : {}),
       ...(precisaJustificar ? { alerta: { justificativa: justificativa.trim() } } : {}),
       ...(alergia ? { alerta_alergia: { ...alergia, justificativa: administrando ? justificaAlergia.trim() : null } } : {}),
       ...(grupo ? { grupo } : {}),
@@ -290,6 +303,10 @@ export function JanelaMedicamento({
           <p className="evoErro" role="alert">A dose em {unidade} não se converte com a concentração em {uConc}.</p>
         )}
         <Escolha rotulo="Via" valor={via as "EV"} opcoes={[...VIAS]} onMudar={setVia} />
+        {perguntaAdrenalina && (
+          <Escolha rotulo="Adrenalina na solução" valor={adrenalina} opcoes={[...ADRENALINA]} onMudar={setAdrenalina} />
+        )}
+        {avisos.map((a) => <p key={a} className="evoErro" role="alert">{a}</p>)}
         <Escolha rotulo="Forma" valor={forma as "bolus"} opcoes={[...FORMAS]} onMudar={setForma} />
         <label className="evoCampo"><span>Indicação</span>
           <select value={indicacao} onChange={(e) => setIndicacao(e.target.value)}>

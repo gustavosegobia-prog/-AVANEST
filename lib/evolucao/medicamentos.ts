@@ -192,6 +192,8 @@ export type Administracao = {
   forma: string;
   volumeMl: number | null;
   observacao: string;
+  /** Só no anestésico local, e só quando o médico informou. */
+  adrenalina?: "com" | "sem";
 };
 
 export function lerAdministracao(r: Registro): Administracao | null {
@@ -209,6 +211,7 @@ export function lerAdministracao(r: Registro): Administracao | null {
     forma: String(r.dados.forma ?? ""),
     volumeMl: num(r.dados.volume_ml) ?? num(calc.volume_ml),
     observacao: String(r.dados.observacao ?? ""),
+    ...(r.dados.adrenalina === "com" || r.dados.adrenalina === "sem" ? { adrenalina: r.dados.adrenalina } : {}),
   };
 }
 
@@ -263,8 +266,9 @@ export function doseAcumulada(
 
 /**
  * A exposição a anestésico local: total em mg de cada agente e em mg/kg.
- * Só soma e mostra — não diz se é seguro. O julgamento da exposição combinada
- * depende de regra clínica validada, que entra por regras_de_dose.
+ * Só soma e mostra. A parte do máximo que cada agente gastou e a soma das
+ * associações estão em lib/evolucao/limites.ts (decisão de 01/01/2027); esta
+ * conta simples é a que as fichas encerradas antes disso imprimem.
  */
 export function exposicaoAnestesicoLocal(lista: readonly Administracao[], pesoKg: number | null) {
   const locais = CATALOGO.filter((c) => c.anestesicoLocal);

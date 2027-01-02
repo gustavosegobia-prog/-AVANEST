@@ -61,6 +61,19 @@ const LISTA: Fonte = {
 const AES: Fonte = { obra: "American Epilepsy Society — estado de mal epiléptico", local: "Glauser et al., Epilepsy Currents, 2016" };
 const AHA: Fonte = { obra: "American Heart Association — RCP e emergências cardiovasculares", local: "suporte avançado de vida, 2020" };
 const NVPO: Fonte = { obra: "Quarto consenso de náusea e vômito pós-operatórios", local: "Gan et al., Anesthesia & Analgesia, 2020" };
+/** Itens 2 e 5 da lista de decisões do responsável técnico (01/01/2027). */
+const REVISAO_2027 = "01/01/2027";
+const BULA_DIPIRONA: Fonte = { obra: "Bula da dipirona monoidratada injetável 500 mg/mL", local: "posologia, contraindicações e populações especiais" };
+const BULA_PARACETAMOL: Fonte = { obra: "Bula do paracetamol injetável 10 mg/mL (Kabipamol)", local: "posologia por peso e dose máxima diária" };
+/**
+ * Os tetos do anestésico local na criança. As tabelas 143.2 e 143.3 do SAESP
+ * divergem entre si, e o responsável técnico escolheu os limites conservadores:
+ * o cartão diz isso, em vez de assinar como SAESP um número que não é o dele.
+ */
+const LOCAIS_PED: Fonte = {
+  obra: "Limites do serviço para a criança",
+  local: "os conservadores, porque as tabelas 143.2 e 143.3 do Tratado da SAESP divergem",
+};
 const BULA: Fonte = { obra: "Bula do medicamento (ANVISA)", local: "posologia do adulto" };
 /**
  * As diluições das bombas de vasoativo são as de uso corrente com as ampolas
@@ -341,6 +354,10 @@ export const GRUPOS: Array<{ id: GrupoId; nome: string; icone: string }> = [
 /** Validado calcula. Pendente aparece, mas não calcula. */
 export type SituacaoDose = "validado" | "pendente";
 
+/** Os anestésicos locais com dose máxima cadastrada. */
+export const AGENTES_LOCAIS = ["Lidocaína", "Bupivacaína", "Levobupivacaína", "Ropivacaína"] as const;
+export type AgenteLocal = (typeof AGENTES_LOCAIS)[number];
+
 export type Medicamento = {
   id: string;
   nome: string;
@@ -360,7 +377,18 @@ export type Medicamento = {
   /** Fármaco que se titula: a tela mostra a faixa e não um "fazer" único. */
   titulavel?: boolean;
   /** Regra condicional que a tela resolve com peso, idade e comorbidade. */
-  regra?: "cefazolina" | "cetorolaco" | "neostigmina";
+  regra?: "cefazolina" | "cetorolaco" | "neostigmina" | "dipirona" | "paracetamol";
+  /**
+   * A dose do cartão é o TOTAL do procedimento (sufentanil no adulto), e não
+   * uma dose a aplicar: a calculadora escreve "total", e a ficha mostra a
+   * referência sem botão — um toque não pode virar bolus.
+   */
+  totalDoProcedimento?: string;
+  /**
+   * Dose máxima de anestésico local: de qual agente, e com ou sem adrenalina.
+   * É por aqui que a soma das associações acha o limite (anestesicos-locais.ts).
+   */
+  local?: { agente: AgenteLocal; adrenalina: "sem" | "com" | "ambas" };
   /** Sai da lista principal: aparece dentro do cartão de outro. */
   oculto?: boolean;
   /**
@@ -390,6 +418,8 @@ const TODAS: Populacao[] = [...PED, "adulto"];
 
 /** Emulsão lipídica a 20%: 20 g em 100 mL, ou seja 0,2 g/mL. */
 const LIPIDICA_20: Apresentacao = { rotulo: "Frasco a 20% (20 g em 100 mL)", quantidade: 0.2, unidade: "g", mL: 1 };
+
+const TETO_GERAL_PED = "É o teto geral, não a dose a fazer: a técnica e a idade podem pedir menos. Na associação de anestésicos locais, as doses se somam.";
 
 export const CATALOGO: Medicamento[] = [
   /* ---------------- Indução e hipnóticos — pediatria ---------------- */
@@ -573,55 +603,86 @@ export const CATALOGO: Medicamento[] = [
     alerta: "Não é dose de rotina. A fonte descreve este valor para reversão imediata após dose elevada de rocurônio, em situação específica.",
   },
 
-  /* ---------------- Anestésicos locais — dose máxima pediátrica ---------------- */
+  /* ---------------- Anestésicos locais — dose máxima pediátrica ----------------
+     Decisão do responsável técnico (01/01/2027): lidocaína 3 mg/kg sem e
+     7 mg/kg com adrenalina; bupivacaína, levobupivacaína e ropivacaína até
+     2,5 mg/kg na criança e 2 mg/kg no neonato. Onde a tabela já era menor
+     (bupivacaína sem adrenalina, 2 mg/kg), ela fica. A adrenalina não aumenta
+     a levobupivacaína. O teto em mg do adulto vale também na criança pesada:
+     a conta por quilo não pode passar do que o adulto recebe. */
   {
     id: "lidocaina-sem-ped", nome: "Lidocaína — sem adrenalina", grupo: "locais", populacoes: PED,
     via: "Infiltração e bloqueios", indicacao: "Dose máxima",
-    dose: { max: 5, unidade: "mg", por: "kg" },
+    dose: { max: 3, unidade: "mg", por: "kg" }, tetoAbsoluto: { valor: 300, unidade: "mg" },
     apresentacoes: [dePercentual(1)!, dePercentual(2)!, dePercentual(0.5)!],
-    fonte: SAESP("capítulo pediátrico"), situacao: "validado", revisao: REVISAO,
+    fonte: LOCAIS_PED, situacao: "validado", revisao: REVISAO_2027, observacao: TETO_GERAL_PED,
+    local: { agente: "Lidocaína", adrenalina: "sem" },
   },
   {
     id: "lidocaina-com-ped", nome: "Lidocaína — com adrenalina", grupo: "locais", populacoes: PED,
     via: "Infiltração e bloqueios", indicacao: "Dose máxima",
-    dose: { max: 10, unidade: "mg", por: "kg" },
+    dose: { max: 7, unidade: "mg", por: "kg" }, tetoAbsoluto: { valor: 500, unidade: "mg" },
     apresentacoes: [dePercentual(1)!, dePercentual(2)!, dePercentual(0.5)!],
-    fonte: SAESP("capítulo pediátrico"), situacao: "validado", revisao: REVISAO,
+    fonte: LOCAIS_PED, situacao: "validado", revisao: REVISAO_2027, observacao: TETO_GERAL_PED,
+    local: { agente: "Lidocaína", adrenalina: "com" },
   },
   {
     id: "bupivacaina-sem-ped", nome: "Bupivacaína — sem adrenalina", grupo: "locais", populacoes: PED,
     via: "Infiltração e bloqueios", indicacao: "Dose máxima",
-    dose: { max: 2, unidade: "mg", por: "kg" },
+    dose: { max: 2, unidade: "mg", por: "kg" }, tetoAbsoluto: { valor: 175, unidade: "mg" },
     apresentacoes: [dePercentual(0.5)!, dePercentual(0.25)!, dePercentual(0.125)!],
-    fonte: SAESP("capítulo pediátrico"), situacao: "validado", revisao: REVISAO,
+    fonte: LOCAIS_PED, situacao: "validado", revisao: REVISAO_2027, observacao: TETO_GERAL_PED,
+    local: { agente: "Bupivacaína", adrenalina: "sem" },
   },
   {
-    id: "bupivacaina-com-ped", nome: "Bupivacaína — com adrenalina", grupo: "locais", populacoes: PED,
+    id: "bupivacaina-com-neonato", nome: "Bupivacaína — com adrenalina", grupo: "locais", populacoes: ["neonato"],
     via: "Infiltração e bloqueios", indicacao: "Dose máxima",
-    dose: { max: 3, unidade: "mg", por: "kg" },
+    dose: { max: 2, unidade: "mg", por: "kg" },
     apresentacoes: [dePercentual(0.5)!, dePercentual(0.25)!],
-    fonte: SAESP("capítulo pediátrico"), situacao: "validado", revisao: REVISAO,
+    fonte: LOCAIS_PED, situacao: "validado", revisao: REVISAO_2027, observacao: TETO_GERAL_PED,
+    local: { agente: "Bupivacaína", adrenalina: "com" },
   },
   {
-    id: "ropivacaina-ped", nome: "Ropivacaína", grupo: "locais", populacoes: PED,
+    id: "bupivacaina-com-ped", nome: "Bupivacaína — com adrenalina", grupo: "locais", populacoes: ["lactente", "crianca"],
     via: "Infiltração e bloqueios", indicacao: "Dose máxima",
-    dose: { max: 3, unidade: "mg", por: "kg" },
+    dose: { max: 2.5, unidade: "mg", por: "kg" }, tetoAbsoluto: { valor: 225, unidade: "mg" },
+    apresentacoes: [dePercentual(0.5)!, dePercentual(0.25)!],
+    fonte: LOCAIS_PED, situacao: "validado", revisao: REVISAO_2027, observacao: TETO_GERAL_PED,
+    local: { agente: "Bupivacaína", adrenalina: "com" },
+  },
+  {
+    id: "ropivacaina-neonato", nome: "Ropivacaína", grupo: "locais", populacoes: ["neonato"],
+    via: "Infiltração e bloqueios", indicacao: "Dose máxima",
+    dose: { max: 2, unidade: "mg", por: "kg" },
     apresentacoes: [dePercentual(0.2)!, dePercentual(0.375)!, dePercentual(0.75)!],
-    fonte: SAESP("capítulo pediátrico"), situacao: "validado", revisao: REVISAO,
+    fonte: LOCAIS_PED, situacao: "validado", revisao: REVISAO_2027, observacao: TETO_GERAL_PED,
+    local: { agente: "Ropivacaína", adrenalina: "ambas" },
   },
   {
-    id: "levobupivacaina-sem-ped", nome: "Levobupivacaína — sem adrenalina", grupo: "locais", populacoes: PED,
+    id: "ropivacaina-ped", nome: "Ropivacaína", grupo: "locais", populacoes: ["lactente", "crianca"],
     via: "Infiltração e bloqueios", indicacao: "Dose máxima",
-    dose: { max: 3.5, unidade: "mg", por: "kg" },
-    apresentacoes: [dePercentual(0.5)!, dePercentual(0.25)!],
-    fonte: SAESP("capítulo pediátrico"), situacao: "validado", revisao: REVISAO,
+    dose: { max: 2.5, unidade: "mg", por: "kg" },
+    apresentacoes: [dePercentual(0.2)!, dePercentual(0.375)!, dePercentual(0.75)!],
+    fonte: LOCAIS_PED, situacao: "validado", revisao: REVISAO_2027, observacao: TETO_GERAL_PED,
+    local: { agente: "Ropivacaína", adrenalina: "ambas" },
   },
   {
-    id: "levobupivacaina-com-ped", nome: "Levobupivacaína — com adrenalina", grupo: "locais", populacoes: PED,
+    id: "levobupivacaina-neonato", nome: "Levobupivacaína — com ou sem adrenalina", grupo: "locais", populacoes: ["neonato"],
     via: "Infiltração e bloqueios", indicacao: "Dose máxima",
-    dose: { max: 4.5, unidade: "mg", por: "kg" },
+    dose: { max: 2, unidade: "mg", por: "kg" },
     apresentacoes: [dePercentual(0.5)!, dePercentual(0.25)!],
-    fonte: SAESP("capítulo pediátrico"), situacao: "validado", revisao: REVISAO,
+    fonte: LOCAIS_PED, situacao: "validado", revisao: REVISAO_2027,
+    observacao: `A adrenalina não aumenta este limite. ${TETO_GERAL_PED}`,
+    local: { agente: "Levobupivacaína", adrenalina: "ambas" },
+  },
+  {
+    id: "levobupivacaina-ped", nome: "Levobupivacaína — com ou sem adrenalina", grupo: "locais", populacoes: ["lactente", "crianca"],
+    via: "Infiltração e bloqueios", indicacao: "Dose máxima",
+    dose: { max: 2.5, unidade: "mg", por: "kg" }, tetoAbsoluto: { valor: 150, unidade: "mg" },
+    apresentacoes: [dePercentual(0.5)!, dePercentual(0.25)!],
+    fonte: LOCAIS_PED, situacao: "validado", revisao: REVISAO_2027,
+    observacao: `A adrenalina não aumenta este limite. ${TETO_GERAL_PED}`,
+    local: { agente: "Levobupivacaína", adrenalina: "ambas" },
   },
 
   /* ---------------- Adjuvantes intratecais e sedação ---------------- */
@@ -785,14 +846,6 @@ export const CATALOGO: Medicamento[] = [
     fonte: SAESP("conteúdo adulto"), situacao: "validado", revisao: REVISAO,
     pesoBase: "ajustado",
   },
-  {
-    id: "dipirona-paracetamol-adulto", nome: "Dipirona ou paracetamol", grupo: "analgesia",
-    populacoes: ["adulto"], via: "IV", indicacao: "Analgesia pós-operatória",
-    dose: { min: 20, max: 30, unidade: "mg", por: "kg" }, apresentacoes: [mgml(500), mgml(10, "10 mg/mL (paracetamol)")],
-    fonte: SAESP("conteúdo adulto"), contextoFonte: "No contexto de analgesia pós-operatória",
-    situacao: "validado", revisao: REVISAO,
-  },
-
   /* ---------------- Adulto — indução ---------------- */
   {
     id: "propofol-adulto", nome: "Propofol — indução", grupo: "inducao", populacoes: ["adulto"], via: "IV",
@@ -832,10 +885,12 @@ export const CATALOGO: Medicamento[] = [
     pesoBase: "magro",
   },
   {
-    id: "sufentanil-adulto", nome: "Sufentanil — indução", grupo: "opioides", populacoes: ["adulto"], via: "IV",
+    id: "sufentanil-adulto", nome: "Sufentanil — Adjuvante da anestesia geral, dose total do procedimento",
+    grupo: "opioides", populacoes: ["adulto"], via: "IV", indicacao: "Referência para procedimentos de 1 a 2 horas",
     dose: { min: 1, max: 2, unidade: "mcg", por: "kg" }, apresentacoes: [mcgml(5)],
-    fonte: SERVICO, situacao: "validado", revisao: REVISAO, titulavel: true,
-    alerta: "Dose total do procedimento, não um bolus único. Fracionar e titular contra a resposta.",
+    fonte: SERVICO, situacao: "validado", revisao: REVISAO_2027, titulavel: true,
+    totalDoProcedimento: "procedimento de 1 a 2 horas",
+    alerta: "Não é bolus de indução. É o total do procedimento, só como referência para 1 a 2 horas, em doses fracionadas e tituladas contra a resposta.",
     pesoBase: "magro",
   },
 
@@ -1138,15 +1193,17 @@ export const CATALOGO: Medicamento[] = [
     id: "dipirona-adulto", nome: "Dipirona", grupo: "analgesia", populacoes: ["adulto"], via: "IV",
     dose: { min: 1, max: 2, unidade: "g", por: "fixa" },
     apresentacoes: [{ rotulo: "500 mg/mL (1 g em 2 mL)", quantidade: 500, unidade: "mg", mL: 1 }],
-    fonte: LISTA, situacao: "validado", revisao: REVISAO_LISTA,
-    observacao: "Dose fixa no adulto, até 2 g por dose. A conta por quilo passava disso no obeso.",
+    fonte: BULA_DIPIRONA, situacao: "validado", revisao: REVISAO_2027, regra: "dipirona",
+    alerta: "Não usar na veia com hipotensão ou instabilidade hemodinâmica. Injetar devagar, até 500 mg por minuto.",
+    observacao: "Acima de 1 g por dose, a bula pede ponderar: a hipotensão depende da dose. Fígado ou rim comprometido: evitar doses altas; em uso curto, a bula não pede redução.",
   },
   {
     id: "paracetamol-adulto", nome: "Paracetamol", grupo: "analgesia", populacoes: ["adulto"], via: "IV",
     dose: { usual: 15, unidade: "mg", por: "kg" }, tetoAbsoluto: { valor: 1, unidade: "g" },
     apresentacoes: [mgml(10)],
-    fonte: LISTA, situacao: "validado", revisao: REVISAO_LISTA,
-    observacao: "A partir de 50 kg, 1 g por dose; no máximo 4 g por dia.",
+    fonte: BULA_PARACETAMOL, situacao: "validado", revisao: REVISAO_2027, regra: "paracetamol",
+    alerta: "Contraindicado na doença hepática grave.",
+    observacao: "O limite de 24 h soma todas as vias e todos os produtos com paracetamol. Depuração de creatinina de 30 mL/min ou menos: no mínimo 6 h entre as doses.",
   },
 
   /* ---------------- Bloqueadores ---------------- */
@@ -1209,6 +1266,7 @@ export const CATALOGO: Medicamento[] = [
     apresentacoes: [dePercentual(0.25)!, dePercentual(0.5)!, dePercentual(0.75)!],
     fonte: LISTA, situacao: "validado", revisao: REVISAO_LISTA, pesoBase: "ideal",
     observacao: "É o máximo, não a dose a fazer. Até 175 mg.",
+    local: { agente: "Bupivacaína", adrenalina: "sem" },
   },
   {
     id: "bupivacaina-com-adulto", nome: "Bupivacaína — com adrenalina", grupo: "locais", populacoes: ["adulto"],
@@ -1217,6 +1275,7 @@ export const CATALOGO: Medicamento[] = [
     apresentacoes: [dePercentual(0.25)!, dePercentual(0.5)!],
     fonte: LISTA, situacao: "validado", revisao: REVISAO_LISTA, pesoBase: "ideal",
     observacao: "É o máximo, não a dose a fazer. Até 225 mg.",
+    local: { agente: "Bupivacaína", adrenalina: "com" },
   },
   {
     id: "levobupivacaina-adulto", nome: "Levobupivacaína", grupo: "locais", populacoes: ["adulto"],
@@ -1225,6 +1284,7 @@ export const CATALOGO: Medicamento[] = [
     apresentacoes: [dePercentual(0.25)!, dePercentual(0.5)!, dePercentual(0.75)!],
     fonte: LISTA, situacao: "validado", revisao: REVISAO_LISTA, pesoBase: "ideal",
     observacao: "É o máximo, não a dose a fazer. Até 150 mg em dose única.",
+    local: { agente: "Levobupivacaína", adrenalina: "ambas" },
   },
   {
     id: "lidocaina-sem-adulto", nome: "Lidocaína — sem adrenalina", grupo: "locais", populacoes: ["adulto"],
@@ -1233,6 +1293,7 @@ export const CATALOGO: Medicamento[] = [
     apresentacoes: [dePercentual(1)!, dePercentual(2)!],
     fonte: LISTA, situacao: "validado", revisao: REVISAO_LISTA, pesoBase: "ideal",
     observacao: "É o máximo, não a dose a fazer. Até 300 mg.",
+    local: { agente: "Lidocaína", adrenalina: "sem" },
   },
   {
     id: "lidocaina-com-adulto", nome: "Lidocaína — com adrenalina", grupo: "locais", populacoes: ["adulto"],
@@ -1241,6 +1302,7 @@ export const CATALOGO: Medicamento[] = [
     apresentacoes: [dePercentual(1)!, dePercentual(2)!],
     fonte: LISTA, situacao: "validado", revisao: REVISAO_LISTA, pesoBase: "ideal",
     observacao: "É o máximo, não a dose a fazer. Até 500 mg.",
+    local: { agente: "Lidocaína", adrenalina: "com" },
   },
   {
     id: "ropivacaina-adulto", nome: "Ropivacaína", grupo: "locais", populacoes: ["adulto"],
@@ -1249,6 +1311,7 @@ export const CATALOGO: Medicamento[] = [
     apresentacoes: [dePercentual(0.2)!, dePercentual(0.5)!, dePercentual(0.75)!, dePercentual(1)!],
     fonte: LISTA, situacao: "validado", revisao: REVISAO_LISTA, pesoBase: "ideal",
     observacao: "É o máximo, não a dose a fazer. Com peso alto, confira o teto absoluto do protocolo do serviço.",
+    local: { agente: "Ropivacaína", adrenalina: "ambas" },
   },
 
   /* ---------------- Cardiovascular — bolus ---------------- */
@@ -1617,6 +1680,82 @@ export function doseCetorolaco(a: {
   return {
     dose: { usual: 30, unidade: "mg", por: "fixa" },
     motivo: `30 mg: menos de ${IDADE_CETOROLACO_REDUZIDO} anos, ${PESO_CETOROLACO_REDUZIDO} kg ou mais e sem comprometimento renal informado.`,
+  };
+}
+
+/* ---------------- Dipirona e paracetamol, pela bula (01/01/2027) ---------------- */
+
+/** O que a regra devolve: a dose da vez, o limite de 24 h em mg e por quê. Sem dose, a bula não cobre o caso. */
+export type DoseDaBula = { dose?: DosePorKg; maxPorDoseMg?: number; max24hMg?: number; motivo: string };
+
+/** "Adultos e adolescentes acima de 15 anos": antes disso, a dose da bula sai do peso. */
+export const IDADE_DIPIRONA_ADULTO = 15;
+export const DIPIRONA_MAX_DOSE_MG = 2500;
+export const DIPIRONA_MAX_24H_MG = 5000;
+
+/** Bula da dipirona injetável, coluna intravenosa, de mL para mg (500 mg/mL). Cada faixa vale abaixo de `ate` kg. */
+export const DIPIRONA_IV_POR_PESO: Array<{ ate: number; rotulo: string; minMg: number; maxMg: number }> = [
+  { ate: 16, rotulo: "9 a 15 kg", minMg: 100, maxMg: 250 },
+  { ate: 24, rotulo: "16 a 23 kg", minMg: 150, maxMg: 400 },
+  { ate: 31, rotulo: "24 a 30 kg", minMg: 200, maxMg: 500 },
+  { ate: 46, rotulo: "31 a 45 kg", minMg: 250, maxMg: 750 },
+  { ate: Infinity, rotulo: "46 a 53 kg", minMg: 400, maxMg: 900 },
+];
+
+const emGramas = (mg: number) => `${virgula(arred(mg / 1000, 2))} g`;
+
+/**
+ * Dipirona na veia, do cartão do adulto. O "adulto" do AVANEST começa aos 12
+ * anos, e o da bula aos 15: entre os dois vale a tabela por peso da bula, e não
+ * o 1 a 2 g do adulto.
+ */
+export function doseDipirona(a: { idadeAnos?: number; pesoKg?: number }): DoseDaBula {
+  if (ok(a.idadeAnos) && a.idadeAnos < IDADE_DIPIRONA_ADULTO) {
+    if (!ok(a.pesoKg) || a.pesoKg < 9) {
+      return { motivo: `Abaixo de ${IDADE_DIPIRONA_ADULTO} anos, a dose da bula sai do peso: informe o peso.` };
+    }
+    const f = DIPIRONA_IV_POR_PESO.find((x) => a.pesoKg! < x.ate)!;
+    const acima = a.pesoKg > 53 ? " A tabela da bula vai até 53 kg: acima disso, fica a última faixa." : "";
+    return {
+      dose: { min: f.minMg, max: f.maxMg, unidade: "mg", por: "fixa" }, maxPorDoseMg: f.maxMg, max24hMg: f.maxMg * 4,
+      motivo: `Menos de ${IDADE_DIPIRONA_ADULTO} anos: bula para ${f.rotulo}, ${f.minMg} a ${f.maxMg} mg por dose, até 4 doses em 24 h (${emGramas(f.maxMg * 4)}).${acima}`,
+    };
+  }
+  return {
+    dose: { min: 1, max: 2, unidade: "g", por: "fixa" }, maxPorDoseMg: DIPIRONA_MAX_DOSE_MG, max24hMg: DIPIRONA_MAX_24H_MG,
+    motivo: `1 a 2 g por dose. Limite da bula: ${emGramas(DIPIRONA_MAX_DOSE_MG)} por dose e ${emGramas(DIPIRONA_MAX_24H_MG)} em 24 h, em até 4 doses.`,
+  };
+}
+
+export const PESO_PARACETAMOL_MINIMO = 33;
+export const PESO_PARACETAMOL_1G = 50;
+export const PARACETAMOL_MAX_24H_RISCO_MG = 3000;
+export const RISCO_HEPATICO = "Fator de risco para o fígado (doença hepática, álcool crônico, desnutrição, indutor enzimático)";
+
+/**
+ * Paracetamol na veia, pela bula: até 33 kg não há dose (a bolsa de 1 g não é
+ * recomendada); de 33 a 50 kg, 15 mg/kg; acima de 50 kg, 1 g. Em 24 h, 60 mg/kg
+ * sem passar de 3 g até 50 kg; acima, 4 g, ou 3 g com fator de risco hepático.
+ * `riscoHepatico` indefinido é "não perguntado": o texto diz os dois limites.
+ */
+export function doseParacetamol(a: { pesoKg?: number; riscoHepatico?: boolean }): DoseDaBula {
+  if (!ok(a.pesoKg)) return { motivo: "A dose da bula depende do peso: informe o peso." };
+  if (a.pesoKg <= PESO_PARACETAMOL_MINIMO) {
+    return { motivo: `Até ${PESO_PARACETAMOL_MINIMO} kg, a bula não recomenda a bolsa de 1 g, pelo risco de superdose: o AVANEST não calcula.` };
+  }
+  const regime = "em até 4 doses, com 6 h entre elas, somando todas as vias";
+  if (a.pesoKg <= PESO_PARACETAMOL_1G) {
+    const dia = Math.min(a.pesoKg * 60, PARACETAMOL_MAX_24H_RISCO_MG);
+    return {
+      dose: { usual: 15, unidade: "mg", por: "kg" }, maxPorDoseMg: a.pesoKg * 15, max24hMg: dia,
+      motivo: `Acima de ${PESO_PARACETAMOL_MINIMO} e até ${PESO_PARACETAMOL_1G} kg: 15 mg/kg por dose. No máximo ${emGramas(dia)} em 24 h (60 mg/kg, sem passar de 3 g), ${regime}.`,
+    };
+  }
+  const max24hMg = a.riscoHepatico ? PARACETAMOL_MAX_24H_RISCO_MG : 4000;
+  const limite = a.riscoHepatico === undefined ? "4 g em 24 h, ou 3 g com fator de risco para o fígado" : `${emGramas(max24hMg)} em 24 h`;
+  return {
+    dose: { usual: 1, unidade: "g", por: "fixa" }, maxPorDoseMg: 1000, max24hMg,
+    motivo: `Acima de ${PESO_PARACETAMOL_1G} kg: 1 g por dose. No máximo ${limite}, ${a.riscoHepatico ? regime.replace("até 4 doses", "até 3 doses") : regime}.`,
   };
 }
 

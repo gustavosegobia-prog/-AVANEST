@@ -236,21 +236,18 @@ test("qualquer local acima de 2% é acusado como concentração implausível", (
 /* ---------------- anestésicos locais e raqui ---------------- */
 
 test("dose máxima de lidocaína muda com o vasoconstritor", () => {
-  assert.equal(acharMedicamento("lidocaina-sem-ped")!.dose!.max, 5);
-  assert.equal(acharMedicamento("lidocaina-com-ped")!.dose!.max, 10);
-  assert.equal(acharMedicamento("bupivacaina-sem-ped")!.dose!.max, 2);
-  assert.equal(acharMedicamento("bupivacaina-com-ped")!.dose!.max, 3);
-  assert.equal(acharMedicamento("ropivacaina-ped")!.dose!.max, 3);
-  assert.equal(acharMedicamento("levobupivacaina-sem-ped")!.dose!.max, 3.5);
-  assert.equal(acharMedicamento("levobupivacaina-com-ped")!.dose!.max, 4.5);
+  // Os números da criança mudaram em 01/01/2027, por decisão do responsável
+  // técnico: a conferência completa está em anestesicos-locais.test.ts.
+  assert.equal(acharMedicamento("lidocaina-sem-ped")!.dose!.max, 3);
+  assert.equal(acharMedicamento("lidocaina-com-ped")!.dose!.max, 7);
 });
 
 test("volume máximo de lidocaína 2% sai certo: 17 kg sem vaso", () => {
   const m = acharMedicamento("lidocaina-sem-ped")!;
   const dois = dePercentual(2)!;
   const c = calcular(m.dose!, 17, dois)[0];
-  assert.equal(c.doseTotal, 85, "5 mg/kg × 17 kg");
-  assert.equal(c.volume, 4.25, "85 mg ÷ 20 mg/mL");
+  assert.equal(c.doseTotal, 51, "3 mg/kg × 17 kg");
+  assert.equal(c.volume, 2.55, "51 mg ÷ 20 mg/mL");
 });
 
 test("a bupivacaína intratecal segue a referência por peso", () => {
@@ -424,10 +421,14 @@ test("succinilcolina mostra habitual e sequência rápida em cartões separados"
   assert.deepEqual([rsi.dose!.min, rsi.dose!.max], [1, 1.5]);
 });
 
-test("sufentanil do adulto é titulável e avisa que não é bolus único", () => {
+test("sufentanil do adulto é o total do procedimento, titulável, e não um bolus de indução", () => {
   const m = acharMedicamento("sufentanil-adulto")!;
+  assert.equal(m.nome, "Sufentanil — Adjuvante da anestesia geral, dose total do procedimento");
+  assert.deepEqual([m.dose!.min, m.dose!.max, m.dose!.unidade, m.dose!.por], [1, 2, "mcg", "kg"]);
   assert.equal(m.titulavel, true);
-  assert.match(m.alerta!, /não um bolus único/i);
+  assert.equal(m.totalDoProcedimento, "procedimento de 1 a 2 horas");
+  assert.match(m.alerta!, /Não é bolus de indução/);
+  assert.match(m.indicacao!, /1 a 2 horas/);
 });
 
 /* ---------------- regras condicionais ---------------- */

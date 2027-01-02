@@ -15,12 +15,14 @@
 
 import {
   AVISO_TITULAVEL, APRESENTACAO_BUPIVACAINA_PESADA, CATALOGO as TABELA, ROTULO_NIVEL, ROTULO_POPULACAO, bupivacainaIntratecal, calcular, citar,
-  converter, doseCefazolina, doseCetorolaco, faixaEtaria, porMl, virgula,
+  converter, doseCefazolina, doseCetorolaco, doseDipirona, doseParacetamol, faixaEtaria, porMl, virgula,
   type DosePorKg, type Medicamento, type Populacao, type Unidade,
 } from "../calculos/doses.ts";
-import { concentracaoNaUnidade, converterMassa, mesmoFarmaco, type UnidadeDeConcentracao, type UnidadeDeDose } from "./medicamentos.ts";
+import { concentracaoNaUnidade, converterMassa, mesmoFarmaco, type Administracao, type UnidadeDeConcentracao, type UnidadeDeDose } from "./medicamentos.ts";
 import { ehPediatrico, profundidadeOral, sugerirTubo } from "../calculos/via-aerea-pediatrica.ts";
 import { pesoDaDose, ROTULO_BASE, type Antropometria } from "../calculos/peso.ts";
+import { restaDoLocal, somarLocais } from "../calculos/anestesicos-locais.ts";
+import { parcelasDosLocais } from "./limites.ts";
 
 export type Sugestao = {
   chave: string;
@@ -61,13 +63,19 @@ export type TetoSugerido = {
   titulo: string; dose: number; unidade: UnidadeDeDose; base: string; fonte: string;
   /** O máximo em mL em cada concentração do cartão (18/11/2026: "todas as doses da criança em mL"). */
   volumes?: Array<{ mL: number; rotulo: string }>;
+  /** O que já foi dado de anestésico local nesta ficha, e quanto ainda cabe deste (a toxicidade é aditiva). */
+  usado?: { fracao: number; resta: number; volumes: Array<{ mL: number; rotulo: string }> };
 };
+
+/** Referência sem botão: o total do procedimento (sufentanil), ou por que não há dose (paracetamol até 33 kg). */
+export type ReferenciaSugerida = { titulo: string; texto: string; fonte: string };
 
 export type SugestoesDaFicha = {
   populacao: Populacao | null;
   rotulo: string | null;
   cartoes: CartaoSugerido[];
   tetos: TetoSugerido[];
+  referencias: ReferenciaSugerida[];
   /** Por que falta número: sem idade, sem peso. */
   aviso: string | null;
 };
@@ -164,9 +172,11 @@ export function unidadeDaLinha(unidade: UnidadeDeDose, idadeMeses: number | null
 
 export function sugerirDoses(nome: string, paciente: PacienteDaFicha, opcoes: {
   unidade: UnidadeDeDose; via?: string; contexto?: "sedacao" | "geral" | "neuroeixo" | "bloqueio" | "outro";
+  /** O que a ficha já tem: o máximo do anestésico local desconta o que foi usado. */
+  dadas?: readonly Administracao[];
 }): SugestoesDaFicha {
   const vazio = (aviso: string | null, populacao: Populacao | null = null): SugestoesDaFicha =>
-    ({ populacao, rotulo: populacao ? ROTULO_POPULACAO[populacao] : null, cartoes: [], tetos: [], aviso });
+    ({ populacao, rotulo: populacao ? ROTULO_POPULACAO[populacao] : null, cartoes: [], tetos: [], referencias: [], aviso });
   const populacao = paciente.idadeMeses !== null ? faixaEtaria(paciente.idadeMeses) ?? null : null;
   if (!populacao) return vazio("Sem idade na ficha: a tabela de doses depende da faixa etária.");
   const peso = ok(paciente.pesoKg) ? paciente.pesoKg : null;
@@ -177,7 +187,9 @@ export function sugerirDoses(nome: string, paciente: PacienteDaFicha, opcoes: {
 
   const cartoesSugeridos: CartaoSugerido[] = [];
   const tetos: TetoSugerido[] = [];
+  const referencias: ReferenciaSugerida[] = [];
   let faltouPeso = false;
+  const usado = somarLocais(parcelasDosLocais(opcoes.dadas ?? []).parcelas, paciente).fracao ?? 0;
 
   const naUnidade = (valor: number, de: Unidade, m?: Medicamento): { dose: number; unidade: UnidadeDeDose } | null => {
     if (de === opcoes.unidade) return { dose: valor, unidade: opcoes.unidade };
@@ -243,6 +255,19 @@ export function sugerirDoses(nome: string, paciente: PacienteDaFicha, opcoes: {
       dose = condicional.dose;
       observacao = [condicional.motivo, m.alerta].filter(Boolean).join(" ");
     }
+    // Dipirona e paracetamol pela bula: a faixa de peso e idade escolhe a dose
+    // e o limite de 24 h; onde a bula não traz dose, a ficha diz por quê.
+    const daBula = m.regra === "dipirona" ? doseDipirona({ idadeAnos, pesoKg: pesoDaBalanca ?? undefined })
+      : m.regra === "paracetamol" ? doseParacetamol({ pesoKg: pesoDaBalanca ?? undefined }) : null;
+    if (daBula) {
+      if (!daBula.dose) {
+        if (pesoDaBalanca === null) faltouPeso = true;
+        else referencias.push({ titulo: m.nome, texto: daBula.motivo, fonte: m.fonte ? citar(m.fonte) : "" });
+        continue;
+      }
+      dose = daBula.dose;
+      observacao = [daBula.motivo, m.alerta].filter(Boolean).join(" ");
+    }
     if (m.titulavel) observacao = observacao ?? AVISO_TITULAVEL;
     if (pc.aviso) observacao = [observacao, pc.aviso].filter(Boolean).join(" ");
     const doPeso = pc.rotulo ? ` · ${pc.rotulo}` : "";
@@ -259,13 +284,31 @@ export function sugerirDoses(nome: string, paciente: PacienteDaFicha, opcoes: {
         const volumes = v.unidade === "mL" ? [] : m.apresentacoes
           .map((a) => ({ mL: volumeDaDose(maximo, v.unidade, a), rotulo: a.rotulo }))
           .filter((x): x is { mL: number; rotulo: string } => x.mL !== null);
+        const restaMg = m.local && usado > 0
+          ? restaDoLocal(m.local.agente, m.local.adrenalina === "ambas" ? null : m.local.adrenalina, paciente, usado) : null;
+        const resta = restaMg !== null ? converterMassa(restaMg, "mg", v.unidade) : null;
         tetos.push({ titulo: m.nome, dose: maximo, unidade: v.unidade, base: `máximo ${escreverBase(dose)}${doPeso}`, fonte,
-          ...(volumes.length ? { volumes } : {}) });
+          ...(volumes.length ? { volumes } : {}),
+          ...(resta !== null ? { usado: { fracao: usado, resta: arredondarDose(resta), volumes: m.apresentacoes
+            .map((a) => ({ mL: volumeDaDose(arredondarDose(resta), v.unidade, a), rotulo: a.rotulo }))
+            .filter((x): x is { mL: number; rotulo: string } => x.mL !== null) } } : {}) });
       }
       continue;
     }
     if (peso === null && dose.por !== "fixa") { faltouPeso = true; continue; }
     const contas = calcular(dose, peso ?? 1, undefined, m.tetoAbsoluto);
+    // O total do procedimento não é dose a aplicar: vai como referência, sem
+    // botão — um toque em "70 mcg" viraria um bolus.
+    if (m.totalDoProcedimento) {
+      const faixa = contas.map((c) => naUnidade(c.doseTotal, c.unidadeDose, m)).filter((v) => v !== null);
+      if (faixa.length) {
+        referencias.push({
+          titulo: m.nome, fonte,
+          texto: `${faixa.map((v) => virgula(arredondarDose(v.dose))).join(" a ")} ${faixa[0].unidade} no total (${escreverBase(dose)}${doPeso}), para ${m.totalDoProcedimento}. ${observacao ?? ""}`.trim(),
+        });
+      }
+      continue;
+    }
     const doses: Sugestao[] = [];
     // A primeira apresentação do cartão dá o volume em mL; a ficha que já
     // escreve em mL (emulsão lipídica) não precisa dele.
@@ -295,10 +338,10 @@ export function sugerirDoses(nome: string, paciente: PacienteDaFicha, opcoes: {
     }
   }
 
-  const aviso = !cartoesSugeridos.length && !tetos.length
+  const aviso = !cartoesSugeridos.length && !tetos.length && !referencias.length
     ? (faltouPeso ? "Sem peso na ficha: informe o peso para calcular a dose por kg." : null)
     : faltouPeso ? "Algumas doses são por kg e precisam do peso na ficha." : null;
-  return { populacao, rotulo: ROTULO_POPULACAO[populacao], cartoes: cartoesSugeridos, tetos, aviso };
+  return { populacao, rotulo: ROTULO_POPULACAO[populacao], cartoes: cartoesSugeridos, tetos, referencias, aviso };
 }
 
 // ---------------------------------------------------------------------------

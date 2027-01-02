@@ -18,6 +18,8 @@ import {
   disponiveis,
   doseCefazolina,
   doseCetorolaco,
+  doseDipirona,
+  doseParacetamol,
   emMeses,
   escreverApresentacao,
   ESCREVER_POR,
@@ -27,6 +29,7 @@ import {
   ID_ATROPINA_REVERSAO,
   NEOSTIGMINA_SEM_MONITORIZACAO,
   RAQUI_REMOVIDA,
+  RISCO_HEPATICO,
   ROTULO_NIVEL,
   ROTULO_POPULACAO,
   virgula,
@@ -37,6 +40,7 @@ import {
   type Medicamento,
   type Unidade
 } from "@/lib/calculos/doses";
+import { AssociacaoDeLocais } from "./associacao-de-locais";
 import { pesoAjustado, pesoDaDose, pesoIdeal, pesoMagro, ROTULO_BASE, type Antropometria } from "@/lib/calculos/peso";
 
 /**
@@ -211,6 +215,7 @@ export function Doses({ dados, set, embutida = false }: {
           )}
           {lista.length > 0 && <p className={estilos.aviso}>{AVISO_VIA}</p>}
 
+          <AssociacaoDeLocais paciente={{ idadeMeses: meses!, pesoKg: peso!, alturaCm: corpo.alturaCm, sexo: corpo.sexo }} />
           {populacao !== "adulto" && <Raqui peso={peso!} />}
           <Avulso peso={peso!} />
         </>
@@ -224,11 +229,13 @@ export function Doses({ dados, set, embutida = false }: {
 /**
  * Um cartão por dose.
  *
- * Três fármacos não têm uma dose só. A cefazolina depende do peso, e a tela
+ * Alguns fármacos não têm uma dose só. A cefazolina depende do peso, e a tela
  * resolve sozinha. O cetorolaco depende de idade, peso e rim — idade e peso a
  * tela já tem, o rim ela pergunta. A neostigmina depende da recuperação do
  * bloqueio, que nenhuma conta adivinha: ali a tela não mostra número nenhum
- * antes de a recuperação ser confirmada.
+ * antes de a recuperação ser confirmada. A dipirona e o paracetamol seguem a
+ * bula, por idade e peso; o fígado, que muda o limite de 24 h do paracetamol, a
+ * tela pergunta.
  */
 function Cartao({
   m, peso: pesoAtual, corpo, idadeAnos, apresentacao, aoTrocarApresentacao, favorito, aoFavoritar,
@@ -239,6 +246,7 @@ function Cartao({
 }) {
   const [renal, setRenal] = useState(false);
   const [recuperado, setRecuperado] = useState(false);
+  const [figado, setFigado] = useState(false);
   // O peso deste fármaco: o atual, ou o ideal/ajustado/magro no obeso.
   const pesoDoCartao = pesoDaDose(m.pesoBase, { ...corpo, pesoKg: pesoAtual });
   const peso = pesoDoCartao.kg ?? pesoAtual;
@@ -249,7 +257,11 @@ function Cartao({
   if (m.regra === "cefazolina") ({ dose, motivo } = doseCefazolina(peso));
   if (m.regra === "cetorolaco") ({ dose, motivo } = doseCetorolaco({ idadeAnos, pesoKg: peso, comprometimentoRenal: renal }));
 
-  const travado = m.regra === "neostigmina" && !recuperado;
+  const daBula = m.regra === "dipirona" ? doseDipirona({ idadeAnos, pesoKg: pesoAtual })
+    : m.regra === "paracetamol" ? doseParacetamol({ pesoKg: pesoAtual, riscoHepatico: figado }) : null;
+  if (daBula) { motivo = daBula.motivo; dose = daBula.dose ?? dose; }
+
+  const travado = (m.regra === "neostigmina" && !recuperado) || (daBula !== null && !daBula.dose);
   const contas = travado ? [] : calcular(dose, peso, apresentacao, m.tetoAbsoluto);
 
   const atropina = m.regra === "neostigmina" && recuperado ? acharMedicamento(ID_ATROPINA_REVERSAO) : undefined;
@@ -289,6 +301,13 @@ function Cartao({
         </>
       )}
 
+      {m.regra === "paracetamol" && !travado && (
+        <label className={estilos.marcador}>
+          <input type="checkbox" checked={figado} onChange={(e) => setFigado(e.target.checked)} />
+          <span>{RISCO_HEPATICO}</span>
+        </label>
+      )}
+
       {pesoDoCartao.base !== "atual" && (
         <p className={estilos.veredito}>Calculado pelo {ROTULO_BASE[pesoDoCartao.base]}: {virgula(peso)} kg.</p>
       )}
@@ -297,7 +316,7 @@ function Cartao({
       {m.titulavel && <p className={estilos.aviso}>{AVISO_TITULAVEL}</p>}
 
       <div className={estilos.doses}>
-        {contas.map((c) => <Dose key={c.nivel} c={c} unico={contas.length === 1} />)}
+        {contas.map((c) => <Dose key={c.nivel} c={c} unico={contas.length === 1} total={Boolean(m.totalDoProcedimento)} />)}
       </div>
 
       {atropina && contaAtropina && (
@@ -328,11 +347,11 @@ function Cartao({
   );
 }
 
-function Dose({ c, unico }: { c: Calculo; unico: boolean }) {
+function Dose({ c, unico, total = false }: { c: Calculo; unico: boolean; /** O total do procedimento, e não uma dose a aplicar. */ total?: boolean }) {
   const periodo = c.por === "kg/min" || c.por === "min" ? "/min" : c.por === "kg/h" || c.por === "h" ? "/h" : "";
   return (
     <div className={c.limitada ? `${estilos.dose} ${estilos.blocoAtencao}` : estilos.dose}>
-      {!unico && <small className={estilos.doseNivel}>{ROTULO_NIVEL[c.nivel]}</small>}
+      {!unico && <small className={estilos.doseNivel}>{total ? `Total do procedimento: ${c.nivel === "minima" ? "mínimo" : "máximo"}` : ROTULO_NIVEL[c.nivel]}</small>}
       {c.volume !== undefined
         ? <b className={estilos.volume}>{virgula(c.volume)} {c.unidadeVolume}</b>
         : <b className={estilos.volume}>{virgula(c.doseTotal)} {c.unidadeDose}{periodo}</b>}

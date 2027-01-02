@@ -41,7 +41,8 @@ test("dose fixa não vê o peso, e a regra da cefazolina segue o peso", () => {
 
 test("converte para a unidade da ficha: dipirona em g", () => {
   const r = sugerirDoses("Dipirona", adulto, { unidade: "g" });
-  assert.deepEqual(doses(r, "Dipirona ou paracetamol"), [1.4, 2.1]);
+  assert.deepEqual(doses(r, "Dipirona"), [1, 2]);
+  assert.ok(!r.cartoes.some((c) => /ou paracetamol/.test(c.titulo)), "o cartão conjunto saiu (01/01/2027)");
   assert.equal(r.cartoes[0].doses[0].unidade, "g");
 });
 
@@ -59,7 +60,7 @@ test("a via da linha filtra: raqui pediátrica e anestésico local como teto", (
   assert.deepEqual(doses(raqui, "Bupivacaína — raquianestesia pediátrica"), [4]);
   const bloqueio = sugerirDoses("Lidocaína", { idadeMeses: 60, pesoKg: 20 }, { unidade: "mg", via: "perineural" });
   assert.equal(bloqueio.cartoes.length, 0, "máximo não é dose a aplicar");
-  assert.deepEqual(bloqueio.tetos.map((t) => t.dose).sort((a, b) => a - b), [100, 200]);
+  assert.deepEqual(bloqueio.tetos.map((t) => t.dose).sort((a, b) => a - b), [60, 140], "3 e 7 mg/kg × 20 kg (01/01/2027)");
   // Midazolam pediátrico só existe por VO, IM, retal: na linha EV não sugere nada.
   assert.equal(sugerirDoses("Midazolam", { idadeMeses: 48, pesoKg: 16 }, { unidade: "mg", via: "EV" }).cartoes.length, 0);
 });
@@ -72,8 +73,8 @@ test("sedação mostra o cartão de sedação; a bomba fica de fora", () => {
 });
 
 test("o nome do cartão leva ao fármaco, e a idade da ficha vira meses", () => {
-  const dip = CATALOGO.find((m) => m.id === "dipirona-paracetamol-adulto")!;
-  assert.deepEqual(farmacosDoCartao(dip), ["Dipirona", "Paracetamol"]);
+  assert.deepEqual(farmacosDoCartao({ ...CATALOGO[0], nome: "Dipirona ou paracetamol" }), ["Dipirona", "Paracetamol"]);
+  assert.ok(!CATALOGO.some((m) => /dipirona/i.test(m.nome) && /paracetamol/i.test(m.nome)), "cada um no seu cartão");
   assert.deepEqual(farmacosDoCartao(CATALOGO.find((m) => m.id === "lidocaina-iv-adulto")!), ["Lidocaína"]);
   assert.equal(idadeEmMesesDaFicha(365, null), 11);
   assert.equal(idadeEmMesesDaFicha(null, 5), 60);
@@ -303,5 +304,6 @@ test("criança (18/11/2026): o máximo do anestésico local e a raqui também em
   assert.equal(raqui.cartoes[0].doses[0].volumeMl, 1.12);
   assert.equal(raqui.cartoes[0].apresentacao, "Bupivacaína pesada 0,5%");
   const tela = fs.readFileSync(new URL("../../components/evolucao/sugestoes-de-dose.tsx", import.meta.url), "utf8");
-  assert.match(tela, /t\.volumes\.map\(\(v\) => `\$\{fmt\(v\.mL\)\} mL a \$\{v\.rotulo\}`\)\.join\(" · "\)/);
+  assert.match(tela, /v\.map\(\(x\) => `\$\{fmt\(x\.mL\)\} mL a \$\{x\.rotulo\}`\)\.join\(" · "\)/);
+  assert.match(tela, /emMl\(t\.volumes\)/);
 });

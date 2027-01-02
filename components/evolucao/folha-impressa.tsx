@@ -18,6 +18,10 @@ import {
 } from "@/lib/evolucao/impressao";
 import { num, type Registro } from "@/lib/evolucao/registros";
 import { sinaisDaSaida } from "@/lib/evolucao/sinais";
+import { idadeEmDias } from "@/lib/evolucao/doses";
+import { idadeEmMesesDaFicha } from "@/lib/evolucao/sugestoes";
+import { fichaTemSoma, resumoDosLocais } from "@/lib/evolucao/limites";
+import { emPorcentagem } from "@/lib/calculos/anestesicos-locais";
 
 // A folha de anestesia em A4 retrato, no desenho da ficha de papel do
 // serviço: cabeçalho, avaliação pré-anestésica, o registro no tempo com a
@@ -77,14 +81,18 @@ export function FolhaImpressa(p: DadosDaImpressao) {
   const sevo = consumoSevoflurano(vigentes.map(lerAjuste).filter((a) => a !== null), new Date(fimMs).toISOString());
   const infusoes = montarInfusoes(vigentes);
   const balanco = balancoHidrico(vigentes, peso);
-  const locais = exposicaoAnestesicoLocal(meds, peso);
+  const diaDoProcedimento = new Date(`${t(d.data_procedimento) || dataLocal(new Date(agora))}T12:00:00-03:00`);
+  const locais = textoDosLocais(meds, folha.encerrada_em, {
+    idadeMeses: idadeEmMesesDaFicha(idadeEmDias(paciente.data_nascimento, diaDoProcedimento), paciente.idade_anos),
+    pesoKg: peso, alturaCm: num(d.altura_cm), sexo: paciente.sexo,
+  });
   const equipe = equipeParaImpressao((d.equipe as Profissional[] | undefined) ?? []);
   const responsavel = equipe.find((e) => e.funcao === "responsavel") ?? null;
   const doCabecalho = medicoDoCabecalho(equipe);
   const eventos = marcasDeEvento(vigentes).filter((e) => e.simbolo !== "X" && e.simbolo !== "O");
   const intercorrencias = vigentes.filter((r) => r.tipo === "evento" && r.dados.codigo === "intercorrencia");
 
-  const idade = idadeParaImpressao(paciente.data_nascimento, new Date(`${t(d.data_procedimento) || dataLocal(new Date(agora))}T12:00:00-03:00`), paciente.idade_anos);
+  const idade = idadeParaImpressao(paciente.data_nascimento, diaDoProcedimento, paciente.idade_anos);
   const crm = (e: Profissional) => (e.crm ? `CRM-${e.uf || "—"} ${e.crm}` : "");
 
   const cabecalho = (n: number) => (
@@ -161,7 +169,7 @@ export function FolhaImpressa(p: DadosDaImpressao) {
             <Medicacao
               lista={n === 0 ? meds : meds.filter((a) => noPeriodo(a, janela))}
               titulo={n === 0 ? "MEDICAÇÃO ADMINISTRADA" : "MEDICAÇÃO NESTE PERÍODO"}
-              porId={porId} peso={peso} locais={n === 0 ? locais : []} cabecalho={d}
+              porId={porId} peso={peso} locais={n === 0 ? locais : ""} cabecalho={d}
               tecnicas={Array.isArray(d.tecnicas) ? (d.tecnicas as string[]) : []}
             />
           </div>
@@ -182,6 +190,26 @@ export function FolhaImpressa(p: DadosDaImpressao) {
   );
 }
 
+/**
+ * A linha do anestésico local. A ficha encerrada antes da soma das associações
+ * (lib/evolucao/limites.ts) sai como foi assinada: só o total de cada agente.
+ */
+function textoDosLocais(meds: Administracao[], encerradaEm: string | null, paciente: Parameters<typeof resumoDosLocais>[1]): string {
+  const total = (nome: string, mg: number | null, mgPorKg: number | null, parte = "") =>
+    `${nome} ${mg === null ? "—" : `${numero(mg, 1)} mg`}${mgPorKg !== null ? ` (${numero(mgPorKg, 2)} mg/kg${parte})` : ""}`;
+  if (!fichaTemSoma(encerradaEm)) {
+    const lista = exposicaoAnestesicoLocal(meds, paciente.pesoKg);
+    return lista.length ? `${lista.map((l) => total(l.nome, l.mg, l.mgPorKg)).join("; ")}.` : "";
+  }
+  const { agentes, soma, semConta } = resumoDosLocais(meds, paciente);
+  const partes = [
+    ...agentes.map((a) => total(a.nome, a.mg, a.mgPorKg, a.fracao !== null ? `, ${emPorcentagem(a.fracao)} do máximo` : "")),
+    ...semConta.map((n) => `${n} —`),
+  ];
+  if (!partes.length) return "";
+  return `${partes.join("; ")}.${soma.fracao !== null && soma.partes.length > 1 ? ` Somados: ${emPorcentagem(soma.fracao)} da dose máxima.` : ""}`;
+}
+
 const noPeriodo = (a: Administracao, j: Janela) => Date.parse(a.momento) >= j.inicio && Date.parse(a.momento) < j.fim;
 
 /**
@@ -191,7 +219,7 @@ const noPeriodo = (a: Administracao, j: Janela) => Date.parse(a.momento) >= j.in
 function Medicacao({ lista, titulo, porId, peso, locais, cabecalho, tecnicas }: {
   lista: Administracao[]; titulo: string; porId: Map<string, Registro>; peso: number | null; cabecalho: Dados;
   tecnicas: string[];
-  locais: Array<{ nome: string; mg: number | null; mgPorKg: number | null }>;
+  locais: string;
 }) {
   const grupos = medicacaoPorGrupo(lista, porId, tecnicas);
   const dose = (v: number, u: string) => `${numero(v, 3)} ${u}`;
@@ -222,6 +250,7 @@ function Medicacao({ lista, titulo, porId, peso, locais, cabecalho, tecnicas }: 
                   return (
                     <span className="imprDose" key={a.id}>
                       {hora(a.momento)} · {dose(a.dose, a.unidade)} {a.via}{porKg(a)}
+                      {a.adrenalina && ` · ${a.adrenalina} adrenalina`}
                       {typeof porId.get(a.id)?.dados.apresentacao === "string" && ` · ${String(porId.get(a.id)?.dados.apresentacao)}`}
                       {alerta?.justificativa && (alerta.nivel === "amarelo" || alerta.nivel === "vermelho") && (
                         <em> Alerta {alerta.nivel === "vermelho" ? "crítico" : "de conferência"} — justificativa: {alerta.justificativa}</em>
@@ -237,9 +266,9 @@ function Medicacao({ lista, titulo, porId, peso, locais, cabecalho, tecnicas }: 
           </ul>
         </section>
       ))}
-      {locais.length > 0 && (
+      {locais && (
         <p className="imprNotaPequena">
-          Anestésico local, total: {locais.map((l) => `${l.nome} ${l.mg === null ? "—" : `${numero(l.mg, 1)} mg`}${l.mgPorKg !== null ? ` (${numero(l.mgPorKg, 2)} mg/kg)` : ""}`).join("; ")}.
+          Anestésico local, total: {locais}
         </p>
       )}
     </aside>

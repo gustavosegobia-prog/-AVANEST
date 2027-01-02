@@ -1,6 +1,7 @@
 "use client";
 
 import type { Sugestao, SugestoesDaFicha } from "@/lib/evolucao/sugestoes";
+import { emPorcentagem } from "@/lib/calculos/anestesicos-locais";
 
 // As doses da tabela, prontas para tocar (lib/evolucao/sugestoes.ts).
 //
@@ -24,9 +25,10 @@ export function SugestoesDeDose({ sugestoes, pesoKg, escolhida, mostrarVia = fal
   mostrarVia?: boolean;
   onEscolher: (s: Sugestao) => void;
 }) {
-  const { cartoes, tetos, aviso, rotulo } = sugestoes;
-  if (!cartoes.length && !tetos.length && !aviso) return null;
-  const fontes = [...new Set([...cartoes.map((c) => c.fonte), ...tetos.map((t) => t.fonte)].filter(Boolean))];
+  const { cartoes, tetos, referencias, aviso, rotulo } = sugestoes;
+  if (!cartoes.length && !tetos.length && !referencias.length && !aviso) return null;
+  const fontes = [...new Set([...cartoes, ...tetos, ...referencias].map((x) => x.fonte).filter(Boolean))];
+  const emMl = (v: Array<{ mL: number; rotulo: string }>) => v.map((x) => `${fmt(x.mL)} mL a ${x.rotulo}`).join(" · ");
   return (
     <div className="evoSugestoes">
       <p className="evoSugTopo">
@@ -57,8 +59,18 @@ export function SugestoesDeDose({ sugestoes, pesoKg, escolhida, mostrarVia = fal
       {tetos.map((t) => (
         <p key={t.titulo} className="evoSugTeto">
           <b>{t.titulo}:</b> no máximo {fmt(t.dose)} {t.unidade} ({t.base})
-          {t.volumes?.length ? <> = {t.volumes.map((v) => `${fmt(v.mL)} mL a ${v.rotulo}`).join(" · ")}</> : null}.
+          {t.volumes?.length ? <> = {emMl(t.volumes)}</> : null}.
+          {t.usado && (
+            <span className="evoSugResta">
+              {t.usado.resta > 0
+                ? <>Já usado nesta ficha: {emPorcentagem(t.usado.fracao)} do máximo. Ainda cabem {fmt(t.usado.resta)} {t.unidade}{t.usado.volumes.length ? ` = ${emMl(t.usado.volumes)}` : ""}.</>
+                : <>Já usado nesta ficha: {emPorcentagem(t.usado.fracao)} do máximo. Não cabe mais.</>}
+            </span>
+          )}
         </p>
+      ))}
+      {referencias.map((r) => (
+        <p key={r.titulo} className="evoSugTeto"><b>{r.titulo}:</b> {r.texto}</p>
       ))}
       {aviso && <p className="evoSugAviso">{aviso}</p>}
       {fontes.length > 0 && (

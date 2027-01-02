@@ -11,7 +11,7 @@ import { janelaVisivel } from "@/lib/evolucao/grafico";
 import { ajustesDaPam, colunasProntas, INTERVALOS, linhasProntas, pamEstimadaCabe, PARAMETROS, pontosDe, sinaisDaSaida, type Parametro } from "@/lib/evolucao/sinais";
 import { historicoDe, minutosEntre, type Registro } from "@/lib/evolucao/registros";
 import {
-  administrados, agruparPorMedicamento, doseAcumulada, exposicaoAnestesicoLocal, mesmoFarmaco, type Administracao,
+  administrados, agruparPorMedicamento, doseAcumulada, mesmoFarmaco, type Administracao,
 } from "@/lib/evolucao/medicamentos";
 import {
   LISTA_DA_FOLHA, grupoDaAdministracao, itemDaAdministracao, type CodigoDoGrupo, type GrupoDaLista, type ItemDaLista,
@@ -50,6 +50,8 @@ import type { ChaveDoMomento } from "@/lib/evolucao/sedacao-ambulatorial";
 import { RodapeDaFolha } from "./rodape-da-folha";
 import { ImprimirFicha } from "./imprimir-ficha";
 import { SugestoesDeDose } from "./sugestoes-de-dose";
+import { AnestesicoLocalDaFicha } from "./anestesico-local";
+import { avisosDeLimite } from "@/lib/evolucao/limites";
 import { idadeEmMesesDaFicha, sugerirDoses, tuboDaFicha, unidadeDaLinha, type PacienteDaFicha } from "@/lib/evolucao/sugestoes";
 
 // A folha de anestesia digital.
@@ -320,7 +322,6 @@ export function FolhaAnestesica({
   const sevo = consumoSevoflurano(ajustes, new Date(fimMs ?? ultimoMs).toISOString());
   const infusoes = montarInfusoes(atuais);
   const balanco = balancoHidrico(atuais, pesoKg);
-  const exposicao = exposicaoAnestesicoLocal(dadas, pesoKg);
   const eventos = atuais.filter((r) => r.tipo === "evento");
 
   const temPamMedida = useCallback((iso: string) => !pamEstimadaCabe(atuais, iso), [atuais]);
@@ -995,7 +996,7 @@ export function FolhaAnestesica({
                             )}
                           </div>
                           {aberta && linhaAberta === chave && (
-                            <DoseNaLinha item={it} grupo={g} paciente={pacienteDaDose}
+                            <DoseNaLinha item={it} grupo={g} paciente={pacienteDaDose} dadas={dadas}
                               onRegistrar={(dose) => doseRapida(it, g, dose)}
                               onDetalhes={(dose) => { setLinhaAberta(null); setAbrir({ tipo: "medicamento", escolhido: { item: it, grupo: g, dose: dose ?? undefined } }); }}
                               onFechar={() => setLinhaAberta(null)} />
@@ -1020,12 +1021,8 @@ export function FolhaAnestesica({
               );
             })}
             </div>
-            {exposicao.length > 0 && (
-              <p className="evoNota">
-                Anestésico local: {exposicao.map((e) => `${e.nome} ${e.mg !== null ? `${fmt(e.mg)} mg` : "—"}${e.mgPorKg !== null ? ` (${fmt(e.mgPorKg)} mg/kg)` : ""}`).join(" · ")}.
-                Soma por agente; o julgamento da exposição combinada depende de regra validada.
-              </p>
-            )}
+            <AnestesicoLocalDaFicha dadas={dadas} paciente={pacienteDaDose} encerradaEm={aberta ? null : folha.encerrada_em}
+              infusoes={infusoes.map((i) => i.nome)} />
           </section>
         </aside>
       </div>
@@ -1179,8 +1176,8 @@ export function FolhaAnestesica({
  * já escrita — para mudar o horário, pôr concentração ou outra via. Embaixo,
  * as doses da tabela para a idade e o peso do paciente: um toque escreve.
  */
-function DoseNaLinha({ item, grupo, paciente, onRegistrar, onDetalhes, onFechar }: {
-  item: ItemDaLista; grupo: GrupoDaLista; paciente: PacienteDaFicha;
+function DoseNaLinha({ item, grupo, paciente, dadas, onRegistrar, onDetalhes, onFechar }: {
+  item: ItemDaLista; grupo: GrupoDaLista; paciente: PacienteDaFicha; dadas: Administracao[];
   onRegistrar: (dose: number) => void; onDetalhes: (dose: number | null) => void; onFechar: () => void;
 }) {
   const [texto, setTexto] = useState("");
@@ -1191,8 +1188,9 @@ function DoseNaLinha({ item, grupo, paciente, onRegistrar, onDetalhes, onFechar 
   // As doses da tabela para este fármaco, nesta via e nesta faixa etária: um
   // toque escreve a dose no campo, e o ✓ grava.
   const sugestoes = useMemo(() => sugerirDoses(item.nome, paciente, {
-    unidade: item.unidade, via, contexto: CONTEXTO_DO_GRUPO[grupo.codigo],
-  }), [item.nome, item.unidade, via, grupo.codigo, paciente]);
+    unidade: item.unidade, via, contexto: CONTEXTO_DO_GRUPO[grupo.codigo], dadas,
+  }), [item.nome, item.unidade, via, grupo.codigo, paciente, dadas]);
+  const avisos = avisosDeLimite({ nome: item.nome, dose, unidade: item.unidade, via, dadas, paciente });
   return (
     <div className="evoDoseCaixa">
       <form className="evoDoseLinha" onSubmit={(e) => { e.preventDefault(); if (valida) onRegistrar(dose!); }}
@@ -1206,6 +1204,7 @@ function DoseNaLinha({ item, grupo, paciente, onRegistrar, onDetalhes, onFechar 
         <button type="button" className="evoBotao pequeno secundario" onClick={() => onDetalhes(valida ? dose : null)}
           aria-label="Mais detalhes: horário, concentração, via">⋯</button>
       </form>
+      {avisos.map((a) => <p key={a} className="evoErro evoLimite" role="alert">{a}</p>)}
       <SugestoesDeDose sugestoes={sugestoes} pesoKg={paciente.pesoKg} escolhida={dose}
         onEscolher={(s) => { setTexto(fmt(s.dose, 3)); requestAnimationFrame(() => registrar.current?.focus()); }} />
     </div>

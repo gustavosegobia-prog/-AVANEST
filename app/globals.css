@@ -8312,6 +8312,10 @@ button.evoMedItem:disabled{cursor:default}
 .evoSugObs,.evoSugTeto,.evoSugAviso,.evoSugFonte{margin:0;font-size:12px;color:var(--cor-tinta-fraca)}
 .evoSugTeto{color:var(--cor-tinta)}
 .evoSugAviso{color:var(--cor-atencao);font-weight:650}
+.evoSugResta{display:block;margin-top:2px;color:var(--cor-atencao);font-weight:650}
+.evoLimite{margin:0 0 2px 28px;font-size:12.5px;line-height:1.4;font-weight:650}
+.evoLocais{display:grid;gap:4px;margin-top:8px}
+.evoLocais .evoNota{margin:0}
 .evoSugFonte{font-size:11px}
 @media(prefers-reduced-motion:reduce){.evoSugDoses button{transition:none}}
 /* TOT calculado na criança, logo abaixo da linha da anestesia geral. */

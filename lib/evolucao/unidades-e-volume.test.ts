@@ -35,12 +35,11 @@ test("a faixa em unidade que o banco não grava continua à vista, com o mL/h qu
   assert.deepEqual(com.map((o) => [o.valor, o.unidade]), sem.map((o) => [o.valor, o.unidade]), "a faixa da tabela não muda");
 });
 
-test("paracetamol sai sem o volume da ampola da dipirona; a dipirona continua com o dela; a dose é a mesma", () => {
-  const par = sugerirDoses("Paracetamol", adulto, { unidade: "mg" }).cartoes.find((c) => c.titulo === "Dipirona ou paracetamol")!;
-  const dip = sugerirDoses("Dipirona", adulto, { unidade: "mg" }).cartoes.find((c) => c.titulo === "Dipirona ou paracetamol")!;
-  assert.ok(par.doses.every((d) => d.volumeMl === undefined));
-  assert.equal(par.apresentacao, undefined);
-  assert.ok(dip.doses.every((d) => d.volumeMl !== undefined));
-  assert.match(dip.apresentacao!, /500 mg\/mL/);
-  assert.deepEqual(par.doses.map((d) => d.dose), dip.doses.map((d) => d.dose));
+test("dipirona e paracetamol têm cartões separados, cada um com o volume da sua apresentação", () => {
+  const par = sugerirDoses("Paracetamol", adulto, { unidade: "mg" }).cartoes;
+  const dip = sugerirDoses("Dipirona", adulto, { unidade: "mg" }).cartoes;
+  assert.deepEqual(par.map((c) => c.titulo), ["Paracetamol"]);
+  assert.deepEqual(dip.map((c) => c.titulo), ["Dipirona"]);
+  assert.deepEqual(par[0].doses.map((d) => [d.dose, d.volumeMl]), [[1000, 100]]);
+  assert.deepEqual(dip[0].doses.map((d) => [d.dose, d.volumeMl]), [[1000, 2], [2000, 4]]);
 });
