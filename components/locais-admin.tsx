@@ -435,7 +435,8 @@ function FormularioCompleto({
               <input type="checkbox" checked={compartilhado} onChange={(e) => setCompartilhado(e.target.checked)} />
               <span>
                 <strong>Compartilhar com a equipe</strong>
-                <small>Todos da organização poderão escolher este local. Desmarque para deixá-lo só seu.</small>
+                <small>{compartilhado ? "Todos da organização poderão escolher este local. Desmarque para tirá-lo da lista dos colegas."
+                  : "Os colegas não veem este local. Quem administra a organização continua vendo."}</small>
               </span>
             </label>
           )}
