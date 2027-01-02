@@ -42,8 +42,8 @@ const ESCORES: Record<Qual, {
     criterios: RCRI_CRITERIOS,
     total: RCRI_CRITERIOS.length,
     ler: (p) => {
-      const { classe, risco, desfecho, fonte } = lerLee(p);
-      return `Lee ${p} ponto(s) · Classe ${classe} · ${desfecho}: ≈ ${risco} (${fonte})`;
+      const { classe, risco } = lerLee(p);
+      return `Lee ${p} ponto(s) · Classe ${classe} · evento cardíaco maior ≈ ${risco}`;
     },
     alerta: (p) => p >= 2,
   },

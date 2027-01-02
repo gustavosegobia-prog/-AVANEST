@@ -11683,19 +11683,5 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
   .finListaTotal{white-space:normal}
 }
 
-/* ANTICOAGULANTE DIRETO (01/01/2027): de onde saiu o intervalo, ou o que falta.
-   Fica no cartão do medicamento, na etapa 4 (components/painel-doac.tsx). */
-.doacPainel{display:grid;gap:10px;margin:0 20px 16px;padding:14px 16px;border:1px solid var(--cor-borda);border-radius:12px;background:var(--cor-superficie-suave)}
-.doacPainel p{margin:0;font-size:15px;line-height:1.5}
-.doacPainel small{color:var(--cor-tinta-fraca);font-size:13px;line-height:1.45}
-.doacDoses{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.doacDoses>span{font-size:14px;font-weight:700;color:var(--cor-tinta-fraca)}
-.doacDoses button{min-height:44px;padding:0 14px;border:1px solid var(--cor-borda-forte);border-radius:10px;background:var(--cor-fundo);color:var(--cor-tinta);font-weight:650}
-.doacDoses button[aria-pressed="true"]{border-color:var(--cor-marca);background:var(--cor-marca);color:#fff}
-.doacResultado{padding:11px 13px;border:1px solid var(--cor-sucesso);border-radius:10px;background:var(--cor-sucesso-suave)}
-.doacAviso{padding:11px 13px;border:1px solid #f0c6c6;border-radius:10px;background:#fff5f5;color:#8f2424}
-.medicationConfirm input:disabled{cursor:not-allowed}
-.medicationConfirm:has(input:disabled){opacity:.6;cursor:not-allowed}
-
 /* Por que o médico não muda o plantão do grupo, e com quem falar. */
 .plantaoQuemMuda{flex-basis:100%;color:var(--cor-tinta-fraca);font-size:14px;line-height:1.45}
