@@ -189,7 +189,7 @@ export function decidirDoac(item: ItemDoac, ctx: ContextoDoac): DecisaoDoac {
   const clcr = ctx.clearance.valor;
   if (clcr === null) return { tipo: "revisao", motivo: ctx.clearance.naoVale ?? "Sem clearance de creatinina." };
   const rim = `clearance ${clearanceNaTela(clcr)}`;
-  if (clcr < 30) return { tipo: "individual", classe, motivo: `Dose ${classe}, ${rim}: avaliação individual.`, criterio: criterioDaAsra(doac, classe) };
+  if (clcr < 30) return { tipo: "individual", classe, motivo: `Dose ${classe}, ${rim}.`, criterio: criterioDaAsra(doac, classe) };
 
   if (tecnicaPedeAsra(ctx.tecnica)) {
     return { tipo: "intervalo", classe, horas: horasDaAsra(doac, classe, clcr), motivo: `Dose ${classe}, ${rim}, ${ctx.tecnica.toLowerCase()}.`, fonte: "asra" };

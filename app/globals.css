@@ -11694,6 +11694,11 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
 .doacDoses button[aria-pressed="true"]{border-color:var(--cor-marca);background:var(--cor-marca);color:#fff}
 .doacResultado{padding:11px 13px;border:1px solid var(--cor-sucesso);border-radius:10px;background:var(--cor-sucesso-suave)}
 .doacAviso{padding:11px 13px;border:1px solid #f0c6c6;border-radius:10px;background:#fff5f5;color:#8f2424}
+/* A indicação é uma lista, e o cartão só desenhava caixa de texto: ela saía sem
+   moldura e, por ser larga, espremia a data da última dose ao lado. */
+.medicationGrid label{min-width:0}
+.medicationGrid label>:is(input,select){width:100%;min-width:0}
+.medicationGrid select{min-height:48px;border:1px solid var(--cor-borda);border-radius:9px;padding:0 12px;background:var(--cor-superficie);color:var(--cor-tinta);font:inherit}
 .medicationConfirm input:disabled{cursor:not-allowed}
 .medicationConfirm:has(input:disabled){opacity:.6;cursor:not-allowed}
 
