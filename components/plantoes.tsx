@@ -13,9 +13,9 @@ import {
   folhaDeProducao, hhmm, money, podeConfirmar,
   apelidosDaEquipe, assinaturaDaFolha, coresDaFolha, filtroDeHospital, iniciais, montarICS,
   mesEmMaiusculas, ordemDentroDoDia,
-  nomeCurto, nomeDoPeriodo, nomeParaCadastrar,
-  ondeFica, partesDoPlantao, plantaoNaEscala, plural, somarHoras, TURNOS_DO_DIA, TURNOS_RAPIDOS,
-  turnosCobertos, inicioDaParte, corDoLugarEscrito,
+  nomeCurto, nomeParaCadastrar,
+  ondeFica, faixasDoMeuDia, plantaoNaEscala, plural, somarHoras, TURNOS_DO_DIA, TURNOS_RAPIDOS,
+  turnosCobertos, siglaDoLugar, chaveDoLugarEscrito, coresDosLugaresEscritos,
 } from "@/lib/escala";
 import {
   nomeDoArquivo, planilhaDeFaturamento, planilhaDePlantoes, planilhaPorConvenio,
@@ -1085,6 +1085,8 @@ export function Plantoes({
   // Os hospitais em que você tem, ou já teve, plantão. Decide quais escalas de
   // grupo a coluna da esquerda oferece.
   const [meusLocais, setMeusLocais] = useState<Set<string>>(new Set());
+  /** Os lugares que escrevi à mão nos últimos meses, do mais antigo ao mais novo: a cor de cada um sai daqui. */
+  const [meusLugares, setMeusLugares] = useState<string[]>([]);
   // Lançar sem modelo. O modelo é atalho, não pré-requisito: exigir que a
   // pessoa crie um modelo antes de registrar o primeiro plantão é uma parede
   // logo na entrada, e foi exatamente onde a tela travou no primeiro uso.
@@ -1252,15 +1254,17 @@ export function Plantoes({
   }, [locais]);
   /**
    * A cor do lugar de um plantão: a do hospital cadastrado ou, para o lugar
-   * escrito à mão, uma cor fixa pelo nome (lib/escala.ts, corDoLugarEscrito) —
-   * antes todo lugar escrito à mão saía no mesmo tom, e dois deles no mesmo
-   * mês não se distinguiam no calendário do celular.
+   * escrito à mão, a dele, sem repetir entre os lugares (lib/escala.ts,
+   * coresDosLugaresEscritos). Os meus vêm primeiro; o que só está no mês
+   * aberto, de outra época ou de um colega, entra depois.
    */
+  const corDoEscrito = useMemo(() => coresDosLugaresEscritos(
+    [...meusLugares, ...plantoes.flatMap((p) => (!p.local_id && p.local_texto ? [p.local_texto] : []))],
+    CORES_MEDICO, new Set(corPorLocal.values())), [meusLugares, plantoes, corPorLocal]);
   const corDoLugar = useCallback((p: { local_id: string | null; local_texto: string | null }) => {
     if (p.local_id) return corPorLocal.get(p.local_id) ?? "m8";
-    const nome = p.local_texto?.trim();
-    return nome ? corDoLugarEscrito(nome, CORES_MEDICO, new Set(corPorLocal.values())) : "m8";
-  }, [corPorLocal]);
+    return corDoEscrito.get(chaveDoLugarEscrito(p.local_texto ?? "")) ?? "m8";
+  }, [corPorLocal, corDoEscrito]);
 
   // Os feriados nacionais do mês na tela. Recalculado só quando o mês muda:
   // é conta pura, sem rede e sem banco — feriado nacional é lei publicada, e
@@ -1290,11 +1294,17 @@ export function Plantoes({
       // banco. Duas janelas diferentes fariam a coluna oferecer um hospital
       // cuja escala o banco já esconde, e o clique cairia num mês vazio sem
       // explicação nenhuma.
-      supabase.from("plantoes").select("local_id")
-        .eq("perfil_id", perfilId).not("local_id", "is", null)
-        .gte("data", tresMesesAtras),
+      //
+      // Vem junto o lugar escrito à mão, do mais antigo ao mais novo: com a
+      // lista de vários meses, a cor de cada um não muda ao virar o mês.
+      supabase.from("plantoes").select("local_id,local_texto,natureza")
+        .eq("perfil_id", perfilId)
+        .gte("data", tresMesesAtras).order("data").order("id"),
     ]);
-    setMeusLocais(new Set((onde ?? []).map((r) => r.local_id as string)));
+    setMeusLocais(new Set((onde ?? []).flatMap((r) => (r.local_id ? [r.local_id as string] : []))));
+    // O compromisso pessoal fica no fim da fila: a cor é dos lugares de trabalho.
+    setMeusLugares([...(onde ?? [])].sort((a, b) => Number(a.natureza === "anotacao") - Number(b.natureza === "anotacao"))
+      .flatMap((r) => (r.local_texto ? [r.local_texto as string] : [])));
     setCarregando(false);
     if (error) { setErro("Não foi possível carregar os plantões."); return; }
     setModelos((mods ?? []) as Modelo[]);
@@ -2083,7 +2093,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
   // O lugar escrito à mão (sem hospital cadastrado) entra pelo nome, com a cor dele.
   const lugaresNoMes = escopo === "grupo" ? [] : [...new Map(visiveis.map((p) => {
     const texto = p.local_texto?.trim();
-    const chave = p.local_id ?? (texto ? `texto:${texto.toLocaleLowerCase("pt-BR")}` : "sem");
+    const chave = p.local_id ?? (texto ? `texto:${chaveDoLugarEscrito(texto)}` : "sem");
     const nome = p.local_id ? localPorId.get(p.local_id) ?? "Hospital" : texto || "Sem hospital";
     return [chave, { chave, nome, cor: corDoLugar(p) }] as const;
   })).values()];
@@ -3205,13 +3215,12 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                   // letra, porque "Manhã" por extenso três vezes não cabe num
                   // quadrado de calendário, e o nome inteiro está no title.
                   const faixasDia = escopo === "grupo" ? faixasDoDia(dia) : [];
-                  // Na escala pessoal a etiqueta é por TURNO, e não por
-                  // plantão: o de 24 horas rende duas. O corte em duas
-                  // etiquetas passa a valer aqui, e não na contagem de
-                  // plantões — senão o "+1" diria que há um plantão escondido
-                  // quando o escondido é a metade noturna do mesmo turno.
-                  const etiquetasDoDia = escopo === "grupo" ? [] : doDia.flatMap((p) =>
-                    partesDoPlantao(p.hora_inicio, p.hora_fim).map((parte) => ({ p, parte })));
+                  // Na escala pessoal, as MESMAS três faixas (02/01/2027, pedido
+                  // do dono: "manhã, tarde e noite, igual à do grupo"), com o
+                  // lugar em vez da pessoa. O compromisso e as férias não são
+                  // turno: saem por cima, uma vez só.
+                  const faixasMinhas = escopo === "grupo" ? [] : faixasDoMeuDia(doDia);
+                  const compromissos = escopo === "grupo" ? [] : doDia.filter((p) => p.natureza === "anotacao");
 
                   return (
                     <button
@@ -3231,7 +3240,10 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                           ? faixasDia.map((f) => `${f.nome}: ${f.blocos.length
                               ? f.blocos.flatMap((t) => t.gente.map((g) => nomePorId.get(g.perfil_id) ?? "")).join(", ")
                               : "ninguém"}`).join("; ")
-                          : doDia.length ? contagemEscrita(contagem(doDia)) : "sem plantão"}`}
+                          : doDia.length ? [
+                              ...compromissos.map((p) => p.local_texto?.trim() || "compromisso pessoal"),
+                              ...faixasMinhas.map((f) => `${f.nome}: ${f.plantoes.map((p) => ondeFica(p, localPorId)).join(", ") || "livre"}`),
+                            ].join("; ") : "sem plantão"}`}
                     >
                       <b>{i + 1}</b>
                       {/* O nome do feriado, e não só uma cor. Cor sozinha diz
@@ -3327,33 +3339,35 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
                               ))}
                             </>
                           : <>
-                              {/* Escala pessoal: horário e onde. O lugar é o que
-                                  muda de um plantão para outro na agenda de quem
-                                  roda três hospitais. */}
-                              {/* A cor é do HOSPITAL, e não do modelo do
-                                  plantão. O modelo é uma conveniência de quem
-                                  lança — quem lança à mão não tem modelo
-                                  nenhum, e a etiqueta saía cinza. Na escala
-                                  pessoal a pergunta é "onde eu estou hoje?",
-                                  então quem manda na cor é o lugar. */}
-                              {/* O de 24 horas vira duas etiquetas, Diurno e
-                                  Noturno, cada uma com o hospital. São dois
-                                  turnos de verdade — quem faz o plantão inteiro
-                                  está lá de dia e de noite —, e "07-07h" numa
-                                  etiqueta só não se distinguia de um diurno
-                                  quando o mês mistura os dois. */}
-                              {etiquetasDoDia.slice(0, 2).map(({ p, parte }) => (
-                                <i key={`${p.id}-${parte.id}`}
-                                  className={`plantaoEtiqueta etqLocal med-${corDoLugar(p)}`}
-                                  title={`${nomeDoPeriodo(p.hora_inicio, p.hora_fim)} · ${faixa(p.hora_inicio, p.hora_fim)}${ondeFica(p, localPorId, "") ? ` · ${ondeFica(p, localPorId, "")}` : ""}`}>
-                                  <b>{parte.rotulo}</b>
-                                  <span>{ondeFica(p, localPorId)}</span>
-                                  {/* No celular só esta aparece: a hora de
-                                      começar, na cor do hospital. */}
-                                  <em className="etqHora" aria-hidden="true">{p.natureza === "anotacao" ? (p.local_texto?.trim() || "Agenda").slice(0, 7) : inicioDaParte(parte, p.hora_inicio)}</em>
+                              {/* Escala pessoal: o lugar é o que muda de um
+                                  plantão para outro na agenda de quem roda três
+                                  hospitais, e a cor é dele — a pergunta aqui é
+                                  "onde eu estou?". O horário exato está no title
+                                  e no painel do dia. */}
+                              {compromissos.slice(0, 1).map((p) => (
+                                <i key={p.id} className={`plantaoEtiqueta etqLocal etqCompromisso med-${corDoLugar(p)}`}
+                                  title={p.local_texto?.trim() || "Compromisso pessoal"}>
+                                  {p.local_texto?.trim() || "Agenda"}
                                 </i>
                               ))}
-                              {etiquetasDoDia.length > 2 && <i className="plantaoMais">+{etiquetasDoDia.length - 2}</i>}
+                              {compromissos.length > 1 && <i className="plantaoMais">+{compromissos.length - 1}</i>}
+                              {faixasMinhas.map((f) => (
+                                <i key={f.id} className={`plantaoFaixa${f.plantoes.length ? "" : " livre"}`}
+                                  title={f.plantoes.length
+                                    ? f.plantoes.map((p) => `${f.nome} — ${ondeFica(p, localPorId)}, ${faixa(p.hora_inicio, p.hora_fim)}`).join(" · ")
+                                    : `${f.nome} — livre`}>
+                                  <b>{f.letra}</b>
+                                  <span className="plantaoQuem">
+                                    {f.plantoes.slice(0, 2).map((p) => (
+                                      <em key={p.id} className={`med-${corDoLugar(p)}`}>
+                                        <span className="nomeLargo" aria-hidden="true">{ondeFica(p, localPorId)}</span>
+                                        <span className="nomeEstreito" aria-hidden="true">{siglaDoLugar(ondeFica(p, localPorId))}</span>
+                                      </em>
+                                    ))}
+                                    {f.plantoes.length > 2 && <em className="plantaoMais">+{f.plantoes.length - 2}</em>}
+                                  </span>
+                                </i>
+                              ))}
                             </>}
                       </span>
                     </button>
@@ -3367,7 +3381,7 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
               <div className="plantaoLegenda plantaoLegendaLocais" role="list" aria-label="Hospital de cada cor no calendário">
                 {lugaresNoMes.map((l) => (
                   <span role="listitem" key={l.chave} className={`plantaoLegendaItem med-${l.cor}`}>
-                    <i aria-hidden="true" />
+                    <i aria-hidden="true">{siglaDoLugar(l.nome)}</i>
                     {l.nome}
                   </span>
                 ))}
