@@ -31,4 +31,7 @@ test("a escala grava o plantão do modelo pessoal como privado, nos dois caminho
   // "Usar um modelo" no formulário de Outro horário.
   assert.match(tela, /const soMeu = form\.perfil_id === perfilId \? lugarDoModeloPessoal\(mo, locais\) : null;/);
   assert.match(tela, /soMeu \? \{ privado: true, local_id: "", local_texto: soMeu \}/);
+  // Trocar o modelo pessoal por um do grupo tira o "só meu" que o primeiro marcou.
+  assert.match(tela, /const desfazer = !soMeu && lugarDoModelo !== null && form\.privado && form\.local_texto === lugarDoModelo;/);
+  assert.match(tela, /desfazer \? \{ privado: !ehAdmin, local_texto: "" \} : \{\}/);
 });

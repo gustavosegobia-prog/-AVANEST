@@ -4393,14 +4393,22 @@ function LancarPlantao({
   const plantao = form.tipo === "plantao";
   const paraOutro = plantao && ehAdmin && !form.privado && form.perfil_id !== perfilId;
 
+  /** O lugar que o último modelo pessoal escreveu no formulário. */
+  const [lugarDoModelo, setLugarDoModelo] = useState<string | null>(null);
+
   function aplicarModelo(id: string) {
     const mo = modelos.find((x) => x.id === id);
     if (!mo) return;
     // Modelo pessoal de outro lugar: o plantão é "só meu", com o nome escrito.
     const soMeu = form.perfil_id === perfilId ? lugarDoModeloPessoal(mo, locais) : null;
+    // Trocou o pessoal por um do grupo: sai o "só meu" que o modelo anterior
+    // marcou, e não o que a pessoa escolheu à mão.
+    const desfazer = !soMeu && lugarDoModelo !== null && form.privado && form.local_texto === lugarDoModelo;
+    setLugarDoModelo(soMeu);
     setForm({
       ...form,
-      ...(soMeu ? { privado: true, local_id: "", local_texto: soMeu } : { local_id: mo.local_id ?? form.local_id }),
+      ...(soMeu ? { privado: true, local_id: "", local_texto: soMeu }
+        : { local_id: mo.local_id ?? form.local_id, ...(desfazer ? { privado: !ehAdmin, local_texto: "" } : {}) }),
       hora_inicio: hhmm(mo.hora_inicio), hora_fim: hhmm(mo.hora_fim),
       valor: String(Number(mo.valor) || ""),
     });
