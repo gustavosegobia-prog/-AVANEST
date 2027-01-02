@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CAMINHO_DA_CAMPANHA } from "@/lib/link-da-campanha";
+import { INSTAGRAM } from "@/lib/schema";
 import { OFERTA_DO_TESTE } from "@/lib/teste-gratis";
 
 // O rodapé de todas as páginas públicas.
@@ -63,7 +64,7 @@ export function RodapePublico() {
           <Link href="/seguranca">Segurança dos dados</Link>
           <Link href="/cookies">Política de Cookies</Link>
           <Link href="/cookies#preferencias">Preferências de cookies</Link>
-          <a href="https://www.instagram.com/useavanest/" target="_blank" rel="noreferrer">Instagram</a>
+          <a href={INSTAGRAM.endereco} target="_blank" rel="noreferrer">Instagram {INSTAGRAM.arroba}</a>
         </nav>
       </div>
       <p className="rodapeEmpresa">G. Segobia Serviços Médicos Ltda. — CNPJ 55.965.276/0001-04</p>

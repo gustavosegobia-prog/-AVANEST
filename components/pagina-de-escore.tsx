@@ -45,7 +45,7 @@ export function PaginaDeEscore({
               a empurrar a página inteira 25px para o lado. */}
           <a className="avnLogin" href="/recursos">
             <span className="avnSoLargo">O que o sistema faz</span>
-            <span className="avnSoEstreito">Recursos</span>
+            <span className="avnSoEstreito">Sobre nós</span>
           </a>
           <a className="avnPrimary" href="/planos">Ver planos</a>
         </nav>

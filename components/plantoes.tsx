@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { nomeDoLocal, nomesSemRepeticao, type LocalDisponivel } from "@/lib/local-ativo";
+import { lugarDoModeloPessoal } from "@/lib/modelo-pessoal";
 import { ProducaoDoDia, ProducaoDoMes, type Producao } from "@/components/producao-do-dia";
 import { OlhoValores, useValoresOcultos } from "@/components/olho-valores";
 import { Icone, type NomeDoIcone } from "@/components/icone";
@@ -1461,13 +1462,16 @@ export function Plantoes({
     // escala do colega. Vale o hospital aberto na escala da equipe, onde o filtro
     // está à vista; em "Minha escala" ele fica escondido, e não conta. Sem ele, o
     // único da casa.
-    // O modelo pessoal fica como está: sem hospital, ele é de outro lugar.
-    const doHospital = modelo.local_id ?? (modelo.owner_id ? null
+    // O modelo pessoal sem hospital é de outro lugar, e o plantão fica só na
+    // escala de quem lança: ninguém do grupo vê (lib/modelo-pessoal.ts).
+    const soMeu = dono === perfilId ? lugarDoModeloPessoal(modelo, locais) : null;
+    const doHospital = soMeu ? null : modelo.local_id ?? (modelo.owner_id ? null
       : escopo === "grupo" && !["todos", "sem"].includes(hospitalAtivo) ? hospitalAtivo
       : locaisAtivos.length === 1 ? locaisAtivos[0].id : null);
     const { data: criado, error } = await supabase.from("plantoes").insert({
       institution_id: institutionId, perfil_id: dono,
       local_id: doHospital, modelo_id: modelo.id,
+      privado: soMeu !== null, local_texto: soMeu,
       data: dia, hora_inicio: modelo.hora_inicio, hora_fim: modelo.hora_fim,
       // Mesma regra do lançamento manual: quanto o colega recebe é combinado
       // dele com quem paga, e ele ajusta na própria lista. O valor do modelo é
@@ -1477,7 +1481,7 @@ export function Plantoes({
       // hospital já pagou a ele.
       valor: await valorDoHospital(
         dono,
-        { local_id: doHospital, local_texto: null },
+        { local_id: doHospital, local_texto: soMeu },
         dono === perfilId ? Number(modelo.valor) : 0,
       ),
       created_by: perfilId,
@@ -1504,7 +1508,7 @@ export function Plantoes({
     // clique obrigaria a reabrir o dia toda vez. Para si mesmo fecha, que é o
     // gesto único de quem só lança o próprio plantão.
     const semHospital = doHospital || modelo.owner_id ? "" : " O modelo não tem hospital: use “Outro horário…” para escolher um.";
-    if (dono === perfilId) { setDiaAberto(null); if (semHospital) setAviso(`Plantão lançado sem hospital.${semHospital}`); }
+    if (dono === perfilId) { setDiaAberto(null); if (soMeu) setAviso("Plantão lançado só na sua escala. Ninguém do grupo enxerga este turno."); else if (semHospital) setAviso(`Plantão lançado sem hospital.${semHospital}`); }
     else setAviso(`Plantão de ${nomeCurto(nomePorId.get(dono) ?? "")} lançado em ${dia.slice(8, 10)}/${dia.slice(5, 7)}.${semHospital}`);
     void carregar();
   }
@@ -4242,14 +4246,13 @@ function ModelosPainel({
             <option value="">Sem local</option>
             {(() => { const nomes = nomesSemRepeticao(locais); return locais.map((l) => <option key={l.id} value={l.id}>{nomes.get(l.id) ?? nomeDoLocal(l)}</option>); })()}
           </select>
-          {/* Lista de locais vazia é um beco: a pessoa abre o campo, não acha
-              nada e não tem como adivinhar que o cadastro fica em outra tela. */}
-          {locais.length === 0 && (
-            <small className="campoDica">
-              Nenhum local cadastrado ainda. O cadastro fica em{" "}
-              <strong>Admin → Organização → Locais de atendimento</strong>.
-            </small>
-          )}</label>
+          {/* Não achar o hospital na lista é um beco: o cadastro fica em outra
+              tela. A dica só saía com a lista vazia, e quem já tinha um hospital
+              e queria o segundo não sabia aonde ir (01/01/2027). */}
+          <small className="campoDica">
+            {locais.length === 0 ? "Nenhum local cadastrado ainda. O cadastro fica em" : "Falta um hospital na lista? Cadastre em"}{" "}
+            <strong>Admin → Organização e locais → Locais de atendimento</strong>.
+          </small></label>
         <label className="clinicalField"><span>Início</span>
           <input type="time" value={form.hora_inicio}
             onChange={(e) => setForm({ ...form, hora_inicio: e.target.value })} /></label>
@@ -4275,7 +4278,8 @@ function ModelosPainel({
             <input type="checkbox" checked={form.compartilhado}
               onChange={(e) => setForm({ ...form, compartilhado: e.target.checked })} />
             <span><strong>Modelo da equipe</strong>
-              <small>Todos poderão usar. Desmarque para deixá-lo só seu.</small></span>
+              <small>{form.compartilhado ? "Todos poderão usar. Desmarque para deixá-lo só seu."
+                : "Só seu. Sem um hospital do grupo, o plantão lançado por ele também fica só na sua escala: os colegas não veem."}</small></span>
           </label>
         )}
 
@@ -4389,11 +4393,22 @@ function LancarPlantao({
   const plantao = form.tipo === "plantao";
   const paraOutro = plantao && ehAdmin && !form.privado && form.perfil_id !== perfilId;
 
+  /** O lugar que o último modelo pessoal escreveu no formulário. */
+  const [lugarDoModelo, setLugarDoModelo] = useState<string | null>(null);
+
   function aplicarModelo(id: string) {
     const mo = modelos.find((x) => x.id === id);
     if (!mo) return;
+    // Modelo pessoal de outro lugar: o plantão é "só meu", com o nome escrito.
+    const soMeu = form.perfil_id === perfilId ? lugarDoModeloPessoal(mo, locais) : null;
+    // Trocou o pessoal por um do grupo: sai o "só meu" que o modelo anterior
+    // marcou, e não o que a pessoa escolheu à mão.
+    const desfazer = !soMeu && lugarDoModelo !== null && form.privado && form.local_texto === lugarDoModelo;
+    setLugarDoModelo(soMeu);
     setForm({
-      ...form, local_id: mo.local_id ?? form.local_id,
+      ...form,
+      ...(soMeu ? { privado: true, local_id: "", local_texto: soMeu }
+        : { local_id: mo.local_id ?? form.local_id, ...(desfazer ? { privado: !ehAdmin, local_texto: "" } : {}) }),
       hora_inicio: hhmm(mo.hora_inicio), hora_fim: hhmm(mo.hora_fim),
       valor: String(Number(mo.valor) || ""),
     });
@@ -4587,7 +4602,7 @@ function LancarPlantao({
                       <small className="campoDica">
                         {locais.length === 0
                           ? <>Nenhum local cadastrado ainda. Para o nome virar coluna da escala do grupo,
-                              cadastre em <strong>Admin → Organização → Locais de atendimento</strong>.</>
+                              cadastre em <strong>Admin → Organização e locais → Locais de atendimento</strong>.</>
                           : "Aparece na escala e na folha impressa como você escrever."}
                       </small>
                     </label>

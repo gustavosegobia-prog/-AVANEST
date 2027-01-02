@@ -41,3 +41,17 @@ test("convidar pessoa: o link é o padrão, e o e-mail avisa do spam", () => {
   assert.match(tela, /Gerar link de convite \(recomendado\)/);
   assert.match(tela, /cai no spam/);
 });
+
+test("convite aberto por quem já tem conta: a tela explica, em vez de voltar calada ao painel", () => {
+  // 01/01/2027: um médico do INOVANEST abriu duas vezes o convite do FUNDHOSPAR e
+  // caiu no próprio painel, sem aviso.
+  const tela = ler("app/convite/[token]/page.tsx");
+  assert.match(tela, /if \(perfil && invalido\) redirect\("\/dashboard"\)/, "só o convite usado ou vencido segue para o painel");
+  assert.doesNotMatch(tela, /if \(perfil\) redirect/);
+  assert.match(tela, /já é usado em <b>\{jaNaOrganizacao\}<\/b>/);
+  // Sair encerra a sessão de verdade e volta ao convite; um link para /login não desloga.
+  assert.match(tela, /<SairButton destino=\{`\/convite\/\$\{encodeURIComponent\(token\)\}`\}/);
+  assert.doesNotMatch(tela, /href="\/login">Trocar de conta/);
+  const sair = ler("app/assinatura/sair-button.tsx");
+  assert.match(sair, /auth\.signOut\(\)[^]*router\.replace\(destino\);[^]*router\.refresh\(\)/);
+});

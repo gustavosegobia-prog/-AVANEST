@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { AppLogo } from "@/components/app-logo";
 import { NOME_DO_PAPEL_NO_CONVITE } from "@/lib/convite-mensagem";
+import { SairButton } from "@/app/assinatura/sair-button";
 import { AcceptInviteForm } from "./accept-invite-form";
 
 // O nome da função é o mesmo da mensagem do WhatsApp (lib/convite-mensagem.ts).
@@ -25,14 +26,25 @@ export default async function ConvitePage({ params }: { params: Promise<{ token:
   const convite = Array.isArray(data) ? data[0] : data;
   const { data: { user } } = await supabase.auth.getUser();
 
-  // Quem já pertence a uma organização não precisa de convite.
+  const invalido = !convite || convite.valido !== true;
+
+  // Quem já pertence a uma organização não aceita convite com a mesma conta: no
+  // banco, cada e-mail é de uma organização só (aceitar_convite). Até 01/01/2027
+  // a tela devolvia a pessoa ao painel sem dizer nada, e o médico que atende em
+  // dois hospitais abria o link várias vezes sem entender. Com o convite valendo,
+  // ela agora explica; usado ou vencido, segue para o painel como antes.
+  let jaNaOrganizacao: string | null = null;
   if (user) {
     const { data: perfil } = await supabase
-      .from("perfis").select("id").eq("id", user.id).maybeSingle();
-    if (perfil) redirect("/dashboard");
+      .from("perfis").select("id, institution_id").eq("id", user.id).maybeSingle();
+    if (perfil && invalido) redirect("/dashboard");
+    if (perfil) {
+      const { data: org } = await supabase
+        .from("instituicoes").select("nome").eq("id", perfil.institution_id).maybeSingle();
+      jaNaOrganizacao = org?.nome ?? "outra organização";
+    }
   }
 
-  const invalido = !convite || convite.valido !== true;
   const emailDiferente = Boolean(user?.email && convite &&
     user.email.toLowerCase() !== String(convite.email).toLowerCase());
 
@@ -69,13 +81,24 @@ export default async function ConvitePage({ params }: { params: Promise<{ token:
                     Já tenho conta — entrar
                   </Link>
                 </>
+              ) : jaNaOrganizacao && !emailDiferente ? (
+                <>
+                  <p className="loginError" role="alert">
+                    O e-mail <b>{user.email}</b> já é usado em <b>{jaNaOrganizacao}</b>, e cada e-mail entra em
+                    uma organização só. Peça ao responsável um convite para outro e-mail seu.
+                  </p>
+                  <Link className="avnLoginCancel" href="/dashboard">Voltar ao meu painel</Link>
+                </>
               ) : emailDiferente ? (
                 <>
                   <p className="loginError" role="alert">
-                    Você está conectado como <b>{user.email}</b>, mas o convite é para <b>{convite.email}</b>.
-                    Saia desta conta e entre com o e-mail convidado.
+                    Você está conectado como <b>{user.email}</b>{jaNaOrganizacao && <>, de <b>{jaNaOrganizacao}</b></>}.
+                    O convite é para <b>{convite.email}</b>: saia desta conta para aceitar.
                   </p>
-                  <Link className="avnLoginCancel" href="/login">Trocar de conta</Link>
+                  {/* Era um link para /login, que com a sessão aberta devolvia ao painel. */}
+                  <SairButton destino={`/convite/${encodeURIComponent(token)}`} rotulo="Sair e aceitar o convite"
+                    className="avnLoginSubmit avnInviteAction" />
+                  {jaNaOrganizacao && <Link className="avnLoginCancel" href="/dashboard">Voltar ao meu painel</Link>}
                 </>
               ) : (
                 <AcceptInviteForm token={token} papel={PAPEIS[convite.papel] ?? convite.papel} />

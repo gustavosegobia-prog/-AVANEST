@@ -16,6 +16,9 @@ import { autorEmSchema } from "./autoria.ts";
 
 const SITE = "https://www.avanest.com.br";
 
+/** O perfil do AVANEST, como aparece escrito e como se abre. Um lugar só para os dois rodapés e o buscador. */
+export const INSTAGRAM = { arroba: "@useavanest", endereco: "https://www.instagram.com/useavanest/" } as const;
+
 /** O apelido da empresa dentro da marcação. Ver `organizacao()`. */
 export const ID_DA_ORGANIZACAO = `${SITE}/#organizacao`;
 
@@ -179,7 +182,7 @@ export function organizacao() {
     },
     // O perfil que já existe e já é ligado no rodapé da capa. `sameAs` é o que
     // diz ao Google que aquela conta e esta empresa são a mesma coisa.
-    sameAs: ["https://www.instagram.com/useavanest/"],
+    sameAs: [INSTAGRAM.endereco],
     founder: autorEmSchema(),
     areaServed: { "@type": "Country", name: "Brasil" },
   };
