@@ -10299,6 +10299,7 @@ button.finResumoMesParte:focus-visible{outline:0;box-shadow:var(--foco);border-r
 .financeMain .finListaTopo .finFiltroCampo,.finFiltrosGrupo .finFiltroCampo{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500}
 .financeMain .finFiltroCampo select{min-height:var(--alt-campo-compacto);border-radius:var(--raio-1);font-size:14px;border-color:var(--cor-borda-forte)}
 .financeMain .finMaisFiltros{padding:0 20px 12px;border-bottom:1px solid var(--cor-borda)}
+@media(min-width:601px){.financeMain .finLista .producaoFiltroConvenio{padding-left:20px;padding-right:20px}}
 .finMaisFiltrosBotao{font-size:13.5px}
 .finListaTotal{margin-left:auto;font-size:13px;color:var(--cor-tinta-fraca);font-variant-numeric:tabular-nums;white-space:nowrap}
 .financeMain .finSegmento{padding:3px;border-radius:9px;gap:2px}

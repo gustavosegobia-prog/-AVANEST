@@ -9,7 +9,7 @@ import { DetalheDoItem } from "@/components/financeiro/pessoal/detalhe";
 import { RegistrarPagamento } from "@/components/financeiro/pessoal/pagamento";
 import { nomeDoMes } from "@/components/financeiro/seletor-de-mes";
 import {
-  ROTULO_DO_PASSO, ROTULO_FINANCEIRO, diasDesdeOServico, emAtraso, faixaDoPrazo, filtrarItens, passoDoEnvio, podeEmitirNota, podeReceber,
+  ROTULO_DO_PASSO, ROTULO_FINANCEIRO, diasDesdeOServico, emAtraso, faixaDoPrazo, conveniosDosItens, filtrarItens, passoDoEnvio, podeEmitirNota, podeReceber,
   entrouEntre, porHospital, realizadoHa, saldoDe, saiDoGrupo, somar, temAcao, vaiAoGrupo,
   tipoDeProducao, type TipoDeProducao, type ItemPessoal, type LinhaDoHospital, type PassoDoEnvio, type SituacaoFinanceira,
 } from "@/lib/meu-financeiro-itens";
@@ -242,6 +242,7 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
   const [detalhe, setDetalhe] = useState<ItemPessoal | null>(null);
   const [situacao, setSituacao] = useState<SituacaoFinanceira | "sem_valor" | "">(filtroInicial?.situacao ?? "");
   const [envio, setEnvio] = useState<PassoDoEnvio | "">("");
+  const [soConvenios, setSoConvenios] = useState<ReadonlySet<string>>(new Set());
   const [vista, setVista] = useState<"aberto" | "atraso" | "recebidos">(filtroInicial?.vista ?? "aberto");
   const mesCurto = nomeDoMes(mes).split(" de ")[0];
   const [maisFiltros, setMaisFiltros] = useState(false);
@@ -272,7 +273,13 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
   // "Outros" só aparece quando há outro lançamento no recorte (ou já escolhido).
   const temOutros = useMemo(() => base.some((i) => tipoDeProducao(i) === "outros"), [base]);
   const tipos = TIPOS.filter(([id]) => id !== "outros" || temOutros || tipo === "outros");
-  const visiveis = filtrarItens(base, { tipo, hospital, situacao, envio });
+  // Os convênios do que já passou pelos outros filtros, com a contagem de cada um.
+  const semConvenio = filtrarItens(base, { tipo, hospital, situacao, envio });
+  const convenios = conveniosDosItens(semConvenio);
+  // Só os que existem neste recorte: trocar de mês ou de hospital não deixa filtro fantasma.
+  const conveniosAtivos = convenios.filter((c) => soConvenios.has(c.chave));
+  const visiveis = conveniosAtivos.length
+    ? filtrarItens(semConvenio, { convenios: new Set(conveniosAtivos.map((c) => c.chave)) }) : semConvenio;
   const linhas = porHospital(visiveis, hoje);
   // A seleção vale só para o que está na tela: trocar de filtro não deixa
   // escolhido o que sumiu dela.
@@ -411,6 +418,22 @@ export function ListaDoMedico({ modo, itens, mes, hoje, nomeDoGrupo, perfilId, i
               <option value="">Todos</option>{PASSOS.map((p) => <option key={p} value={p}>{ROTULO_DO_PASSO[p]}</option>)}
             </select></label>
           {filtrosAtivos > 0 && <button type="button" className="finLimpar" onClick={() => { setSituacao(""); setEnvio(""); }}>Limpar filtros</button>}
+        </div>
+      )}
+
+      {/* À vista, e não atrás de "Mais filtros": é por convênio que se confere e se
+          cobra a anestesia. O mesmo desenho do filtro da Produção do mês. */}
+      {(convenios.length > 1 || conveniosAtivos.length > 0) && (
+        <div className="producaoFiltroConvenio" role="group" aria-label="Filtrar por convênio">
+          <span>Convênio:</span>
+          <button type="button" aria-pressed={conveniosAtivos.length === 0} onClick={() => setSoConvenios(new Set())}>Todos</button>
+          {convenios.map((c) => (
+            <button key={c.chave} type="button" aria-pressed={soConvenios.has(c.chave)} onClick={() => setSoConvenios((s) => {
+              const n = new Set(s);
+              if (n.has(c.chave)) n.delete(c.chave); else n.add(c.chave);
+              return n;
+            })}>{c.rotulo} <small>{c.quantos}</small></button>
+          ))}
         </div>
       )}
 
