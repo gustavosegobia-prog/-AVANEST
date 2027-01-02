@@ -3741,6 +3741,9 @@ const EXPLICA_ZERO_DO_LEMBRETE: Record<string, { texto: (alvos: number) => strin
           // lugares, e aí não há o que herdar.
           localSugerido={["todos", "sem"].includes(hospitalAtivo) ? "" : hospitalAtivo}
           colegas={escalaveis} apelidos={apelidos} corPorMedico={corPorMedico}
+          // Quem lê a escala é a organização toda, e não só quem entra nela:
+          // num grupo de um médico, a recepção e o centro cirúrgico também veem.
+          outrosVeem={colegas.some((c) => c.id !== perfilId)}
           perfilId={perfilId} ehAdmin={ehAdmin}
           onFechar={() => setLancando(null)} onSalvar={lancarAvulso}
         />
@@ -4332,9 +4335,11 @@ function useJanelaDaEscala(onFechar: () => void) {
 }
 
 function LancarPlantao({
-  dia, para, locais, modelos, colegas, apelidos, corPorMedico,
+  dia, para, locais, modelos, colegas, outrosVeem, apelidos, corPorMedico,
   perfilId, ehAdmin, localSugerido, onFechar, onSalvar,
 }: {
+  /** Há mais alguém na organização, com ou sem CRM, para ver um plantão do grupo. */
+  outrosVeem: boolean;
   dia: string;
   /** Quem já vinha escolhido na fila rápida do painel do dia. */
   para: string;
@@ -4605,6 +4610,16 @@ function LancarPlantao({
                               cadastre em <strong>Admin → Organização e locais → Locais de atendimento</strong>.</>
                           : "Aparece na escala e na folha impressa como você escrever."}
                       </small>
+                      {/* "Para mim" é da escala do grupo. Sem este aviso, quem queria a
+                          clínica só para si escrevia o nome dela à vista de todos
+                          (02/01/2027): o dia, o horário e o lugar. */}
+                      {form.perfil_id === perfilId && outrosVeem && (
+                        <small className="campoDica plantaoVistoPeloGrupo">
+                          O grupo vê este plantão e este nome.{" "}
+                          <button type="button" className="admLinkBotao"
+                            onClick={() => setForm({ ...form, privado: true, perfil_id: perfilId })}>Deixar só meu</button>
+                        </small>
+                      )}
                     </label>
                   )}
                 </>}
