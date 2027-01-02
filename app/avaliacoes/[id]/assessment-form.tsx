@@ -7,6 +7,8 @@ import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
 import { calculateLastDoseDate, ehAntitrombotico, ehGlp1, exigeOrientacao, findMedicationGuideEntry } from "@/lib/medication-guide";
 import { orientacaoSugerida, suspensionSummary } from "@/lib/medication-summary";
+import { contextoDoac, doacDoNome, doacsSemValidacao, ehDoac, INDICACOES_DE, INDICACOES_DOAC, indicacaoDoItem, orientacaoDoac, resolverDoacs, validarDoac, type ContextoDoac, type IndicacaoDoac } from "@/lib/anticoagulantes-diretos";
+import { PainelDoac } from "@/components/painel-doac";
 import { diaParaMomento, lerMedicamentosEscritos, lerUmMedicamento, mesmoMedicamento } from "@/lib/medicamentos-escritos";
 import { idadeDoPaciente, idadePorNascimento, lerIdadeInformada } from "@/lib/idade";
 import { antropometriaDaAvaliacao, escoresDaAvaliacao, idadePorExtenso, sexoDaAvaliacao } from "@/lib/contas-da-avaliacao";
@@ -415,12 +417,13 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
   const anamnesisKeys = getAnamnesisKeys(draft.sexo || paciente.sexo);
   const anamnesisComplete = anamnesisKeys.every((key) => isFilled(draft[key])) &&
     (draft.alergias !== "Sim" || isFilled(draft.alergias_detalhes));
+  const ctxDoac = contextoDoac(draft, { sexo: sexoNaFicha, idadeAnos: idade.anos });
   const medicationComplete = isFilled(draft.medicacao_continua) && isFilled(draft.anticoagulante) && (
     draft.medicacao_continua !== "Sim" || (
       readMedications(draft.medicamentos_json).length > 0 &&
-      readMedications(draft.medicamentos_json).every((item) => item.confirmada === true)
+      resolverDoacs(readMedications(draft.medicamentos_json), ctxDoac, false).every((item) => item.confirmada === true)
     )
-  );
+  ) && doacsSemValidacao(resolverDoacs(readMedications(draft.medicamentos_json), ctxDoac, false)).length === 0;
   const completedSteps=[
     Boolean(isFilled(paciente.nome)&&age!==null&&isFilled(draft.peso)&&isFilled(draft.altura)),
     Boolean(isFilled(draft.cirurgia)),
@@ -631,12 +634,12 @@ export function AssessmentForm({ avaliacao, paciente, perfil, questionario = nul
       </div></section>
 
       <div id="etapa-3"><Anamnesis draft={draft} set={set}/></div>
-      <div id="etapa-4"><Medications draft={draft} set={set}/></div>
+      <div id="etapa-4"><Medications draft={draft} set={set} ctxDoac={ctxDoac}/></div>
       <div id="etapa-5"><PhysicalExam draft={draft} set={set}/></div>
       <div id="etapa-6"><Airway draft={draft} set={set} rascunho={avaliacao.status!=="concluida"}/></div>
       <div id="etapa-7"><ComplementaryExams draft={draft} set={set}/></div>
       <div id="etapa-8"><Scores draft={draft} set={set} age={age} sexo={sexoNaFicha} imc={imc}/></div>
-      <div id="etapa-9"><Conclusion draft={draft} set={set} paciente={paciente} age={age} idadeMeses={idade.meses} conclude={conclude} retrySave={trava===null?()=>void salvar():null} saveState={saveState} saveError={saveError} irParaEtapa={irParaEtapa}/></div>
+      <div id="etapa-9"><Conclusion ctxDoac={ctxDoac} draft={draft} set={set} paciente={paciente} age={age} idadeMeses={idade.meses} conclude={conclude} retrySave={trava===null?()=>void salvar():null} saveState={saveState} saveError={saveError} irParaEtapa={irParaEtapa}/></div>
     </div>
   </main>;
 }
@@ -811,6 +814,9 @@ type Medication = {
   // Marca que o anestesiologista reescreveu a orientação. Quando verdadeiro, a
   // impressão reproduz o texto salvo sem reaplicar o texto automático do guia.
   orientacaoEditada?:boolean;
+  // Anticoagulante direto (lib/anticoagulantes-diretos): a indicação escolhida,
+  // e o que o médico validou, com as condições daquele momento.
+  indicacaoDoac?:string; textoValidado?:string; condicaoValidada?:string;
 };
 function readMedications(value: string | boolean | undefined): Medication[] {
   try { const parsed=JSON.parse(String(value||"[]")); return Array.isArray(parsed)?parsed:[]; } catch { return []; }
@@ -824,7 +830,9 @@ function medicationFromName(nome:string, dose="", frequencia="", ultimaDose=""):
     // guia: o campo é editável justamente para o anestesiologista discordar do
     // prazo antes de imprimir. O raciocínio completo continua logo abaixo, em
     // "Quando suspender ou ajustar".
-    orientacao:orientacaoSugerida(nome,guide?.defaultAction??"Avaliar",guide?.timing??""),
+    // O do anticoagulante direto depende de dose, indicação, rim e técnica: nasce
+    // vazio, e quem o escreve é lib/anticoagulantes-diretos.
+    orientacao:ehDoac(nome)?"":orientacaoSugerida(nome,guide?.defaultAction??"Avaliar",guide?.timing??""),
     principioAtivo:guide?.activeIngredient??"",classe:guide?.medicationClass??"",
     prazo:guide?.timing??"",reinicio:guide?.restart??"",excecoes:guide?.adjustments??"",
     fonte:guide?.source??"",
@@ -861,7 +869,7 @@ function comValorAtual(opcoes: string[], atual: string) {
  * teclado e leitor de tela continuam funcionando.
  */
 
-function Medications({draft,set}:{draft:Draft;set:(name:string,value:string|boolean)=>void}) {
+function Medications({draft,set,ctxDoac}:{draft:Draft;set:(name:string,value:string|boolean)=>void;ctxDoac:ContextoDoac}) {
   const [name,setName]=useState("");
   // QUAIS CARTÕES ESTÃO ABERTOS. Fechado é o padrão: uma avaliação com oito
   // medicamentos virava oito cartões de tela inteira, e achar o quinto custava
@@ -962,8 +970,20 @@ function Medications({draft,set}:{draft:Draft;set:(name:string,value:string|bool
     // e abre com um toque em "Orientação do guia".
     setName("");
   };
+  // O anticoagulante direto muda por um caminho só: dose, frequência e indicação
+  // escolhidas juntas, e o visto preso às condições em que foi dado.
+  const mudarDoac=(id:string,campos:Partial<Medication>)=>save(medications.map(item=>item.id===id?{...item,...campos}:item));
   const update=<K extends keyof Medication>(id:string,key:K,value:Medication[K])=>save(medications.map(item=>{
     if(item.id!==id)return item;
+    if(ehDoac(item.nome)){
+      if(key==="confirmada")return {...item,...validarDoac(item,ctxDoac,value===true)};
+      const doac={...item,[key]:value};
+      if(key==="orientacao"){
+        const escrito=String(value??"").trim();
+        doac.orientacaoEditada=escrito!==""&&escrito!==orientacaoDoac(item,ctxDoac).sugestao;
+      }
+      return doac;
+    }
     const next={...item,[key]:value};
     // Uma orientação reescrita à mão passa a ser a versão oficial: o PDF deixa de
     // reconstruir o texto padrão do guia para esse medicamento. A comparação é
@@ -1028,15 +1048,18 @@ function Medications({draft,set}:{draft:Draft;set:(name:string,value:string|bool
     <div className="quickMedication"><span>Adição rápida:</span>{["Losartana","Enalapril","Anlodipino","Hidroclorotiazida","Metoprolol","AAS 100 mg","Clopidogrel","Xarelto 20 mg","Eliquis","Varfarina","Dabigatrana","Enoxaparina","Metformina","Ozempic","Dapagliflozina","Insulina NPH","Levotiroxina","Reposição hormonal","Sinvastatina","Omeprazol","Sertralina"].map(item=><button key={item} onClick={()=>add(item)}>{item}</button>)}</div></>}
   </section>
   {!showMedicationForm&&medicationAnswer&&<section className="emptyClinical">Resposta registrada: <b>{medicationAnswer}</b>.</section>}
-  {showMedicationForm&&(medications.length===0?<section className="emptyClinical">Nenhum medicamento adicionado nesta avaliação.</section>:medications.map(item=>{const currentSuggested=calculateLastDoseDate(dataDaCirurgia(draft),findMedicationGuideEntry(item.nome)?.suspendDays);const aberto=abertos.has(item.id);return <section className={`medicationCard${aberto?" aberto":""}`} key={item.id}>
-    <div className="medicationTitle"><div><strong>{item.nome}</strong><small>{item.principioAtivo||"Medicamento não localizado na base — preencher manualmente"}</small></div><select value={item.conduta} onChange={e=>update(item.id,"conduta",e.target.value)}><option>Avaliar</option><option>Individualizar</option><option>Manter</option><option>Suspender</option></select>{/* Decidir a conduta e assinar que conferiu são o mesmo gesto, e por isso ficam a um dedo de distância. O visto morava no fim do card, depois de seis blocos de orientação: com cinco medicamentos a pessoa rolava a tela dez vezes para fazer duas coisas que pensa juntas — e o que fica longe do gesto é o que deixa de ser feito. */}<label className={`medicationConfirm${item.confirmada===true?" feito":""}`}><input type="checkbox" checked={item.confirmada===true} onChange={e=>update(item.id,"confirmada",e.target.checked)}/><span>Revisado</span></label><button className="removeMedication" onClick={()=>save(medications.filter(m=>m.id!==item.id))}>×</button></div>
+  {showMedicationForm&&(medications.length===0?<section className="emptyClinical">Nenhum medicamento adicionado nesta avaliação.</section>:medications.map(item=>{const currentSuggested=calculateLastDoseDate(dataDaCirurgia(draft),findMedicationGuideEntry(item.nome)?.suspendDays);const aberto=abertos.has(item.id);const doac=ehDoac(item.nome)?orientacaoDoac(item,ctxDoac):null;const conferida=doac?doac.validada:item.confirmada===true;return <section className={`medicationCard${aberto?" aberto":""}`} key={item.id}>
+    <div className="medicationTitle"><div><strong>{item.nome}</strong><small>{item.principioAtivo||"Medicamento não localizado na base — preencher manualmente"}</small></div><select value={item.conduta} onChange={e=>update(item.id,"conduta",e.target.value)}><option>Avaliar</option><option>Individualizar</option><option>Manter</option><option>Suspender</option></select>{/* Decidir a conduta e assinar que conferiu são o mesmo gesto, e por isso ficam a um dedo de distância. O visto morava no fim do card, depois de seis blocos de orientação: com cinco medicamentos a pessoa rolava a tela dez vezes para fazer duas coisas que pensa juntas — e o que fica longe do gesto é o que deixa de ser feito. */}<label className={`medicationConfirm${conferida?" feito":""}`}><input type="checkbox" checked={conferida} disabled={doac!==null&&doac.texto===""} onChange={e=>update(item.id,"confirmada",e.target.checked)}/><span>Revisado</span></label><button className="removeMedication" onClick={()=>save(medications.filter(m=>m.id!==item.id))}>×</button></div>
     <div className="medicationGrid">
       <label><span>Dose</span><input value={item.dose} onChange={e=>update(item.id,"dose",e.target.value)} placeholder="Ex.: 50 mg"/></label>
       <label><span>Frequência</span><input value={item.frequencia} onChange={e=>update(item.id,"frequencia",e.target.value)} placeholder="Ex.: 1x/dia"/></label>
       <label><span>Última dose</span><input type="datetime-local" value={item.ultimaDose} onChange={e=>update(item.id,"ultimaDose",e.target.value)}/></label>
-      <label><span>Indicação</span><input value={item.indicacao} onChange={e=>update(item.id,"indicacao",e.target.value)} placeholder="Ex.: FA, TEV, stent"/></label>
-      <label className="wide"><span>Orientação médica confirmada</span><input value={item.orientacao} onChange={e=>update(item.id,"orientacao",e.target.value)} placeholder="Registrar somente após avaliação individual"/></label>
+      {doac
+        ?<label><span>Indicação</span><select value={indicacaoDoItem(item)??""} onChange={e=>mudarDoac(item.id,{indicacaoDoac:e.target.value,indicacao:e.target.value?INDICACOES_DOAC[e.target.value as IndicacaoDoac]:""})}><option value="">Selecione</option>{INDICACOES_DE[doacDoNome(item.nome)!].map(x=><option key={x} value={x}>{INDICACOES_DOAC[x]}</option>)}</select></label>
+        :<label><span>Indicação</span><input value={item.indicacao} onChange={e=>update(item.id,"indicacao",e.target.value)} placeholder="Ex.: FA, TEV, stent"/></label>}
+      <label className="wide"><span>Orientação médica confirmada</span><input value={doac&&!item.orientacaoEditada?doac.sugestao:item.orientacao} onChange={e=>update(item.id,"orientacao",e.target.value)} placeholder="Registrar somente após avaliação individual"/></label>
     </div>
+    {doac&&<PainelDoac item={item} ctx={ctxDoac} orientacao={doac} onMudar={campos=>mudarDoac(item.id,campos)}/>}
     {(item.classe||item.prazo||item.reinicio)&&<>
     <button type="button" className="medicationGuiaBarra" aria-expanded={aberto} onClick={()=>alternar(item.id)}>
       <svg className="medicationSeta" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>
@@ -1046,7 +1069,7 @@ function Medications({draft,set}:{draft:Draft;set:(name:string,value:string|bool
     {aberto&&<div className="medicationGuidance">
       <div><b>Classe / princípio ativo</b><span>{item.classe||"—"} · {item.principioAtivo||"—"}</span></div>
       <div><b>Quando suspender ou ajustar</b><span>{item.prazo||"Avaliar individualmente."}</span></div>
-      <div><b>Última dose sugerida pela data da cirurgia</b><span>{textoDaUltimaDose({dataCalculada:currentSuggested,prazo:suspensionSummary(item.nome)})}</span></div>
+      {!doac&&<div><b>Última dose sugerida pela data da cirurgia</b><span>{textoDaUltimaDose({dataCalculada:currentSuggested,prazo:suspensionSummary(item.nome)})}</span></div>}
       <div><b>Quando reiniciar</b><span>{item.reinicio||"Definir conforme evolução clínica e hemostasia."}</span></div>
       <div className="wide"><b>Ajustes, exceções e cautelas</b><span>{item.excecoes||"Sem regra automática cadastrada."}</span></div>
       <div className="wide medicationSource"><b>Fonte e versão</b><span>{item.fonte||"Não cadastrado no guia 07/2026."}</span></div>
@@ -1367,7 +1390,7 @@ function Scores({draft,set,age,sexo,imc}:{draft:Draft;set:(name:string,value:str
     <section className="evalSection"><h1>Índice de Lee (RCRI)</h1><p className="evalHint">Marque os critérios presentes.</p>
       <div className="scoreList">{rcri.map(([key,label])=><ScoreToggle key={key} name={key} label={label} draft={draft} set={set} motivo={sugestoes[key]?.motivo} onAlternar={registrarAlternancia} derivado={!!derivados[key]} ligadoDerivado={derivados[key]?.ligado} origem={derivados[key]?.origem}/>)}</div>
       <div className={`scoreResult ${rcriScore>=2?"warning":""}`}>
-        Lee {rcriScore} ponto(s) · Classe {lee.classe} · evento cardíaco maior ≈ {lee.risco}
+        Lee {rcriScore} ponto(s) · Classe {lee.classe} · {lee.desfecho}: ≈ {lee.risco} ({lee.fonte})
       </div>
       {/* O parecer do cardiologista entra como registro ao lado do índice, e
           não como pontos. O RCRI é um escore fechado de seis critérios — somar
@@ -1398,8 +1421,10 @@ function Scores({draft,set,age,sexo,imc}:{draft:Draft;set:(name:string,value:str
   </div><section className="evalSection functionalCapacity"><strong>CAPACIDADE FUNCIONAL</strong><div className="asaButtons">{["< 4 METs","4–10 METs","> 10 METs","Não avaliável"].map(item=><button className={draft.capacidade_funcional===item?"selected":""} onClick={()=>set("capacidade_funcional",item)} key={item}>{item}</button>)}</div></section></>;
 }
 
-function Conclusion({draft,set,paciente,age,idadeMeses,conclude,retrySave,saveState,saveError,irParaEtapa}:{draft:Draft;set:(name:string,value:string|boolean)=>void;paciente:Patient;age:number|null;idadeMeses:number|undefined;conclude:()=>Promise<void>;retrySave:(()=>void)|null;saveState:"saved"|"pending"|"saving"|"error";saveError:string;irParaEtapa:(n:number)=>void}) {
-  const medications=readMedications(draft.medicamentos_json);
+function Conclusion({ctxDoac,draft,set,paciente,age,idadeMeses,conclude,retrySave,saveState,saveError,irParaEtapa}:{ctxDoac:ContextoDoac;draft:Draft;set:(name:string,value:string|boolean)=>void;paciente:Patient;age:number|null;idadeMeses:number|undefined;conclude:()=>Promise<void>;retrySave:(()=>void)|null;saveState:"saved"|"pending"|"saving"|"error";saveError:string;irParaEtapa:(n:number)=>void}) {
+  // O anticoagulante direto entra no plano só com o texto validado.
+  const medications=resolverDoacs(readMedications(draft.medicamentos_json),ctxDoac,false);
+  const semValidar=doacsSemValidacao(medications).map(item=>item.nome);
   const lastAutomaticPlan=useRef("");
   /* Tubo pediátrico no planejamento: peso e data de nascimento já estão na
      ficha, e trocar de tela no meio da indução é o que se quer evitar.
@@ -1428,6 +1453,7 @@ function Conclusion({draft,set,paciente,age,idadeMeses,conclude,retrySave,saveSt
     ["Conduta", [
       [draft.tecnica, "técnica anestésica"],
       [!requestsBlood || isFilled(draft.quantidade_ch) ? "ok" : "", "quantidade de concentrado de hemácias"],
+      [semValidar.length ? "" : "ok", `validação da orientação de ${semValidar.join(" e ")} (etapa 4)`],
     ]],
     ["Avaliação final e assinatura", [
       [draft.conclusao, "conclusão"],
@@ -1498,7 +1524,7 @@ function Conclusion({draft,set,paciente,age,idadeMeses,conclude,retrySave,saveSt
     <div className="conclusionOptions">{opcoesTubo.map(o=><button type="button" key={o.tipo} className={draft.tubo_traqueal===o.texto?"selected":""} onClick={()=>set("tubo_traqueal",o.texto)}>{o.texto}</button>)}</div>
     <label className="evalField"><span>Tubo e profundidade (sai na ficha impressa)</span><input value={String(draft.tubo_traqueal??"")} onChange={e=>set("tubo_traqueal",e.target.value)} placeholder="Toque numa opção acima ou escreva"/></label>
     <p className="evalHint">{AVISO_CLINICO}</p>
-  </div>}<label className="evalField"><span>Orientações finais da avaliação (preenchidas automaticamente e editáveis)</span><textarea rows={8} value={String(draft.plano_anestesico??"")} onChange={e=>{set("plano_anestesico",e.target.value);set("plano_anestesico_editado",true)}}/><small>{planManuallyEdited?"Texto editado manualmente — será impresso exatamente como está. Use “Atualizar orientações finais automaticamente” para reconstruí-lo.":"O texto acompanha as escolhas de jejum, técnica anestésica e conduta dos medicamentos. Depois de uma edição manual, ele passa a ser impresso exatamente como você escreveu."}</small></label></section>
+  </div>}{planManuallyEdited&&medications.filter(item=>ehDoac(item.nome)&&!String(draft.plano_anestesico??"").includes(item.orientacao)).map(item=><p className="doacAviso" role="alert" key={item.id}>As orientações finais foram editadas à mão e não trazem o texto validado de <b>{item.nome}</b>: “{item.orientacao}” Confira antes de concluir.</p>)}<label className="evalField"><span>Orientações finais da avaliação (preenchidas automaticamente e editáveis)</span><textarea rows={8} value={String(draft.plano_anestesico??"")} onChange={e=>{set("plano_anestesico",e.target.value);set("plano_anestesico_editado",true)}}/><small>{planManuallyEdited?"Texto editado manualmente — será impresso exatamente como está. Use “Atualizar orientações finais automaticamente” para reconstruí-lo.":"O texto acompanha as escolhas de jejum, técnica anestésica e conduta dos medicamentos. Depois de uma edição manual, ele passa a ser impresso exatamente como você escreveu."}</small></label></section>
   <section className="evalSection"><h2>Checklist final <small className="optionalField">Somente estes campos são obrigatórios</small></h2><div className="finalChecklist">{checklist.map(([label,ok])=>ok
       ?<span className="ok" key={String(label)}><Icone nome="confirmado" tamanho={14}/> {label} completo</span>
       // O incompleto leva à etapa onde se corrige (21/12/2026).

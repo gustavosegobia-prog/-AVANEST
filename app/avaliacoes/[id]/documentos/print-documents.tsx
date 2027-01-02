@@ -5,6 +5,7 @@ import { antropometriaDaAvaliacao, convenioDaAvaliacao, escoresDaAvaliacao, idad
 import {createClient} from "@/utils/supabase/client";
 import {ehAntitrombotico,exigeOrientacao} from "@/lib/medication-guide";
 import {suspensionSummary} from "@/lib/medication-summary";
+import {contextoDoac,doacsSemValidacao,ehDoac,resolverDoacs} from "@/lib/anticoagulantes-diretos";
 import {frasePreditores,preditoresMarcados,resumoViaAerea,riscoNoMasculino} from "@/lib/via-aerea";
 import {BrandMark, NomeDaMarca} from "@/components/brand-mark";
 import {aplicarDados,termoVigenteEm,type VersaoDoTermo} from "@/lib/termo-consentimento";
@@ -124,6 +125,8 @@ const comUnidade=(value:unknown,unidade:string)=>
   hasText(value)?`${String(value).trim()}\u00A0${unidade}`:"";
 const objectiveMedicationGuidance=(medication:Medication)=>{
   const written=String(medication.orientacao||"").trim();
+  // O texto validado do anticoagulante direto sai como foi validado.
+  if(ehDoac(medication.nome))return written;
   // O anestesiologista reescreveu a orientação: o papel reproduz exatamente o
   // texto salvo, sem reaplicar o texto padrão do guia.
   if(medication.orientacaoEditada===true&&written)return written;
@@ -253,7 +256,7 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
   // Na segunda via, a assinatura de reserva é de quem fez a avaliação; as
   // permissões continuam sendo de quem imprime.
   const perfil=segundaVia&&assinante?{...quemImprime,nome:assinante.nome,crm:assinante.crm,rqe:assinante.rqe}:quemImprime;
-  const dados=avaliacao.snapshot_conclusao||avaliacao.dados||{};
+  const dados=useMemo(()=>avaliacao.snapshot_conclusao||avaliacao.dados||{},[avaliacao.snapshot_conclusao,avaliacao.dados]);
   // O papel que chega na mão do paciente leva o nome de quem atende, não o da
   // plataforma. Para o anestesiologista sozinho, o nome da organização é
   // "Fulano — Individual"; o sufixo é controle interno e não vai para o papel.
@@ -325,14 +328,22 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
       setDeleting(false);
     }
   }
-  const medications=useMemo<Medication[]>(()=>{try{const v=JSON.parse(String(dados.medicamentos_json||"[]"));return Array.isArray(v)?v:[]}catch{return[]}},[dados.medicamentos_json]);
+  const medicamentosSalvos=useMemo<Medication[]>(()=>{try{const v=JSON.parse(String(dados.medicamentos_json||"[]"));return Array.isArray(v)?v:[]}catch{return[]}},[dados.medicamentos_json]);
   // AS MESMAS CONTAS DA TELA, do mesmo arquivo (lib/contas-da-avaliacao). A
   // idade é a do dia da conclusão; sexo e convênio corrigidos na avaliação
   // mandam, e o cadastro só completa.
   const idade=useMemo(()=>idadeNaAvaliacao(paciente,avaliacao.concluida_at),[paciente,avaliacao.concluida_at]);
   const sexo=sexoDaAvaliacao(dados,paciente);
+  // O anticoagulante direto só traz orientação validada pelo médico. Na
+  // concluída vale o que foi validado naquele dia (lib/anticoagulantes-diretos).
+  const medications=useMemo(
+    ()=>resolverDoacs(medicamentosSalvos,contextoDoac(dados,{sexo,idadeAnos:idade.anos}),avaliacao.status==="concluida"),
+    [medicamentosSalvos,dados,sexo,idade.anos,avaliacao.status]);
+  const semValidar=doacsSemValidacao(medications).map(item=>item.nome);
+  const avisoSemValidar=semValidar.length
+    ?`Falta a validação do médico na orientação de ${semValidar.join(" e ")} (etapa 4). Sem ela, nada é impresso nem enviado ao paciente.`:"";
   const medidas=antropometriaDaAvaliacao(dados,sexo,idade.anos);
-  const escores=escoresDaAvaliacao(dados,{sexo,idadeAnos:idade.anos,imc:medidas.imc});
+  const escores=escoresDaAvaliacao(dados,{sexo,idadeAnos:idade.anos,imc:medidas.imc,concluidaEm:avaliacao.status==="concluida"?avaliacao.concluida_at:null});
   const patientSex=sexo.toLowerCase();
   const previousSurgeryDetails=[
     dados.cirurgias_anteriores_cirurgia||dados.cirurgias_anteriores_detalhes
@@ -446,6 +457,7 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
   ].filter(Boolean).join("\n");
 
   async function printDocuments(){
+    if(avisoSemValidar){setNotice(avisoSemValidar);return}
     setNotice("");
     const entry={at:new Date().toISOString(),documents:Object.entries(selected).filter(([,v])=>v).map(([k])=>k)};
     await createClient().from("auditoria").insert({
@@ -456,6 +468,7 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
     setHasPrinted(true);
   }
   function openChannel(channel:"whatsapp"|"email"|"sms"){
+    if(avisoSemValidar){setNotice(avisoSemValidar);return}
     const message=encodeURIComponent(guidanceMessage);
     if(channel==="whatsapp"){
       const phone=(paciente.telefone||"").replace(/\D/g,""); if(!phone){setNotice("Cadastre o telefone do paciente antes de abrir o WhatsApp.");return}
@@ -610,7 +623,7 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
               ]),
             ]}
             extras={facts([["Outros exames",dados.exames_obs]])}/>
-          <PaperTitle>ESCORES E ESTRATIFICAÇÃO</PaperTitle><div className="paperScores">{hasText(dados.asa)&&<span><small>ASA</small><b>{text(dados.asa)}{dados.asa_emergencia===true?" + E":""}</b></span>}<span><small>LEE (RCRI)</small><b>{escores.lee.pontos} pt - Classe {escores.lee.classe} - evento cardíaco maior ~{escores.lee.risco}</b></span><span><small>STOP-BANG</small><b>{escores.stop.pontos}/8 - {escores.stop.risco}</b></span><span><small>APFEL</small><b>{escores.apfel.pontos}/4 - NVPO {escores.apfel.risco}{escores.apfel.faltaTabagismo?" · tabagismo não informado":""}</b></span>{hasText(dados.capacidade_funcional)&&<span><small>CAPACIDADE FUNCIONAL</small><b>{text(dados.capacidade_funcional)}</b></span>}</div>
+          <PaperTitle>ESCORES E ESTRATIFICAÇÃO</PaperTitle><div className="paperScores">{hasText(dados.asa)&&<span><small>ASA</small><b>{text(dados.asa)}{dados.asa_emergencia===true?" + E":""}</b></span>}<span><small>LEE (RCRI)</small><b>{escores.lee.pontos} pt - Classe {escores.lee.classe} - {escores.lee.desfecho}: ~{escores.lee.risco} ({escores.lee.fonte})</b></span><span><small>STOP-BANG</small><b>{escores.stop.pontos}/8 - {escores.stop.risco}</b></span><span><small>APFEL</small><b>{escores.apfel.pontos}/4 - NVPO {escores.apfel.risco}{escores.apfel.faltaTabagismo?" · tabagismo não informado":""}</b></span>{hasText(dados.capacidade_funcional)&&<span><small>CAPACIDADE FUNCIONAL</small><b>{text(dados.capacidade_funcional)}</b></span>}</div>
           {/* O parecer do cardiologista e frase, nao escore: dentro da grade
               ele esticava a caixa dele e, por tabela, a altura de toda a
               linha. Embaixo, corrido, ocupa so o que precisa. */}
@@ -681,7 +694,7 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
       </div>
       <aside className="documentsSidebar"><section><h3>Selecionar documentos</h3><DocChoice checked={selected.assessment} onChange={v=>setSelected(s=>({...s,assessment:v}))} title="Ficha de Avaliação Pré-Anestésica" detail="1 cópia — prontuário"/><DocChoice checked={selected.consent} onChange={v=>setSelected(s=>({...s,consent:v}))} title="Termo de Consentimento Anestésico" detail="1 cópia — assinatura e prontuário"/><DocChoice checked={selected.guidance} onChange={v=>setSelected(s=>({...s,guidance:v}))} title="Orientações Pré-Anestésicas" detail="1 cópia — entrega ao paciente"/></section>
         <section><h3>Verificação antes da impressão</h3><div className="documentChecks">{checks.map(([label,ok])=><span className={ok?"ok":"pending"} key={label}>{ok?"✓":"⚠"} {label}{!ok?" — pendente":""}</span>)}</div>{pending.length>0&&<div className="pendingNotice">Pendências não bloqueantes: {pending.join("; ")}. O documento exibirá “a definir” quando necessário.</div>}</section>
-        <section><button className="printButton" disabled={!Object.values(selected).some(Boolean)} onClick={printDocuments}>▣ Imprimir PDF ({Object.values(selected).filter(Boolean).length} documentos)</button><p>Na janela que abrir, escolha “Salvar como PDF”. Cada documento selecionado será impresso em folha própria.</p>{hasPrinted&&!segundaVia&&<div className="postPrintActions"><a className="nextPatientButton" href="/dashboard?area=medico&novo=1&iniciar=1">Próximo paciente</a><a className="postPrintMenuButton" href="/dashboard?area=medico">Menu de avaliações</a></div>}{!segundaVia&&<><hr/><h4>Enviar orientações ao paciente</h4><button className="channelButton whatsapp" onClick={()=>openChannel("whatsapp")}>WhatsApp</button><button className="channelButton" onClick={()=>openChannel("email")}>E-mail</button><button className="channelButton sms" onClick={()=>openChannel("sms")}>SMS</button><p>Os atalhos abrem o aplicativo escolhido. Revise a mensagem e anexe o PDF antes de enviar.</p></>}{notice&&<div className="pendingNotice">{notice}</div>}</section>
+        <section>{avisoSemValidar&&<div className="pendingNotice" role="alert">{avisoSemValidar}</div>}<button className="printButton" disabled={!Object.values(selected).some(Boolean)||semValidar.length>0} onClick={printDocuments}>▣ Imprimir PDF ({Object.values(selected).filter(Boolean).length} documentos)</button><p>Na janela que abrir, escolha “Salvar como PDF”. Cada documento selecionado será impresso em folha própria.</p>{hasPrinted&&!segundaVia&&<div className="postPrintActions"><a className="nextPatientButton" href="/dashboard?area=medico&novo=1&iniciar=1">Próximo paciente</a><a className="postPrintMenuButton" href="/dashboard?area=medico">Menu de avaliações</a></div>}{!segundaVia&&<><hr/><h4>Enviar orientações ao paciente</h4><button className="channelButton whatsapp" onClick={()=>openChannel("whatsapp")}>WhatsApp</button><button className="channelButton" onClick={()=>openChannel("email")}>E-mail</button><button className="channelButton sms" onClick={()=>openChannel("sms")}>SMS</button><p>Os atalhos abrem o aplicativo escolhido. Revise a mensagem e anexe o PDF antes de enviar.</p></>}{notice&&<div className="pendingNotice">{notice}</div>}</section>
         {!segundaVia&&<EnvioAoProntuario avaliacaoId={avaliacao.id}/>}
       </aside></div>
     </div>
