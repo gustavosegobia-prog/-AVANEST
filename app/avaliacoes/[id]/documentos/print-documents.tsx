@@ -256,7 +256,7 @@ export function PrintDocuments({avaliacao,paciente,perfil:quemImprime,organizaca
   // Na segunda via, a assinatura de reserva é de quem fez a avaliação; as
   // permissões continuam sendo de quem imprime.
   const perfil=segundaVia&&assinante?{...quemImprime,nome:assinante.nome,crm:assinante.crm,rqe:assinante.rqe}:quemImprime;
-  const dados=avaliacao.snapshot_conclusao||avaliacao.dados||{};
+  const dados=useMemo(()=>avaliacao.snapshot_conclusao||avaliacao.dados||{},[avaliacao.snapshot_conclusao,avaliacao.dados]);
   // O papel que chega na mão do paciente leva o nome de quem atende, não o da
   // plataforma. Para o anestesiologista sozinho, o nome da organização é
   // "Fulano — Individual"; o sufixo é controle interno e não vai para o papel.

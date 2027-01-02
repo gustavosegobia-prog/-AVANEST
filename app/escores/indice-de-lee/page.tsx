@@ -11,12 +11,12 @@ const TRILHA = [
   { nome: "Escores", caminho: "/escores" },
   { nome: "Índice de Lee", caminho: CAMINHO },
 ];
-const REVISADO_EM = "2026-08-27";
+const REVISADO_EM = "2027-01-01";
 
 export const metadata: Metadata = paginaPublica({
   titulo: "Índice de Lee (RCRI): calculadora de risco cardíaco | AVANEST",
   descricao: "Calculadora do índice de Lee para risco cardíaco em cirurgia não cardíaca: os seis "
-    + "critérios do RCRI, a classe e a taxa de evento cardíaco maior de cada total.",
+    + "critérios do RCRI e o risco de infarto, parada cardíaca ou morte em 30 dias.",
   caminho: CAMINHO,
   artigo: true,
 });

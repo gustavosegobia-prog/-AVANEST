@@ -9,6 +9,23 @@ import { findMedicationGuideEntry } from "./medication-guide.ts";
 // intervalos). Até então o papel dizia "Suspender 2 dias antes" para todos,
 // mesmo com raquianestesia.
 //
+// O que a ASRA e a mensagem dele não respondiam foi perguntado, e ele validou
+// no mesmo dia ("todas certas"):
+//   - sem neuroeixo nem bloqueio, clearance de 50 ou mais: 48 h, o prazo mais
+//     longo do guia, porque a avaliação não pergunta o risco hemorrágico;
+//   - a dabigatrana, nesse caso, com clearance de 30 a 49: 96 h;
+//   - apixabana, rivaroxabana e edoxabana, nesse caso, com clearance de 30 a
+//     49: sem número, avaliação individual;
+//   - "bloqueio periférico" e "técnica combinada" usam o prazo da ASRA mesmo se
+//     o bloqueio for superficial: a avaliação não distingue;
+//   - dabigatrana 110 mg de 12 em 12 h é dose alta;
+//   - o intervalo conta do início do dia da cirurgia;
+//   - o clearance usa o peso atual;
+//   - a dose que a tabela não classifica pede a conduta por escrito;
+//   - o reinício, no texto do guia: 24 h na dose alta e 6 h na baixa, depois da
+//     punção ou da retirada do cateter.
+// Mudar qualquer uma delas é decisão dele, e não de quem edita este arquivo.
+//
 // O que decide o intervalo:
 //   1. a classe da dose, baixa ou alta. A mesma dose muda de classe com a
 //      INDICAÇÃO: apixabana 2,5 mg de 12 em 12 h é baixa na profilaxia e alta na
@@ -247,8 +264,12 @@ export function orientacaoDoac(item: MedicamentoDoac, ctx: ContextoDoac): Orient
   const escrito = item.orientacaoEditada === true ? String(item.orientacao ?? "").trim() : "";
   const texto = escrito || sugestao;
   const clcr = ctx.clearance.valor;
+  // O que o médico tinha à vista quando marcou "Revisado". A dose, a indicação e
+  // o clearance entram como estão na tela, e não só a classe e a faixa: trocar
+  // 2,5 por 5 mg não muda o prazo, mas é outro paciente do que ele conferiu.
   const condicao = [item.conduta, decisao.tipo, "classe" in decisao ? decisao.classe : "", "horas" in decisao ? decisao.horas : "",
-    ctx.tecnica, clcr === null ? "sem clearance" : clcr < 30 ? "<30" : clcr < 50 ? "30-49" : ">=50", ctx.cirurgiaEm].join("|");
+    String(item.dose ?? "").trim(), String(item.frequencia ?? "").trim(), item.indicacaoDoac ?? "",
+    ctx.tecnica, clcr === null ? "sem clearance" : clearanceNaTela(clcr), ctx.cirurgiaEm].join("|");
   return { decisao, sugestao, texto, condicao,
     validada: item.confirmada === true && texto !== "" && item.textoValidado === texto && item.condicaoValidada === condicao };
 }

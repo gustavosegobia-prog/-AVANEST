@@ -259,7 +259,7 @@ export default function AvaliacaoPreAnestesicaPage() {
             <li><Link href="/escores/classificacao-asa">Classificação ASA</Link>: o estado
               físico do paciente, de I a VI, com o sufixo E na emergência.</li>
             <li><Link href="/escores/indice-de-lee">Índice de Lee (RCRI)</Link>: risco de
-              evento cardíaco maior em cirurgia não cardíaca.</li>
+              infarto, parada cardíaca ou morte em 30 dias na cirurgia não cardíaca.</li>
             <li><Link href="/escores/stop-bang">STOP-Bang</Link>: rastreio de apneia obstrutiva
               do sono, que muda a via aérea e o pós-operatório.</li>
             <li><Link href="/escores/apfel">Escore de Apfel</Link>: risco de náusea e vômito no

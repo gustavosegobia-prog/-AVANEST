@@ -149,3 +149,18 @@ test("nenhum caminho antigo volta a dizer '2 dias' para os quatro", () => {
   assert.match(papel, /if\(ehDoac\(medication\.nome\)\)return written;/);
   assert.match(tela, /\[semValidar\.length \? "" : "ok", `validação da orientação/, "a conclusão espera a validação");
 });
+
+test("o Revisado cai com qualquer mudança no que o médico conferiu, mesmo se o prazo for o mesmo", () => {
+  // 01/01/2027, como está no documento que o responsável técnico aprovou.
+  const p = { sexo: "Feminino", idadeAnos: 71 };
+  const base = { peso: "68", creatinina: "0,9", tecnica: "Raquianestesia", data_cirurgia: "2027-01-20", data_cirurgia_informada: true };
+  const item = { nome: "Apixabana", dose: "2,5 mg", frequencia: "12/12 h", indicacaoDoac: "fa", conduta: "Suspender", orientacao: "" };
+  const visto = { ...item, ...d.validarDoac(item, d.contextoDoac(base, p), true) };
+  const vale = (i: Partial<typeof item>, mudou: Record<string, unknown> = {}) => d.orientacaoDoac({ ...visto, ...i }, d.contextoDoac({ ...base, ...mudou }, p)).validada;
+  assert.equal(vale({}), true);
+  assert.equal(vale({ dose: "5 mg" }), false, "mesma classe, mesmas 72 h");
+  assert.equal(vale({ indicacaoDoac: "tratamento" }), false);
+  assert.equal(vale({}, { creatinina: "1,0" }), false, "clearance de 61 para 55");
+  for (const mudou of [{ tecnica: "Peridural" }, { data_cirurgia: "2027-01-21" }, { peso: "80" }]) assert.equal(vale({}, mudou), false, JSON.stringify(mudou));
+  assert.equal(vale({ conduta: "Manter" }), false);
+});
