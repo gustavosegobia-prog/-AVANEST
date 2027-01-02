@@ -5380,5 +5380,7 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
 
 /* ANTICOAGULANTE DIRETO (01/01/2027): de onde saiu o intervalo, ou o que falta.
    Fica no cartão do medicamento, na etapa 4 (components/painel-doac.tsx). */
+/* A indicação é uma lista, e o cartão só desenhava caixa de texto: ela saía sem
+   moldura e, por ser larga, espremia a data da última dose ao lado. */
 
 /* Por que o médico não muda o plantão do grupo, e com quem falar. */
