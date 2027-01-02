@@ -166,3 +166,18 @@ test("roteiro da sessão: reconhece o cookie do Supabase, inteiro ou em partes, 
   for (const sim of ["sb-abc-auth-token=x", "a=1; sb-abc-auth-token.0=x", "a=1; sb-abc-auth-token=x; b=2"]) assert.ok(COOKIE_DA_SESSAO.test(sim), sim);
   for (const nao of ["", "a=1; b=2", "x-sb-abc-auth-token=1", "outro=sb-abc-auth-token"]) assert.ok(!COOKIE_DA_SESSAO.test(nao), nao);
 });
+
+test("capa: a aba Sobre nós leva ao sistema inteiro, o @ do Instagram está no rodapé e o logo é o de todas as páginas", () => {
+  // 02/01/2027, pedidos do dono.
+  const capa = ler("app/page.tsx");
+  assert.match(capa, /const MENU = \[\["Sobre nós", "\/recursos"\], \["Planos", "\/planos"\]\]/);
+  assert.match(capa, /className="capaInstagram" href=\{INSTAGRAM\.endereco\}/);
+  assert.match(ler("components/rodape-publico.tsx"), /\{INSTAGRAM\.arroba\}/);
+  assert.match(ler("lib/schema.ts"), /arroba: "@useavanest", endereco: "https:\/\/www\.instagram\.com\/useavanest\/"/);
+  // O mesmo destino, com o mesmo nome, no botão curto das outras páginas.
+  for (const arq of ["app/escores/page.tsx", "app/seguranca/page.tsx", "components/pagina-de-conteudo.tsx", "components/pagina-de-escore.tsx"])
+    assert.match(ler(arq), /<span className="avnSoEstreito">Sobre nós<\/span>/, arq);
+  // O tamanho do logo vem de --marca, igual em todo o site: a capa não o redeclara.
+  const css = ler("app/globals.css");
+  assert.doesNotMatch(css, /\.capa \.avnMark\{|\.capa \.avnBrand strong\{|\.capa \.avnBrand\{/);
+});

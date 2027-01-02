@@ -48,7 +48,7 @@ export function PaginaDeConteudo({
         <nav aria-label="Principal">
           <a className="avnLogin" href="/recursos">
             <span className="avnSoLargo">O que o sistema faz</span>
-            <span className="avnSoEstreito">Recursos</span>
+            <span className="avnSoEstreito">Sobre nós</span>
           </a>
           <a className="avnPrimary" href="/planos">Ver planos</a>
         </nav>

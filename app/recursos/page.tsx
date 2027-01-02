@@ -331,7 +331,7 @@ export default function RecursosPage() {
       </header>
 
       <section className="recHero" id="conteudo" tabIndex={-1}>
-        <p className="avnEyebrow">O SISTEMA POR DENTRO</p>
+        <p className="avnEyebrow">SOBRE NÓS</p>
         <h1>O dia inteiro do anestesiologista, em um sistema só.</h1>
         <p className="avnLead">
           Seis módulos com os mesmos pacientes, a mesma equipe e os mesmos hospitais. O que entra na

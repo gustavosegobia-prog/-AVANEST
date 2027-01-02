@@ -11410,10 +11410,8 @@ html[data-aparencia=azul] .quadroDoPainel>.financeMain:has(.finEntradaPalco){pad
   padding:12px var(--capa-margem);background:#fff}
 .capaBarra{display:flex;align-items:center;gap:clamp(24px,2.6vw,40px)}
 .capaMarca{display:inline-flex;text-decoration:none}
-.capa .avnBrand{gap:11px}
-.capa .avnMark{width:38px;height:38px}
-.capa .avnBrand strong{font-size:20px;letter-spacing:.12em}
-.capa .avnBrand small{color:var(--capa-fraca);font-size:8px;letter-spacing:.18em}
+/* O logo é o de todas as páginas, no mesmo tamanho (--marca; 02/01/2027). Aqui só muda a cor, pelo fundo branco. */
+.capa .avnBrand small{color:var(--capa-fraca)}
 .capaMenu{display:flex;gap:clamp(18px,1.8vw,28px)}
 .capaMenu a,.capaSuporte{display:inline-flex;align-items:center;min-height:44px;color:var(--capa-tinta);font-size:16px;font-weight:500;text-decoration:none}
 .capaMenu a:hover,.capaSuporte:hover{color:var(--capa-petroleo);text-decoration:underline;text-underline-offset:6px}
@@ -11539,6 +11537,7 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
 .capaRodape p{margin:0;font-size:13px;line-height:1.5}
 .capaRodape p span+span::before{content:"·";margin:0 8px 0 4px}
 .capaRodapeLegal a{color:#a9bfce;font-size:13px;font-weight:400}
+.capaRodape .capaInstagram{gap:7px;color:#e1ebf1;font-size:14px;font-weight:500}
 /* Os escores e a frase do que o AVANEST é: no notebook baixo ficam de fora, para a capa caber numa tela. */
 @media (min-width:961px) and (max-height:859px){.capaRodape .capaRodapeExtra{display:none}}
 
@@ -11567,10 +11566,6 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
   .capaTopo{row-gap:6px;padding-top:6px;padding-bottom:8px}
   .capaBarra{gap:6px}
   .capaMenu{display:none}
-  .capa .avnMark{width:36px;height:36px}
-  .capa .avnBrand{gap:9px}
-  .capa .avnBrand strong{font-size:18px}
-  .capa .avnBrand small{font-size:7px;letter-spacing:.14em}
   .capaSuporte{display:inline-flex;margin-left:auto;padding:0 8px}
   .capaMenuCelular{display:block;position:relative}
   .capaMenuCelular>button{display:grid;place-items:center;width:44px;height:44px;margin-right:-10px;padding:0;border:0;border-radius:8px;background:none;color:var(--capa-tinta);cursor:pointer}
@@ -11618,6 +11613,7 @@ html:not([data-sessao=ativa]) .capaAcesso.conectado,html[data-sessao=ativa] .cap
   .capaRodape nav b{display:block;margin:0 0 2px;color:#fff;font-size:15px;font-weight:700}
   .capaRodape nav a{min-height:36px;color:var(--capa-apoio);font-size:14px;font-weight:400;line-height:1.3}
   .capaRodape p{order:4;grid-column:1/-1;padding-top:14px;border-top:1px solid rgba(206,221,231,.16)}
+  .capaRodape .capaRodapeFrase{order:5;margin-top:-20px;padding-top:0;border-top:0}
   .capaRodape p span{display:block}
   .capaRodape p span+span::before{content:none}
 }

@@ -30,7 +30,7 @@ import { CAMINHO_DA_CAMPANHA } from "@/lib/link-da-campanha";
 import { DIAS_DE_TESTE, OFERTA_DO_TESTE } from "@/lib/teste-gratis";
 import { precoDeEntrada } from "@/lib/preco-de-entrada";
 import { ROTEIRO_DA_SESSAO } from "@/lib/roteiro-da-sessao";
-import { ID_DA_ORGANIZACAO } from "@/lib/schema";
+import { ID_DA_ORGANIZACAO, INSTAGRAM } from "@/lib/schema";
 import { PularParaOConteudo } from "@/components/pular-para-o-conteudo";
 
 // A CAPA É A PORTA DE ENTRADA (janeiro de 2027, pedido do dono). Quem já usa o
@@ -114,7 +114,10 @@ const fonteDoTexto = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "
 
 const SUPORTE = "https://wa.me/5541997870810?text=" + encodeURIComponent("Olá! Preciso de ajuda com o AVANEST.");
 const TESTE = `${CAMINHO_DA_CAMPANHA}?de=site`;
-const MENU = [["Recursos", "/recursos"], ["Planos", "/planos"]] as const;
+// "Sobre nós" é o /recursos (02/01/2027, pedido do dono): o sistema inteiro, a
+// história de quem faz e as perguntas. Chamava-se "Recursos", e quem queria
+// conhecer o AVANEST não entendia que era ali.
+const MENU = [["Sobre nós", "/recursos"], ["Planos", "/planos"]] as const;
 
 export default async function HomePage() {
   const preco = await precoDeEntrada();
@@ -179,20 +182,28 @@ export default async function HomePage() {
           </div>
           {/* As páginas que só a capa antiga ligava: sem link, o Google tinha
               deixado os escores de fora. */}
-          <nav aria-label="Escores e avaliação digital" className="capaRodapeEscores capaRodapeExtra">
-            <b aria-hidden="true">Escores</b>
-            {[...ESCORES_NO_RODAPE, { href: "/avaliacao-pre-anestesica-digital", nome: "Avaliação pré-anestésica digital" }].map((p) => (
-              <Link key={p.href} href={p.href} prefetch={false}>{p.nome}</Link>
-            ))}
-          </nav>
+          <div className="capaRodapeLinha capaRodapeExtra">
+            <nav aria-label="Escores e avaliação digital" className="capaRodapeEscores">
+              <b aria-hidden="true">Escores</b>
+              {[...ESCORES_NO_RODAPE, { href: "/avaliacao-pre-anestesica-digital", nome: "Avaliação pré-anestésica digital" }].map((p) => (
+                <Link key={p.href} href={p.href} prefetch={false}>{p.nome}</Link>
+              ))}
+            </nav>
+            <p className="capaRodapeFrase">Software para anestesistas e grupos de anestesia</p>
+          </div>
           <div className="capaRodapeLinha capaRodapeBase">
             <p>
               <span>G. Segobia Serviços Médicos Ltda.</span>{" "}
-              <span>CNPJ 55.965.276/0001-04</span>{" "}
-              <span className="capaRodapeExtra">Software para anestesistas e grupos de anestesia</span>
+              <span>CNPJ 55.965.276/0001-04</span>
             </p>
             <nav aria-label="Empresa" className="capaRodapeLegal">
               <b aria-hidden="true">Empresa</b>
+              <a className="capaInstagram" href={INSTAGRAM.endereco} target="_blank" rel="noreferrer" aria-label={`${INSTAGRAM.arroba} no Instagram`}>
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r=".6" fill="currentColor" />
+                </svg>
+                {INSTAGRAM.arroba}
+              </a>
               <Link href="/seguranca" prefetch={false}>Segurança dos dados</Link>
               <Link href="/privacidade" prefetch={false}>Privacidade</Link>
               <Link href="/termos" prefetch={false}>Termos de uso</Link>
