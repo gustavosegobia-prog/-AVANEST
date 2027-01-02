@@ -86,11 +86,35 @@ test("sem neuroeixo vale o guia: 48 h com rim preservado; com rim reduzido, só 
 test("a dose e a frequência escritas à mão são entendidas, e o resto não é adivinhado", () => {
   const lido = (nome: string, dose: string, f: string) => d.regimeDoItem({ nome, dose, frequencia: f }).regime?.id ?? null;
   for (const f of ["12/12 h", "12/12h", "2x/dia", "2 x ao dia", "2 vezes ao dia", "de 12 em 12 horas", "duas vezes ao dia", "BID"]) assert.equal(lido("Eliquis", "2,5mg", f), "2.5x2", f);
-  for (const f of ["1x/dia", "1 vez ao dia", "24/24h", "uma vez ao dia", "diário", "ao dia"]) assert.equal(lido("Xarelto 20 mg", "", f), "20x1", f);
+  for (const f of ["1x/dia", "1 vez ao dia", "24/24h", "uma vez ao dia", "diário", "1x/dia à noite", "a cada 24 h"]) assert.equal(lido("Xarelto 20 mg", "", f), "20x1", f);
   assert.equal(lido("Eliquis", "2.5", "2x/dia"), "2.5x2");
   assert.equal(lido("Eliquis", "5 mg", "1x/dia"), null, "apixabana uma vez ao dia não está na tabela");
   assert.equal(d.decidirDoac(item("Eliquis", "5 mg", "1x/dia", "fa"), ctx(RAQUI, 80)).tipo, "revisao");
   assert.equal(lido("Xarelto", "20 mg", "à noite"), null);
+  assert.equal(lido("Xarelto", "20 mg", "ao dia"), null, "não diz quantas vezes");
+});
+
+test("escrita fora do padrão não vira prazo: um pedaço reconhecido não basta", async () => {
+  // 01/01/2027, achado na revisão antes de publicar: "3 vezes ao dia" e
+  // "1x/semana" eram lidos como uma vez ao dia, e "2 cp de 2,5 mg" como 2,5 mg.
+  const lido = (nome: string, dose: string, f: string) => d.regimeDoItem({ nome, dose, frequencia: f }).regime?.id ?? null;
+  for (const f of ["3 vezes ao dia", "3x/dia", "4x ao dia", "1x/semana", "2x/semana", "1x por semana", "1x/mês", "semanal", "dias alternados", "dia sim, dia não",
+    "2 comprimidos ao dia", "2 cp 12/12 h", "8/8 h", "48/48 h", "se necessário", "1x/dia se dor", "12/12 h e 1x à noite", "não sabe", ""]) assert.equal(lido("Xarelto", "20 mg", f), null, f);
+  for (const dose of ["2 cp de 2,5 mg", "2 x 2,5 mg", "meio comprimido de 5 mg", "1/2 cp de 5 mg", "2,5-5 mg", "2,5 mg + 2,5 mg", "2,5 mcg", "25 mg", "1 cp"]) assert.equal(lido("Eliquis", dose, "12/12 h"), null, dose);
+  for (const dose of ["1 cp de 2,5 mg", "1 comprimido (2,5 mg)", "2,5", "2.5 mg"]) assert.equal(lido("Eliquis", dose, "12/12 h"), "2.5x2", dose);
+  assert.equal(lido("Eliquis 2,5 mg", "2 comprimidos", "12/12 h"), null, "a dose escrita manda, e não a do nome");
+  assert.equal(lido("Eliquis 2,5 mg ou 5 mg", "", "12/12 h"), null);
+  // A lista corrida da anamnese, lida pelo mesmo leitor da tela.
+  const { lerUmMedicamento } = await import("./medicamentos-escritos.ts");
+  const daLista = (texto: string) => { const m = lerUmMedicamento(texto)!; return d.regimeDoItem(m).regime?.id ?? null; };
+  assert.equal(daLista("Eliquis 2,5 mg 12/12h"), "2.5x2");
+  assert.equal(daLista("Xarelto 20 mg 1x ao dia"), "20x1");
+  assert.equal(daLista("Eliquis 2 cp de 2,5 mg 12/12h"), null);
+  assert.equal(daLista("Xarelto 20 mg 3x ao dia"), null);
+  // Sem a dose reconhecida, a tela diz o que falta e não propõe nada.
+  const o = d.orientacaoDoac({ nome: "Eliquis", dose: "2 cp de 2,5 mg", frequencia: "12/12 h", indicacaoDoac: "artroplastia", conduta: "Suspender", orientacao: "" }, ctx(RAQUI, 80));
+  assert.equal(o.sugestao, ""); assert.equal(o.validada, false); assert.equal(o.decisao.tipo, "faltam");
+  assert.match(o.decisao.tipo === "faltam" ? o.decisao.faltam.join() : "", /dose \(não reconheci “2 cp de 2,5 mg”: toque na dose em uso\)/);
 });
 
 test("a frase conta do início do dia da cirurgia: cumpre o intervalo em qualquer horário", () => {

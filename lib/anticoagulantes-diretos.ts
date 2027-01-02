@@ -139,19 +139,35 @@ export const ehDoac = (nome: string) => doacDoNome(nome) !== null;
 
 // ── O que está escrito no medicamento ───────────────────────────────────────
 
-/** Os miligramas escritos na dose ("2,5 mg", "5") ou, sem ela, no nome ("Xarelto 20 mg"). */
+// A LEITURA É DA ESCRITA INTEIRA, e não de um pedaço dela. Procurar "1x" ou
+// "ao dia" no meio do texto lia "3 vezes ao dia" e "1x/semana" como uma tomada
+// por dia, e "2 cp de 2,5 mg" como 2,5 mg — que na profilaxia é dose baixa, com
+// metade do prazo. O que não é reconhecido por inteiro fica sem prazo, e a tela
+// pede que o médico toque na dose em uso.
+const limpo = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim().replace(/[.;,]+$/, "");
+/** "1 cp de", "1 comprimido": uma unidade por vez não muda a conta. Duas mudam. */
+const UMA_UNIDADE = "(?:(?:1|um) ?(?:cp|cpr|comp|comprimido|cap|caps|capsula)s?\\.? ?(?:de )?)?";
+
+/** Os miligramas da dose ("2,5 mg", "5", "1 cp de 5 mg") ou, com a dose vazia, os do nome ("Xarelto 20 mg"). */
 function lerMg(dose: string, nome: string): number | null {
-  const achar = (t: string, soNumero: boolean) => {
-    const m = t.match(/(\d+(?:[.,]\d+)?)\s*mg\b/i) ?? (soNumero ? t.trim().match(/^(\d+(?:[.,]\d+)?)$/) : null);
-    return m ? Number(m[1].replace(",", ".")) : null;
-  };
-  return achar(dose, true) ?? achar(nome, false);
+  const numero = (t: string) => Number(t.replace(",", "."));
+  const escrita = limpo(dose);
+  // A lista digitada corrida ("Eliquis 2 cp de 5 mg") deixa a quantidade no nome.
+  if (/(?:\b(?:[2-9]|dois|duas|tres|meio|meia|metade)|1\/2|½) ?(?:de )?(?:um )?(?:cp|comp|cap)/.test(limpo(nome))) return null;
+  if (escrita) {
+    const m = escrita.match(new RegExp(`^${UMA_UNIDADE}\\(?(\\d+(?:[.,]\\d+)?) ?(?:mg)?\\)?$`));
+    return m ? numero(m[1]) : null;
+  }
+  const noNome = [...limpo(nome).matchAll(/(\d+(?:[.,]\d+)?) ?mg\b/g)];
+  return noNome.length === 1 ? numero(noNome[0][1]) : null;
 }
+
+const DUAS_VEZES = new RegExp(`^${UMA_UNIDADE}(?:(?:de |a cada )?12 ?(?:/|x|em) ?12 ?(?:h|hs|hr|hrs|hora|horas)?|(?:de|a) cada 12 ?(?:h|hs|hora|horas)|(?:2 ?x|(?:2|duas) vezes)(?: ?(?:/|ao|por|a) ?dia| dia)?|bid|(?:de |pela )?manha e (?:a |de )?noite)$`);
+const UMA_VEZ = new RegExp(`^${UMA_UNIDADE}(?:(?:de |a cada )?24 ?(?:/|x|em) ?24 ?(?:h|hs|hr|hrs|hora|horas)?|(?:de|a) cada 24 ?(?:h|hs|hora|horas)|(?:1 ?x|(?:1|uma) vez)(?: ?(?:/|ao|por|a) ?dia| dia)?|qd|diari[oa](?:mente)?|(?:todo dia|todos os dias))`
+  + "(?:,? (?:a|de|pela|no|com o) ?(?:manha|tarde|noite|almoco|jantar|cafe da manha))?$");
 function lerVezesAoDia(frequencia: string): 1 | 2 | null {
-  const t = frequencia.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  if (/12\s*\/\s*12|12\s*(?:em|x)\s*12|\b2\s*x|\b2\s*vezes|duas vezes|\bbid\b/.test(t)) return 2;
-  if (/24\s*\/\s*24|24\s*em\s*24|\b1\s*x|\b1\s*vez|uma vez|ao dia$|\bqd\b|^diari/.test(t)) return 1;
-  return null;
+  const t = limpo(frequencia);
+  return DUAS_VEZES.test(t) ? 2 : UMA_VEZ.test(t) ? 1 : null;
 }
 
 export type ItemDoac = {
@@ -164,7 +180,12 @@ export function regimeDoItem(item: ItemDoac): { regime: Regime | null; faltam: s
   const doac = doacDoNome(item.nome);
   if (!doac) return { regime: null, faltam: [] };
   const mg = lerMg(String(item.dose ?? ""), item.nome), vezes = lerVezesAoDia(String(item.frequencia ?? ""));
-  const faltam = [...(mg === null ? ["dose"] : []), ...(vezes === null ? ["quantas vezes ao dia"] : [])];
+  // Está escrito e não foi entendido é diferente de estar vazio: a tela diz qual.
+  const semLer = (escrito: string | undefined, oQue: string) => {
+    const t = String(escrito ?? "").trim();
+    return t ? `${oQue} (não reconheci “${t}”: toque na dose em uso)` : oQue;
+  };
+  const faltam = [...(mg === null ? [semLer(item.dose, "dose")] : []), ...(vezes === null ? [semLer(item.frequencia, "quantas vezes ao dia")] : [])];
   return { regime: REGIMES[doac].find((x) => x.mg === mg && x.vezesAoDia === vezes) ?? null, faltam };
 }
 export const indicacaoDoItem = (item: ItemDoac): IndicacaoDoac | null =>
