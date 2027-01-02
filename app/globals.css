@@ -3506,6 +3506,8 @@ button.localAtivoBadge{border:0;background:none;font:inherit;cursor:pointer;text
 /* Na escala PESSOAL o turno vazio é folga, e não falta de gente: sem contorno e
    sem âmbar. A letra fica, para as três faixas se lerem na mesma altura. */
 .plantaoFaixa.livre{background:none}
+/* A mesma altura com e sem lugar: as três letras ficam na mesma linha em toda a semana. */
+.plantaoCalendario.pessoal .plantaoFaixa{min-height:22px;align-items:center}
 /* O compromisso e as férias: uma linha por cima das faixas, com o texto inteiro. */
 .plantaoEtiqueta.etqCompromisso{max-width:100%}
 /* O resultado que não é sucesso nem erro: a operação correu bem e não havia o
