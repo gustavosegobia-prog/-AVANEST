@@ -4242,14 +4242,13 @@ function ModelosPainel({
             <option value="">Sem local</option>
             {(() => { const nomes = nomesSemRepeticao(locais); return locais.map((l) => <option key={l.id} value={l.id}>{nomes.get(l.id) ?? nomeDoLocal(l)}</option>); })()}
           </select>
-          {/* Lista de locais vazia é um beco: a pessoa abre o campo, não acha
-              nada e não tem como adivinhar que o cadastro fica em outra tela. */}
-          {locais.length === 0 && (
-            <small className="campoDica">
-              Nenhum local cadastrado ainda. O cadastro fica em{" "}
-              <strong>Admin → Organização → Locais de atendimento</strong>.
-            </small>
-          )}</label>
+          {/* Não achar o hospital na lista é um beco: o cadastro fica em outra
+              tela. A dica só saía com a lista vazia, e quem já tinha um hospital
+              e queria o segundo não sabia aonde ir (01/01/2027). */}
+          <small className="campoDica">
+            {locais.length === 0 ? "Nenhum local cadastrado ainda. O cadastro fica em" : "Falta um hospital na lista? Cadastre em"}{" "}
+            <strong>Admin → Organização e locais → Locais de atendimento</strong>.
+          </small></label>
         <label className="clinicalField"><span>Início</span>
           <input type="time" value={form.hora_inicio}
             onChange={(e) => setForm({ ...form, hora_inicio: e.target.value })} /></label>
@@ -4587,7 +4586,7 @@ function LancarPlantao({
                       <small className="campoDica">
                         {locais.length === 0
                           ? <>Nenhum local cadastrado ainda. Para o nome virar coluna da escala do grupo,
-                              cadastre em <strong>Admin → Organização → Locais de atendimento</strong>.</>
+                              cadastre em <strong>Admin → Organização e locais → Locais de atendimento</strong>.</>
                           : "Aparece na escala e na folha impressa como você escrever."}
                       </small>
                     </label>
