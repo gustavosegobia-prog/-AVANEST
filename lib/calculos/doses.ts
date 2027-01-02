@@ -890,7 +890,7 @@ export const CATALOGO: Medicamento[] = [
     dose: { min: 1, max: 2, unidade: "mcg", por: "kg" }, apresentacoes: [mcgml(5)],
     fonte: SERVICO, situacao: "validado", revisao: REVISAO_2027, titulavel: true,
     totalDoProcedimento: "procedimento de 1 a 2 horas",
-    alerta: "Não é bolus de indução. É o total do procedimento, só como referência para 1 a 2 horas, em doses fracionadas e tituladas contra a resposta.",
+    alerta: "Não é bolus de indução: fracionar e titular contra a resposta.",
     pesoBase: "magro",
   },
 

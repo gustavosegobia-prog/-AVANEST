@@ -96,6 +96,8 @@
   background: var(--cor-superficie-suave, #f7fafc); padding: 0 10px;
 }
 
+.campo .seletor { width: 100%; min-width: 0; }
+
 .blocoAtencao { background: var(--cor-atencao-suave, #fff6e5); border-color: color-mix(in srgb, var(--cor-atencao, #8a5a12) 30%, transparent); }
 .blocoAtencao strong { color: var(--cor-atencao, #8a5a12); }
 .fonte {
